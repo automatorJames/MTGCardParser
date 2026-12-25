@@ -4,7 +4,7 @@ import { pick } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import { say } from '../sim/places.ts'
-import { type Actor, SURFACE } from '../sim/types.ts'
+import { type Actor, isActor, SURFACE } from '../sim/types.ts'
 import type { System } from './system.ts'
 
 /** How large it is beside one of its kind; how far behind the player it comes, and at how many tiles a second at most; how far off it gives up and is suddenly there. */
@@ -148,8 +148,9 @@ export function company(): Company {
       if (won) { me.doing = 'joy'; hops = 2.6 }
       speak(sim, won ? JOY : COMFORT, true)
     },
-    act(sim, toward) {
-      if (!near(sim)) return false
+    act(sim, toward, at) {
+      // Pointing at somebody else is for them.
+      if (!near(sim) || (at && isActor(at))) return false
       const { pet } = me, p = sim.player, way = Math.atan2(pet!.y - p.y, pet!.x - p.x)
       // Down a dungeon there are pots to break, so there it has to be pointed at.
       if (sim.area.kind === 'dungeon' && (toward === undefined || Math.abs(Math.atan2(Math.sin(way - toward), Math.cos(way - toward))) > 0.7)) return false

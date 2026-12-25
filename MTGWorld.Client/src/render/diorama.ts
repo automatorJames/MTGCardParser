@@ -9,7 +9,7 @@ import { type Area, groundAt, Hurdle, type PropType, type Site, wetAt, tileAt } 
 import { hash2 } from '../world/rng.ts'
 import { realm } from '../world/systems/territories.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
-import { type BeastLook, type BeastView, beastOf, frameOf, paintBeast } from '../art/bestiary.ts'
+import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
 import { type HatArt, HATS, hatTick, wear, WORN_H, WORN_W } from '../art/hats.ts'
 import { REEL, SAT } from '../art/legs.ts'
@@ -26,8 +26,10 @@ import { buildingOf } from './buildings/index.ts'
 import { insideOf } from './insides/index.ts'
 import { type Inside, Kit } from './insides/inside.ts'
 import { type Hats, hatsOn } from '../world/systems/hats.ts'
+import type { Night } from '../world/systems/night.ts'
 import { atHour, MoodBlend, strengths } from './mood.ts'
 import { makeShows } from './shows/index.ts'
+import { CLEARINGS, Clearings, moonlight, moonlit, type Seen, yielding } from './sight.ts'
 import { makeSkins, PX, type Skins, texture } from './skins.ts'
 import { CHUNK, terrain } from './terrain.ts'
 import { Air, BLOOM_FROM_LIGHTS, cardShade, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
@@ -101,8 +103,14 @@ const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.
 /** The light of the cursor: how far it reaches and how high it hangs, in tiles, and how strong it is by day, when the sun drowns most of it, and by night. */
 const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
 
+/** The light about the player by night: how far it reaches, how strong it is, and where it hangs, so high and so far before them. */
+const GLIM = { color: 0xffd9a0, reach: 5, strong: 2.4, up: 1.5, before: 0.9 }
+
 /** What an ambusher lies in, in each land. */
 const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush', 'husk']
+
+/** From how near, in tiles, those who are after the player are seen through what is before them, and from how near the player is as well. */
+const SIGHT = { far: 9, fight: 5 }
 
 /** How many pixels across the picture of a slash is. */
 const ARC = 50
@@ -137,6 +145,9 @@ export class Diorama {
   private readonly air: Air
   private readonly mood = new MoodBlend()
   private readonly skins: Skins
+  /** The same for whatever stands about, and gives way to those who are to be seen. */
+  private readonly things: Skins
+  private readonly clearings = new Clearings()
   private readonly models = new Map<string, { skin: Skin; geometry: THREE.BufferGeometry }[]>()
   private readonly sprites = new Map<string, { body: THREE.Material; shade: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
   private readonly plants = new Map<string, { leaf: THREE.Material; shade: THREE.Material }>()
@@ -148,6 +159,8 @@ export class Diorama {
   /** Lamps along the streets, of which the nearest few cast light after dark. */
   /** The light the cursor casts on what lies under it. It is always there, though dark while there is no cursor, as a change in how many lights there are would hold everything up. */
   private readonly spark = new THREE.PointLight(0xffdc9a, 0, SPARK.reach, 1.1)
+  /** A little light about the player by night, wherever there is no other. */
+  private readonly glim = new THREE.PointLight(GLIM.color, 0, GLIM.reach, 1.2)
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
@@ -192,10 +205,12 @@ export class Diorama {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     host.appendChild(this.renderer.domElement)
     this.scene.add(this.people)
-    this.scene.add(this.spark)
+    this.scene.add(this.spark, this.glim)
     this.scene.fog = this.fog
     this.air = new Air(this.scene, new THREE.Vector3(-13, 22, 15), 26, 0.09)
     this.skins = makeSkins()
+    this.things = makeSkins()
+    for (const m of Object.values(this.things)) yielding(m)
     this.card = card()
     this.slash = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.arcs[0], transparent: true, depthWrite: false, side: THREE.DoubleSide }))
     // The picture's sweep is 23 pixels out of 50 from its middle.
@@ -224,6 +239,7 @@ export class Diorama {
     this.area = area
     this.fresh = true
     this.mood.reset()
+    this.clearings.reset()
     this.settle()
     if (this.stage) this.scene.remove(this.stage.ground, this.stage.greenery)
     this.people.clear()
@@ -274,7 +290,7 @@ export class Diorama {
     let parts = this.models.get(key)
     if (!parts) this.models.set(key, (parts = make().build()))
     for (const p of parts) {
-      const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
+      const m = new THREE.Mesh(p.geometry, this.things[p.skin])
       m.position.set(x, Math.max(1, groundAt(this.area, x, y)) * STEP, y)
       m.castShadow = m.receiveShadow = p.skin !== 'glow'
       m.userData.shared = true
@@ -363,7 +379,7 @@ export class Diorama {
     }
     for (const g of groups.values()) {
       if (isSolid(g.type, this.solid)) {
-        const { geometry, skin } = this.scenery(g.type, g.region, g.variant), m = new THREE.InstancedMesh(geometry, this.skins[skin], g.at.length)
+        const { geometry, skin } = this.scenery(g.type, g.region, g.variant), m = new THREE.InstancedMesh(geometry, this.things[skin], g.at.length)
         g.at.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(
           new THREE.Vector3(p.x, groundAt(a, p.x, p.y) * STEP, p.y), new THREE.Quaternion().setFromAxisAngle(UP, ((p.v * 53) % 1) * Math.PI * 2), new THREE.Vector3().setScalar(0.9 + ((p.v * 37) % 1) * 0.25))))
         m.computeBoundingSphere()
@@ -441,8 +457,8 @@ export class Diorama {
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
         shade: cardShade(),
-        body: shining(body, hat ? (HATS[hat] as HatArt).glow ?? shine : shine, true),
-        ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
+        body: moonlit(shining(body, hat ? (HATS[hat] as HatArt).glow ?? shine : shine, true)),
+        ghost: eight ? moonlit(new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] }), true)
           // A courier in the thick of a wood shows through it, or no one would see it struggle.
           : a.traits?.behavior === 'flee' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
         ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p) : null,
@@ -456,7 +472,7 @@ export class Diorama {
   private leaf(type: PropType, region: number, variant: number): { leaf: THREE.Material; shade: THREE.Material } {
     const key = `${type}/${region}/${variant}`
     let mat = this.plants.get(key)
-    if (!mat) this.plants.set(key, (mat = { shade: cardShade(), leaf: new THREE.MeshLambertMaterial({ map: texture(plant(type, region, variant).pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide }) }))
+    if (!mat) this.plants.set(key, (mat = { shade: cardShade(), leaf: yielding(new THREE.MeshLambertMaterial({ map: texture(plant(type, region, variant).pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide })) }))
     return mat
   }
 
@@ -546,7 +562,7 @@ export class Diorama {
       if (isSolid(type, this.solid)) {
         const { geometry, skin } = this.scenery(type, o.region, 0)
         f.body.geometry = geometry
-        f.body.material = this.skins[skin]
+        f.body.material = this.things[skin]
         f.body.scale.setScalar(1)
         f.body.rotation.y = o.id
         f.body.position.set(o.x, ground, o.y)
@@ -624,6 +640,17 @@ export class Diorama {
     const wet = hero && wetAt(this.area, o.x, o.y)
     f.blob.position.set(o.x, ground + 0.03 + (wet ? SURFACE : 0), o.y)
     f.blob.scale.setScalar((0.95 - Math.min(0.35, o.z * 0.35)) * o.size)
+  }
+
+  /** Who is to be seen whatever stands before them: those who are after the player near by, nearest first, and the player too once one is close. */
+  private fights(sim: Sim): Seen[] {
+    const me = sim.player
+    if (this.area.kind !== 'world') return []
+    const off = (a: Actor) => Math.hypot(a.x - me.x, a.y - me.y), robbers = sim.system<Night>('night').robbers
+    // One that lies in wait isn't given away.
+    const foes = sim.actors.filter(a => off(a) < SIGHT.far && (robbers.some(r => r.a === a && r.doing !== 'lurk') || (a.traits && a.mood === 'chase'))).sort((a, b) => off(a) - off(b)).slice(0, CLEARINGS - 1)
+    const seen = (a: Actor): Seen => { const ground = groundAt(this.area, a.x, a.y) * STEP, tall = heightOf(a.look) * a.size, wide = (frameOf(a.look).w / PX) * frameOf(a.look).k * a.size; return { id: a.id, x: a.x, y: ground + Math.max(0, a.z) + tall / 2, z: a.y, wide: Math.min(wide, 2.6), tall: Math.min(tall, 3.2), ground } }
+    return foes.length ? [...foes.map(seen), ...(off(foes[0]) < SIGHT.fight ? [seen(me)] : [])] : []
   }
 
   /** The dead are thrown on their backs, sink away, and are gone. */
@@ -746,6 +773,7 @@ export class Diorama {
 
     for (const bar of this.stage.bars) if (bar.visible && !(bar.userData.site as Site).pass!.closed) { bar.position.y -= dt * 1.6; bar.visible = bar.position.y > STEP - 3 }
     this.passing()
+    this.clearings.step(this.fights(sim), dt)
     this.sway()
     this.markThing()
     this.waterline.constant = wetAt(a, me.x, me.y) ? -SURFACE : 100
@@ -815,6 +843,8 @@ export class Diorama {
       l.intensity = p ? 7 * dark * Math.max(0, Math.min(1, (13 - Math.hypot(p.x - me.x, p.y - me.y)) / 4)) : 0
       if (p) l.position.set(p.x, groundAt(a, p.x, p.y) * STEP + 1.7, p.y + 0.35)
     })
+    this.glim.intensity = shut || a.kind !== 'world' ? 0 : GLIM.strong * dark
+    this.glim.position.set(hero.body.position.x, hero.body.position.y + GLIM.up, me.y + GLIM.before)
     const haze = color(m.fog)
     this.fog.color.copy(haze)
     this.fog.near = d * (1.25 - m.haze * 0.9)
@@ -823,6 +853,7 @@ export class Diorama {
     this.lens.uniforms.amount.value = this.focus ? l.blur * (shut ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.lens.uniforms.moonlit.value = shut ? 0 : dark
+    moonlight(shut ? 0 : dark, lamp.x)
     this.stage.water?.tick(dt)
     this.composer.render(dt)
   }

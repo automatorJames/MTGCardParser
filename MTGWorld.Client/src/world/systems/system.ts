@@ -1,6 +1,6 @@
 import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
-import type { Actor, Encounter, Happening } from '../sim/types.ts'
+import type { Actor, Encounter, Happening, Interest } from '../sim/types.ts'
 
 /** A mark on the maps of the overworld: a spot, or with ring a circle so many tiles from its middle. label is written by it on the large map. */
 export interface MapMark { x: number; y: number; color: string; ring?: number; label?: string }
@@ -28,8 +28,8 @@ export interface System {
   struck?(sim: Sim, touched: (x: number, y: number) => boolean): void
   /** The player has come into an area, or back out into one. */
   entered?(sim: Sim, area: Area): void
-  /** The right button: true if this had a use for it, and then nothing else is done. Places, people and blows come after, so look at sim.near, sim.target and sim.threatened first. */
-  act?(sim: Sim, toward?: number): boolean
+  /** The right button: true if this had a use for it, and then nothing else is done. Places, people and blows come after, so look at sim.near, sim.target and sim.threatened first. In town, at is whoever or whatever the cursor is over. */
+  act?(sim: Sim, toward?: number, at?: Interest | null): boolean
   /** What the right button would do, if act has a use for it now. */
   prompt?(sim: Sim): string | null
   /** Whether there is something to listen to, and the music is turned right down. */
