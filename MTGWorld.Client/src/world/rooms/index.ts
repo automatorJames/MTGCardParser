@@ -1,4 +1,5 @@
 import type { Site } from '../area.ts'
+import { hasStore, makeStores, planName, storeOf } from '../shops/stores.ts'
 import type { Sim } from '../sim.ts'
 import { cardShop } from './cardshop.ts'
 import { cottage } from './cottage.ts'
@@ -12,12 +13,14 @@ const PLANS = (): Plan[] => [
   cottage,
   cardShop,
   den,
+  ...makeStores(),
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
 type Lead = (door: Site, sim: Sim) => string | false
 const LEADS: Lead[] = [
   door => door.kind === 'dungeon' && 'den',
+  (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && hasStore(door.region) && planName(door.region, storeOf(sim.world, sim.town).way),
   door => door.kind === 'door' && door.id === 0 && 'card shop',
   () => 'cottage',
 ]

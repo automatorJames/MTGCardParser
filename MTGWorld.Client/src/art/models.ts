@@ -15,7 +15,7 @@ const linear = (c: RGB): V3 => {
 }
 
 export class Model {
-  private readonly parts = new Map<Skin, { pos: number[]; nor: number[]; col: number[]; uv: number[] }>()
+  readonly parts = new Map<Skin, { pos: number[]; nor: number[]; col: number[]; uv: number[] }>()
 
   /** A face, as flat as it is or, given a direction for each corner, rounded. */
   tri(a: V3, b: V3, c: V3, color: RGB, skin: Skin = 'plain', round?: [V3, V3, V3]) {
