@@ -69,7 +69,10 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         g.duel()
         void table()
         setFacing(null)
-        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => {
+          if (duel.older) g.onSay(`You are still in the middle of a duel with ${duel.foe}. That one first.`)
+          setDueling({ duel, foe: duel.older ? null : w })
+        }, e => { g.onSay((e as Error).message); g.dueled(null) })
       }
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
@@ -118,7 +121,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
     } catch (e) { game.current?.onSay((e as Error).message) }
     save('dueled', id, true)
-    game.current?.dueled(won)
+    // How another duel went is nothing to whoever was met meanwhile.
+    game.current?.dueled(dueling.duel.older ? null : won)
     setDueling(null)
   }
   const foe = hud?.encounter?.foe, inside = game.current?.sim.area

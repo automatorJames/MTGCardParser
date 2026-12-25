@@ -34,8 +34,9 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them,
 /// and <see cref="TheirSet"/> which set their card is from.
 /// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>).
+/// <see cref="Older"/> says that it isn't the duel that was asked for, but one with somebody else that the player was still in the middle of.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Older = false);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -100,7 +101,7 @@ public sealed class Duels
                 (own, with) = (met.At(released), with with { Foe = met.Called });
             var rival = own ?? Rivals.At(with.Rival, released) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
-                return already;
+                return already with { Older = !_store.IsWith(already.Id, rival.Name, with.Place) };
             var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
@@ -129,8 +130,7 @@ public sealed class Duels
             }
             try
             {
-                var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
-                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key, Set: set));
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set));
                 return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned);
             }
             catch

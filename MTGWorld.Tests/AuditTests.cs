@@ -140,6 +140,20 @@ public sealed class AuditTests : IDisposable
         Assert.True(_cards.Game.Open(x).Coins >= coins + GuardianModule.Coins(0));
     }
 
+    [Fact]
+    public void Someone_met_while_another_duel_is_on_is_told_apart_from_whom_that_is_with()
+    {
+        var x = Begin();
+        var guard = new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "keep/3");
+        var duel = _duels.Begin(x, guard);
+        Assert.False(duel.Older);
+        // Asked for twice it is the same duel; another guard, or somebody on the road, isn't beaten by it.
+        var again = _duels.Begin(x, guard);
+        Assert.Equal((duel.Id, false), (again.Id, again.Older));
+        foreach (var other in new[] { guard with { Place = "keep/4" }, guard with { Place = null }, new Challenge("Serra Angel", "Serra Angel", 5, 20) })
+            Assert.Equal((duel.Id, true), (_duels.Begin(x, other).Id, _duels.Begin(x, other).Older));
+    }
+
     [Theory]
     [InlineData(FileShare.None)]
     [InlineData(FileShare.Delete)]

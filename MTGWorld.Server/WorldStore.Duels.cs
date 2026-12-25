@@ -31,6 +31,13 @@ public sealed partial class WorldStore
         return Look(db => db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player }));
     }
 
+    /// <summary>A place as it is written down.</summary>
+    internal static string Place(string place) => place is { Length: > 100 } far ? far[..100] : place;
+
+    /// <summary>Whether a duel is with that rival, at that place if they are to be found at one.</summary>
+    internal bool IsWith(int ante, string rival, string place) =>
+        Look(db => db.ExecuteScalar<int>("select count(*) from WorldAnte where AnteId = @ante and Rival = @rival and isnull(json_value(Detail, '$.place'), '') = isnull(@place, '')", new { ante, rival, place = Place(place) })) == 1;
+
     /// <summary>A duel that came to nothing: both keep their cards.</summary>
     public void Void(int ante)
     {
