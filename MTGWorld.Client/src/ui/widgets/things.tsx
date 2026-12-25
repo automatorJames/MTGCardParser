@@ -7,6 +7,7 @@ import { PixelCard } from '../../cards/PixelCard.tsx'
 import type { Player } from '../../cards/world.ts'
 import { Pic } from '../swag/Pic.tsx'
 import type { Widget } from './index.ts'
+import { Edge } from '../Edge.tsx'
 import '../swag/swag.css'
 
 // What happens to one's things is shown as it does: a piece of swag that has come to one, whoever gave it, and what a sore loser did.
@@ -25,7 +26,7 @@ const Won = memo(function Won({ player }: { player: Player | null }) {
   }, [swag])
   const one = news[0], piece = one && SWAG[one.kind].find(s => s.key === one.key)
   useEffect(() => { if (!one) return; const t = setTimeout(() => setNews(n => n.slice(1)), 6000); return () => clearTimeout(t) }, [one])
-  return piece ? <div className="swag-won" role="status" key={piece.key}><Pic kind={one.kind} of={piece.key} width={one.kind === 'mats' ? 220 : one.kind === 'boxes' || one.kind === 'dice' ? 96 : 92} /><div><small>Something for your side of the table</small><h3>{piece.name}</h3><p>{piece.blurb}</p></div></div> : null
+  return piece ? <Edge side="left"><div className="swag-won news" role="status" key={piece.key}><Pic kind={one.kind} of={piece.key} width={one.kind === 'mats' ? 150 : 74} /><div><small>Something for your side of the table</small><h3>{piece.name}</h3><p>{piece.blurb}</p></div></div></Edge> : null
 })
 
 const DID: Record<string, [won: string, lost: string]> = {
@@ -42,14 +43,14 @@ const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
   useEffect(() => { if (!now) return; const a = setTimeout(() => setDue(true), 1500), b = setTimeout(() => { setNow(null); setDue(false) }, 9000); return () => { clearTimeout(a); clearTimeout(b) } }, [now])
   const card = now && pool?.byName.get(now.card), copy = now && player?.cards.find(c => c.name === now.card)?.copies.find(c => c.id === now.copy)
   return now && due && card ? (
-    <div className="grudge" role="status">
-      <div className="hurt"><PixelCard card={card} width={170} copy={copy ?? undefined} /></div>
+    <Edge side="left"><div className="grudge news" role="status">
+      <div className="hurt"><PixelCard card={card} width={112} copy={copy ?? undefined} /></div>
       <div>
         <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />Salt</h3>
         <p>{now.foe[0].toUpperCase()}{now.foe.slice(1)} {(DID[now.mark] ?? DID.crease)[now.won ? 0 : 1]}</p>
         <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.'}</p>
       </div>
-    </div>
+    </div></Edge>
   ) : null
 })
 
