@@ -8,7 +8,7 @@ pictures.art = pixels
 pictures.scans = false
 
 /** A duel being played: the duel client's own screen, on the match the game's server keeps. */
-export default function Table({ duel, onOver }: { duel: Duel; onOver: () => void }) {
+export default function Table({ duel, onOver, exit = 'Back to the road' }: { duel: Pick<Duel, 'match'>; onOver: () => void; exit?: string }) {
   const [transport, setTransport] = useState<SignalRTransport | null>(null), [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let here = true
@@ -17,7 +17,7 @@ export default function Table({ duel, onOver }: { duel: Duel; onOver: () => void
   }, [duel.match])
   return (
     <div className="duel-ui at-table">
-      {transport ? <DuelView transport={transport} seat={0} staked onExit={onOver} exitLabel="Back to the road" />
+      {transport ? <DuelView transport={transport} seat={0} staked onExit={onOver} exitLabel={exit} />
         : <div className="duel loading">{error ? <div className="modal"><div className="modal-title">{error}</div><p>The duel is kept. Go on with this game from the menu to take it up again.</p></div> : 'Shuffling\u2026'}</div>}
     </div>
   )

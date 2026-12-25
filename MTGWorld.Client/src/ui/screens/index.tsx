@@ -1,5 +1,7 @@
 import { binder } from './binder.tsx'
 import { decks } from './decks.tsx'
+import { draft, draftTable } from './draft.tsx'
+import { packRack, packs } from './packs.tsx'
 import type { Screen } from './screen.ts'
 import { shop } from './shop.tsx'
 
@@ -8,6 +10,10 @@ import { shop } from './shop.tsx'
 const SCREENS: Screen[] = [
   binder,
   decks,
+  draft,
+  draftTable,
+  packs,
+  packRack,
   shop,
 ]
 

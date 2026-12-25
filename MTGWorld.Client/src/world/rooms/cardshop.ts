@@ -5,6 +5,7 @@ import { type Grade, shopName } from '../shop.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
+import { packRack } from '../systems/drafting.ts'
 import { type Furniture, furnished } from './plan.ts'
 
 // The card shop behind a town's first door.
@@ -18,6 +19,7 @@ const FURNITURE: Furniture[] = [
     'One card, on a velvet cushion, under a lamp. \u201cNot for sale. Don\u2019t ask.\u201d', 'Your breath fogs the glass. Somebody coughs.', 'You ask. It\u2019s not for sale.'] } },
   { piece: 'duel1', at: [3, 5.5], on: [1, 5, 4, 5] },
   { piece: 'duel2', at: [8, 6.5], on: [6, 6, 9, 6] },
+  { piece: 'packrack', at: [1.55, 3.75], on: [1, 3, 1, 3], use: { name: 'Pack Rack', from: [2.5, 3.9], reach: 1.35, tall: 2.1, lines: [], act: packRack, prompt: 'Look through the packs' } },
   { piece: 'fern', at: [1.5, 7.5], on: [1, 7, 1, 7] },
 ]
 

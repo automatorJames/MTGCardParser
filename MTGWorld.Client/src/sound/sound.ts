@@ -261,6 +261,9 @@ export class Sound {
     this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.12 : 0.6)
   }
 
+  /** Something heard of the page and not of the world: a pack torn open, a card turned over. */
+  noise(name: string, force: number) { if (name in NOISES) this.play(name, 1, 0, 0, s => NOISES[name](s, { kind: name, x: 0, y: 0, force } as Happening)) }
+
   /** How the duel went. */
   outcome(won: boolean) { this.play(won ? 'loot' : 'trip') }
 
