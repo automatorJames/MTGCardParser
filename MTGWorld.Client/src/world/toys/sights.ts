@@ -1,5 +1,5 @@
 import type { Sim } from '../sim.ts'
-import { DAY } from '../day.ts'
+import { leanOn } from './sundial.ts'
 import { free } from '../sim/body.ts'
 
 // The eighteen sights of the map, three to a land, in the order of LANDS: what each is called, and what there is to do at it.
@@ -40,11 +40,7 @@ export const SIGHTS: readonly Sight[] = [
     d.light(45)
     d.say('You feel lighter. Try jumping.', 'It tickles all the way down to your boots. Try jumping.', 'Whoever lost this has not come back for it. They may be larger than you had thought.')
   } },
-  { name: 'The Hasty Sundial', prompt: 'Lean on the hand', tall: 3.6, act: d => {
-    d.noise('dial')
-    d.sim.time += DAY / 8
-    d.say('Three hours go by. The sun looks embarrassed.', 'It is suddenly later. You have missed something, probably lunch.', 'The day goes round a notch. Somewhere, bread burns.')
-  } },
+  { name: 'The Hasty Sundial', prompt: 'Lean on the hand', tall: 3.6, act: leanOn },
   // The Blue lands.
   { name: 'The Ship in the Bottle', prompt: 'Tap on the glass', tall: 4.2, act: d => {
     d.noise('glass')

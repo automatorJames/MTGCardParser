@@ -41,6 +41,7 @@ export const BLANKS = {
   draftLost: ['foe', 'card', 'set'],
   bounty: ['bounty', 'price'],
   robbery: ['foe', 'loss'],
+  robberCaught: ['foe'],
   patch: ['place', 'winner', 'loser'],
   bought: ['card', 'price'],
   sold: ['card', 'price', 'worth'],
@@ -136,6 +137,10 @@ export const STORIES: Story[] = [
   { when: 'bounty', headline: 'Coins Counted, Bitten', body: '{player} was paid {price} coins for “{bounty}” and bit one to see if it was real. It was chocolate. It was the clerk’s lunch, and has been replaced with a coin.' },
   { when: 'bounty', headline: 'Hero Needed; {player} Available', body: '“{bounty}” had been on the board for weeks, while larger people read it and remembered an errand. {player} can’t have had an errand. {town} is grateful.' },
 
+  { when: 'robberCaught', headline: 'Robber Robbed of Dignity', body: '{foe} went out last night to meet the public and met {player}. The dents were counted at the station, and there was a round of applause at eleven.' },
+  { when: 'robberCaught', headline: '{foe} Sits Down Suddenly', body: 'It was not the plan, a friend says. {player} was struck at, stepped aside, and struck back. The friend has asked not to be named, and is called Kevin.' },
+  { when: 'robberCaught', headline: 'Road Safe Until Further Notice', body: '{player} has given {foe} a good hiding, after which {foe} did some good hiding too, in a hedge. People may walk home tonight. They had better not dawdle.' },
+  { when: 'robberCaught', headline: 'Crime Doesn’t Pay, Says {foe}', body: 'It used to, and quite well, until {player} came along the road with a lantern. {foe} is thinking of going into cheese.' },
   { when: 'robbery', headline: 'Robber Thanks {player}', body: 'The takings were {loss}. A note left at the scene, in a good clear hand, says that it was a pleasure, and asks which evenings {player} is usually out.' },
   { when: 'robbery', headline: '{foe} Wanted; Described as Fast', body: '{player} was relieved of {loss} after dark. The Watch is looking for {foe} everywhere that has a fire and a chair, and will be thorough.' },
   { when: 'robbery', headline: 'Night Was Dark, Says Victim', body: '{player}, who is out {loss}, told us that it was dark and then it was sudden. The inn at {town} wishes it known that it has beds, a door, and a bolt for the door.' },
