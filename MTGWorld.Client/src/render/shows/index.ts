@@ -13,6 +13,7 @@ import { tempers } from './tempers.ts'
 import { territories } from './territories.ts'
 import { company } from './company.ts'
 import { fishing } from './fishing.ts'
+import { hive } from './hive.ts'
 import { paintings } from './paintings.ts'
 import { sights } from './sights.ts'
 import { talents } from './talents.ts'
@@ -35,6 +36,7 @@ export const makeShows = (): Show[] => [
   first(),
   company(),
   talents(),
+  hive(),
   fishing(),
   paintings(),
   sights(),

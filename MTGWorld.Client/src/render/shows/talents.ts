@@ -60,7 +60,7 @@ export function talents(): Show {
       // It comes up out of the ground behind the small one, and sways as a shadow by a fire does.
       big.mesh.position.set(pet.x + Math.sin(clock * 5) * 0.04, groundAt(sim.area, pet.x, pet.y) * STEP - kit.group.position.y, pet.y - 0.45)
       big.mesh.scale.set(1, Math.max(0.02, 1 - (1 - big.at) ** 2), 1)
-      ;(big.mesh.material as THREE.MeshBasicMaterial).opacity = 0.62 * big.at
+      ;(big.mesh.material as THREE.MeshBasicMaterial).opacity = 0.8 * big.at
     },
     happened(h, over, sim) {
       if (h.kind === 'bowl') { over.burst(h.x, h.y, 16, hex('#7fae4a'), 3, 3.4, 6, 0.4); over.burst(h.x, h.y, 6, hex('#5c4630'), 2.2, 2.4, 5, 0.2) }

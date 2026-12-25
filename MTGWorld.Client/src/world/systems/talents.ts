@@ -213,7 +213,7 @@ export function talents(): Talents {
       const p = sim.player
       rest = Math.max(0, rest - dt)
       if (me.poke) me.poke.age += dt
-      if (rest > 0 || sim.shield > 0) return
+      if (rest > 0 || sim.shield > 0 || Math.hypot(pet.x - p.x, pet.y - p.y) > 4) return
       const foe = sim.actors.filter(a => a.mood === 'chase' && a.traits?.behavior === 'roam' && !a.mind && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < POKE).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
       if (!foe) return
       rest = REST

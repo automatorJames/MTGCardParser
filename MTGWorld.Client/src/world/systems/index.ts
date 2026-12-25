@@ -22,6 +22,7 @@ import { territories } from './territories.ts'
 import { tidings } from './tidings.ts'
 import { fishing } from './fishing.ts'
 import { hats } from './hats.ts'
+import { hill } from './hive.ts'
 import { paintings } from './paintings.ts'
 import { paper } from './paper.ts'
 import { sights } from './sights.ts'
@@ -56,6 +57,7 @@ export const makeSystems = (): System[] => [
   hats(),
   company(),
   talents(),
+  hill(),
   paper(),
   deep(),
   // Last, when all the others have had their say at dawn.

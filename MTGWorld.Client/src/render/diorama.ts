@@ -474,7 +474,7 @@ export class Diorama {
   press(k: number, up: number) {
     const it = this.stage.planted.get(k)
     if (!it || this.shaken.has(k)) return
-    it.mesh.setMatrixAt(it.i, it.base.clone().multiply(new THREE.Matrix4().makeScale(1 + (1 - up) * 0.35, 0.14 + up * 0.86, 1)))
+    it.mesh.setMatrixAt(it.i, it.base.clone().multiply(new THREE.Matrix4().makeScale(0.85 + up * 0.15, 0.07 + up * 0.93, 0.85 + up * 0.15)))
     it.mesh.instanceMatrix.needsUpdate = true
   }
 

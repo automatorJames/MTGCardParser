@@ -1,7 +1,7 @@
 import type { Site } from '../area.ts'
 import { openLink } from '../dungeons/deep.ts'
 import { type Way, kindOf, lordOf, makeDeep, reveal, wayInto } from '../dungeons/index.ts'
-import { rollMob } from '../mobs.ts'
+import { rollMob, ROSTER } from '../mobs.ts'
 import { rng } from '../rng.ts'
 import { actor } from '../sim/people.ts'
 import { say } from '../sim/places.ts'
@@ -44,7 +44,8 @@ export const deep: Plan = {
       const post = `${d.key}/${i}`
       if (sim.beaten.has(post)) return
       // The same ones however often one comes back, until there are others about.
-      const t = rollMob('roam', d.land, Math.min(5, d.depth + (i % 2)), rng(sim.world.seed * 6151 + door.id * 97 + i), 0, sim.released)
+      const t = rollMob('roam', d.land, Math.min(5, d.depth + (i % 2)), rng(sim.world.seed * 6151 + door.id * 97 + i), 0, sim.released), one = ROSTER.find(k => k.name === kindOf(d.kind).brood)
+      if (one) Object.assign(t, { look: one.look, name: one.name, deck: one.name, strength: one.strength, girth: one.girth, set: one.set })
       all.push(Object.assign(actor(sim, t.look, door.region, t.name, t, x, y), { post }))
     })
     const t = { ...rollMob('guard', d.land, 5, sim.random, 0, sim.released), look: lord.look, name: lord.name, life: lord.life, girth: lord.girth, strength: Math.min(5, 3 + (d.depth >> 1)), deck: lord.name, size: lord.size, sight: 9 }
