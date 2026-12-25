@@ -36,8 +36,9 @@
 .herald .ribbon { position: relative; margin-top: -34px; min-width: 460px; padding: 10px 60px 12px; background: linear-gradient(#a8323a, #7c1f2c); border: solid #ffd98a; border-width: 3px 0; text-align: center; box-shadow: 0 8px 26px #000a; animation: unroll .5s both cubic-bezier(.3, 1.2, .5, 1); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 22px 50%); }
 .herald strong { display: block; font-weight: 400; font-size: 50px; line-height: 1.05; color: #fff3cf; text-shadow: 0 3px 0 #4a121c; white-space: nowrap; }
 .herald small { display: block; font-size: 16px; color: #ffd9a8; letter-spacing: .08em; }
-.play:has(.herald) .help { visibility: hidden; }
-.herald > p { margin: 10px 0 0; white-space: nowrap; text-align: center; font-size: 19px; font-style: italic; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+/* It has the bottom of the screen to itself. */
+.play:has(.herald) .edge > :is(.foot, .exit) { visibility: hidden; }
+.herald > p { margin: 10px 0 0; max-width: 560px; text-align: center; font-size: 19px; font-style: italic; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 @keyframes loom { from { transform: scale(.7) translateY(40px); opacity: 0 } }
 @keyframes unroll { from { transform: scaleX(.05); opacity: 0 } }
 @keyframes fanned { from { transform: translateY(120px) scale(.5); opacity: 0 } }

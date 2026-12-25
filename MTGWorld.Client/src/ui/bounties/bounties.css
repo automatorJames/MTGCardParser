@@ -69,8 +69,9 @@
 .bounties .bounty-paid .bounty-pay .coins { font-size: 30px; }
 .bounties .bounty-paid .prize-card, .bounties .bounty-paid .bounty-pack { animation: dealt .35s .15s both ease-out; }
 
-.tracker { position: absolute; right: 14px; bottom: 230px; z-index: 1; width: 206px; background: #1d1628c4; border: 1px solid #55465f; border-radius: 5px; font-size: 15px; }
-.tracker.folded { background: #1d162899; }
+.tracker { order: 2; width: 202px; padding: 0; }
+/* In a low window it folds up while there is news above it. */
+@media (max-height: 900px) { .right:has(> .news, > .found) > .tracker ul { display: none; } .right:has(> .news, > .found) > .tracker .fold i { transform: rotate(-90deg); } }
 .tracker button { display: block; width: 100%; background: none; border: 0; text-align: left; }
 .tracker .fold { padding: 6px 10px; color: #cfc3b4; font-size: 14px; }
 .tracker .fold i { display: inline-block; margin-right: 8px; border: 4.5px solid #0000; border-top-color: #ffd98a; border-bottom: 0; vertical-align: middle; }
@@ -85,8 +86,8 @@
 .tracker li .ready b { color: #ffd98a; }
 .tracker .way-arrow { display: inline-block; width: 13px; height: 11px; margin-right: 7px; background: #ffd98a; clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); vertical-align: -1px; }
 
-.wages { position: absolute; left: 50%; top: 124px; z-index: 3; margin: 0; padding: 9px 18px; font-size: 19px; transform: translateX(-50%); background: #1d1628eb; border: 1px solid #a48b5f; border-radius: 5px; pointer-events: none; animation: wages 5.2s forwards; }
-@keyframes wages { 0% { opacity: 0; transform: translate(-50%, 14px) } 6%, 88% { opacity: 1; transform: translateX(-50%) } 100% { opacity: 0 } }
+.wages { font-size: 17px; text-align: center; animation: wages 5.2s forwards; }
+@keyframes wages { 0% { opacity: 0; transform: translateY(14px) } 6%, 88% { opacity: 1; transform: none } 100% { opacity: 0 } }
 
 .pick-one { align-items: center; justify-content: safe center; gap: 12px; padding: 20px; overflow-y: auto; text-align: center; background: radial-gradient(ellipse at 50% 45%, #3a2d4dfa, #17131ffa 75%); }
 .pick-one h2 { font-size: 38px; line-height: 1.1; } .pick-one > p { margin: 0; font-size: 19px; }

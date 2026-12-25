@@ -1,5 +1,5 @@
 /* The first minutes: sending Fennel off, and one card in and one out. */
-.wave-off { position: absolute; left: 14px; top: 60px; background: #1d1628b8; border: 1px solid #55465f; border-radius: 4px; padding: 5px 11px; font-size: 14px; color: #cfc3b4; }
+.wave-off { order: 1; font-size: 14px; color: #cfc3b4; }
 .wave-off:hover, .wave-off:focus-visible { color: #f4ead2; border-color: #a48b5f; }
 .swap .swap-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
 .swap h3 { margin: 0 0 8px; font-weight: 400; font-size: 18px; color: #cfc3b4; display: flex; gap: 16px; align-items: center; min-height: 36px; }

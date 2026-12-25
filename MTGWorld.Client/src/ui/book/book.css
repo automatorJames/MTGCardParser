@@ -1,6 +1,6 @@
 /* The player's book: a leather ring binder of paper pages, with cards in pockets, creatures and records in it. */
 .tome { --ink: #3a2920; --faded: #7a6450; --pencil: #6d6660; --red: #a8322a; --hand: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Neue', cursive;
-  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse at 40% 45%, #3a2a24f4, #17110ff8 75%); animation: sheet .16s ease-out; }
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse at 40% 45%, #3a2a24f4, #17110ff8 75%); }
 .tome button { font: inherit; }
 .tome .hand { font-family: var(--hand); }
 .tome .parts { position: relative; z-index: 1; display: flex; gap: 6px; padding: 0 20px; }
@@ -195,7 +195,7 @@
 .tome .proudest span { display: flex; flex-direction: column; }
 .tome .proudest small { color: var(--faded); } .tome .proudest b { font-size: 19px; } .tome .proudest .hand { font-size: 14px; color: var(--pencil); }
 
-.tome .handed { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; text-align: center; background: radial-gradient(ellipse at 50% 45%, #5a4210e8, #17110ff2 70%); animation: sheet .16s ease-out; }
+.tome .handed { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; text-align: center; background: radial-gradient(ellipse at 50% 45%, #5a4210e8, #17110ff2 70%); }
 .tome .handed > div { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 24px; animation: dealt .35s both ease-out; }
 .tome .handed h2 { margin: 0; font-weight: 400; font-size: 40px; color: #ffe39a; }
 .tome .handed p { margin: 0; }

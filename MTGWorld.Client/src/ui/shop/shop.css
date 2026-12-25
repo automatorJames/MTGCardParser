@@ -42,6 +42,11 @@
 .store .portrait canvas { display: block; image-rendering: pixelated; }
 .store .after { margin: -6px 0 0; font-size: 15px; color: #e8dcc4; }
 .store .after b { color: #fff; }
+/* What sleeves there are, a line for each: the name, how long they last and what they cost. */
+.store .sleeves { display: flex; flex-direction: column; gap: 4px; }
+.store .sleeves button { display: flex; align-items: baseline; gap: 10px; padding: 5px 11px; font-size: 15px; text-align: left; }
+.store .sleeves small { margin-left: auto; white-space: nowrap; color: #cfc3b4; }
+.store .sleeves .coins { min-width: 46px; }
 .store .slip, .store .slab header b { font: 400 26px/1 'Jersey 10', monospace; }
 .store .slip { position: absolute; z-index: 2; right: 4px; top: 4px; padding: 3px 7px; background: #e8f4f8; color: #14403c; box-shadow: 0 0 0 2px #14403c; }
 .store .acorns { color: #f4e2b0; font-weight: 700; }

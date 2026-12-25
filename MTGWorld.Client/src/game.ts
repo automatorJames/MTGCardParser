@@ -65,6 +65,9 @@ export class Game {
   private since = performance.now()
   private fps = 0
   private covered = false
+  /** Whether a screen lies over the world, and whether what is seen of the world under it is out of date. */
+  private shaded = false
+  private stale = true
 
   /** from is a game to go on with, and released how many sets are out (Sim.released). */
   constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number } = {}) {
@@ -138,6 +141,12 @@ export class Game {
   table(on: boolean) {
     this.covered = on
     this.sound.table(on)
+  }
+
+  /** A screen is opened over the world, or shut. What shows of the world beneath it is a still picture: drawing it on and on would leave a slow machine no time for the screen itself. */
+  shade(on: boolean) {
+    this.shaded = on
+    this.stale = true
   }
 
   /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
@@ -256,6 +265,7 @@ export class Game {
     const w = Math.max(1, this.stage.clientWidth), h = Math.max(1, this.stage.clientHeight)
     this.view.resize(w, h)
     this.overlay.resize(w, h)
+    this.stale = true
   }
 
   private readonly loop = (now: number) => {
@@ -274,6 +284,7 @@ export class Game {
     if (this.sim.version === this.version) return
     this.view.load(this.sim.area)
     this.version = this.sim.version
+    this.stale = true
   }
 
   private advance(dt: number) {
@@ -298,27 +309,32 @@ export class Game {
       for (const s of view.shows) if (s.happened) for (const h of sim.happenings) s.happened(h, this.overlay, sim)
       sim.happenings = []
     }
-    const hover = this.hovered()
-    view.mark(hover)
-    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     const p = sim.player, { hour } = this
     this.feet.step(dt, sim.encounter || this.held || sim.oof !== null ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), sim.wading, sim.area.kind === 'dungeon' && pulse ? { ...pulse, walk: null } : pulse)
-    view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
-    view.frame(sim, dt, this.feet.pose, hour)
-    this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
-    for (const s of view.shows) s.overlay?.(sim, this.overlay, view, dt)
-    if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
+    if (!this.shaded || this.stale) this.draw(dt, hour)
     this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.
     const news = this.met !== sim.encounter
     this.met = sim.encounter
-    if (this.tick++ % 6 === 0 || news) {
-      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
+    if (this.tick++ % (this.shaded ? 20 : 6) === 0 || news) {
+      if (this.map && !this.shaded && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
         prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name, sim.area.kind === 'room'), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
       })
     }
+  }
+
+  private draw(dt: number, hour: number) {
+    const { sim, view } = this, hover = this.hovered()
+    this.stale = false
+    view.mark(hover)
+    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
+    view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
+    view.frame(sim, dt, this.feet.pose, hour)
+    this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
+    for (const s of view.shows) s.overlay?.(sim, this.overlay, view, dt)
+    if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
   }
 
   dispose() {
