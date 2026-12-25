@@ -47,7 +47,7 @@ function PayOff({ price, times, onPay }: { price: number; times: number; onPay: 
   const pay = () => { setBusy(true); onPay().catch(e => { setTrouble((e as Error).message); setBusy(false) }) }
   return (
     <div className="pay-off">
-      <button disabled={busy || coins < price} onClick={pay}>Pay <Coins n={price} /> and walk away: no duel, and you both keep your cards</button>
+      <button disabled={busy || coins < price} onClick={pay}>{busy ? 'Paying…' : `Pay ${price} coins and walk away: no duel, and you both keep your cards`}</button>
       <p>{trouble ?? (coins < price ? `You can\u2019t: you have only ${coins} ${coins === 1 ? 'coin' : 'coins'}.` : times ? `The price goes up each time you pay. You have paid your way out ${times === 1 ? 'once' : `${times} times`} in the last day.` : `You have ${coins} coins. The price goes up each time you do this in one day.`)}</p>
     </div>
   )
