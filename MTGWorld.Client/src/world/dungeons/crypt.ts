@@ -64,7 +64,7 @@ function begin(c: Cantor) { c.playing = 0; c.left = 0.4; c.got = 0 }
 export const crypt: Kind = {
   name: 'crypt', land: White, title: 'a crypt of bells', rumor: 'What is rung to you, ring back.',
   boss: {
-    name: 'Big Agnes', look: 'bigAgnes', life: 34, size: 1.5, girth: [0.8, 0.7, 2.1],
+    name: 'Big Agnes', look: 'bigAgnes', life: 34, size: 1.25, girth: [0.8, 0.7, 2.1],
     about: 'Big Agnes, a bell so large that nobody has ever dared to ring her. She would like somebody to dare.',
     hail: 'I have been hanging about for you. Forgive me. I have had four hundred years to think of that.', beaten: 'Dong. Oh, so THAT is what it feels like.',
   },

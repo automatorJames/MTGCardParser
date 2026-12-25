@@ -50,6 +50,8 @@ export class Stage {
   /** Whatever never moves goes into this. */
   readonly still = new Model()
   readonly fires: { at: THREE.Vector3; on: (sim: Sim) => number; bright: number; color: THREE.Color; flame: THREE.Mesh | null; size: number; grown: number }[] = []
+  /** The walls that show: which tile, how high it stands, and whether its south face is to be seen. */
+  readonly walls: { i: number; j: number; up: number; front: boolean }[] = []
   private readonly burning: ReturnType<typeof burning>
   private readonly gates: { group: THREE.Group; link: Link; sunk: number | null }[] = []
 
@@ -77,10 +79,26 @@ export class Stage {
     this.gates.push({ group: g, link, sunk: null })
   }
 
+  /** So many of one model, of one skin, to be moved about each by itself. */
+  many(model: Model, n: number): THREE.InstancedMesh {
+    const g = new THREE.Group()
+    this.kit.add(model, g)
+    const one = g.children[0] as THREE.Mesh, all = new THREE.InstancedMesh(one.geometry, one.material, Math.max(1, n))
+    all.count = n
+    all.castShadow = all.receiveShadow = one.castShadow
+    all.frustumCulled = false
+    this.kit.keep(all)
+    this.kit.group.add(all)
+    return all
+  }
+
   /** A picture that is its own light, to be laid down or stood up. */
   sheet(p: Pixels, w: number, h: number, more: Partial<THREE.MeshBasicMaterialParameters> = {}): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     return new THREE.Mesh(this.kit.keep(new THREE.PlaneGeometry(w, h)), this.kit.keep(new THREE.MeshBasicMaterial({ map: this.kit.keep(pixelated(p)), transparent: true, depthWrite: false, ...more })))
   }
+
+  /** The three pictures of a flame, for whoever burns them by the hundred. */
+  get flames() { return this.burning }
 
   frame(clock: number, dt: number, sim: Sim) {
     this.fires.forEach((f, i) => {
@@ -122,7 +140,7 @@ export class DeepInside implements Inside {
   private readonly lamps: { light: THREE.PointLight; of: number }[]
   private readonly before = new THREE.Group()
   private readonly after = new THREE.Group()
-  private readonly chests: { chest: Chest; open: () => boolean }[]
+  private readonly chests: { chest: Chest; open: () => boolean; seen: () => boolean }[]
   private readonly pool: THREE.Mesh
   private readonly mouse: THREE.Mesh
   private scamper = -9
@@ -167,7 +185,7 @@ export class DeepInside implements Inside {
     group.add(this.pool)
     stage.light(f.x, 1.1, f.y + 0.5, 9, style.fountain.water, () => (d.fountain.drunk ? 0.15 : 1))
     this.fit = style.fit(stage)
-    this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open }))
+    this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open, seen: () => b.n !== 2 || d.secret.found }))
     kit.add(stage.still)
     this.mouse = stage.sheet(mouse(), 0.36, 0.24, { alphaTest: 0.5 })
     group.add(this.mouse)
@@ -181,6 +199,7 @@ export class DeepInside implements Inside {
     const up = h + (h === tall ? (v > 0.8 ? 0.12 : v < 0.12 ? -0.14 : 0) : 0)
     m.box(i, -0.4, j, 1, up + 0.4, 1, lit(wall.side, 0.88 + v * 0.14), wall.skin ?? 'brick')
     m.box(i - 0.02, up, j - 0.02, 1.04, 0.1, 1.04, lit(wall.cap, 0.94 + v * 0.1))
+    if (dressed) this.stage.walls.push({ i, j, up: up + 0.1, front: h === tall && !rock(i, j + 1) })
     if (h !== tall || rock(i, j + 1)) return
     m.box(i, 0, j + 1, 1, 0.14, 0.1, wall.foot)
     if (dressed && !this.d.links.some(l => l.ns && l.x0 - 1 <= i && l.x1 + 1 >= i && j <= l.y1 && j >= l.y0)) this.style.front?.(m, i, j + 1, i, r, this.stage)
@@ -243,7 +262,7 @@ export class DeepInside implements Inside {
       l.light.color.copy(fires[l.of].color)
       l.light.intensity = 0
     })
-    for (const { chest, open } of this.chests) chest.frame(open(), clock, dt)
+    for (const { chest, open, seen } of this.chests) { chest.all.visible = seen(); chest.frame(open(), clock, dt) }
     this.pool.position.y += ((d.fountain.drunk ? 0.12 : 0.4) - this.pool.position.y) * ease(2)
     this.pool.rotation.z = Math.floor(clock * 3) * 0.35
     // A mouse lives behind the wall that isn't one, and runs home when somebody comes.

@@ -87,6 +87,10 @@ export const world = {
     keep(t.player)
     return t.shop
   },
+  /** Asks one of the parts of the game that stand on their own for something: under this player's address, and what comes back. */
+  ask: <T,>(path: string, body?: unknown) => ask<T>(mine(path), body === undefined ? 'GET' : 'POST', body),
+  /** What the player has now, as a part of the game has answered. */
+  has: (p: Player) => { keep(p) },
   /** Brings the next set out. */
   release: async () => keep(await ask<Player>(mine('/release'), 'POST')),
   /** Keeps something for this game on the server, in place of what was under that key (a to z and dashes): it is in the player's state when the game is opened again. */

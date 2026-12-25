@@ -60,7 +60,7 @@ function wake(sim: Sim, o: Door, says: string) { o.up = true; say(sim, o.site, s
 export const cellar: Kind = {
   name: 'cellar', land: Green, title: 'a root cellar, asleep', rumor: 'The doors are only sleeping. Some want knocking, and some want anything but.',
   boss: {
-    name: 'Grandfather Turnip', look: 'grandfatherTurnip', life: 40, size: 1.6, girth: [0.95, 0.9, 1.9],
+    name: 'Grandfather Turnip', look: 'grandfatherTurnip', life: 40, size: 1.35, girth: [0.95, 0.9, 1.9],
     about: 'Grandfather Turnip, who was put down here one autumn to keep, and has kept.',
     hail: 'In my day we came up in the spring, like decent vegetables. What is your excuse?', beaten: 'Uprooted, at my age. Well, well. Pass me my hat. It is the green one. It is growing out of my head.',
   },

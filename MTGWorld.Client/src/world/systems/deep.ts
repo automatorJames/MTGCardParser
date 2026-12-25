@@ -30,7 +30,7 @@ export function deep(): Deeps {
       if (!area.deep) return
       hailed = null
       kindOf(area.deep.kind).entered?.(area.deep, sim)
-      if (me.under) sim.wants.push({ kind: 'ask', ask: 'deep-in', with: { key: area.deep.key, kind: area.deep.kind, depth: area.deep.depth } })
+      if (me.under) sim.wants.push({ kind: 'ask', ask: 'deep-in', with: { key: area.deep.key, kind: area.deep.kind, depth: area.deep.depth, land: area.deep.land } })
     },
     step(sim, dt) {
       me.out += dt

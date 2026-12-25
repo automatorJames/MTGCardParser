@@ -1,7 +1,11 @@
 import type { Area } from '../../../world/area.ts'
 import type { KindName } from '../../../world/dungeons/deep.ts'
 import type { InsideKind } from '../inside.ts'
+import { archive } from './archive.ts'
+import { catacomb } from './catacomb.ts'
+import { cellar } from './cellar.ts'
 import { crypt } from './crypt.ts'
+import { foundry } from './foundry.ts'
 import { DeepInside, type Style } from './frame.ts'
 import { library } from './library.ts'
 
@@ -10,10 +14,10 @@ import { library } from './library.ts'
 const STYLES = (): Record<KindName, Style> => ({
   crypt,
   library,
-  catacomb: crypt,
-  foundry: crypt,
-  cellar: crypt,
-  archive: crypt,
+  catacomb,
+  foundry,
+  cellar,
+  archive,
 })
 let known: Record<KindName, Style> | null = null
 const styleOf = (area: Area): Style => (known ??= STYLES())[area.deep!.kind]

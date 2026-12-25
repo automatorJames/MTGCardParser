@@ -1,0 +1,36 @@
+/* What is nailed to the door of a dungeon, and the life one has left below. */
+.deep-door { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; overflow: auto; padding: 16px; background: radial-gradient(circle at 50% 45%, #0d0a12b0, #0d0a12ee); }
+.deep-door article { position: relative; width: min(760px, 100%); display: grid; grid-template-columns: 230px 1fr; background: #ecdfc2; color: #33241c; padding: 26px 30px 24px; box-shadow: 0 14px 50px #000c, inset 0 0 60px #b9976055; clip-path: polygon(0 1%, 22% 0, 47% .7%, 74% 0, 100% 1.2%, 99.5% 38%, 100% 70%, 99% 99.3%, 71% 100%, 45% 99.2%, 20% 100%, .6% 99%, 0 62%, .5% 30%); animation: deep-door .28s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes deep-door { from { transform: translateY(-26px) rotate(-3deg); opacity: 0 } }
+.deep-door .nail { position: absolute; left: 50%; top: 9px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b8b0a8, #4a4248 65%); box-shadow: 0 3px 3px #0006; }
+.deep-door header { grid-column: 1 / -1; text-align: center; padding: 6px 0 14px; border-bottom: 3px double #33241c66; }
+.deep-door h2 { margin: 0; font-weight: 400; font-size: 34px; line-height: 1.1; }
+.deep-door header p { margin: 5px 0 0; font-size: 17px; color: #6a5140; }
+.deep-door figure { margin: 18px 22px 0 0; text-align: center; }
+.deep-door figure .poster { height: 222px; display: grid; place-items: end center; background: linear-gradient(var(--dark), var(--c)); border: 6px solid #33241c; overflow: hidden; }
+.deep-door canvas { image-rendering: pixelated; height: 204px; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; }
+.deep-door figcaption { font-size: 21px; margin-top: 8px; }
+.deep-door figure small { display: block; color: #6a5140; font-size: 14px; }
+.deep-door dl { margin: 14px 0 0; font-size: 16px; line-height: 1.42; }
+.deep-door dt { font-size: 13px; color: #9a3f2c; margin-top: 9px; }
+.deep-door dd { margin: 0; }
+.deep-door .prize { display: flex; gap: 14px; align-items: center; }
+.deep-door .prize .coins { color: inherit; }
+.deep-door .depth { letter-spacing: .2em; color: #9a3f2c; }
+.deep-door footer { grid-column: 1 / -1; display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
+.deep-door button { font: inherit; font-size: 18px; padding: 9px 26px; border: 2px solid #33241c; background: transparent; color: #33241c; border-radius: 3px; cursor: pointer; }
+.deep-door button.go { background: #33241c; color: #f6ead0; }
+.deep-door button:hover { background: #9a3f2c; border-color: #9a3f2c; color: #fff; }
+.deep-door button:focus-visible { outline: 3px solid #9a3f2c; outline-offset: 2px; }
+.deep-door .stamp { position: absolute; right: 26px; top: 92px; transform: rotate(-13deg); border: 4px solid #9a3f2c; color: #9a3f2c; padding: 3px 14px; font-size: 24px; opacity: .85; }
+@media (max-width: 640px) { .deep-door article { grid-template-columns: 1fr; } .deep-door figure { margin-right: 0; } }
+
+.deep-life { position: absolute; left: 14px; top: 56px; display: flex; align-items: center; gap: 10px; padding: 7px 13px 7px 9px; background: #1d1628eb; border: 1px solid #55465f; border-radius: 5px; pointer-events: none; }
+.deep-life svg { width: 26px; height: 24px; }
+.deep-life .low { animation: deep-life 1s infinite; }
+@keyframes deep-life { 50% { transform: scale(1.16) } }
+.deep-life b { font-weight: 400; font-size: 23px; }
+.deep-life small { color: #b3a7ad; font-size: 14px; }
+.deep-life .vial { font-size: 14px; color: #a8dcf4; border-left: 1px solid #55465f; padding-left: 10px; }
+.deep-life .vial.dry { color: #857a8a; }
+@media (prefers-reduced-motion: reduce) { .deep-door article, .deep-life .low { animation: none; } }

@@ -60,7 +60,7 @@ export const crypt: Style = {
       if (x === 0 || y === 0) return lit(base, 0.72)
       if (x === 1 || y === 1) return lit(base, 1.1)
       const q = Math.sin(x * 0.45 + kind * 2.1 + Math.sin(y * 0.5 + kind) * 1.6)
-      return q > 0.93 ? mix(base, vein, 0.55) : hash2(x, y, kind) > 0.94 ? lit(base, 1.08) : base
+      return q > 0.965 && kind > 5 ? mix(base, vein, 0.4) : hash2(x, y, kind) > 0.94 ? lit(base, 1.08) : base
     })
     // A gold stud where four meet, on one in six.
     if (kind === 10 || kind === 11) p.poly([[8, 3], [13, 8], [8, 13], [3, 8]], (x, y) => (Math.abs(x - 7.5) + Math.abs(y - 7.5) > 3.6 ? lit(GOLD, 0.72) : lit(base, 1.12)))

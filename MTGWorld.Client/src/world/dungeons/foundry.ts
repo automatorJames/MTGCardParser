@@ -32,7 +32,7 @@ const PATTERNS: Pattern[] = ['wave', 'checks', 'lanes', 'ring']
 export const foundry: Kind = {
   name: 'foundry', land: Red, title: 'a foundry that never stopped', rumor: 'The floor keeps time. When a plate glows, be somewhere else.',
   boss: {
-    name: 'Mother Crucible', look: 'motherCrucible', life: 38, size: 1.6, girth: [0.95, 0.85, 2],
+    name: 'Mother Crucible', look: 'motherCrucible', life: 38, size: 1.35, girth: [0.95, 0.85, 2],
     about: 'Mother Crucible, who runs the place, feeds everyone in it, and has never let anything go to waste. Such as visitors.',
     hail: 'You are thin as a nail, and I would know. Sit. Eat. It is iron. It is always iron.', beaten: 'My fire is out. I had forgotten how quiet it is. Do you hear that? Nor do I. Lovely.',
   },

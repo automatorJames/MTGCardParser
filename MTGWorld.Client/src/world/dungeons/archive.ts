@@ -80,7 +80,7 @@ function ride(d: Deep, sim: Sim, site: Site, way: 1 | -1) {
 export const archive: Kind = {
   name: 'archive', land: Colorless, title: 'an archive that files itself', rumor: 'The rooms are kept in order. Get in, pull the handle, and be filed. Look for the drawer that sticks out.',
   boss: {
-    name: 'Miscellaneous', look: 'miscellaneous', life: 38, size: 1.6, girth: [0.8, 0.7, 2.2],
+    name: 'Miscellaneous', look: 'miscellaneous', life: 38, size: 1.35, girth: [0.8, 0.7, 2.2],
     about: 'Miscellaneous, the cabinet into which everything was put that didn\u2019t belong anywhere. It has opinions now.',
     hail: 'You do not fit under D for Duelist. Nor V for Visitor. I know just the drawer for you.', beaten: 'Out of order. I am out of ORDER. Do you know, it is rather restful.',
   },
@@ -132,7 +132,7 @@ export const archive: Kind = {
     c.y = to
     park(d, sim.area, true)
     gate(d, sim.area)
-    sim.happenAt('arrive', { x: c.x, y: c.y, region: Colorless })
+    sim.happenAt('halt', { x: c.x, y: c.y, region: Colorless })
   },
   save: d => ({ at: carOf(d).at, pulled: carOf(d).drawers.map(o => o.pulled) }),
   load(d, area, saved) {

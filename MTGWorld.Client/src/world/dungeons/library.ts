@@ -38,7 +38,7 @@ function turn(d: Deep, sim: Sim, wheel: Waters['wheels'][number]) {
 export const library: Kind = {
   name: 'library', land: Blue, title: 'a drowned library', rumor: 'High water, and the shelves float. Low water, and there are stairs. The wheels do as they are told.',
   boss: {
-    name: 'Miss Fathom', look: 'missFathom', life: 32, size: 1.55, girth: [1.1, 1, 1.9],
+    name: 'Miss Fathom', look: 'missFathom', life: 32, size: 1.3, girth: [1.1, 1, 1.9],
     about: 'Miss Fathom, the head librarian, who has lit her own reading lamp since before there were lamps. You may owe a fine.',
     hail: 'Shh. You are eleven hundred years overdue, and dripping on the carpet.', beaten: 'I will let you off with a warning. Put that back where you found it.',
   },
