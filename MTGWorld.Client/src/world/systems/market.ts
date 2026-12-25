@@ -33,7 +33,7 @@ export const isMarketNight = (seed: number, day: number): boolean => (day < EVER
 
 /** The night market: on some nights lamps are lit in the wild not far from a town, and there are stalls till dawn. */
 export function market(): Market {
-  let undo: (() => void) | null = null, seen = false, after = false
+  let undo: (() => void) | null = null, here: Actor[] = [], seen = false, after = false
   const dark = (sim: Sim) => sim.hour >= OPENS || sim.hour < SHUTS
 
   /** Stands where they are put, and turns to whoever comes near. */
@@ -81,8 +81,8 @@ export function market(): Market {
       who.push(Object.assign(actor(sim, g.look, g.region, g.name, null, x, y), { facing: s.facing, size: g.size ?? 1, serves: spot, mind: stand(s.facing) }))
     })
     a.sites.push(...sites)
-    const crowd = sim.banished ?? sim.mobs
-    crowd.push(...who)
+    sim.mobs.push(...who)
+    here = who
     undo = () => {
       under.forEach((k, i) => { a.blocked[k] = were[i] })
       a.sites = a.sites.filter(s => !sites.includes(s))
@@ -113,6 +113,8 @@ export function market(): Market {
       if (me.since !== null) me.since += dt
       if (!at) return
       const far = sim.area === sim.world ? Math.hypot(p.x - at.x, p.y - at.y) : Infinity
+      // Whoever has sent the creatures away still finds the market kept.
+      if (undo && sim.banished?.includes(here[0])) { sim.banished = sim.banished.filter(a => !here.includes(a)); sim.mobs.push(...here) }
       if (sim.day === at.night && dark(sim)) {
         if (undo) { if (!seen && far < 12) { seen = true; sim.notice = pick(sim.random, SIGHTED) } return }
         // Nobody has a stall put up on top of them, and what has changed hands or grown since may have left no room.

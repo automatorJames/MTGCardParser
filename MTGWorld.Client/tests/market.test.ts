@@ -84,6 +84,18 @@ test('each stall can be walked up to, and does what it says', () => {
   }
 })
 
+test('whoever has sent the creatures away still finds it kept', () => {
+  const sim = eve(), here = () => sim.mobs.filter(x => x.look === 'threepence').length
+  sim.peace(true)
+  to(sim, 21)
+  assert.equal(here(), 1)
+  sim.peace(false); sim.step(DT, still); sim.peace(true); sim.step(DT, still)
+  assert.equal(here(), 1)
+  to(sim, 5.4)
+  sim.peace(false)
+  assert.equal(here(), 0)
+})
+
 test('soup mends the hearts', () => {
   const sim = eve(), night = sim.system<Night>('night')
   to(sim, 21)
