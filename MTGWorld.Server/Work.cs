@@ -8,14 +8,14 @@ namespace MTGWorld.Server;
 /// One copy of a card. Wear goes from 0, mint, to 100, ruined (<see cref="Condition"/>). A stored one was left at an inn and isn't
 /// carried. <see cref="How"/> it was got (starter, won, found, bought, drafted) and <see cref="From"/> whom or where.
 /// </summary>
-public sealed record Copy(int Id, string Name, string Set, bool Foil, bool Fake, int Wear, bool Stored, int Sleeve, int SleeveLeft, DateTime Got, string How, string From, int Played, int Won)
+public sealed record Copy(int Id, string Name, string Set, bool Foil, bool Fake, int Wear, bool Stored, int Sleeve, int SleeveLeft, DateTime Got, string How, string From, int Played, int Won, string Flaw = null)
 {
     /// <summary>Whether it can be shuffled into a deck as it is.</summary>
     public bool Playable => Wear < Condition.Ragged || Sleeve > 0;
 }
 
-/// <summary>A copy to be given to a player. Without a <see cref="Set"/> it is from the latest that is out and has the card.</summary>
-public sealed record NewCopy(string Name, string How, string From = null, string Set = null, bool Foil = false, int Wear = 0, bool Fake = false);
+/// <summary>A copy to be given to a player. Without a <see cref="Set"/> it is from the latest that is out and has the card. A fake without a <see cref="Flaw"/> gets any clumsy one (<see cref="Fakes"/>).</summary>
+public sealed record NewCopy(string Name, string How, string From = null, string Set = null, bool Foil = false, int Wear = 0, bool Fake = false, string Flaw = null);
 
 /// <summary>
 /// What is done all together or not at all, within one transaction of the Magic database: <see cref="WorldStore.Together"/>
@@ -63,7 +63,7 @@ public sealed class Work(WorldStore store, SqlConnection db, SqlTransaction one)
     public void Note(int player, string kind, int? shop, string name, int count, int coins) =>
         Execute("insert WorldTrade (PlayerId, Kind, ShopId, Name, Count, Coins, At) values (@player, @kind, @shop, @name, @count, @coins, sysutcdatetime())", new { player, kind, shop, name, count, coins });
 
-    const string CopyColumns = "select CopyId Id, Name, [Set], Foil, Fake, Wear, Stored, convert(int, Sleeve) Sleeve, SleeveLeft, Got, How, [From], Played, Won from WorldCopy";
+    const string CopyColumns = "select CopyId Id, Name, [Set], Foil, Fake, Wear, Stored, convert(int, Sleeve) Sleeve, SleeveLeft, Got, How, [From], Played, Won, Flaw from WorldCopy";
 
     /// <summary>Everything the player owns, the newest first, held for this work until it is done unless one only wants to look.</summary>
     public IReadOnlyList<Copy> Copies(int player, string name = null, bool hold = true)
@@ -84,9 +84,9 @@ public sealed class Work(WorldStore store, SqlConnection db, SqlTransaction one)
         var set = card.Set ?? store.Printings.Of(card.Name, Released(player));
         var from = card.From is { Length: > 100 } ? card.From[..100] : card.From;
         var id = Scalar<int>("""
-            insert WorldCopy (PlayerId, Name, [Set], Foil, Fake, Wear, How, [From], Got) output inserted.CopyId
-            values (@player, @Name, @set, @Foil, @Fake, @wear, @How, @from, sysutcdatetime())
-            """, new { player, card.Name, set, card.Foil, card.Fake, wear = Math.Clamp(card.Wear, 0, Condition.Ruined), card.How, from });
+            insert WorldCopy (PlayerId, Name, [Set], Foil, Fake, Flaw, Wear, How, [From], Got) output inserted.CopyId
+            values (@player, @Name, @set, @Foil, @Fake, @flaw, @wear, @How, @from, sysutcdatetime())
+            """, new { player, card.Name, set, card.Foil, card.Fake, flaw = card.Fake ? card.Flaw ?? Fakes.Make(Random.Shared, 0) : null, wear = Math.Clamp(card.Wear, 0, Condition.Ruined), card.How, from });
         Note(player, card.How, shop, card.Name, 1, coins);
         Deed(player, "card", card.Name, 1, new { how = card.How, set, from, foil = card.Foil, copy = id });
         return id;

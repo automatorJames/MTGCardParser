@@ -23,7 +23,7 @@ function Held({ slot, all, pool, values, carriers, shown }: Omit<AsideProps, 'em
   const seen = who.length ? <p>Seen with {some(who)}.</p> : null
   if (card && (copy || shown)) return (
     <>
-      <div className="shown"><PixelCard card={card} width={284} /><Mark of={copy} /></div>
+      <div className="shown"><PixelCard card={card} width={284} copy={copy} /><Mark of={copy} /></div>
       <Chooser copies={copies} chosen={copy?.id} onChoose={choose} />
       {copy ? <Story of={copy} pool={pool} /> : <p>{all.some(c => c.name === slot.name) ? '' : 'You haven\u2019t got one.'}</p>}
       {inDecks.length ? <p>In {inDecks.map(d => d.name).join(', ')}</p> : null}

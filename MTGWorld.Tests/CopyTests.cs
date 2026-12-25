@@ -31,12 +31,16 @@ public sealed class CopyTests(Cards cards) : IDisposable
     static Pile Of(PlayerView x, string name) => x.Cards.Single(c => c.Name == name);
 
     [Fact]
-    public void Grades_go_down_with_wear_and_the_price_faster_and_faster()
+    public void Grades_go_down_with_wear_and_the_price_fast_at_first_and_then_slowly()
     {
         Assert.Equal(["Mint", "Mint", "Near Mint", "Near Mint", "Lightly Played", "Moderately Played", "Heavily Played", "Heavily Played", "Damaged"], new[] { 0, 4, 5, 14, 15, 30, 50, 74, 100 }.Select(x => Condition.Of(x).Name));
         var price = cards.Market.Of("Serra Angel").Price;
-        Assert.Equal((price, (int)Math.Round(price * 0.12m), price * 2, 0),
-            (cards.Market.Worth("Serra Angel", 0, false), cards.Market.Worth("Serra Angel", 80, false), cards.Market.Worth("Serra Angel", 0, true), cards.Market.Worth("Serra Angel", 0, false, true)));
+        Assert.Equal((price, price * 2, 0), (cards.Market.Worth("Serra Angel", 0, false), cards.Market.Worth("Serra Angel", 0, true), cards.Market.Worth("Serra Angel", 0, false, true)));
+        // The first grades cost it most, and each after them less; and all of them more where the card is dear.
+        decimal[] cheap = [.. Condition.Grades.Select(x => Condition.Share(x.From, false, false, 20))], dear = [.. Condition.Grades.Select(x => Condition.Share(x.From, false, false, 5000))];
+        Assert.Equal(Condition.Grades.Select(x => x.Share), cheap.Select(x => Math.Round(x, 4)));
+        Assert.True(cheap[1] - cheap[2] > cheap[4] - cheap[5]);
+        Assert.All(cheap.Zip(dear).Skip(1), x => Assert.True(x.Second < x.First));
         // However ragged, a shop asks more for a card than it gives.
         Assert.All(cards.Market.Values.Where(x => x.Price > 0).Take(3000), x => Assert.True(Market.Gives(cards.Market.Worth(x.Name, 100, false)) < cards.Market.Worth(x.Name, 100, false)));
     }

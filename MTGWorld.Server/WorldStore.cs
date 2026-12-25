@@ -47,6 +47,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             Stored bit not null constraint DF_WorldCopy_Stored default 0, Sleeve tinyint not null constraint DF_WorldCopy_Sleeve default 0, SleeveLeft int not null constraint DF_WorldCopy_SleeveLeft default 0,
             Got datetime2 not null, How varchar(16) not null, [From] nvarchar(100) null, Played int not null constraint DF_WorldCopy_Played default 0, Won int not null constraint DF_WorldCopy_Won default 0,
             constraint PK_WorldCopy primary key (PlayerId, CopyId));
+        if col_length('WorldCopy', 'Flaw') is null alter table WorldCopy add Flaw varchar(24) null;
         if object_id('WorldDeck') is null create table WorldDeck (
             DeckId int identity not null constraint PK_WorldDeck primary key, PlayerId int not null constraint FK_WorldDeck_Player references WorldPlayer on delete cascade,
             Name nvarchar(200) not null, Notes nvarchar(max) not null, Modified datetime2 not null, constraint UX_WorldDeck_Name unique (PlayerId, Name));

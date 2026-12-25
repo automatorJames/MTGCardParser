@@ -27,15 +27,25 @@ public sealed partial class WorldStore
 
     /// <summary>
     /// Sleeves these copies, for so many coins, whatever they were in before. Refuses when all of them are in sleeves as good
-    /// that have hardly been used.
+    /// that have hardly been used. Plain ones never take the place of better; painted ones do, as they may be wanted for their looks.
     /// </summary>
     public void Sleeve(int player, IReadOnlyList<int> copies, int kind) => Together(w =>
     {
         var sleeve = Condition.Sleeves[kind];
-        if (w.Execute("update WorldCopy set Sleeve = @kind, SleeveLeft = @left where PlayerId = @player and CopyId in @copies and not (Sleeve > @kind or Sleeve = @kind and SleeveLeft >= @left)", new { player, copies, kind, left = sleeve.Duels }) == 0)
-            throw new RefusedException("Your deck is in sleeves as good as new.");
+        Sleeve(w, player, copies, kind);
         w.Coins(player, -sleeve.Price);
         w.Note(player, "sleeves", null, sleeve.Name, copies.Count, -sleeve.Price);
         w.Deed(player, "sleeves", sleeve.Name, 1, new { kind, cards = copies.Count });
     });
+
+    /// <summary>The same, for sleeves that are paid for already.</summary>
+    public static void Sleeve(Work w, int player, IReadOnlyList<int> copies, int kind)
+    {
+        var sleeve = Condition.Sleeves[kind];
+        var bare = w.Copies(player).IntersectBy(copies, x => x.Id)
+            .Where(x => x.Sleeve == kind ? x.SleeveLeft < sleeve.Duels : sleeve.Key is not null || Condition.Sleeves[x.Sleeve].Wear > sleeve.Wear).Select(x => x.Id).ToList();
+        if (bare.Count == 0)
+            throw new RefusedException("Your deck is in sleeves as good as new.");
+        w.Execute("update WorldCopy set Sleeve = @kind, SleeveLeft = @left where PlayerId = @player and CopyId in @bare", new { player, bare, kind, left = sleeve.Duels });
+    }
 }

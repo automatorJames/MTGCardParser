@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import { printingUrl } from '../decks/printings'
-import type { CardEntry, CardFace } from './types'
+import type { CardEntry, CardFace, ObjectView } from './types'
 import { tokenArtFor, type TokenIndex } from './tokens'
 
 // The card catalog, fetched by name as cards come into view and kept for the page's life. A name the server
@@ -17,7 +17,13 @@ export interface Pictures {
   art: (path: string) => string
   /** Whether a card looked at closely is shown as printed, or else in the frame it has everywhere. */
   scans: boolean
+  /** What is laid over a card of the game (its wear, its sleeve), if anything. */
+  over?: (object: ObjectView) => ReactNode
+  /** What a side plays on and with, the viewer's own or the other's, if it isn't the plain table. */
+  dress?: (mine: boolean) => Dress | undefined
 }
+/** Pictures (URLs) of a player's playmat, of the backs of their cards, and of what stands beside their library. */
+export interface Dress { mat?: string; back?: string; box?: string; die?: string }
 export const pictures: Pictures = { art: (path) => path, scans: true }
 
 function subscribe(listener: () => void) {

@@ -28,7 +28,7 @@ test('every door in a town leads into a house called after it, and out again to 
     sim.visit(d)
     assert.ok(until(sim, () => sim.area.kind === 'room', 25) < 25, `${town.name}: ${d.name}`)
     // The first door is the card shop's, which has a name of its own and people in it.
-    if (n) { assert.equal(sim.placeName, d.name); assert.equal(sim.actors.length, 0) } else { assert.notEqual(sim.placeName, d.name); assert.equal(sim.actors.length, 6) }
+    if (n) { assert.equal(sim.placeName, d.name); assert.equal(sim.actors.length, sim.area.plan === 'smithy' ? 1 : 0) } else { assert.notEqual(sim.placeName, d.name); assert.equal(sim.actors.length, 6) }
     until(sim, () => false, 0.5)
     // Out by walking over the threshold.
     assert.ok(until(sim, () => sim.area.kind === 'town', 3, () => ({ x: 0, y: 1 })) < 3)

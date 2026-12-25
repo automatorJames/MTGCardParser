@@ -19,8 +19,11 @@ public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Wort
 /// <summary>All copies the player has of a card, the best first.</summary>
 public sealed record Pile(string Name, int Count, IReadOnlyList<CopyView> Copies);
 
-/// <summary>One copy, as the client is told of it. <see cref="Worth"/> is what a shop would ask for it; it gives half.</summary>
-public sealed record CopyView(int Id, string Set, bool Foil, bool Fake, int Wear, string Grade, int Worth, bool Stored, int Sleeve, int SleeveLeft, string How, string From, DateTime Got, int Played, int Won);
+/// <summary>
+/// One copy, as the client is told of it. <see cref="Worth"/> is what a shop would ask for it; it gives half. Nobody says that one is a
+/// fake: its worth is a real one's, and <see cref="Flaw"/> only what is wrong with its picture, for whoever looks closely.
+/// </summary>
+public sealed record CopyView(int Id, string Set, bool Foil, string Flaw, int Wear, string Grade, int Worth, bool Stored, int Sleeve, int SleeveLeft, string How, string From, DateTime Got, int Played, int Won);
 
 public sealed record DeckView(int Id, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, IReadOnlyList<string> Problems);
 
@@ -76,10 +79,10 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     {
         var copies = store.Copies(x.PlayerId);
         var piles = copies.GroupBy(c => c.Name).Select(c => new Pile(c.Key, c.Count(), [.. Best(c).Select(View)])).ToList();
-        return new(x.PlayerId, x.Color, x.Seed, x.Coins, market.Worth(copies), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId));
+        return new(x.PlayerId, x.Color, x.Seed, x.Coins, copies.Sum(market.Seems), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId));
     }
 
-    CopyView View(Copy x) => new(x.Id, x.Set, x.Foil, x.Fake, x.Wear, Condition.Of(x.Wear).Name, market.Worth(x), x.Stored, x.Sleeve, x.SleeveLeft, x.How, x.From, DateTime.SpecifyKind(x.Got, DateTimeKind.Utc), x.Played, x.Won);
+    CopyView View(Copy x) => new(x.Id, x.Set, x.Foil, x.Fake ? x.Flaw ?? Fakes.Make(new Random(x.Id), 0) : null, x.Wear, Condition.Of(x.Wear).Name, market.Seems(x), x.Stored, x.Sleeve, x.SleeveLeft, x.How, x.From, DateTime.SpecifyKind(x.Got, DateTimeKind.Utc), x.Played, x.Won);
 
     /// <summary>What the player has now, for a module to answer with after it has changed that.</summary>
     public PlayerView Now(int id) => View(Need(id));

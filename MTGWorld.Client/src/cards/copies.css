@@ -22,9 +22,5 @@
 .sheet .chooser button { font-size: 14px; }
 .chooser small { margin-left: 5px; color: #9d92a6; text-transform: uppercase; font-size: 10px; }
 .chooser button[aria-pressed=true] { outline: 2px solid #ffd98a; outline-offset: -2px; }
-.sleeves { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.sleeves h4 { margin: 0; font-weight: 400; color: #cfc3b4; }
-.sheet .sleeves button { display: flex; gap: 10px; align-items: baseline; }
-.sleeves small { color: #9d92a6; margin-right: auto; }
 
 @media (prefers-reduced-motion: reduce) { .foil { animation: none; } }

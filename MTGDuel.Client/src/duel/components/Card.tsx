@@ -1,5 +1,5 @@
-import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { artOf, faceOf, scanOf, useCard, useTokenArt } from '../cards'
+import { memo, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { artOf, faceOf, pictures, scanOf, useCard, useTokenArt } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, ManaSymbol, RulesText } from './Symbols'
 import { buffLabel, gainedKeywords } from '../keywords'
@@ -18,6 +18,8 @@ interface CardProps {
   compact?: boolean
   /** A picture (a URL) to show in place of the card's own art. */
   picture?: string
+  /** Something to lay over it. What the game has to say of its objects (pictures.over) goes there otherwise. */
+  over?: ReactNode
 }
 
 /**
@@ -25,7 +27,7 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact, picture }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact, picture, over }: CardProps) {
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
@@ -90,6 +92,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
         {compact ? null : <TextBox face={face} object={object} />}
         <Stats object={object} face={face} />
       </div>
+      {over ?? (object ? pictures.over?.(object) : null)}
       {object ? <Badges object={object} /> : null}
       {object && !compact ? <Gained object={object} face={face} /> : null}
       {object?.limits?.length && !compact ? (
