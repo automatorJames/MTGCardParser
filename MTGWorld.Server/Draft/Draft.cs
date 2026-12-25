@@ -80,6 +80,9 @@ public sealed class Draft
         var chance = new Random(seed);
         var folk = Drafters.Townsfolk.ToArray();
         chance.Shuffle(folk);
+        folk = [.. folk.Where(x => x.Temper == "dealer").Take(Drafters.Eyes), .. folk.Where(x => x.Temper != "dealer")];
+        folk = folk[..(Seats - 1)];
+        chance.Shuffle(folk);
         var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed };
         draft.Table = [new(), .. folk.Take(Seats - 1).Select(x => new DraftSeat { Name = x.Name })];
         draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => Pack.Open(x, chance, market)).ToList())];
