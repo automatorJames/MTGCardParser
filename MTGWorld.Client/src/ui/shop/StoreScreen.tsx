@@ -102,6 +102,7 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
                   <figure className="pan"><div className="heap">{offered.length ? offered.slice(-5).map(({ c, x }, i) => <div key={x.id} style={{ translate: `${i * 9}px ${i * 6}px` }}><PixelCard card={c.card} width={104} /></div>) : <span className="quiet">Nothing yet</span>}</div><figcaption>counts {weighs}</figcaption></figure>
                 </div>
                 <button className="go" disabled={busy || weighs < ware.price || !offer.length} onClick={() => void deal('swap', { ware: ware.id, copies: offer, price: 0 }, any(ware.price >= 100 ? patter.dear : patter.buy))}>{weighs < ware.price ? `${ware.price - weighs} short` : 'Swap'}</button>
+                {weighs > ware.price * 1.5 + 5 ? <p className="quiet">That is a good deal more than it asks.</p> : null}
                 {offer.length ? <button onClick={() => setOffer([])}>Take yours back</button> : <p className="quiet">Click your own cards to lay them on.</p>}
               </>
             ) : ware ? (

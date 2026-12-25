@@ -24,20 +24,20 @@ function Inn({ with: at, onClose, say, game }: ScreenProps) {
       onClose(); say(any(slept?.hay ? HAY : WOKE))
     } catch (e) { setDark(false); setSays((e as Error).message) }
   }
+  if (dark) return <div className="nighttime" aria-live="polite">Z z z</div>
   return (
     <div className={`sheet store stall inn land-${region}`} role="dialog" aria-label={name}>
-      <header><h2>{name}</h2><span className="quiet">{town}</span><span className="grow" />{player ? <Coins n={player.coins} /> : null}<button className="close" disabled={dark} onClick={onClose}>Walk away</button></header>
+      <header><h2>{name}</h2><span className="quiet">{town}</span><span className="grow" />{player ? <Coins n={player.coins} /> : null}<button className="close" onClick={onClose}>Walk away</button></header>
       <div className="stall-body">
         <Keeper look={look} land={region} name={keeper} says={says} />
         <div className="calls">
           <p>{poor ? 'A room is more than you have. There is always the hay.' : 'A bed, a bowl of soup, and nobody to wake you before the sun does.'}</p>
           <div className="moves">
-            <button className="go" disabled={dark} onClick={sleep}>{poor ? 'Sleep in the hay' : <>Sleep till morning for <Coins n={ROOM_COSTS} /></>}</button>
-            <button disabled={dark} onClick={() => setSays(s => any(HOST_SAYS.filter(o => o !== s)))}>Talk</button>
+            <button className="go" onClick={sleep}>{poor ? 'Sleep in the hay' : <>Sleep till morning for <Coins n={ROOM_COSTS} /></>}</button>
+            <button onClick={() => setSays(s => any(HOST_SAYS.filter(o => o !== s)))}>Talk</button>
           </div>
         </div>
       </div>
-      {dark ? <div className="asleep" aria-live="polite">Z z z</div> : null}
     </div>
   )
 }

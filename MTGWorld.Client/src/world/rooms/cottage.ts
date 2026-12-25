@@ -39,7 +39,7 @@ const FURNITURE: Furniture[] = [
 const EMPTY = ['Two moths and a button. The moths seem settled.', 'A note: \u201cGone dueling. Soup\u2019s on the stove.\u201d', 'Socks. All of them left ones.', 'Rules, in very small handwriting. Forty pages of them.', 'A deck box, with a biscuit in it.']
 
 /** One house in each town has a card in its chest: how rare a one, or undefined for the others. */
-function prizeBehind(sim: Sim, door: Site): number | undefined {
+export function prizeBehind(sim: Sim, door: Site): number | undefined {
   if (!sim.town) return undefined
   const { id } = sim.town, luck = hash2(id, 1, 77)
   return door.id === 1 + Math.floor(hash2(id, 2, 77) * 7) ? (luck < 0.45 ? 0 : luck < 0.85 ? 1 : 2) : undefined
