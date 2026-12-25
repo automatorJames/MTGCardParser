@@ -75,6 +75,9 @@ public sealed class BotListedPlansTests
         Assert.True(CombatPlans.DeadOnTheSwingBack(game.State, P0, all, held: true));
         game.Emit(new CountersChanged(angel, "stun", 1));
         Assert.False(CombatPlans.DeadOnTheSwingBack(game.State, P0, all, held: true));
+        // Nor for the simple player that the look-aheads are played by, who kept a creature home for it.
+        Assert.Equal(all, CombatPlans.KeepBlockers(game.State, P0, all));
+        Assert.Equal(0, Restraint.Incoming(game.State, P0));
     }
 
     static List<string> Blocks(Game game, bool spare, params string[] attackers)

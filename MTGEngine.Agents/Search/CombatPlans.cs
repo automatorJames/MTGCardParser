@@ -982,12 +982,12 @@ public static class CombatPlans
     /// player's life. Search at 7 life sent both its Baleful Strix, its only fliers, at a Jace, and Griselbrand swung back for 7.
     /// </summary>
     /// <param name="held">As in <see cref="SwingBack"/>.</param>
-    public static bool DeadOnTheSwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = false) => SwingBack(state, me, attack, held) is > 0 and var damage && damage >= state.Player(me).Life;
+    public static bool DeadOnTheSwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = true) => SwingBack(state, me, attack, held) is > 0 and var damage && damage >= state.Player(me).Life;
 
     /// <summary>The damage the opponent's creatures would deal the player attacking next, each blocker stopping the biggest attacker it can, by itself or with others where one isn't enough.</summary>
     /// <param name="attack">The player's creatures that attack first, and so don't block unless they have vigilance.</param>
     /// <param name="held">What is tapped and won't untap in their untap step, held down or stunned, doesn't attack: a 16/6 under Stay Hidden kept a creature at home from an attack that won the game.</param>
-    public static int SwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = false)
+    public static int SwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = true)
     {
         if (state.OpponentsOf(me).FirstOrDefault(me) is var opponent && opponent == me)
             return 0;
