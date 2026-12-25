@@ -13,6 +13,6 @@ static class PlaneshiftRivals
         // Saplings by the dozen, and a Coat of Arms to make them proud of one another.
         new("Nemata, Grove Guardian", "Mind the Little Ones", "3 Nemata, Grove Guardian; 1 Verdeloth the Ancient; 1 Verdant Force; 3 Llanowar Elves; 2 Vine Trellis; 2 Thallid; 2 Thallid Devourer; 2 Magnigoth Treefolk; 2 Kavu Climber; 2 Saproling Symbiosis; 1 Saproling Burst; 1 Coat of Arms; 1 Overrun; 16 Forest; 1 Gaea's Cradle"),
         // With one of every basic land it costs six and asks for nothing more; every kind that is missing makes it dearer.
-        new("Draco", "One of Every Land", "3 Draco; 1 Stratadon; 2 Tek; 1 Henge Guardian; 1 Lotus Guardian; 1 Teeka's Dragon; 2 Bottle Gnomes; 3 Yotian Soldier; 1 Worn Powerstone; 1 Thran Dynamo; 2 Star Compass; 2 Power Armor; 1 Icy Manipulator; 1 Alloy Golem; 3 Plains; 3 Island; 3 Swamp; 3 Mountain; 3 Forest; 3 Terminal Moraine"),
+        new("Draco", "One of Every Land", "3 Draco; 1 Stratadon; 2 Tek; 1 Henge Guardian; 1 Lotus Guardian; 1 Teeka's Dragon; 2 Bottle Gnomes; 3 Yotian Soldier; 1 Worn Powerstone; 3 Star Compass; 2 Power Armor; 1 Icy Manipulator; 1 Alloy Golem; 3 Plains; 3 Island; 3 Swamp; 3 Mountain; 3 Forest; 3 Terminal Moraine"),
     ];
 }
