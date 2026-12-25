@@ -1,0 +1,242 @@
+/**
+ * What the naturalist wrote about each creature, by its name in the ROSTER, for the field guide. All of it is one person's:
+ * paid by the Society at so much a leg, seldom dry, with a horse called Bursar, a brother, a rival (Dr. Thripp) and a
+ * thermos that whistles, lost under Juggernaut and looked for ever since. Each note stands by itself, as they are read in
+ * the order one meets the creatures; under 170 characters.
+ */
+export const NOTES: Record<string, string> = {
+  // Alpha
+  'Savannah Lions': 'Hunts in the open, in daylight, at the same hour every day. I’ve never met a more punctual thing that wanted to eat me.',
+  'Pearled Unicorn': 'Shy until you look away. Then it’s right behind you, at a full gallop, without a sound. I’ve begun to walk backward. So has Bursar.',
+  'White Knight': 'Salutes, then charges. Bursar, my horse, has seen the white horse’s blue saddlecloth and has begun to sigh at his own.',
+  'Serra Angel': 'Lands without bending the grass. I wrote down her wingspan, and she corrected it by two inches, kindly.',
+  'Personal Incarnation': 'Glows, sparks and limps a little. Hit it, and somebody else says “ow.” I’ve met him. He’s a cooper, two towns away, and would like it to stop.',
+  'Prodigal Sorcerer': 'Points at things, and the things regret it very slightly. He pointed at my thermos, and it has whistled ever since.',
+  'Lord of Atlantis': 'Comes up the beach on a tail like a rolled rug and asks each crab its business. Most have none, and are told to get some.',
+  'Air Elemental': 'An old gentleman made of wind, vain about the curls. He took my hat, wore it for three counties, and gave it back with a curl in it.',
+  'Vesuvan Doppelganger': 'Seen in twos: one is the animal and one is the copy. I asked which was which, and both of them pointed at me.',
+  'Mahamoti Djinn': 'Offers a wish before he chases you. I asked for dry socks. He laughed until his smoke came undone, and gave me one.',
+  'Royal Assassin': 'Strikes only at those who have sat down for a rest. I have written this entire guide standing up.',
+  'Sengir Vampire': 'A little larger after every guest. He gave me the good chair and asked, as one might of a cheese, how old I was.',
+  'Nightmare': 'A horse on fire, and larger for every swamp it owns, like any landlord. Bursar says he knew its mother.',
+  'Hypnotic Specter': 'One touch, and you forget what you were holding. I’m told I had an umbrella, a pencil, and a brother.',
+  'Lord of the Pit': 'Must be fed each morning, or it turns on its keeper. The flame on its head burns lower as breakfast runs late. I left at dawn.',
+  'Goblin Balloon Brigade': 'Several goblins to a basket. To go up, they throw out ballast. The last one in is the ballast, and is very proud of the title.',
+  'Hurloon Minotaur': 'Paws the ground for a long while before it charges, and is embarrassed if you leave. Stay, if you can spare the ribs.',
+  'Goblin King': 'Any goblin who can reach the crown may be king. This one spends the day hopping, to keep it out of reach.',
+  'Two-Headed Giant of Foriys': 'One head says left, the other says right, and so it goes straight. The Society pays me by the leg. I asked about heads. No.',
+  'Shivan Dragon': 'Breathes hotter for every mountain in sight. Dr. Thripp calls it “sluggish.” Dr. Thripp works from a hotel.',
+  'Llanowar Elves': 'They find mana under stones, where I only ever find more stones. They asked who my mother was, conferred, and said that explained it.',
+  'Grizzly Bears': 'Always in the plural. I once met one alone, and it gave its name as Bears.',
+  'Giant Spider': 'Stands very tall and hopes for birds. The Society pays me by the leg, so this is the rent. I counted twice, once for love.',
+  'Craw Wurm': 'Forty yards long and not one leg, and the Society pays by the leg. I measured it anyway. It took all day. It rained.',
+  'Force of Nature': 'Owes the forest a debt each morning, and walks it off. Moss grows on every side of it, so I followed it and lost north.',
+  'Jade Statue': 'I sketched it for two hours: a statue. Then I sneezed. Drawings four to nine are of a statue running.',
+  'Living Wall': 'Slower than you are, unless you’ve fallen asleep against it, as I had. It’s warm. The teeth begin at about hat height.',
+  'Clockwork Beast': 'The fastest thing on legs for five seconds. Then it winds down, ticking, and you may go back to your sandwich.',
+  'Obsianus Golem': 'Follows at a walk, for miles, gleaming. I stopped to do my hair in its chest, and it waited until I had finished.',
+  'Juggernaut': 'It cannot stop and can hardly turn. I stepped aside. My good thermos rolled along with it, and that’s the last I saw of either.',
+
+  // Arabian Nights
+  'Ali from Cairo': 'Has nearly died nine times this month. There are two knives in his turban, and he knew about one of them.',
+  'Serendib Efreet': 'Lives in a teapot and comes out scalding. I hadn’t had tea since I lost the thermos, so I knocked. I’d do it again, in gloves.',
+  'Juzám Djinn': 'Offers very good terms. The little fellow he carries about by the ankle had also read only the first page.',
+  'Kird Ape': 'Twice the ape, if there’s a forest in view. The sprig growing on its head is, I’m now sure, the forest.',
+  'Erhnam Djinn': 'Swings in on a vine, knocks you flat, and shows your enemies the best way through the trees. I tried the vine. I’m writing this from it.',
+
+  // Antiquities
+  'Triskelion': 'Throws pieces of itself. After three it has none left and sulks. I brought them back, and it looked at me as the Society never has.',
+  'Su-Chi': 'The top of its head is open, and you can watch it think. It was one thought. It was about me.',
+  'Colossus of Sardia': 'Asleep on its feet, up to the shins in fire. Walk past, and don’t whistle. My thermos would have been the end of us both.',
+  'Ornithopter': 'Weighs nothing, costs nothing, harms nobody, and never stops for lunch. The Society asked at once if it could do my job.',
+  'Atog': 'Eats cogs, kettles, clocks. I went through its droppings for my thermos, alone and by daylight, and found a very good cog.',
+
+  // Legends
+  'Nicol Bolas': 'Never looked up from his book the whole time he was beating me. He has read this one too, and wrote beside his entry: “Shorter.”',
+  'Dakkon Blackblade': 'His sword weighs as much as all the land he owns. He has asked two knights, a forester and my horse to hold it for a moment.',
+  'Jedit Ojanen': 'A tiger with a sword and a kilt. He roared the long grass flat, saw my tent under it, and helped me look for the pegs.',
+  "Sol'kanar the Swamp King": 'Feels a little better whenever somebody does something wicked. He was blooming when we met. It was market day.',
+  'Killer Bees': 'Six legs to a bee, and I counted forty bees. The Society, which pays by the leg, has since written to me about bees.',
+
+  // The Dark
+  'Preacher': 'Wears his pulpit, and talks until somebody goes home with him. I lost my guide that way, and Bursar was wavering.',
+  'Leviathan': 'Comes ashore about as easily as a cathedral. There’s a lighthouse on its back. I waved. After some time, somebody waved back.',
+  'Uncle Istvan': 'No visitor can harm him, and he has no visitors. I put my questions through the door on a long stick. He kept the stick.',
+  'Ball Lightning': 'Lives for three seconds, all of them at a run. My drawing is the smudge. The hole beside it is where it looked at the drawing.',
+  'Elves of Deep Shadow': 'Every kindness costs them a drop of blood, and they mention it. I was given directions, and then a bandage to put on for them.',
+
+  // Fallen Empires
+  'Order of Leitbur': 'Ride out every night against the Ebon Hand, who ride out every night against them. By now there’s a very good road.',
+  'Homarid': 'Fierce at high water and sorry at low. I was told to come back at six, and, not having seen a tide table, I did.',
+  'Order of the Ebon Hand': 'Sworn enemies of the Order of Leitbur. Bursar tells me that the horses of the two orders have been friends for years.',
+  'Orgg': 'Won’t fight while anyone larger is watching. I travel with a hat on a very long pole, and it has held so far.',
+  'Thallid': 'Grows a small one at its side every few days. I sat down among them to eat my lunch, and when I got up I’d been given a stick.',
+
+  // Ice Age
+  'Blinking Spirit': 'Gone when you strike, and back when you’ve put away your pencil. What follows is a fair drawing of where it was.',
+  'Polar Kraken': 'The bear on its head has lived there for years and believes it’s an island. Nobody has the heart, the kraken least of all.',
+  'Knight of Stromgald': 'Hates the light and dresses in gold plate. On bright days he can’t look at himself, and he asked me to describe it.',
+  'Karplusan Yeti': 'I followed its tracks up the pass, round a rock, and back to my own tent. It waved. I’ve put that down in its favor.',
+  'Woolly Mammoths': 'The calf steps only where its mother stepped, and I stepped where the calf did. At each halt she counted us, and got two.',
+
+  // Homelands
+  'Trade Caravan': 'Wants exact change. Sold me a new thermos, a perfectly good one. It doesn’t whistle. I’m trying to be fair to it.',
+  'Giant Oyster': 'Has had hold of my tape measure since Tuesday. I know to the inch how wide it is, and not at all when I can go home.',
+  'Baron Sengir': 'Has his relations up out of the ground whenever he’s short at table. His grandmother sends her love. I’ve handed it in.',
+  'Anaba Shaman': 'Makes thunder by hand, one clap at a time, and asks what you’d like struck. I had only pointed at my boots to show him the damp.',
+  'Autumn Willow': 'Carries her own willow to stand under. Nobody may touch her but one, and she won’t say whom. Bursar thinks it’s him.',
+
+  // Alliances
+  'Phelddagrif': 'Gives presents to whoever it’s fighting: a card, a tonic, a smaller hippo. I was soundly beaten and came home with a hippo.',
+  'Storm Crow': 'Brings its own cloud and sits on it. I had waited eleven days for dry weather, and on the twelfth it came to see what I was waiting for.',
+  'Lord of Tresserhorn': 'Arrives with two servants and goes on without them. I’d asked the Society for two assistants that week. I withdrew the letter.',
+  'Balduvian Horde': 'All shouting at once, and somebody in the middle drops something every time. Today it was the map. I have it. I haven’t said.',
+  'Gargantuan Gorilla': 'Must have a tree each morning. Dr. Thripp was in the one it chose. He has now seen a gorilla, and has thanked me for the ladder.',
+
+  // Mirage
+  'Zebra Unicorn': 'White with black stripes, or black with white. Bursar has rolled in the mud in neat lines and gone to stand near it.',
+  "Teferi's Imp": 'Here one day and elsewhere the next. When it goes I lose a page, and when it’s back I find one. The found ones are in my writing.',
+  'Spirit of the Night': 'Three small spirits went into the wood, and this came out. I asked after the others. It said that they’d all become very close.',
+  'Frenetic Efreet': 'Flips a coin to see whether he was ever here. I have four pages on him, or, if it’s tails, none, and a Wednesday I can’t account for.',
+  'Brushwagg': 'Go at it, and it’s all prickles. Go away, and it looks let down. I left it half my apple. In the morning there was half a beetle by my boot.',
+
+  // Visions
+  'Archangel': 'Goes to war and keeps watch at home, both at once, and has never needed to sit. She asked what I was writing. I found I’d stood up.',
+  "Man-o'-War": 'Sends whatever it touches back where it came from. I was returned to my own front door, wet, with one boot. It kept the left.',
+  'Nekrataal': 'Shouts as he arrives, and somebody falls down. I’m told he’s very good company afterward. I was told so by the only one still standing.',
+  'Bogardan Phoenix': 'It comes back from the ashes once. The second time there are only ashes. It seems to know, and flies its second life lower.',
+  'Uktabi Orangutan': 'Takes one thing apart wherever it goes. I gave it my alarm clock. The small one has the screws, and we’ve all slept well since.',
+
+  // Weatherlight
+  'Alabaster Dragon': 'When it dies it’s only misfiled, and turns up weeks later among the others. I found it once while looking for a stamp.',
+  'Ophidian': 'Wears a lace shawl and would sooner read your letters than bite you. It knows things about my brother that I don’t.',
+  'Gallowbraid': 'Costs its keeper one drop on the first day, two on the second. Keepers seem never to have done the sum. I did it for one, and he sat down.',
+  'Maraxus of Keld': 'Only as strong as what he owns that isn’t being used. He keeps eleven chairs, and nobody may sit down in them.',
+  'Liege of the Hollows': 'When she goes, everyone gets squirrels, her enemies included. I’ve met two of her enemies. They had already built the hutches.',
+
+  // Tempest
+  'Selenia, Dark Angel': 'May leave whenever she pays, and she pays, and comes back, and pays again. She carries the right change. No one has asked her to stay.',
+  'Tradewind Rider': 'With two friends holding on, it can blow anything home. I was home by noon, two hundred miles from my horse. Bursar had a lovely week.',
+  'Kezzerdrix': 'The ears are a rabbit’s, and so is the tail. I can’t say as much for the middle. It can run for seven seconds. Try to manage eight.',
+  'Mogg Fanatic': 'Has a barrel with the fuse lit, and wants to show somebody. I admired it from a ditch. He waved, with the hand that was holding it.',
+  'Muscle Sliver': 'If one of them lifts a log, they all get the arms. I stood among them for a week, hopefully, in short sleeves. Nothing.',
+
+  // Stronghold
+  'Nomads en-Kor': 'They pass any hurt from hand to hand until it’s too small to notice. They offered to take my cough. It went round twice.',
+  'Hammerhead Shark': 'Can’t hunt where there’s no sea, so it has brought some. I’d asked the Society, just this once, for somewhere inland.',
+  'Crovax the Cursed': 'Fades a little each day, until somebody else does. He was a good friend to a ship’s crew once. He asked me to put that in.',
+  'Spitting Hydra': 'Four heads, one opinion, which it spits. Under an umbrella it sounds just like light rain, and I nodded off.',
+  'Wall of Blossoms': 'Hands a flower to anyone who comes near, and asks for nothing. I have seven, pressed between the pages meant for my wages.',
+
+  // Exodus
+  'Paladin en-Vec': 'Fire can’t touch him, nor can shadow. I asked about drizzle. He looked up at it for some time. No one had thought to ask.',
+  'Ertai, Wizard Adept': 'Folds his arms and lets the staff stand up by itself. Corrected the spelling in this entry, mostly in the words that were right.',
+  'Carnophage': 'Won’t get up in the morning without a bite of its keeper. I used to be much the same about tea, when I had a thermos.',
+  'Mirri, Cat Warrior': 'I first heard her when she said, beside my ear, that I’d drawn the tail too thin. I had drawn the tail too thin.',
+  'Workhorse': 'Built with four bright eggs inside, and when the last is spent, so is the horse. Bursar walked beside it all the way. He won’t discuss it.',
+
+  // Urza's Saga
+  'Karn, Silver Golem': 'Could flatten a castle, and has decided not to. In March a bird fell asleep on his hand. He hasn’t put the hand down.',
+  'Morphling': 'It’s quicker, or tougher, or up a tree, whichever you have just finished ruling out. This entry is on its third eraser.',
+  'Skittering Skirge': 'Leaves in a huff the moment anyone else is asked in. It sat outside my tent for nine days. I’ve seldom felt so chosen.',
+  'Goblin Lackey': 'Runs up, waving, to say that the boss is right behind him. Look up at once. I was charmed for a second too long.',
+  'Bull Hippo': 'Opened its mouth wider than my tent, and it was only a yawn. Nobody has told it about the water lily, and I didn’t either.',
+
+  // Urza's Legacy
+  'Mother of Runes': 'Keeps one person safe each day, and never leaves the chair. On Thursday it was me. There was tea. I have no further notes.',
+  'Bouncing Beebles': 'Nobody can keep them out. So far there have been four in the tent, two in the kettle, and one in a sealed letter from the Society.',
+  'Phyrexian Plaguelord': 'When it coughs, the hedges go brown. It has taken up a post beside mine. I’ve had this cold since the chapter on frogs, and we compare.',
+  'Goblin Welder': 'Swaps good machines for scrap and swears they were like that. He showed me a thermos on wheels. It didn’t whistle, so I moved on.',
+  'Deranged Hermit': 'Lives with four squirrels, and says that there are five of them in there, and that they vote. I was let in, three to two.',
+
+  // Urza's Destiny
+  'Academy Rector': 'She’ll have to die before a book leaves that library, and then exactly one does. Mine is a guide to ferns, nine years late.',
+  'Thieving Magpie': 'It took my spoon while I was drawing it in somebody’s crown. The spoon is in the drawing. I’ve sent the drawing to the Watch.',
+  'Phyrexian Negator': 'Hit it, and bits drop off, which only encourages it. I handed one back. It was so touched that another fell off.',
+  'Covetous Dragon': 'A cup in each claw and one on the tail, and it pines if there’s nothing to guard. I listened outside for an hour. None of them whistled.',
+  'Masticore': 'Wants something out of your hand every morning. I had only a library card. It read both sides, sadly, and ate it.',
+
+  // Mercadian Masques
+  'Cho-Manno, Revolutionary': 'Nothing harms him. He stood in a hailstorm with a full bowl and never spilled a drop. I was beside him, and can describe the hail.',
+  'Chambered Nautilus': 'Lives in one room, and each year builds herself a larger one. I asked what it costs her. I’ve thought about it a good deal since.',
+  'Cateran Overlord': 'Never comes himself while the guild has anyone left to send. This is him. I’d have liked to be told that at the gate.',
+  'Squee, Goblin Nabob': 'Dies most days and is home for supper. I’ve been to nine of the funerals. He does the speeches himself now, and they’re good.',
+  'Hunted Wumpus': 'Has one arrow in it and hasn’t noticed. When it comes out to play, everyone may bring a friend. I brought Dr. Thripp.',
+
+  // Nemesis
+  'Lin Sivvi, Defiant Hero': 'Whatever you need, she knows somebody, and they’re already behind you. I needed a ferry. I seem to be in a rebellion.',
+  'Sneaky Homunculus': 'Nothing bigger than a terrier can stop it. It went between my ankles and winked, or blinked. With one eye there’s no telling.',
+  'Volrath the Fallen': 'I interviewed my brother for an hour before I saw that it was Volrath. My brother has never been so interested in my work.',
+  'Ancient Hydra': 'Takes turns to bite. One of its heads has been bare bone for years, and the others still wait for it to have its turn.',
+  'Blastoderm': 'Can’t be touched, and doesn’t last. Be somewhere else for about seven seconds, and the matter closes itself.',
+
+  // Prophecy
+  'Glittering Lion': 'Folded, I’m almost sure, out of a single sheet. It watches the clouds the way I do. We shared the umbrella and said nothing.',
+  'Spiketail Hatchling': 'Still has the top of the egg on. It believes that if it can’t see you, your plans won’t work. They don’t, about half the time.',
+  'Avatar of Woe': 'Called up by a full graveyard. She looked at my coat, my boots and my wages, and said that I’d been through enough.',
+  'Lesser Gargadon': 'Takes a field with it whenever it charges. Three farmers live in the castle on its back, as that’s where most of the farm is.',
+  'Spore Frog': 'It goes off in a puff, and for the rest of the day nobody can hurt anybody. I had lunch with a wolf. Bring a handkerchief.',
+
+  // Invasion
+  'Kangee, Aerie Keeper': 'Counts every feather in the flock at dusk, and can’t sleep if he’s one short. There was one in my hat. I put it back.',
+  'Blind Seer': 'Sees nothing, and tells everyone what color they are. I’m green, Bursar is gold, and my thermos, he says, is somewhere high up.',
+  'Tsabo Tavoc': 'Collects famous people. She asked my name, then asked how it’s spelled, then let me go. All those legs, and I was paid for each.',
+  'Rith, the Awakener': 'Her roar wakes every seed for a mile. I camped nearby. By morning my tent had nineteen saplings, a deer, and no floor.',
+  'Blurred Mongoose': 'Far too quick to draw. The snake in its mouth held still for me, and has come out very well.',
+
+  // Planeshift
+  'Meddling Mage': 'Names the thing you were about to do, and then you can’t do it. He looked at me for a while and said “lunch.”',
+  'Cavern Harpy': 'Takes a right boot with her wherever she goes. A jellyfish has the left. They were a birthday present, from my brother.',
+  'Flametongue Kavu': 'Must burn something the moment it arrives, and isn’t fussy. I put up my umbrella and stepped out from under it. Goodbye, umbrella.',
+  'Nemata, Grove Guardian': 'As tall as a church, and walks around snails. I was in the way of the little ones, so I was lifted aside and wished good evening.',
+  'Draco': 'Ruinous to keep, unless you own a piece of every land there is. I own a tent. We parted on good terms.',
+
+  // Apocalypse
+  'Spiritmonger': 'Bigger after every meal, and changes color without giving a reason. Carries a small ghost about, as a child carries a rabbit.',
+  'Mystic Snake': 'Says no, and whatever it was stops. The only thing alive that has made the Society take back a letter. I write to it often.',
+  'Goblin Legionnaire': 'Will blow up for you or be hit for you, and asked me politely which. I said neither. He saluted, and cried a little.',
+  'Spectral Lynx': 'I’ve seen it die eight times, then get up and stretch. After that it came and sat on my notes, just as a live one would.',
+  'Phyrexian Rager': 'Takes a drop of blood and gives you something for it. The face in the window isn’t its own. I waved, and the window steamed up.',
+
+  // Odyssey
+  'Lieutenant Kirtar': 'Does all things by the book, and has read as far as Glory. He salutes himself in puddles. I’ve seen him wait for one to settle.',
+  'Aboshan, Cephalid Emperor': 'Raises one arm, and everybody sits. The Society pays by the leg and has ruled that these are arms. I raised one of mine.',
+  'Psychatog': 'Eats what’s in your hand and then what you’ve thrown away. It had chapters two and five of this, grew a foot, and asked if there was a sequel.',
+  'Kamahl, Pit Fighter': 'Throws fire first, then sees by the light of it who was there. He sat through my whole talk on newts, and wept at the end.',
+  'Wild Mongrel': 'Will eat your hat, your map and your sandwich, and turn a new color for each. A good dog. I’ve put it down under Hazards as a good dog.',
+
+  // Torment
+  'Nantuko Shade': 'Swells on black water, and has shrunk again by dawn. The motes around it fall upward. I checked by standing on my head.',
+  'Faceless Butcher': 'Takes somebody away for as long as it stays. Drive it off, and back they come. Bursar was gone for a week, and speaks of it as a cruise.',
+  'Aquamoeba': 'All push one minute and all wobble the next. There’s a goldfish in it. I watched for a whole day, and the goldfish is steering.',
+  'Grim Lavamancer': 'Burns old papers, two at a time, for a small and very accurate fire. He had Dr. Thripp’s collected works. I passed him volume three.',
+  'Basking Rootwalla': 'Lies on a warm stone. Once a day it puffs up, runs for eight seconds, and lies down again. I’ve asked the Society for the same terms.',
+
+  // Onslaught
+  'Catapult Master': 'It takes five to aim the thing, and for one afternoon I was the fifth. We hit a barn. It had been our barn. They gave me a badge.',
+  'Ixidor, Reality Sculptor': 'Makes real whatever he dreams up. He said that I was one of his better ones, and that the damp had been hard to get right.',
+  'Visara the Dreadful': 'One look from her is the last. I drew her over my shoulder, in a mirror. She held the pose for two hours, and nobody ever does.',
+  'Blistering Firecat': 'Burns for some seven seconds, and then it’s smoke. It spent the fifth turning round and round on my coat, to lie down.',
+  'Krosan Tusker': 'Plows up whatever is in front of it and never looks at what it’s found: a spring, a road, a card. I walk behind with a bag.',
+
+  // Judgment
+  'Phantom Nishoba': 'A little less of it each time it’s hit, and it doesn’t seem to mind. The front is all teeth and the back is mist. Start with the back.',
+  'Wonder': 'While he lives, only he can fly. Afterwards, everyone he knew can. Bursar has heard, and keeps asking me how he looked.',
+  'Balthor the Defiled': 'Can raise a whole battlefield, but only once. He’s saving it. He combs his beard every morning, in case it’s today.',
+  'Anger': 'Red-hot, and can’t bear to see anyone dawdle. Struck my tent for me in six seconds and sat down, worn out. It wasn’t my tent.',
+  'Genesis': 'Each spring he brings somebody back, and helps them up by the elbows. He asked if there was anyone. We talked until dark.',
+
+  // Legions
+  'Akroma, Angel of Wrath': 'Flies, strikes first, never tires, fears nothing. I ran out of boxes to tick, so I asked about soup. She likes soup.',
+  'Chromeshell Crab': 'Trades what it has for what you have, before you’ve noticed. I went home in a limpet. It looks very well in the hat.',
+  'Phage the Untouchable': 'Don’t shake hands. The grass dies where she treads, and she goes around flower beds. She thinks that nobody has seen.',
+  'Clickslither': 'Goblins ride it. Twelve got on and nine got off, and it was going a good deal faster by then. It clicks when it’s full.',
+  'Krosan Cloudscraper': 'Has picked up a hill with the tree still on it, and is looking for somewhere nicer to put it. I was on the hill. The view is superb.',
+
+  // Scourge
+  'Eternal Dragon': 'Old light in the shape of a dragon. It goes out every winter, and the farmers leave a lamp in the window so that it’ll know how.',
+  'Scornful Egotist': 'It costs a fortune to get him to come, and then he does nothing whatever. I’m always put beside him at the Society’s dinner.',
+  'Bladewing the Risen': 'Dead, and a dragon, and brings along another who is both. They fly side by side, creaking and talking. I thought of my aunts.',
+  'Karona, False God': 'Belongs to everyone in turn, and is devoted until the turn is up. I had her for a Tuesday. Everything I said was right.',
+  'Forgotten Ancient': 'Grows a little whenever anyone speaks. My thermos hangs from its highest vine, whistling. Dr. Thripp offered his ladder. I’ve let it be.',
+}
