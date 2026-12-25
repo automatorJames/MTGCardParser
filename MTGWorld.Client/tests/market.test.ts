@@ -48,6 +48,21 @@ test('every world has room for one near where it starts, off the road, and in re
   }
 })
 
+test('one is heard of wherever in the first land one is, woods and hills or not', () => {
+  for (const [seed, color] of [[7, 4], [7, 2], [3, 1], [4, 3]]) {
+    const world = seed === 7 ? worldSeven() : makeOverworld(seed), sim = new Sim(seed, color, world), m = marketOf(sim), day = [1, 2].find(d => isMarketNight(seed, d))!
+    const mine = world.sites.filter(s => s.kind === 'town' && s.region === world.region[tileAt(world, sim.player.x, sim.player.y)])
+    for (const town of mine) {
+      if (world.cell && world.cell[tileAt(world, town.ex, town.ey + 0.5)] !== world.cell[tileAt(world, sim.home.x, sim.home.y + 2)]) continue
+      sim.teleport(town.ex, town.ey + 1)
+      m.next = null
+      m.dawn!(sim, day)
+      assert.ok(m.next, `seed ${seed}: nothing from ${town.name}`)
+      assert.ok(Math.hypot(m.next.x - town.x, m.next.y - town.y) < 150)
+    }
+  }
+})
+
 test('it is told of at dawn, lit at dusk, and gone in the morning without a trace', () => {
   const sim = eve(), m = marketOf(sim), a = sim.world, next = m.next!, before = a.blocked.slice(), sites = a.sites.length
   assert.equal(m.since, null)
@@ -126,6 +141,16 @@ test('it is kept with the game, and stands again when one comes back to it by ni
   to(again, 23)
   assert.deepEqual(marketOf(again).next, next)
   assert.ok(marketOf(again).since !== null)
+  // Left at a counter, it is there at once, and not only once one has stepped away from where the counter goes.
+  const abel = again.world.sites.find(s => s.name === 'Honest Abel')!
+  Object.assign(again.player, { x: abel.ex, y: abel.ey + 0.25 })
+  const later = new Sim(7, 4, worldSeven())
+  later.time = again.time
+  later.step(DT, still)
+  marketOf(later).load!(later, JSON.parse(JSON.stringify(marketOf(again).save!(again))))
+  Object.assign(later.player, { x: again.player.x, y: again.player.y })
+  later.step(DT, still); later.step(DT, still)
+  assert.ok(marketOf(later).since !== null, 'gone from under the nose of whoever stood there')
 })
 
 test('its words are said once each, and point the right way', () => {

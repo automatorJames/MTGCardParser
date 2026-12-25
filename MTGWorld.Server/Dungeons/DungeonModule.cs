@@ -164,18 +164,14 @@ public sealed class DungeonModule : IWorldModule
         }
     }
 
-    public void On(Deed deed)
+    public void With(Work w, Deed deed)
     {
-        if (deed.Kind != "duel" || deed.Get<string>("place") is not { } place)
+        if (deed.Kind != "duel" || deed.Get<string>("place") is not { } place || Running(w, deed.Player) is not { } run || !place.StartsWith($"{run.Key}/"))
             return;
-        _store.Together(w =>
-        {
-            if (Running(w, deed.Player) is not { } run || !place.StartsWith($"{run.Key}/"))
-                return 0;
-            if (deed.Get<bool?>("won") != true)
-                return w.Execute("delete WorldDungeonRun where PlayerId = @Player", new { deed.Player });
-            return place == $"{run.Key}/boss" ? w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, run.Key }) : 0;
-        });
+        if (deed.Get<bool?>("won") != true)
+            w.Execute("delete WorldDungeonRun where PlayerId = @Player", new { deed.Player });
+        else if (place == $"{run.Key}/boss")
+            w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, run.Key });
     }
 
     public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player)) is { } x ? new(x.Key, x.Life, x.Most, x.Drunk, x.Dueling) : null);

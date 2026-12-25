@@ -1,4 +1,4 @@
-.stake-note { color: #ffd98a; }
+.stake-note { color: #ffd98a; max-width: 46rem; text-wrap: balance; }
 /* Their card is a foil, and one can see it. */
 .ante:has(.stake-note.foiled) .stakes figure:last-child > div { position: relative; }
 .ante:has(.stake-note.foiled) .stakes figure:last-child > div::after { content: ''; position: absolute; inset: 0; border-radius: 11px; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5; background: linear-gradient(115deg, transparent 20%, #ff5fa8 32%, #ffe45f 42%, #5fffb0 52%, #5fb8ff 62%, transparent 76%); background-size: 260% 100%; animation: glide 3.4s linear infinite; }

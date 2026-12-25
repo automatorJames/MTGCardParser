@@ -40,6 +40,9 @@ export function settled(from: Snapshot | undefined, once: readonly string[], due
   return { ...from, beaten: [...new Set([...from.beaten ?? [], ...once])], against: dueling || deep ? from.against : undefined }
 }
 
+/** Puts back what one place or system remembers. If it can make nothing of it, as of what an older game wrote, it begins anew: better that than a game that can't be opened again. */
+export function recalled(what: string, load: () => void) { try { load() } catch (e) { console.error(`What ${what} remembered is lost.`, e) } }
+
 /** The first half of taking up a game again, before there is anyone in the world. */
 export function recall(sim: Sim, from: Snapshot) {
   sim.time = from.time
