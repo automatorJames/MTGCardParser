@@ -51,7 +51,7 @@ test('clearing one is told of once; a jump over nothing is only a jump', () => {
 
 test('there are low things to jump in every land, each with a picture, and few enough to run between', () => {
   const a = worldSeven(), lows = REGIONS.map(() => 0), land = REGIONS.map(() => 0)
-  a.hurdle.forEach((u, k) => { if (a.level[k]) land[a.region[k]]++; if (u === Hurdle.Low) { lows[a.region[k]]++; assert.equal(a.blocked[k], 0) } })
+  a.hurdle.forEach((u, k) => { if (a.level[k] && !a.barrier![k]) land[a.region[k]]++; if (u === Hurdle.Low) { lows[a.region[k]]++; assert.equal(a.blocked[k], 0) } })
   const drawn = a.props.filter(p => a.hurdle[Math.floor(p.y) * a.w + Math.floor(p.x)] === Hurdle.Low).length
   assert.equal(drawn, lows.reduce((n, v) => n + v))
   lows.forEach((n, r) => assert.ok(n / land[r] > (isNeutral(r) ? 0.008 : 0.01) && n / land[r] < 0.09, `${REGIONS[r]}: ${n} of ${land[r]}`))

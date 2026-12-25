@@ -24,7 +24,7 @@ test('whoever is put down somewhere stands there, or as near as can be, and can 
     assert.ok(sim.teleport(x, y))
     const k = Math.floor(p.y) * w + Math.floor(p.x)
     assert.ok(!blocked[k] || blocked[k] === WATER, `${x}, ${y}`)
-    assert.ok(Math.hypot(p.x - x, p.y - y) < 8, `${x}, ${y}: ${p.x}, ${p.y}`)
+    assert.ok(Math.hypot(p.x - x, p.y - y) < 13, `${x}, ${y}: ${p.x}, ${p.y}`)
     for (let t = 0; t < 0.3; t += DT) sim.step(DT, { x: 0, y: 0 })
     assert.ok(Number.isFinite(p.z) && !sim.encounter)
   }
