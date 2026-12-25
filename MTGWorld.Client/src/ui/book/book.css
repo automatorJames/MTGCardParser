@@ -8,10 +8,11 @@
   .parts button { padding: 12px 24px 12px; border: 0; border-radius: 0 0 7px 7px; background: #7a3a30; color: #f6e6c8; font-size: 18px; box-shadow: 0 3px 8px #0008; transition: padding .12s; }
   .parts button:nth-child(2) { background: #3f6446; }
   .parts button:nth-child(3) { background: #3d5878; }
+  .parts button:nth-child(4):not(.close) { background: #8a6a2c; }
   .parts button:hover, .parts button[aria-current] { padding-top: 20px; }
   .parts button:not([aria-current]) { filter: brightness(.78); }
   .parts .close { margin-left: auto; background: #251d30; font-size: 16px; }
-  .tools { position: absolute; z-index: 1; top: 0; left: 400px; right: 190px; height: 52px; display: flex; align-items: center; gap: 14px; color: #cfc3b4; font-size: 15px; white-space: nowrap; }
+  .tools { position: absolute; z-index: 1; top: 0; left: 484px; right: 190px; height: 52px; display: flex; align-items: center; gap: 14px; color: #cfc3b4; font-size: 15px; white-space: nowrap; }
   .tools input[type=search], .tools select, .riffle select { font: inherit; background: #17131f; color: #f4ead2; border: 1px solid #55465f; border-radius: 4px; padding: 6px 9px; }
   .tools input[type=search] { width: 230px; min-width: 90px; }
   & input:focus-visible, & select:focus-visible { outline: 2px solid #ffd98a; outline-offset: 1px; }
@@ -201,7 +202,7 @@
   .handed p { margin: 0; }
   .handed button { background: #6a4f86; border: 1px solid #ffd98a; border-radius: 5px; padding: 10px 34px; color: #f4ead2; }
 
-  @media (max-width: 1250px) { .tools { position: static; padding: 6px 20px; } }
+  @media (max-width: 1334px) { .tools { position: static; padding: 6px 20px; } }
   @media (prefers-reduced-motion: reduce) { .leaf.turning, .face::after, & button.take, & button.due, .handed > div { animation-duration: 1ms; } }
 }
 @keyframes beckon { to { filter: brightness(1.12); box-shadow: 0 1px 0 #fff8 inset, 0 2px 12px #e0a83aa0; } }

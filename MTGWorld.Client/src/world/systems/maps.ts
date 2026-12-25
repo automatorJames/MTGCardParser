@@ -11,7 +11,9 @@ export interface Maps extends Hears { at: Map<number, Dig> }
 
 /** How far off it may lie, how many digs it takes, how near one must stand, and how long one takes. */
 const NEAR = 38, OFF = 95, DIGS = 3, REACH = 1.5, EVERY = 0.45
-const KNOWN = new Set(['town', 'castle', 'keep', 'shrine', 'landmark'])
+/** What a way is told from; and no name will do that two places have. */
+const KNOWN = new Set(['town', 'castle', 'keep', 'shrine'])
+const told = (sites: readonly Site[]) => sites.filter(s => KNOWN.has(s.kind) && !sites.some(o => o !== s && o.name === s.name))
 
 /** Torn maps: each has a spot of its own in the land the player was in when it was found, where there is something in the ground. */
 export function maps(): Maps {
@@ -34,7 +36,7 @@ export function maps(): Maps {
         if (!at) continue
         // It is told from a place the player has seen, if there is one at all near.
         const far = (s: Site) => Math.hypot(s.x - at.x, s.y - at.y) * (chartOf(sim).has(s.x, s.y) ? 1 : 3)
-        const from = sim.world.sites.filter(s => KNOWN.has(s.kind)).sort((a, b) => far(a) - far(b))[0]
+        const from = told(sim.world.sites).sort((a, b) => far(a) - far(b))[0]
         me.at.set(id, { ...at, from: from?.name ?? 'where you began', way: wayTo(from ?? sim.home, at), paces: Math.round(Math.hypot((from ?? sim.home).x - at.x, (from ?? sim.home).y - at.y)), dug: 0 })
       }
     },

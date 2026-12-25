@@ -7,6 +7,9 @@ import { act } from '../src/world/sim/blow.ts'
 import type { Maps } from '../src/world/systems/maps.ts'
 import { pitch } from '../src/sound/noises/wild.ts'
 import { SINGING, type Stones, tuneOf } from '../src/world/systems/stones.ts'
+import { promptOf } from '../src/world/places/index.ts'
+import { type Cats, catsOf } from '../src/world/systems/cats.ts'
+import { COATS, townCats } from '../src/world/wild/cats.ts'
 import { dismiss, meet } from '../src/world/sim/meeting.ts'
 import type { Gone } from '../src/world/systems/away.ts'
 import type { Shiny } from '../src/world/systems/shiny.ts'
@@ -157,4 +160,55 @@ test('a ring sings again to whoever has forgotten it, and every tune can be told
   for (let id = 0; id < 30; id++) { const t = tuneOf(id); assert.ok(t.length === 5 && t.every((n, i) => n >= 0 && n < 5 && n !== t[i - 1])); tunes.add(t.join()) }
   assert.ok(tunes.size > 18, `${tunes.size}`)
   for (let land = 0; land < 9; land++) for (let i = 1; i < 5; i++) assert.ok(pitch(land, i) > pitch(land, i - 1))
+})
+
+test('there are cats by the roads and in every town, each with a name of its own, and any of them can be petted', () => {
+  const sim = new Sim(7, 4, worldSeven()), c = catsOf(sim)
+  assert.ok(c.here.length >= 10, `${c.here.length}`)
+  const all = [...c.here.map(x => x.is), ...sim.world.sites.filter(s => s.kind === 'town').flatMap(townCats)]
+  assert.equal(new Set(all.map(x => x.key)).size, all.length)
+  assert.equal(new Set(all.map(x => x.name)).size, all.length)
+  const again = new Sim(7, 4, worldSeven())
+  assert.deepEqual(catsOf(again).here.map(x => [x.is.name, x.site.x]), new Sim(7, 4, worldSeven()).system<Cats>('cats').here.map(x => [x.is.name, x.site.x]))
+  const one = c.here[0]
+  sim.mobs.splice(0, sim.mobs.length, one.who)
+  sim.player.x = one.who.x + 0.9; sim.player.y = one.who.y
+  wait(sim, 0.1)
+  assert.equal(sim.near, one.site)
+  assert.equal(promptOf(sim, sim.near!), `Pet ${one.is.name}`)
+  one.doing = 'sit'
+  for (let i = 0; i < 3; i++) { act(sim); wait(sim, 0.6) }
+  assert.equal(one.petted, 3)
+  assert.deepEqual(sim.wants.filter(w => w.kind === 'ask').map(w => w.kind === 'ask' && w.ask), ['pet', 'pet', 'pet'])
+  // By then it likes the player well enough to come along.
+  wait(sim, 2)
+  assert.equal(one.doing, 'follow')
+  sim.player.x += 3
+  wait(sim, 2.5)
+  assert.ok(gap(sim, one.who) < 2)
+  sim.swing()
+  wait(sim, 0.2)
+  assert.equal(one.doing, 'dash')
+})
+
+test('a town has its cats, and the cat in a house counts as well', () => {
+  const sim = new Sim(7, 4, worldSeven()), town = sim.world.sites.find(s => s.kind === 'town')!, c = catsOf(sim)
+  sim.enterTown(town)
+  assert.deepEqual(c.here.map(x => x.is.key), townCats(town).map(x => x.key))
+  assert.ok(c.here.every(x => sim.actors.includes(x.who) && sim.area.sites.includes(x.site)))
+  wait(sim, 20)
+  assert.ok(c.here.every(x => Math.hypot(x.who.x - x.who.hx, x.who.y - x.who.hy) < 6))
+  sim.area.kind = 'room'
+  sim.happenAt('purr', town)
+  const want = sim.wants.at(-1)!
+  assert.ok(want.kind === 'ask' && want.ask === 'pet' && (want.with as { place: string }).place === `a house in ${town.name}`)
+})
+
+test('every cat is painted in every coat and pose', () => {
+  for (const coat of COATS) for (const pose of ['sit', 'glad', 'walk', 'sleep']) for (const view of ['front', 'side', 'back'] as const) {
+    const p = paintBeast(`cat/${coat}/${pose}`, view, 1)
+    let n = 0
+    for (let k = 3; k < p.data.length; k += 4) n += Number(p.data[k] > 0)
+    assert.ok(n > 90 && n < p.w * p.h * 0.75, `${coat} ${pose} ${view}: ${n}`)
+  }
 })

@@ -35,8 +35,8 @@ test('no blow is struck in town, however it is asked for; a hand is held out ins
 test('one click on anyone in any town goes to them, and they stop, turn and speak', () => {
   for (let n = 0; n < 5; n++) {
     const sim = inTown(n)
-    assert.equal(sim.actors.length, 12)
-    for (const who of sim.actors) {
+    assert.equal(sim.actors.filter(a => a.lines.length).length, 12)
+    for (const who of sim.actors.filter(a => a.lines.length)) {
       sim.visit(who)
       assert.ok(until(sim, () => sim.speech?.of === who, 25) < 25, `${sim.area.name}: ${who.name}`)
       assert.ok(gap(sim, who) < 1.4)
@@ -104,11 +104,11 @@ test('the people of a town are the same each time, and no two share a name or a 
   const look = (a: Actor) => Buffer.from(paintCharacter('villager', a.region, 'front', 0, false, false, a.variant).data).toString('base64')
   const towns = new Sim(7, 4, worldSeven()).world.sites.filter(s => s.kind === 'town').length
   for (let n = 0; n < towns; n++) {
-    const all = inTown(n).actors
+    const all = inTown(n).actors.filter(a => a.lines.length)
     assert.equal(new Set(all.map(a => a.name)).size, 12)
     assert.equal(new Set(all.map(look)).size, 12)
     assert.ok(all.every(a => isActor(a) && a.lines.length >= 3 && a.lines.every(l => !/[{}]/.test(l))))
-    assert.deepEqual(inTown(n).actors.map(a => a.name), all.map(a => a.name))
+    assert.deepEqual(inTown(n).actors.filter(a => a.lines.length).map(a => a.name), all.map(a => a.name))
   }
 })
 

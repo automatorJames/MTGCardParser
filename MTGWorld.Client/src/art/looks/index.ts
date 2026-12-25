@@ -1,5 +1,6 @@
 import type { Beast } from '../beasts/tools.ts'
 import type { Build } from '../characters.ts'
+import { catLook } from './cats.ts'
 import { shiny } from './shiny.ts'
 import { markedLook } from './bounties.ts'
 
@@ -20,6 +21,7 @@ const LOOKS = (): LookArt[] => [
 /** Looks that are made of what is asked for, by the word before the slash: any creature's look has a shiny one, shiny/<look>. */
 const MADE: Record<string, (rest: string) => LookArt | undefined> = {
   shiny: rest => shiny(rest),
+  cat: rest => catLook(rest),
 }
 
 let known: Map<string, LookArt | undefined> | null = null

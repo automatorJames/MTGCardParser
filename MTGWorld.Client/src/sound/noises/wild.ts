@@ -26,6 +26,7 @@ const answered = (s: Synth, h: Happening) => [0, 2, 4].forEach((i, n) => s.bell(
 const chorus = (s: Synth, h: Happening) => { [0, 1, 2, 3, 4, 2, 4].forEach((i, n) => s.bell(pitch(h.region, i) * (n > 4 ? 2 : 1), 1.8, 0.1, 0.55 + n * 0.1)); s.tone({ from: pitch(h.region, 0) / 2, long: 2.4, vol: 0.14, attack: 0.2, at: 0.55 }) }
 
 export const WILD: Noises = {
+  hiss: s => { s.hiss({ from: 5200, to: 3400, long: 0.28, vol: 0.09, attack: 0.02 }) },
   stone, bonk, answered, chorus,
   dig, clunk,
   glitter,

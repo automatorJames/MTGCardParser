@@ -11,5 +11,6 @@ export function Lot({ duel }: { duel: Duel }) {
     const x = wild.away.find(x => x.id === Number(id)), more = x ? x.cards.slice(1) : []
     return x ? <p className="lot mine">Theirs is your own {x.cards[0].name}. You would know it anywhere.{more.length ? ` Win, and you get your ${more.map(c => c.name).join(' and your ')} back too.` : ''}{x.shiny ? ' And a foil of theirs on top.' : ''}</p> : null
   }
+  if (kind === 'dare') return <p className="lot">Double or nothing.</p>
   return null
 }

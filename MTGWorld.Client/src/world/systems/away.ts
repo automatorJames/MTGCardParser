@@ -47,9 +47,11 @@ export function gone(): Gone {
     },
     /** It makes off with the card, and isn't seen again round here: only its face is remembered. */
     parted(_, foe, __, won) {
-      if (won || !foe.traits?.deck) return
+      if (!foe.traits?.deck) return
       const id = foe.post?.startsWith('away/') ? Number(foe.post.slice(5)) : null
       last = id === null ? { look: foe.look, name: foe.name, deck: foe.traits.deck } : null
+      // One that was beaten may yet win it all back, for double or nothing.
+      if (won) return
       const at = id === null ? undefined : me.at.get(id)
       if (at) { at.x = foe.x; at.y = foe.y }
     },

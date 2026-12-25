@@ -1,5 +1,6 @@
 import { gone } from './away.ts'
 import { bounties } from './bounties.ts'
+import { cats } from './cats.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
@@ -23,6 +24,7 @@ export const makeSystems = (): System[] => [
   gone(),
   maps(),
   stones(),
+  cats(),
   bounties(),
   territories(),
   links(),

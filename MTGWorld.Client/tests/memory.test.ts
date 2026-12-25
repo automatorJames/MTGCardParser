@@ -107,10 +107,10 @@ test('for each that roamed and is beaten another turns up after a while, in the 
 test('only creatures of sets that are out are met, and more come as another set does', () => {
   for (const released of [0, 3, 6]) {
     const sim = new Sim(7, 1, worldSeven(), { released }), out = new Set(rivalsOut(released).flat().map(r => r.name))
-    for (const a of sim.mobs) if (a.traits!.behavior === 'roam') assert.ok(out.has(a.name), `${a.name} at ${released}`)
+    for (const a of sim.mobs) if (a.traits?.behavior === 'roam') assert.ok(out.has(a.name), `${a.name} at ${released}`)
   }
   assert.ok(rivalsOut(0).flat().length < rivalsOut(6).flat().length)
-  const sim = new Sim(7, 1, worldSeven()), late = () => { const early = new Set(rivalsOut(0).flat().map(r => r.name)); return sim.mobs.filter(a => a.traits!.behavior === 'roam' && !early.has(a.name)).length }
+  const sim = new Sim(7, 1, worldSeven()), late = () => { const early = new Set(rivalsOut(0).flat().map(r => r.name)); return sim.mobs.filter(a => a.traits?.behavior === 'roam' && !early.has(a.name)).length }
   assert.equal(late(), 0)
   sim.release(1)
   assert.equal(sim.released, 1)
