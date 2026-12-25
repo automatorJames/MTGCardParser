@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { DuelView, hubConnection, pictures, SignalRTransport } from '@duel/duel'
 import { Across } from '../foe/Across.tsx'
+import { DuelTools } from '../ui/aids/Dev.tsx'
+import { context } from '../ui/aids/where.ts'
 import { Judged } from '../ui/judge/Judge.tsx'
 import { seated } from '../ui/swag/seated.ts'
 import { Ending } from './Ending.tsx'
@@ -21,7 +23,7 @@ export default function Table({ duel, onOver, exit = 'Back to the road' }: { due
   }, [duel.match])
   return (
     <div className="duel-ui at-table">
-      {transport ? <DuelView transport={transport} seat={0} staked onExit={() => onOver(ended.current)} exitLabel={exit}
+      {transport ? <DuelView transport={transport} seat={0} staked tools={<DuelTools duel={duel} transport={transport} />} reportExtra={() => ({ game: context('duel') })} onExit={() => onOver(ended.current)} exitLabel={exit}
           ending={duel.id !== undefined ? look => <Ending duel={duel as Duel} exit={exit} onTold={() => { ended.current = true }} onLook={look} onLeave={() => onOver(ended.current)} /> : undefined} beside={duel.foe ? <Across name={duel.foe} life={duel.them?.life} yours={duel.you?.life} /> : null} />
         : <div className="duel loading">{error ? <div className="modal"><div className="modal-title">{error}</div><p>The duel is kept. Go on with this game from the menu to take it up again.</p></div> : 'Shuffling\u2026'}</div>}
       {/* In a draft nobody plays with cards of their own, so the judge has no business there. */}

@@ -16,13 +16,13 @@ using MTGWorld.Server;
 var builder = WebApplication.CreateBuilder(args);
 // The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
 // and the duel server's are somebody's games.
+// Only bug reports go where the duel server's do, as they are read together: each is a new file, marked as this game's.
 // OVERWORLD_FOLDER sets a second copy of this server apart from the first.
 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", Environment.GetEnvironmentVariable("OVERWORLD_FOLDER") ?? "world");
 var settings = new DuelSettings
 {
     MatchesFolder = Path.Combine(folder, "matches"),
     LogsFolder = Path.Combine(folder, "games"),
-    ReportsFolder = Path.Combine(folder, "reports"),
     AssistantFolder = Path.Combine(folder, "assistant"),
     UserDecksFolder = Path.Combine(folder, "decks"),
 };

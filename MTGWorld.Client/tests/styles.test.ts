@@ -13,6 +13,7 @@ const ROOTS: Record<string, string[]> = {
   'cards/ending.css': ['settled'],
   'cards/lacks.css': ['lacks', 'wish-came'],
   'foe/across.css': ['at-table', 'across', 'posing', 'rematch'],
+  'ui/aids/aids.css': ['reporting', 'dev-tools', 'dev-skip'],
   'ui/book/book.css': ['tome'],
   'ui/bounties/bounties.css': ['bounties', 'pick-one', 'tracker', 'wages'],
   'ui/deep/deep.css': ['deep-door', 'deep-life'],

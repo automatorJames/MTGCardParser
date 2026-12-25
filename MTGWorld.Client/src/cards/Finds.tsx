@@ -7,6 +7,7 @@ import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { Edge } from '../ui/Edge.tsx'
 import { type Copy, type Duel, type Player, RARITY, usePlayer } from './world.ts'
+import { Skip } from '../ui/aids/Dev.tsx'
 
 export interface Find { n: number; card: string; coins: number; copy?: number | null }
 
@@ -52,6 +53,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
       <button className="go" autoFocus onClick={onBegin}>Duel</button>
+      <Skip duel={duel} />
     </div>
   )
 }

@@ -296,6 +296,8 @@ export function first(): First {
       foe.timer = 0
       rest = 9
     },
+    // Fennel goes on as though it had been lost, and the little one stays.
+    skipped(sim, foe) { if (foe !== cub || !at || at.step === 'over') return; this.parted!(sim, foe, 'challenge', false); return true },
 
     act(sim) {
       if (!fennel || !sim.calm || sim.target !== fennel || !inShop(sim)) return false

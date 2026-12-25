@@ -9,6 +9,7 @@ import { COLORS, LONGEST, suggest } from './names.ts'
 import { SavedGame } from './Saves.tsx'
 import './menu.css'
 
+const Report = lazy(() => import('../aids/Report.tsx'))
 const Title = lazy(() => import('./Title.tsx').then(m => ({ default: m.Title })))
 
 /** How each color plays, in a breath, for whoever hasn't met them. */
@@ -31,7 +32,7 @@ interface Props {
 
 /** The title: the games there are to go on with, and a new one. */
 export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
-  const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false)
+  const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false), [reporting, setReporting] = useState(false)
   const [own, setOwn] = useState<string | null>(null), [hint, setHint] = useState(() => COLORS.map((_, i) => suggest(i)))
   const [other, setOther] = useState(asked ?? 0), [fresh, setFresh] = useState(asked !== null && asked !== KNOWN), past = useRef<number[]>([])
   const failed = (e: unknown) => setTrouble((e as Error).message)
@@ -82,6 +83,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
       ) : null}
       {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server is asleep, so there are no cards or shops just now. The world can still be walked.' : trouble}</p>}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
+      {reporting && <Suspense fallback={null}><Report from="menu" onClose={() => setReporting(false)} /></Suspense>}
       <footer>
         <dl className="keys">
           <div><dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd></div>
@@ -89,6 +91,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           <div><dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd></div>
           <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
         </dl>
+        <button className="tune" onClick={() => setReporting(true)}>Report a bug</button>
         <button className="tune" onClick={() => setTuning(true)}>Settings</button>
       </footer>
     </main>

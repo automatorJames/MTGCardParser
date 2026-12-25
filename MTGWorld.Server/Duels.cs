@@ -123,7 +123,7 @@ public sealed class Duels
                 match = _matches.Create(new MatchSetup([
                     new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
                     new SeatSetup(foe, false, Player(with.Strength), own is null && !learned ? $"{Format}/{rival.Name}" : null, own is null && !learned ? null : Text(rival.Deck, []), them.Life, them.Ahead()),
-                ], House: house.Count > 0 ? house : null, Among: Format));
+                ], House: house.Count > 0 ? house : null, Among: Format, PartOf: Aids.Game));
             }
             catch (HubException ex)
             {

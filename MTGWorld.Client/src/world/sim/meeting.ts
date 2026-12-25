@@ -42,6 +42,20 @@ export function dismiss(sim: Sim, won = true) {
   for (const s of sim.systems) s.parted?.(sim, foe, how, won)
 }
 
+/**
+ * A duel was skipped, by whoever is working on the game: nobody won it, and nobody hears of it but the first minutes, which wait for theirs. Whoever
+ * roams is gone, as after one, and so is whoever is in the way in a dungeon. Those who are one of a kind stand where they stood: to be rid of them is to win.
+ */
+export function skip(sim: Sim) {
+  const post = sim.against, foe = sim.encounter?.foe ?? (post ? [...sim.mobs, ...sim.actors].find(a => a.post === post) : undefined)
+  sim.encounter = null
+  sim.against = null
+  sim.shield = SHIELD
+  sim.away = true
+  if (!foe || sim.systems.some(s => s.skipped?.(sim, foe))) return
+  if (!foe.post && foe.traits?.behavior !== 'guard' || sim.area.deep && foe.post && !foe.post.endsWith('/boss')) kill(sim, foe)
+}
+
 /** A game is taken up again with no duel on. If the player had been up against somebody, it was over without them seeing it end, and last says how the latest one went; or it never came to a duel. The dungeons see to theirs (systems/deep.ts). */
 export function settle(sim: Sim, last: { post: string | null; won: boolean | null } | null) {
   if (sim.against && !sim.area.deep) dismiss(sim, last?.post === sim.against && last.won === true)

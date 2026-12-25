@@ -164,6 +164,9 @@ public sealed class DungeonModule : IWorldModule
         }
     }
 
+    /// <summary>A duel was skipped (<see cref="Aids"/>): whoever was in one down there goes on with what life they had before it.</summary>
+    public void Skipped(int player) => _store.Together(w => w.Execute("update WorldDungeonRun set Dueling = 0 where PlayerId = @player", new { player }));
+
     public void With(Work w, Deed deed)
     {
         if (deed.Kind != "duel" || deed.Get<string>("place") is not { } place || Running(w, deed.Player) is not { } run || !place.StartsWith($"{run.Key}/"))

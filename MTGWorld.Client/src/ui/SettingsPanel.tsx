@@ -3,7 +3,7 @@ import { usePlayer, world } from '../cards/world.ts'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
-const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, ...rest }: Settings) => rest
+const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, decide: _______, skip: ________, ...rest }: Settings) => rest
 
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
@@ -50,6 +50,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <legend>Developer</legend>
         <label><input type="checkbox" checked={s.mobs} onChange={e => settings.set({ mobs: e.target.checked })} />Mobs</label>
         <label><input type="checkbox" checked={s.teleport} onChange={e => settings.set({ teleport: e.target.checked })} />Click the map to go there at once</label>
+        <label><input type="checkbox" checked={s.decide} onChange={e => settings.set({ decide: e.target.checked })} />Win and Lose buttons in duels</label>
+        <label><input type="checkbox" checked={s.skip} onChange={e => settings.set({ skip: e.target.checked })} />Skip button for duels</label>
         {player && <div className="row"><button onClick={() => void world.grant()}>500 coins</button></div>}
         <label className="pick">Time of day
           <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>

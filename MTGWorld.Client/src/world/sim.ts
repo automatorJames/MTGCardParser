@@ -16,7 +16,7 @@ import type { Plan } from './rooms/plan.ts'
 import { enter, goInside, leave, look, within } from './sim/places.ts'
 import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
-import { dismiss, settle } from './sim/meeting.ts'
+import { dismiss, settle, skip } from './sim/meeting.ts'
 import { noStall } from './sim/round.ts'
 import { actor, populate, release, spawn } from './sim/people.ts'
 import { recall, recalled, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
@@ -287,6 +287,8 @@ export class Sim {
   leave() { if (!this.scene) leave(this) }
   /** Ends a meeting, won or not. */
   dismiss(won = true) { dismiss(this, won) }
+  /** Ends a meeting as though it had never been, for whoever is working on the game. */
+  skip() { skip(this) }
   /** No duel is waiting any more in a game taken up again: last is how the latest one went. */
   settle(last: { post: string | null; won: boolean | null } | null) { settle(this, last) }
   /** For whoever is working on the game: puts the player down at a spot, or as near it as anyone can stand. */

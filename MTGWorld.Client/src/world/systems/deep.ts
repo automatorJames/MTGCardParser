@@ -72,6 +72,8 @@ export function deep(): Deeps {
       sim.happenAt('crumble', { x: s.x, y: s.y, region: d.land })
       sim.notice = 'That was never a wall.'
     },
+    // One left with the page and skipped since wasn't lost.
+    skipped() { against = null },
     parted(sim, foe, _, won) {
       const d = here(sim)
       if (!d || !foe.post?.startsWith(`${d.key}/`)) return

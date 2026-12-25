@@ -50,6 +50,14 @@ function PromptBody() {
   const [typed, setTyped] = useState('')
   const remember = useDuel((s) => s.ui.remember)
 
+  // Somebody has a bot play for them: that is what the box is about, until they take over.
+  if (status?.aids?.autoplay && status.phase === 'playing')
+    return (
+      <div className="prompt-box waiting">
+        <div className="prompt-text">Auto-play is on: a bot is playing your cards.</div>
+        <div className="prompt-buttons"><button className="primary" onClick={() => actions.autoplay(false)}>I’ll play</button></div>
+      </div>
+    )
   if (!prompt) {
     const waitingFor = view && !view.over ? view.players.find((p) => p.id === view.priorityPlayer) : undefined
     return (

@@ -8,6 +8,8 @@ import { current, type Duel, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
 import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
+import { whenSkipped } from './aids/skipping.ts'
+import { walking } from './aids/where.ts'
 import { ASKS } from './asks/index.ts'
 import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
@@ -43,6 +45,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   useEffect(() => {
     const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
     game.current = g
+    walking(g.sim)
     ;(window as unknown as { game: Game }).game = g
     g.mapOn(map.current!)
     g.onHud = setHud
@@ -89,7 +92,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         if (last.won !== null && last.card) setSettled({ n: Date.now(), won: last.won, card: last.card, foe: last.foe ?? 'somebody' })
       }
     }
-    return () => { beforeHiding.delete(keep); keep(); g.dispose(); game.current = null }
+    return () => { beforeHiding.delete(keep); keep(); walking(null); g.dispose(); game.current = null }
     // The walk lasts as long as this screen does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -123,6 +126,14 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     game.current?.dueled(dueling.duel.older ? null : won)
     setDueling(null)
   }
+  // A duel skipped, by whoever is working on the game: it never was.
+  useEffect(() => whenSkipped(now => {
+    if (now) world.has(now)
+    if (!dueling) return
+    save('dueled', dueling.duel.id, true)
+    if (dueling.duel.older) game.current?.dueled(null); else game.current?.skipped()
+    setDueling(null)
+  }), [dueling])
   const foe = hud?.encounter?.foe, inside = game.current?.sim.area
   const way = inside?.deep ? `Back to the ${inside.name.replace(/^The /, '')}` : undefined
   return (
