@@ -188,6 +188,51 @@ public sealed class SearchPolicyTests
             Assert.Equal(first.Playouts[plan].Take(first.Strong[plan].Count).Select(x => (x.Won, x.Turns, x.Leaf)), first.Strong[plan].Select(x => (x.Won, x.Turns, x.Leaf)));
     }
 
+    /// <summary>The first choice of <see cref="FirstCast"/>'s turn, by a bot that has its close choices played out: what it played them out for, and what it cast.</summary>
+    static (string Cast, List<(string Plan, double Mean, double? Strong)> Said, int Deals, bool Changed) PlayedOut(StrongChoice strong, int parallel = 1, bool players = true)
+    {
+        var bot = Bot(3, x => x with { Strong = strong, Parallelism = parallel });
+        if (players)
+            bot.StrongPlayer = s => new HeuristicAgent(s);
+        (List<(string, double, double?)>, int, bool)? first = null;
+        var game = Board(new Watch(bot, () => first ??= bot.LastPlayedOut is { } x ? (x.Plans.Select(p => (p.Plan.ToString(), p.Mean, p.Strong)).ToList(), x.Deals, x.Changed) : null),
+            "Mountain", 4, ("Hill Giant", P0, Zone.Hand), ("Raging Goblin", P0, Zone.Hand));
+        var start = game.Log.Count;
+        game.PlayTurn(P0);
+        var cast = game.Log.Skip(start).OfType<SpellCast>().Select(x => x.Item.Spell is { } spell ? game.State.Object(spell)?.Card.Name : "?").FirstOrDefault();
+        return (cast, first?.Item1, first?.Item2 ?? 0, first?.Item3 ?? false);
+    }
+
+    [Fact]
+    public void A_close_choice_played_out_goes_by_the_word_on_where_its_plans_stand()
+    {
+        var backwards = BoardEvaluator.Default.With(BoardEvaluator.Default.Weights.ToDictionary(x => x.Key, x => (-3 * x.Value.Mine, -3 * x.Value.Theirs)));
+        var one = PlayedOut(new(3, Within: 1, Weight: 1000));
+        Assert.Equal(3, one.Deals);
+        Assert.InRange(one.Said.Count, 2, 3);
+        Assert.All(one.Said, x => Assert.InRange(x.Strong.Value, 0, 1));
+        // The one chosen by the rollouts comes first: another takes its place only when its word is better.
+        Assert.Equal(one.Said.Max(x => x.Strong) > one.Said[0].Strong, one.Changed);
+        // The same on many threads; and a second judge that has it backwards has its say.
+        var many = PlayedOut(new(3, Within: 1, Weight: 1000), parallel: 4);
+        Assert.Equal((one.Cast, one.Deals, one.Changed), (many.Cast, many.Deals, many.Changed));
+        Assert.Equal(one.Said, many.Said);
+        Assert.NotEqual(one.Said, PlayedOut(new(3, Within: 1, Weight: 1000, Also: backwards)).Said);
+    }
+
+    [Fact]
+    public void A_choice_isnt_played_out_without_players_or_when_none_is_close_and_stands_when_time_is_up()
+    {
+        var plain = FirstCast(x => x, out _);
+        Assert.Null(PlayedOut(null).Said);
+        Assert.Null(PlayedOut(new(3, Within: 1), players: false).Said);
+        Assert.Null(PlayedOut(new(3, Within: 1, Plans: 1)).Said);
+        Assert.Equal(plain, PlayedOut(new(3, Within: 1, Weight: 1000), players: false).Cast);
+        var late = PlayedOut(new(3, Within: 1, Weight: 1000, Seconds: 1e-7));
+        Assert.Equal((plain, 0, false), (late.Cast, late.Deals, late.Changed));
+        Assert.All(late.Said, x => Assert.Null(x.Strong));
+    }
+
     sealed class Watch(SearchAgent inner, Action after) : IGameDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);

@@ -13,7 +13,7 @@ namespace ConsoleUtility;
 /// what plans are worth in good hands, for training: games by the bot of the duel service (<c>rollouts=24</c>), and at a few of its searched decisions (each taken with the
 /// chance <c>share</c>, whatever it is; or, with <c>perturn</c>, one at most of each player's turn: <see cref="DecisionDraw{T}"/>) every plan the search kept is played on by search bots on both sides (<c>rolls</c> rollouts), on <c>deals</c> deals of what the player can't see,
 /// the same for every plan, to the first decision after <c>horizon</c> turns past the decision's own. There three judges say how the player stands: the evaluation
-/// (<c>hand</c>), a learned evaluation (<c>leaf=</c>, <c>c80</c>) and a policy model's value (<c>judge=</c>, <c>p96</c>).
+/// (<c>hand</c>), a learned evaluation (<c>leaf=</c>, <c>c80</c>) and a policy model's value (<c>judge=</c>, <c>p96</c>); with <c>horizon=1</c> only by the names <c>hand1</c>, <c>c801</c> and <c>p961</c>, as the word after one turn is called at any horizon.
 /// A decision is a line as the arena's <c>record=</c> writes them, with <c>"source_kind":"strong"</c>, each option's playouts one by one (<c>playouts</c>), the judges' word on the
 /// plan just carried out, on a deal that isn't one of those (<c>leaf0</c>, <c>value0</c>), what the search made of it (<c>search</c>, <c>rolls</c>), and one over the chance it was taken with (<c>weight</c>).
 /// <para>
@@ -524,11 +524,13 @@ static class StrongCommands
                 entry["c80" + after] = alive ? Math.Round(taken.Bot.Judged(at, from, Me, shared.C80.WinProbability), 4) : null;
                 entry["p96" + after] = alive ? Math.Round(taken.Bot.Judged(at, from, Me, shared.P96.Value), 4) : null;
             }
-            Judge("", playout.At[_s.Horizon]);
+            // (The names without a number are of two turns or more: with a horizon of one, its word is hand1 and there is no other.)
+            if (_s.Horizon > 1 || taken.End)
+                Judge("", playout.At[_s.Horizon]);
             // (0: when this turn is over; one that went by with nothing to decide after it is told by the next, as the others are.)
             Judge("0", playout.At[0] ?? playout.At[1]);
             for (var turn = 1; turn <= horizon; turn++)
-                if (turn != _s.Horizon)
+                if (turn != _s.Horizon || turn == 1)
                     Judge($"{turn}", playout.At[turn]);
             // (A game no one has won by turn 40 is a draw.)
             var ended = taken.End || playout.At[_s.Horizon].Over;
@@ -539,7 +541,8 @@ static class StrongCommands
 
         void Put(int plan, int deal, IReadOnlyDictionary<string, object> entry, double seconds)
         {
-            _entries[plan][deal] = entry ?? new Dictionary<string, object> { ["deal"] = deal, ["hand"] = null, ["c80"] = null, ["p96"] = null, ["won"] = null, ["turns"] = null };
+            var after = _s.Horizon > 1 || taken.End ? "" : "1";
+            _entries[plan][deal] = entry ?? new Dictionary<string, object> { ["deal"] = deal, ["hand" + after] = null, ["c80" + after] = null, ["p96" + after] = null, ["won"] = null, ["turns"] = null };
             if (entry is null)
                 Interlocked.Increment(ref _failed);
             Count(seconds);

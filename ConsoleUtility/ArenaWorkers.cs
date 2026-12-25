@@ -776,7 +776,7 @@ static class ArenaWorkers
             foreach (var path in Directory.EnumerateFiles("decks", "*", SearchOption.AllDirectories))
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
         foreach (var spec in agents)
-            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && (x[0] is "eval" or "leaf" or "policy" or "policyjudge") && !x[1].StartsWith("long:")))
+            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && (x[0] is "eval" or "leaf" or "policy" or "policyjudge" or "closejudge") && !x[1].StartsWith("long:")))
                 if (!File.Exists(setting[1]))
                     throw new FileNotFoundException($"{setting[0]}={setting[1]}: no such file to send to the workers.");
                 else

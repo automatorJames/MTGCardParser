@@ -147,7 +147,21 @@ public sealed record SearchOptions(
     double PolicyCut = 0,
     double ValueWeight = 0,
     int LeafAt = 0,
-    bool Lines = false);
+    bool Lines = false,
+    StrongChoice Strong = null);
+
+/// <summary>
+/// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
+/// played on, on the same deals, and the mean word on where they stand after some turns is added to the rollouts'.
+/// </summary>
+/// <param name="Deals">Deals a plan, the same for every plan.</param>
+/// <param name="Within">Only plans the rollouts put at most this far below the one chosen.</param>
+/// <param name="Plans">At most so many plans, the one chosen among them.</param>
+/// <param name="Turns">The word is on the first decision after this turn and so many more.</param>
+/// <param name="Weight">What a deal counts for beside the rollouts' word, which counts for 1.</param>
+/// <param name="Seconds">With more than 0, only the deals that every plan has been played on by then count (none: the choice stands). The choice then depends on the machine: 0 for a match.</param>
+/// <param name="Also">A second judge, with the same say as the evaluation.</param>
+public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3, int Turns = 2, double Weight = 1, double Seconds = 0, BoardEvaluator Also = null);
 
 /// <summary>What <see cref="PolicyModel"/> answers, for a search to ask: a trained model (<see cref="LearnedPolicy"/>), or the stand-in that searches long (<see cref="LongSearchPolicy"/>).</summary>
 public interface IPolicy
@@ -529,6 +543,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             best = wait;
             Stats.Deferred++;
         }
+        if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
+            best = PlayedOut(game, action.Player, best);
         // (For recorded games: now and then another of the better plans.)
         var explored = _options.Explore > 0 && _exploring.NextDouble() < _options.Explore ? Another(best) : null;
         best = explored ?? best;
@@ -550,6 +566,52 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             Stats.BlockPlans++;
         }
         return Take(state, action, best);
+    }
+
+    /// <summary>What the last choice was played out for (<see cref="SearchOptions.Strong"/>): each plan, the rollouts' word, the good players' on the deals that counted, how long it took, and each playout (deal by deal; 0 for one never begun). Null when it wasn't close.</summary>
+    public (IReadOnlyList<(Plan Plan, double Mean, double? Strong)> Plans, int Deals, bool Changed, double Seconds, IReadOnlyList<double> Playouts)? LastPlayedOut { get; private set; }
+
+    /// <summary>The choice between the plans near the best one, once good players have played each on (<see cref="StrongChoice"/>).</summary>
+    Plan PlayedOut(Game game, PlayerId me, Plan best)
+    {
+        LastPlayedOut = null;
+        var strong = _options.Strong;
+        if (_weighed.FindIndex(x => ReferenceEquals(x.Plan, best)) is not (>= 0 and var at) || _weighed[at].Mean is not { } own)
+            return best;
+        var near = _weighed.Where((x, i) => i != at && x.Mean >= own - strong.Within).OrderByDescending(x => x.Mean).Take(strong.Plans - 1).Select(x => (x.Plan, Mean: x.Mean.Value)).Prepend((Plan: best, Mean: own)).ToList();
+        if (near.Count < 2 || !game.CanCopy)
+            return best;
+        var clock = Stopwatch.StartNew();
+        var (turn, decision, jobs) = (game.State.Turn, Stats.Decisions, near.Count * strong.Deals);
+        var words = new double?[jobs];
+        var took = new double[jobs];
+        var next = -1;
+        void Work()
+        {
+            // (Deal by deal, so that a time limit leaves whole deals.)
+            while (Interlocked.Increment(ref next) is var job && job < jobs)
+            {
+                var left = strong.Seconds > 0 ? TimeSpan.FromSeconds(strong.Seconds) - clock.Elapsed : (TimeSpan?)null;
+                if (left <= TimeSpan.Zero)
+                    return;
+                var playout = PlayOn(game, me, near[job % near.Count].Plan, decision, job / near.Count, strong.Turns, whole: false, StrongPlayer, left);
+                took[job] = playout.Seconds;
+                if (playout.Leaf is null || playout.At[strong.Turns] is not { } there)
+                    continue;
+                var word = there.Over ? Judged(there, turn, me) : strong.Also is null ? Judged(there, turn, me) : (Judged(there, turn, me) + Judged(there, turn, me, strong.Also.WinProbability)) / 2;
+                lock (words)
+                    words[job] = word;
+            }
+        }
+        // (A search within a game within a search goes deep: threads of its own, not the pool's.)
+        var threads = Enumerable.Range(0, Math.Min(jobs, _options.Parallelism ?? Environment.ProcessorCount)).Select(_ => new Thread(Work, 64 << 20) { IsBackground = true }).ToList();
+        threads.ForEach(x => x.Start());
+        threads.ForEach(x => x.Join());
+        var whole = Enumerable.Range(0, strong.Deals).Where(deal => near.Select((_, i) => words[deal * near.Count + i]).All(x => x is not null)).ToList();
+        var said = near.Select((x, i) => (x.Plan, x.Mean, Strong: whole.Count == 0 ? (double?)null : whole.Average(deal => words[deal * near.Count + i].Value))).ToList();
+        var choice = whole.Count == 0 ? best : said.MaxBy(x => x.Mean + strong.Weight * whole.Count * x.Strong.Value).Plan;
+        LastPlayedOut = (said, whole.Count, !ReferenceEquals(choice, best), clock.Elapsed.TotalSeconds, took);
+        return choice;
     }
 
     /// <summary>
