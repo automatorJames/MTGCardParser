@@ -114,7 +114,7 @@ export const SIGHTS: readonly Sight[] = [
     if (n === 2) d.later(3.2, () => d.say('\u201cBless me,\u201d says the hill, and sleeps on.', '\u201cBless me,\u201d says the hill, and sleeps on.', '\u201cBless me,\u201d says the hill, and sleeps on.'))
   } },
   // The Colorless lands.
-  { name: 'The Big Red Button', prompt: 'Don\u2019t press it', tall: 3.2, act: d => {
+  { name: 'The Big Red Button', prompt: 'Don\u2019t press it', tall: 3.7, act: d => {
     d.noise('button')
     d.say('Nothing happens.', 'Nothing happens again.', 'Far away, a duck is informed.', 'A light comes on in a room you will never see.', 'Every coin you have turns over in your purse. Now they\u2019re the other way up.', 'You have been added to a list. It\u2019s a nice list.', 'The sign says DAYS SINCE LAST PRESSED. It said 0 before, too.')
     if (d.n % 7 === 3) d.later(0.4, () => d.noise('fanfare'))

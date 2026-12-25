@@ -193,7 +193,7 @@ export class Sim {
   }
 
   /** As much, but of a thing and not of anyone. */
-  happenAt(kind: Happening['kind'], s: { x: number; y: number; region: number }) { this.note({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
+  happenAt(kind: Happening['kind'], s: { x: number; y: number; region: number }, force = 0) { this.note({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force }) }
 
   private note(h: Happening) {
     this.happenings.push(h)

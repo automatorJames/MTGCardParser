@@ -1,6 +1,7 @@
 import { castleModel } from '../../art/castles.ts'
 import { barsModel, gateModel, signModel } from '../../art/gates.ts'
 import { dungeonModel, keepModel, type Model, shrineModel, townModel } from '../../art/models.ts'
+import { sightModel } from '../../art/sights.ts'
 import { TOYS } from '../../art/toys/index.ts'
 import type { Area, Site, SiteKind } from '../../world/area.ts'
 
@@ -27,6 +28,7 @@ const BUILDINGS: Building[] = [
   { kind: 'castle', model: (s, a) => castleModel(holding(s, a).native, holding(s, a).owner), key: (s, a) => `${holding(s, a).native}/${holding(s, a).owner}` },
   { kind: 'pass', model: s => gateModel(s.which!, s.pass!.half), key: s => String(s.which), bars: s => barsModel(s.which!, s.pass!.half) },
   { kind: 'sign', model: s => signModel(s.ways!, s.region), key: s => s.ways!.map(o => o.way).join() },
+  { kind: 'landmark', model: s => sightModel(s.which!), key: s => String(s.which) },
   { kind: 'toy', model: s => TOYS[s.piece!](s), key: s => `${s.piece}/${s.which ?? 0}` },
 ]
 
