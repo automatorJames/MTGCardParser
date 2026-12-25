@@ -1,6 +1,6 @@
 # Roadmap: collect them all
 
-Second draft, 2026-12-25, after the user's own account of what the game is. It replaces the first, whose story of a world losing its music was mine and is dropped: music and rhythm are a small hook, not the theme. `README.md` says what the game is now and holds the decisions already made; this file says what comes next, in units that agents can build side by side.
+Third draft, 2026-12-25, after the user's own account of what the game is and their notes on cards as things, the night, the living map and a shop of one's own; agreed ("go with what feels right"), and being built. It replaces the first, whose story of a world losing its music was mine and is dropped: music and rhythm are a small hook, not the theme. `README.md` says what the game is now and holds the decisions already made; this file says what comes next, in units that agents can build side by side.
 
 ## The loop
 
@@ -32,7 +32,7 @@ Three facts to plan with:
 
 ## What every unit holds to
 
-1. **Better decks are how the player grows.** No levels, and no life or powers that would make cards matter less.
+1. **Better decks are how the player grows.** No levels. What friends in the towns lend one is a little life, never enough to make cards matter less.
 2. **Everything ends in cards**, or in the coins to buy them, and everything won goes in a book.
 3. **Whimsical and cute, with character.**
 4. **Nothing gets in the way of the walk.**
@@ -117,6 +117,26 @@ Small, each by one agent in files of its own, next to something that is already 
 | **S3 Light on its feet** | The memory that grows with every reload (240 to 870 MB in seven) found and freed; first load and frame time measured and cut. |
 | **S4 One thing to run** | The built game served by `MTGWorld.Server` and published as a service beside the duel service, with its data kept through an update. Playing from outside the house is for the user to decide. |
 | **S5 The table** | The foe itself across the table in pixels, pleased or sulking as it goes, and thinking times held short. |
+
+## Wave 6: the larger game
+
+What the user added on 2026-12-25. The first two are laid down with the groundwork, as they can't be added later without building again.
+
+| Unit | What the player gets | Notes |
+|---|---|---|
+| **N1 Cards are things** | Each copy is its own: which set, what wear, whom it was won from, how many duels it has seen. Wear is slow and lowers its price; past half it can't be played without sleeves, which are cheap. Salty foes, known by their temper beforehand, may crease a card. | Every loss can be prevented or made good. |
+| **N2 The living map** | Eighteen territories: six hearts, which never change, and twelve patches of allied colors with small castles, which do. Overhunted ground first goes quiet, then a stronger faction moves in. Changes come at dawn, with new banners and people on the road who tell of it. | The ground's shape stays; look, folk and creatures change. |
+| **N3 Links** | A town one has stood up for lends a point of life in road duels (8 to 13). A town in trouble sends word; leave it be, and the link goes. | |
+| **N4 Short duels on the road** | Two basic lands in play for both, 8 to 13 life against 6 to 14. Guardians and tournaments keep to 20 and an empty table. | Halving life alone took only a quarter off the length: about 20 turns to 15, simple bots on both sides. |
+| **N5 The night** | Another game: robbers who want cards and coins, not a duel. One fights them, with hearts on both sides, and what they snatch can be run down and taken back. Only what is carried is at risk. Better finds, a night market. An inn skips it. | One small night first, for the user to try. |
+| **N6 Counterfeits** | Cheap cards with something wrong in the painting, for those who look. Played against someone with a good eye, they bring down the Universal Judge, who gives the duel to the other. They can be made, by a steady hand. | |
+| **N7 A game store in every land** | A guild hall, a half-flooded one with boats, a pawnshop in a cellar, tables round a forge, a treehouse, one great vending machine; each looks its own and does something the others don't: tournaments, auctions, damaged and doubtful cards, gambling for packs, swaps only, grading. | |
+| **N8 A shop of one's own** | Bought in a town one has a link with, stocked from the binder, priced, decorated with trophies. Customers come while one is out, creatures too. It runs itself badly and rewards attention; new sets move prices, fakes hurt its name, robbers come at night. | |
+| **N9 Swag** | Sleeves, playmats, deck boxes and dice, won or bought, and seen in every duel. | |
+| **N10 Company** | A small copy of a beaten creature trots along behind. A kind beaten often enough lends its one talent: a spider's climbing, a merfolk's swimming, a balloon's drifting, a juggernaut's way with trees. | |
+| **N11 The Daily Mulligan** | The towns' newspaper reports the player's real duels, badly. | Reads the ledger. |
+| **N12 Hats** | Creatures drop what they wore. Everyone has an opinion. | |
+| **N13 Paintings** | A few frames in the world can be jumped into: a small place made from one card's painting, where its rule holds. | Five, by hand. |
 
 ## In what order
 
