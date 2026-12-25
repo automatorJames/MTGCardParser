@@ -8,7 +8,7 @@ import { type Furniture, furnished } from './plan.ts'
 // The great hall of a keep, where its lord holds court. The same in every land as to where things stand, and in none as to how they look.
 
 const FURNITURE: Furniture[] = [
-  { piece: 'dais', at: [7.5, 2.7], on: [5, 1, 9, 3], use: { name: 'Lord', from: [7.5, 4.7], reach: 2.5, tall: 5.4, lines: [], act: audience, prompt: (_, s) => `Speak to ${s.name}` } },
+  { piece: 'dais', at: [7.5, 2.7], on: [5, 1, 9, 3], use: { name: 'Lord', from: [7.5, 4.7], reach: 3.6, tall: 5.4, lines: [], act: audience, prompt: (_, s) => `Speak to ${s.name}` } },
   { piece: 'hall column', at: [2.5, 3.5], on: [2, 3, 2, 3] }, { piece: 'hall column', at: [12.5, 3.5], on: [12, 3, 12, 3] },
   { piece: 'hall column', at: [2.5, 6.5], on: [2, 6, 2, 6] }, { piece: 'hall column', at: [12.5, 6.5], on: [12, 6, 12, 6] },
   { piece: 'brazier', at: [4.5, 5.5], on: [4, 5, 4, 5] }, { piece: 'brazier', at: [10.5, 5.5], on: [10, 5, 10, 5] },

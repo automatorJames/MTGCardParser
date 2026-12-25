@@ -136,6 +136,13 @@ test('the lord of each keep holds court in its hall, is met at the dais, and sta
     assert.equal(sim.area.kind, 'room')
     const who = sim.actors.find(a => heldBy(a.post) === g)!, dais = sim.area.sites.find(s => s.piece === 'dais')!
     sim.wants = []
+    // From a step or two off already, and by the button.
+    sim.teleport(7.5, 5.8)
+    for (let t = 0; t < 1; t += DT) sim.step(DT, still)
+    sim.act()
+    assert.equal(sim.wants.length, 1, g.name)
+    sim.wants = []
+    sim.teleport(7.5, 10)
     sim.visit(dais)
     until(sim, () => sim.wants.length > 0, 8)
     assert.deepEqual(sim.wants, [{ kind: 'open', screen: 'guardian', with: { key: g.key } }], g.name)
