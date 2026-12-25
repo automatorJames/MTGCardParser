@@ -17,6 +17,7 @@ import { thing } from './thing.ts'
 import { town } from './town.ts'
 import { toy } from './toy.ts'
 import { stall } from './stall.ts'
+import { nook } from './nook.ts'
 
 // Every kind of place there is, one to a line. A new kind is a file beside this one, and its line here.
 
@@ -37,6 +38,7 @@ const PLACES = (): Place[] => [
   toy,
   shopfront,
   stall,
+  nook,
 ]
 
 let known: Map<SiteKind, Place> | null = null

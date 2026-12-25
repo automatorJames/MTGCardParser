@@ -10,6 +10,7 @@ import { deep } from './deep.ts'
 import { marketAsk } from './market.ts'
 import { beard } from './beard.ts'
 import { MARVEL_ASKS } from './marvels.ts'
+import { cache } from './cache.ts'
 
 // What the simulation may ask of the page or the game's server, past a duel, a card found and a screen: it says
 // sim.wants.push({ kind: 'ask', ask: name, with }), and this is who answers. One to a line; a new one, or a file of them, is
@@ -36,4 +37,5 @@ export const ASKS: Record<string, Ask> = merged<Ask>('asks',
   { soup: marketAsk },
   { beard },
   MARVEL_ASKS,
+  { cache },
 )
