@@ -102,7 +102,7 @@ export function territories(): Territories {
     },
     save: () => me.board,
     load(sim, saved) {
-      me.board = saved as Board
+      me.board = { ...opening(list(sim)), ...(saved as Partial<Board>) }
       settle(sim, [...Object.keys(me.board.quiet), ...Object.keys(me.board.guests)].map(Number))
       scouts(sim)
     },

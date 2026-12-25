@@ -344,7 +344,7 @@ sealed partial class Climb
 
     sealed record Cell(string Column, Stage By, Func<int, (bool? Won, int Turns)> Play);
 
-    public void Weigh(string path, bool guardians)
+    public void Weigh(string path, bool guardians, IReadOnlyCollection<string> only)
     {
         var stages = JsonSerializer.Deserialize<Stage[]>(File.ReadAllText(path), JsonSerializerOptions.Web);
         List<Cell> cells = [];
@@ -352,7 +352,8 @@ sealed partial class Climb
         {
             if (guardians)
             {
-                foreach (var g in Next(x.Color, x.Beaten).Where(_ => x.Wins > 0))
+                // Those that are named are played by every deck of the last sets, beaten or not: by then hardly anyone is left to beat.
+                foreach (var g in only.Count > 0 ? Guardians.All.Where(g => only.Contains(g.Key) && Guardians.Stage(x.Released) == 2) : Next(x.Color, x.Beaten).Where(_ => x.Wins > 0))
                     cells.Add(new(g.Key, x, seed => Guard(x.Deck, g, x.Released, x.Links, seed)));
                 continue;
             }

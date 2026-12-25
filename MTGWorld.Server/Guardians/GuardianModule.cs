@@ -80,25 +80,27 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
         return duels.Begin(player, Guardians.Challenge(x, released, place), _guardians.Fitted(x, released));
     }
 
+    /// <summary>They fall with the duel itself: a guardian who is beaten and brings nothing would hold up all the sets after.</summary>
+    public void With(Work w, Deed deed)
+    {
+        if (deed.Kind == "duel" && deed.Get<bool?>("won") == true && Guardians.Named(deed.Subject) is { } guardian)
+            Fall(w, deed.Player, guardian, deed.Get<string>("place"));
+    }
+
     public void On(Deed deed)
     {
-        if (deed.Kind == "duel" && deed.Get<bool?>("won") == true)
-        {
-            if (Guardians.Named(deed.Subject) is { } guardian)
-                Fall(deed.Player, guardian, deed.Get<string>("place"));
-            else
-                Further(deed.Player);
-        }
+        if (deed.Kind == "duel" && deed.Get<bool?>("won") == true && Guardians.Named(deed.Subject) is null)
+            Further(deed.Player);
         else if (deed.Kind is "prize" or "bounty" or "dungeon" || deed.Kind == "draft" && deed.Get<int?>("place") == 1)
             Further(deed.Player);
     }
 
     /// <summary>One of them is beaten, once and for all: the next set comes out, there are coins, and three cards of their deck to choose from.</summary>
-    void Fall(int player, Guardian x, string place) => store.Together(w =>
+    void Fall(Work w, int player, Guardian x, string place)
     {
         var beaten = Beaten(w, player);
         if (beaten.Any(b => b.Guardian == x.Key))
-            return false;
+            return;
         var (released, coins) = (w.Released(player), Coins(beaten.Count));
         var offer = Offer(Random.Shared, _guardians.Fitted(x, released).Deck);
         var set = w.Release(player);
@@ -109,8 +111,7 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
         w.Coins(player, coins);
         w.Note(player, "guardian", null, null, 0, coins);
         w.Deed(player, "guardian", x.Key, 1, new { foe = x.Name, place, home = PassesGuardians.All.Contains(x) ? "pass" : "keep", set = set?.Index, coins });
-        return true;
-    });
+    }
 
     /// <summary>Three different cards of a deck: one from the better half of it, and two others. Those beyond price are among them as seldom as they are in a shop.</summary>
     public IReadOnlyList<string> Offer(Random chance, IReadOnlyList<DeckEntry> deck)

@@ -3,6 +3,7 @@ import { placeOf } from '../places/index.ts'
 import { leadsTo } from '../rooms/index.ts'
 import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
+import { recalled } from './snapshot.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
 import { stop } from './walk.ts'
 import { voicesOf } from '../systems/voices.ts'
@@ -72,7 +73,7 @@ export function goInside(sim: Sim, by: Site) {
   }
   const { plan, area } = inside, fresh = !inside.actors, actors = inside.actors ?? plan.people?.(sim, area, by) ?? []
   if (plan.lasting) inside.actors = actors
-  if (fresh && sim.past[key] !== undefined) { plan.load?.(sim, area, actors, sim.past[key]); delete sim.past[key] }
+  if (fresh && sim.past[key] !== undefined) { recalled(key, () => plan.load?.(sim, area, actors, sim.past[key])); delete sim.past[key] }
   go(sim, by, area, actors)
 }
 
