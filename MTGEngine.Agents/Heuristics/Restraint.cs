@@ -93,7 +93,12 @@ public static class Restraint
                 if (!state.Battlefield.Any(x => !(spendsItself && x.Id == source) && Filters.Matches(state, slot.Filter, x, me, source) && Worth(x)))
                     return true;
                 // (Nor for an amount that is 0 now: Roaring Furnace's damage, "equal to the number of cards in your hand", with none.)
-                if (NodeWalker.Nodes(root).OfType<Effect>().Any(x => NodeWalker.Nodes(x).Contains(slot, ReferenceEqualityComparer.Instance) && DoesNothing(state, me, source, x)))
+                bool Holds(IrNode x) => NodeWalker.Nodes(x).Contains(slot, ReferenceEqualityComparer.Instance);
+                // (Told only of what comes first: a creature made by the step before is one more to count.)
+                // (And only where the rest does nothing either: Last Stand has a Saproling for each Forest too.)
+                if (!NodeWalker.Nodes(root).OfType<Sequence>().Any(x => x.Steps.Count > 1 && Holds(x) && !Holds(x.Steps[0]))
+                    && roots.All(x => ReferenceEquals(x, root) || x is SpellAbility { Effect: { } rest } && (rest is Replacement || DoesNothing(state, me, source, rest)))
+                    && NodeWalker.Nodes(root).OfType<Effect>().Any(x => Holds(x) && DoesNothing(state, me, source, x)))
                     return true;
             }
         }
@@ -102,7 +107,7 @@ public static class Restraint
 
     /// <summary>
     /// Whether an effect does nothing now, for all it does is by a count that is 0: damage by the cards in a hand that is empty, a token for
-    /// each counter on Twitching Doll with none, an Insect for each card type in an empty graveyard. False where the count can't be told yet.
+    /// each counter on Twitching Doll with none. False where the count can't be told yet.
     /// </summary>
     static bool DoesNothing(GameState state, PlayerId me, ObjectId source, Effect effect)
     {
@@ -111,9 +116,26 @@ public static class Restraint
         EffectContext ctx = null;
         bool Zero(Quantity count)
         {
-            // (Of all there are now, not of what the effect itself chooses or did: Monstrous Emergence's damage, by the creature shown for it.)
-            if (count is not (CountOf or DistinctCount) || NodeWalker.Nodes(count).OfType<Selector>().Any(x => x is not (Self or PlayerSelector or ObjectSelector { Quantifier: Quantifier.All })))
-                return count is Fixed { Value: 0 };
+            if (count is Fixed { Value: 0 })
+                return true;
+            if (count is not (CountOf { Of: ObjectSelector } or DistinctCount { Among: ObjectSelector }))
+                return false;
+            // Of all there are now, not of what the effect itself chooses, shows or did, or what was paid for it (Monstrous Emergence's damage, by the
+            // creature shown for it; Flesh Allergy's life, by the creatures that died this turn, the one sacrificed among them).
+            if (!NodeWalker.Nodes(count).All(x => x switch
+                {
+                    PlayerSelector who => who is { Kind: PlayerKind.You or PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachPlayer or PlayerKind.AnyPlayer, Where: null },
+                    ObjectSelector all => all.Quantifier == Quantifier.All,
+                    Selector other => other is Self,
+                    Related to => to.Relation is Relation.On or Relation.AttachedTo or Relation.ExiledWith or Relation.OtherThan,
+                    Predicate told => told is CharacteristicBound or HasKeywords or WithCounters,
+                    Quantity or Effect or Condition => x == count || x is Fixed,
+                    _ => true,
+                }))
+                return false;
+            // (A permanent on its way may be one of them itself, or come with counters: only a hand or a graveyard is as it was.)
+            if (state.Object(source) is { Zone: Zone.Hand, Card: { IsInstant: false, IsSorcery: false } } && NodeWalker.Nodes(count).OfType<ObjectSelector>().Any(x => x.Filter?.Zone is null))
+                return false;
             try
             {
                 return Quantities.Evaluate(count, ctx ??= EffectContext.Snapshot(then, me, source)) == 0;
@@ -1042,7 +1064,8 @@ public static class Restraint
         // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
         if (RevealsOwnHandForName(effect) && state.Player(me).Hand.Count == 0)
             return true;
-        if (DoesNothing(state, me, source.Id, effect))
+        // (What is sacrificed, discarded or exiled for it may be what it counts: Broodspinner itself is a card type in the graveyard.)
+        if ((!ability.Costs.Any(c => c is ActionCost) || !NodeWalker.Nodes(effect).OfType<ObjectFilter>().Any(x => x.Zone is not null)) && DoesNothing(state, me, source.Id, effect))
             return true;
         // Life it hasn't got: a cost of 4 life at 4 or less loses the game (Adanto Vanguard's indestructibility bought at 12,
         // 8 and 4 life).

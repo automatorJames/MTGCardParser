@@ -266,8 +266,8 @@ public sealed class BotJudgementTests5
         static bool Makes(MTGRulesIR.Model.ActivatedAbility x) => x.Effect is MTGRulesIR.Model.CreateTokens;
         Assert.True(Pointless("Twitching Doll", Makes, (_, _) => { }));
         Assert.False(Pointless("Twitching Doll", Makes, (game, id) => game.Emit(new CountersChanged(id, "nest", 1))));
-        Assert.True(Pointless("Broodspinner", Makes, (_, _) => { }));
-        Assert.False(Pointless("Broodspinner", Makes, (game, _) => Put(game, "Grizzly Bears", P0, Zone.Graveyard)));
+        // (Given up, it is a card type in the graveyard itself.)
+        Assert.False(Pointless("Broodspinner", Makes, (_, _) => { }));
     }
 
     // Osseous Sticktwister asks each turn for a nonland permanent, a card or 2 life. At 18 life with an empty hand the bot gave it its only
