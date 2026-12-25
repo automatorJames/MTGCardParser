@@ -61,11 +61,11 @@ public sealed class Hats(WorldStore store, WorldGame game) : IWorldModule
 
     public PlayerView Buy(int player, HatDeal deal)
     {
-        var hat = Stock(player, deal.Town, DateTime.UtcNow).Hats.FirstOrDefault(x => x.Key == deal.Key) ?? throw new RefusedException("That one has just been sold. It went to a very tall man.");
+        var hat = Stock(player, deal.Town, DateTime.UtcNow).Hats.FirstOrDefault(x => x.Key == deal.Key) ?? throw new RefusedException("That hat has just been sold. I\u2019ll have others soon.");
         store.Together(w =>
         {
             if (!Give(w, player, hat, "bought", "the hatter"))
-                throw new RefusedException("You have that one. One is enough. You only have the one head.");
+                throw new RefusedException("You have that hat already, and only one head to put it on.");
             w.Coins(player, -hat.Price);
         });
         return game.Now(player);

@@ -108,7 +108,7 @@ export function Judge({ verdict, onOver }: { verdict: Verdict; onOver: () => voi
           {does === 'fine' ? <b className="stamp">Forfeit</b> : null}
         </div>
       ) : null}
-      {does === 'down' ? <p className="coming"><span>Somebody is coming down.</span><span>{'They’re still coming down.'}</span></p> : null}
+      {does === 'down' ? <p className="coming"><span>The Judge is coming down.</span><span>{'The Judge is still coming down.'}</span></p> : null}
       {said ? <blockquote><b>{step.who}</b><span>{said}<i>{step.says!.slice(shown)}</i></span>{does === 'fine' && verdict.fine ? <em>Paid: <Coins n={verdict.fine} /></em> : null}{shown >= step.says!.length ? <small>Click to go on</small> : null}</blockquote> : null}
       {does !== 'up' ? <button className="enough" onClick={e => { e.stopPropagation(); onOver() }}>Pay and go</button> : null}
     </div>

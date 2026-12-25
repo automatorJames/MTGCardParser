@@ -9,9 +9,9 @@ import './night.css'
 interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
 
 const SAYS = {
-  slept: ['You sleep like a log. The log is a little offended.', 'You dream of a card with no name and wake up knowing its cost.', 'The bed is short, so you sleep in installments.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept like a tapped land.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You count sheep. One of them is a 0/1 and blocks all night.'],
-  stable: ['The stable is free. The horse has the better half of it.', 'You sleep in the hay. Some of it comes with you.', 'You wake with straw in your sleeves. All of your sleeves.', 'The hay was warm. The goat was warmer.'],
-  woke: ['You wake with a cold cloth on your head. Under it is the bill.', 'Someone found you by the road and brought you in. They have seen worse, they say, and tell you about it.'],
+  slept: ['You slept like a log.', 'You dreamed of a dragon. It wanted to know where you had put its card.', 'The bed was short, but you slept well enough, feet and all.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept deeply, and dreamed of shuffling.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You counted sheep. One of them stood in the gate, and the others had to queue.'],
+  stable: ['You slept in the stable. The horse took the better half of the hay.', 'You sleep in the hay. Some of it comes with you.', 'You wake with straw in your sleeves, your boots and your ears.', 'The hay was warm. The goat was warmer.'],
+  woke: ['The robbers knocked you out. You wake at the inn with a cold cloth on your head, and a bill.', 'The robbers knocked you out. Somebody found you by the road and carried you to the inn.'],
 }
 
 /** The hills outside the window, in steps of a few pixels, and the sun coming up behind them. */
@@ -34,8 +34,8 @@ const Morning = ({ with: w, onClose, open, game: { sim } }: ScreenProps) => {
       <div>
         <h2>Morning in {town}</h2>
         <p>{says}</p>
-        {coins > 0 && <p className="cost">{how === 'woke' ? 'For nursing and soup' : 'For the bed'}: {coins} coins</p>}
-        {how === 'woke' && <p className="cost">What the robbers had, they kept. Cards have a way of turning up again.</p>}
+        {coins > 0 && <p className="cost">{how === 'woke' ? 'For looking after you' : 'For the bed'}: {coins} coins</p>}
+        {how === 'woke' && <p className="cost">The robbers kept what they had taken. Look for your cards on the shelf in any inn: you can buy them back there.</p>}
         {post ? <button className="under-door" onClick={e => { e.stopPropagation(); open('letter') }}>There’s a letter under the door, from {post.town}</button> : null}
         <button className="go" autoFocus>Get up</button>
       </div>

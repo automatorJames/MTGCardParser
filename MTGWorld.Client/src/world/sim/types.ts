@@ -54,11 +54,19 @@ export interface Actor {
   gaitPace: number
   gaitGoal: number
   gaitLeft: number
+  /** For how long it is sure of its feet, having stumbled or not when it last came close. */
+  sure?: number
+  /** An ambusher's spring: seconds left of gathering itself for it; how hard it is drawn down while in the air, if not like everyone; and how long it still needs to get hold of the player. */
+  gather?: number
+  heft?: number
+  grasp?: number
   /** The way round what lies between it and the player, if anything does, and seconds until it looks again. */
   route: Point[]
   replan: number
   /** Seconds of being chased that a courier has left in it before it bolts. */
   nerve: number
+  /** Whether a courier has seen the player and run: from then on it is caught or it is gone, and never goes back to its business. */
+  fled?: boolean
   /** Which way it last went round something: it keeps to that side rather than dithering. */
   side: number
   hx: number
@@ -87,6 +95,8 @@ export interface Actor {
   said: number
   /** Seconds it will stand and wait for the player, who is on the way to it. */
   waits: number
+  /** Which of those who live in the towns it is (talk/who.ts), if it is one of them. */
+  soul?: string
   /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
   stays?: number
   serves?: Site
@@ -120,7 +130,7 @@ export const MEETING = 0.5
 export interface Scene { x: number; y: number; up: number; near: number }
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. A new kind needs only be used: see render/shows and sound/noises for what is seen and heard of it. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof' | (string & {}); x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'ambush' | 'stumble' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof' | (string & {}); x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
 
 export const WALK = 4.4
 export const GRAVITY = 21.7

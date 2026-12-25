@@ -46,6 +46,16 @@ function play(s: Synth, v: Voice, pitch: number, t: number, long: number, vol: n
       s.tone({ type: 'triangle', from: f, long: 1.15, vol: vol * 0.95 }, t)
       s.tone({ from: f * 2, long: 0.5, vol: vol * 0.22 }, t)
       break
+    case 'felt':
+      // A piano with a cloth over its strings.
+      s.tone({ from: f, long: 2.2, vol: vol * 0.8, attack: 0.014 }, t)
+      s.tone({ type: 'triangle', from: f, long: 0.9, vol: vol * 0.22, attack: 0.01 }, t)
+      s.tone({ from: f * 2, long: 0.6, vol: vol * 0.08, attack: 0.01 }, t)
+      break
+    case 'chip':
+      // An old game machine, with the edge taken off it.
+      s.tone({ pulse: 0.25, from: f, long: Math.min(long, 1.4) * 0.86 + 0.03, vol: vol * 0.5, attack: 0.01, soft: Math.min(2600, f * 3.2), held: true }, t)
+      break
     case 'glass':
       s.tone({ from: f, long: 2.8, vol: vol * 0.7, attack: 0.012 }, t)
       s.tone({ from: f * 2.76, long: 0.9, vol: vol * 0.1 }, t)
@@ -62,8 +72,11 @@ const pad = (s: Synth, pitches: number[], t: number, long: number, vol: number) 
   for (const p of pitches) for (const off of [0.997, 1.004]) s.tone({ type: 'triangle', from: hz(p) * off, long: long * 1.5, vol, attack: long * 0.45 }, t)
 }
 
-/** One chord's worth: where the bass lies, the notes of the chord in the middle of the keyboard, how many beats it lasts, and whether it is only the last one again. */
-interface Under { low: number; over: number[]; span: number; again: boolean; second: number }
+/** A chord cut short. */
+const stab = (s: Synth, over: number[], t: number, vol: number) => over.forEach(p => s.tone({ type: 'triangle', from: hz(p), long: 0.12, vol, attack: 0.008 }, t))
+
+/** One chord's worth: where the bass lies, the notes of the chord in the middle of the keyboard, how many beats it lasts, and whether it is only the last one again within the bar; and same, whether it is, even from the bar before. */
+interface Under { low: number; over: number[]; span: number; again: boolean; second: number; same: boolean }
 /** Plays something at a moment, with a beat now so many seconds long. */
 type Do = (s: Synth, t: number, beat: number) => void
 /** What each way of playing does with a chord; each entry is a beat within it and what is played there. */
@@ -95,6 +108,22 @@ const BACKINGS: Record<Backing, (u: Under) => [number, Do][]> = {
   creep: ({ low, over, second }) => [[0, (s, t) => bass(s, low, t, 0.17, 0.2)], [2.5, (s, t) => bass(s, low + second, t, 0.08, 0.16)], [3, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.1, vol: 0.028 }, t)]],
   embers: ({ low, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.13, 0.8); pad(s, [low + 12, low + 19], t, span * beat * 0.8, 0.012) }], [2, (s, t) => bass(s, low + 7, t, 0.07, 0.4)]],
   idle: ({ low, over, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.1, 2.2); pad(s, [low + 12, ...over], t, span * beat, 0.01) }], [2, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.35, vol: 0.04, attack: 0.02 }, t)]],
+  // One soft note as the harmony changes, and nothing until it does again.
+  lamp: ({ low, over, same }) => (same ? [] : [[0, (s, t) => { play(s, 'felt', low + 12, t, 0, 0.1); play(s, 'felt', over[1], t + 0.03, 0, 0.045) }]]),
+  cave: ({ low, over, same, span }) => (same ? [] : [[0, (s, t, beat) => { bass(s, low, t, 0.07, 3); pad(s, [over[2]], t, span * beat * 1.4, 0.008) }]]),
+  // The showdowns. The first is all heels and toes.
+  sneak: ({ low, second }) => [[0, (s, t) => bass(s, low, t, 0.13, 0.16)], [2, (s, t) => bass(s, low + second, t, 0.09, 0.14)]],
+  stalk: ({ low, over, second }) => [[0, (s, t) => bass(s, low, t, 0.17, 0.2)], [1.5, (s, t) => bass(s, low, t, 0.09, 0.14)], [2, (s, t) => bass(s, low + second, t, 0.14, 0.18)], ...[1, 3].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.022)])],
+  square: ({ low, over, second }) => [...([[0, 0, 0.19], [1.5, second, 0.13], [2, 12, 0.14], [3, second, 0.14]] as const).map(([b, up, vol]): [number, Do] => [b, (s, t) => bass(s, low + up, t, vol, 0.22)]), ...[1, 2.5].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.027)])],
+  // It gallops.
+  brace: ({ low, over, second }) => [...([[0, 0, 0.19], [0.5, 0, 0.09], [1, 12, 0.13], [1.5, 0, 0.09], [2, 0, 0.16], [2.5, 0, 0.09], [3, second, 0.14], [3.5, 12, 0.1]] as const).map(([b, up, vol]): [number, Do] => [b, (s, t) => bass(s, low + up, t, vol, 0.17)]), ...[0.5, 1.5, 2.5].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.026)])],
+  clash: ({ low, over, second, span }) => [
+    [0, (s, t, beat) => pad(s, over, t, span * beat * 0.7, 0.008)],
+    ...[0, 0, 12, 0, 0, 12, second, 12].map((up, i): [number, Do] => [i * 0.5, (s, t) => bass(s, low + up, t, i % 4 === 0 ? 0.2 : 0.12, 0.17)]),
+    ...[0.75, 1.5, 2.75, 3.5].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.026)]),
+  ],
+  // A step to a bar, down and down, and strings that hold their breath.
+  stairs: ({ low, over, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.16, 1.1); pad(s, over, t, span * beat * 0.7, 0.01) }], [2, (s, t) => bass(s, low, t, 0.12, 0.5)], [3.5, (s, t) => bass(s, low, t, 0.1, 0.2)], ...[1, 1.5, 3].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.024)])],
   unwound: ({ low, over }) => [[0, (s, t) => { s.hiss({ from: 2100, q: 7, long: 0.04, vol: 0.16 }, t); s.tone({ from: 760, long: 0.03, vol: 0.022 }, t); s.tone({ type: 'triangle', from: hz(low + 12), long: 0.4, vol: 0.12 }, t) }], [2, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.3, vol: 0.05 }, t)]],
 }
 
@@ -116,6 +145,13 @@ const KITS: Record<Backing, [number, Do][]> = {
   clock: [[3.5, block(2400, 0.02)], [4, thump(110, 0.1)], [7, block(1500, 0.035)], [7.5, block(2000, 0.03)]],
   engine: [0, 4].flatMap((b): [number, Do][] => [[b, thump(105, 0.12)], [b + 1, tick(0.02)], [b + 2, thump(140, 0.07)], [b + 3, block(1250, 0.03)], ...(b ? [[b + 3.5, block(1650, 0.025)] as [number, Do]] : [])]),
   idle: [[0, (s, t) => s.hiss({ from: 260, to: 520, q: 0.8, long: 2.8, vol: 0.028, attack: 1.2 }, t)], [6, block(1250, 0.014)]],
+  lamp: [], cave: [], sneak: [],
+  stalk: [...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((b): [number, Do] => [b, tick(0.016)]), [2, block(900, 0.035)], [6, block(900, 0.035)], [7.5, block(1200, 0.035)]],
+  square: [0, 4].flatMap((b): [number, Do][] => [[b, thump(130, 0.16)], [b + 1.5, thump(130, 0.09)], [b + 2, block(900, 0.045)], ...[0.5, 1, 2.5, 3.5].map((o): [number, Do] => [b + o, tick(0.022)]), ...(b ? [[b + 3, thump(210, 0.08)], [b + 3.5, thump(260, 0.08)]] as [number, Do][] : [])]),
+  brace: [0, 4].flatMap((b): [number, Do][] => [[b, thump(130, 0.19)], [b + 1.5, thump(130, 0.1)], [b + 2, thump(130, 0.14)], [b + 1, snare(0.05)], [b + 3, snare(0.055)], ...[0.5, 1.5, 2.5, 3.5].map((o): [number, Do] => [b + o, tick(0.022)]), ...(b ? [[b + 3.5, snare(0.035)] as [number, Do]] : [])]),
+  clash: [0, 4].flatMap((b): [number, Do][] => [[b, thump(130, 0.23)], [b + 0.75, thump(130, 0.1)], [b + 2, thump(130, 0.18)], [b + 2.75, thump(130, 0.1)], [b + 1, snare(0.065)], [b + 3, snare(0.07)], ...[0, 0.5, 1.5, 2, 2.5].map((o): [number, Do] => [b + o, tick(0.02)]), ...(b ? [[b + 3.25, thump(330, 0.1)], [b + 3.5, thump(260, 0.11)], [b + 3.75, thump(210, 0.12)]] as [number, Do][] : [[b + 3.5, tick(0.03)]] as [number, Do][])]),
+  // Two kettledrums, and a side drum some way off.
+  stairs: [0, 4].flatMap((b): [number, Do][] => [[b, thump(100, 0.18)], [b + 2, thump(100, 0.12)], [b + 3, snare(0.03)], [b + 3.5, snare(0.03)], ...(b ? [[b + 3.25, snare(0.022)], [b + 3.75, snare(0.03)], [b + 3, thump(140, 0.12)]] as [number, Do][] : [])]),
   lull: [[2, cricket(0.011)], [6, cricket(0.014)], [7, cricket(0.008)]],
   // A heart, or a drum a long way off.
   watch: [0, 4].flatMap((b): [number, Do][] => [[b, thump(95, 0.13)], [b + 0.5, thump(85, 0.07)]]),
@@ -129,19 +165,37 @@ interface Event { beat: number; do: Do }
 /** One section of a track: how long it is, and everything there is to play in it, in order. */
 interface Section { beats: number; events: Event[]; chords: string[] }
 
-function arrange(v: Version, meter: number): Section[] {
+/** Where a bass goes that is meant to be heard as a line, as wherever a chord has something other than its root in it: to the nearest of its notes, and not down to the bottom of the keyboard each time. */
+const nearest = (bass: number, last: number | null): number => {
+  if (last === null) return 45 + ((bass - 45 + 120) % 12)
+  const by = (bass - last + 120) % 12, up = by > 6 ? by - 12 : by
+  return last + up < 36 ? last + up + 12 : last + up
+}
+
+/** The lowest of what goes under each chord of a version, one after another. */
+export function lows(v: Version): number[] {
+  const line = Object.values(v.parts).some(p => p.chords.some(c => c.includes('/')))
+  return v.form.flatMap(f => {
+    let last: number | null = null
+    return v.parts[f.part].chords.map(name => { const { bass } = readChord(name); return (last = line ? nearest(bass, last) : 36 + (bass < 4 ? bass + 12 : bass)) })
+  })
+}
+
+export function arrange(v: Version, meter: number): Section[] {
+  const deep = lows(v)
+  let nth = 0
   return v.form.map(f => {
     const p = v.parts[f.part], beats = p.bars * meter, events: Event[] = []
-    const line = (text: string, by: Voice, vol: number) => {
+    const voice = (text: string, by: Voice, vol: number) => {
       for (const n of readTune(text, meter)) events.push({ beat: n.at, do: (s, t, beat) => play(s, by, n.pitch, t, n.beats * beat, vol) })
     }
-    line(p.tune, f.tune, 0.2)
-    if (p.second && f.second) line(p.second, f.second, 0.1)
+    voice(p.tune, f.tune, 0.2)
+    if (p.second && f.second) voice(p.second, f.second, 0.1)
     const span = beats / p.chords.length
     p.chords.forEach((name, i) => {
       const { root, over } = readChord(name)
       const again = p.chords[i - 1] === name && (i * span) % (meter === 4 ? meter : meter * 2) > 0
-      const under = { low: 36 + (root < 4 ? root + 12 : root), over: over.map(o => 55 + ((root + o - 55 + 120) % 12)), span, again, second: over[2] }
+      const under = { low: deep[nth++], over: over.map(o => 55 + ((root + o - 55 + 120) % 12)), span, again, second: over[2], same: i > 0 && p.chords[i - 1] === name }
       for (const [b, play] of BACKINGS[v.backing](under)) events.push({ beat: i * span + b, do: play })
     })
     if (f.drums) for (let b = 0; b < beats; b += meter * 2) for (const [at, play] of KITS[v.backing]) events.push({ beat: b + at, do: play })
@@ -192,6 +246,9 @@ export class Player {
       this.next++
     }
   }
+
+  /** Comes in on a beat that is named. */
+  startAt(beat: number, dark: boolean) { this.from = beat; this.next = 0; this.dark = dark; this.before = null }
 
   /** Leaves off. When it is next wanted it takes up from the start of the section it was in, not from the middle of a phrase. */
   rest() { this.from = this.before = null }

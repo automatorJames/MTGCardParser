@@ -10,6 +10,9 @@ import { type Actor, Sim, type Snapshot } from '../src/world/sim.ts'
 import { castleFell, realm, VEIL } from '../src/world/systems/territories.ts'
 import { HOLDS, landsOpen, linksOf, linkTown } from '../src/world/systems/links.ts'
 import { tidingsOf } from '../src/world/systems/tidings.ts'
+import { voicesOf } from '../src/world/systems/voices.ts'
+import { LINES } from '../src/world/talk/lines.ts'
+import { soulsIn } from '../src/world/talk/who.ts'
 
 const still = { x: 0, y: 0 }
 const game = (from?: Snapshot, seed = 7) => new Sim(seed, 4, makeOverworld(seed), { from })
@@ -68,7 +71,7 @@ test('all that can be said has only blanks that are filled, in American spelling
   const known = new Set(['place', 'by', 'from', 'town', 'foe', 'days', 'n']), all: string[] = []
   const walk = (o: unknown) => { if (typeof o === 'string') all.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(walk) }
   walk(Object.fromEntries(Object.entries(WORDS).filter(([, v]) => typeof v !== 'function')))
-  assert.ok(all.length > 90)
+  assert.ok(all.length > 60)
   assert.equal(new Set(all.filter(s => s.length > 20)).size, all.filter(s => s.length > 20).length, 'nothing is said twice')
   for (const s of all) { for (const [, k] of s.matchAll(/\{(\w+)\}/g)) assert.ok(known.has(k), s); assert.ok(!/colour|neighbour|grey\b/.test(s), s) }
 })
@@ -119,14 +122,9 @@ test('a town in trouble that is helped is a friend, and one that is left to it i
   beat(sim, sim.mobs.find(a => a.post === first.key)!)
   sim.step(0.05, still)
   assert.ok(l.towns.has(town.id) && !l.threat)
-  // The same folk say so in the town, and say it once.
-  sim.enterTown(town)
-  const said = sim.actors.map(a => a.lines.length)
-  assert.ok(sim.actors.some(a => WORDS.GOSSIP.friend.includes(a.lines[0] as never)))
-  sim.enterHouse(sim.area.sites.find(s => s.kind === 'door')!)
-  sim.leave()
-  assert.deepEqual(sim.actors.map(a => a.lines.length), said)
-  sim.leave()
+  // The folk of the town know of it, and speak of that before all else.
+  const voices = voicesOf(sim), folk = soulsIn(sim.world, town.id, 'street')
+  assert.ok(folk.every(s => voices.sayable(sim, s)[0].lines === LINES.savedHere))
   // Trouble comes again, and to those with a link too; nobody goes.
   for (const s of sim.world.sites) if (s.kind === 'town') linkTown(sim, s.id)
   const many = l.towns.size

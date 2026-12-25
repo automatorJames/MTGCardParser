@@ -4,11 +4,12 @@ import { load, save } from '../src/cards/state.ts'
 import { world } from '../src/cards/world.ts'
 
 test('a game that was thrown out keeps no other from being kept, and what the server missed is sent again', async t => {
-  const puts: string[] = []
+  const puts: string[] = [], nth: number[] = []
   let away = false
   t.mock.method(globalThis, 'fetch', (async (path: string, how?: RequestInit) => {
-    const [, id, state] = /players\/(\d+)(\/state\/.*)?$/.exec(path)!
+    const [, id, state, n] = /players\/(\d+)(\/state\/.*&nth=(\d+))?$/.exec(path)!
     if (!state) return Response.json({ id: Number(id), cards: [], decks: [], state: {} })
+    nth.push(Number(n))
     if (away) throw new TypeError('away')
     puts.push(`${id} ${how!.body}`)
     return new Response(null, { status: id === '1' ? 404 : 204 })
@@ -32,4 +33,5 @@ test('a game that was thrown out keeps no other from being kept, and what the se
   await settle()
   assert.deepEqual(puts.slice(2).sort(), ['2 "d"', '2 7'])
   assert.equal(load('world'), 'd')
+  assert.ok(nth.every((n, i) => !i || n > nth[i - 1]), 'each is counted, so that an earlier one never takes the place of a later')
 })

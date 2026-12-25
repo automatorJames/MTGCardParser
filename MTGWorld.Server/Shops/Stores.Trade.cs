@@ -87,13 +87,13 @@ public sealed partial class Stores
     public StoreAnswer Favor(int id, int shop, StallDeal deal)
     {
         var x = Of(id, shop);
-        var name = Missing(x) ?? throw new RefusedException("Nothing\u2019s missing here just now. Thank you for asking. Nobody asks.");
+        var name = Missing(x) ?? throw new RefusedException("I\u2019m not missing any card just now. Thank you for asking.");
         store.Together(w =>
         {
-            var copy = Receipts.Offered(w, id, [deal.Id ?? 0], "They hold it up to the light, and then hold you up to the light. That one isn\u2019t real.")[0];
+            var copy = Receipts.Offered(w, id, [deal.Id ?? 0], "That card is a fake. I can\u2019t buy it.")[0];
             var kept = Held(w, id, shop);
             if (copy.Name != name || kept.Given == Market.Spell(x.Place))
-                throw new RefusedException("That isn\u2019t the one.");
+                throw new RefusedException("That isn\u2019t the card I\u2019m missing.");
             var pays = Capped(market.Longs(x.Place, copy), copy, Receipts.Of(w, id, shop));
             w.Take(id, copy.Id, "sold", shop, pays);
             w.Coins(id, pays);
@@ -108,12 +108,12 @@ public sealed partial class Stores
     {
         var x = Enter(id, shop);
         if (!Known(x))
-            throw new RefusedException("It\u2019s not for sale. Don\u2019t ask.");
+            throw new RefusedException("That card isn\u2019t for sale. Not to a stranger, anyway.");
         store.Together(w =>
         {
             var kept = Held(w, id, shop);
             if (kept.Glass is not { Sold: false } g)
-                throw new RefusedException("The cushion is empty.");
+                throw new RefusedException("The card in the cabinet has been sold already.");
             if (g.Price != deal.Price)
                 throw new RefusedException("The price has changed. Have another look.");
             w.Coins(id, -g.Price);

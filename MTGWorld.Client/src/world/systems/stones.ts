@@ -52,12 +52,12 @@ export function stones(): Stones {
     hush: () => !!me.ring,
     ask: (sim, s) => (!awake(sim, s) ? `Look at ${s.name}` : over(s.id) ? `Play ${s.name}` : `Listen to ${s.name}`),
     enter(sim, s) {
-      if (!awake(sim, s)) { sim.notice = guardOf(sim, s) ? 'The stones are quiet. They don\u2019t care for the company.' : 'The stones are quiet. Something has frightened them.'; return }
+      if (!awake(sim, s)) { sim.notice = guardOf(sim, s) ? 'The stones are quiet while somebody guards them. Beat the guard first.' : 'The stones are quiet. A creature nearby has frightened them.'; return }
       me.ring = s
       me.round = me.missed = since = 0
       me.tune = tuneOf(s.id)
-      if (over(s.id)) { me.doing = 'play'; say(sim, s, 'The stones are listening.') }
-      else { sing(1.6); say(sim, s, 'Five of the stones hum. They would like it back.') }
+      if (over(s.id)) { me.doing = 'play'; say(sim, s, 'You have solved these stones already. Strike them for fun, if you like.') }
+      else { sing(1.6); say(sim, s, 'Five of the stones hum a tune. Strike the same stones in the same order.') }
     },
     step(sim, dt) {
       const ring = me.ring

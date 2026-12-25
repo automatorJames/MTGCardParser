@@ -7,7 +7,7 @@ import type { Screen, ScreenProps } from './screen.ts'
 
 /** What people always ask, in the order in which the server knows them (Well.Answers in Small/Words.cs). */
 const QUESTIONS = ['Will I ever be rich?', 'Does anybody love me?', 'What\u2019s for supper?', 'Where did I leave my keys?', 'Should I do it?', 'What\u2019s wrong with my deck?', 'What will the weather do?', 'Who ate the cake?']
-const AFTER = ['It won\u2019t be drawn further.', 'You nod slowly, as if that helped.', 'It has never been wrong. It has never been clear, either.', 'A frog says, \u201cClassic.\u201d', 'You had been afraid of that.', 'Somewhere far down, something chuckles, or drips.']
+const AFTER = ['The well will say no more about it.', 'You nod slowly, as if that helped.', 'It has never been wrong. It has never been clear, either.', 'A frog says, \u201cClassic.\u201d', 'You had been afraid it would say that.', 'Somewhere far down, something chuckles.']
 
 /** Water, a long way down, in large pixels: rings spread from the middle when a coin goes in. */
 function Water({ stirred }: { stirred: number }) {
@@ -50,7 +50,7 @@ function WellScreen({ onClose, game }: ScreenProps) {
   const card = answer && pool?.byName.get(answer.card)
   return (
     <div className="sheet well" role="dialog" aria-label="The well">
-      <header><h2>The well</h2><span className="quiet">It answers anything, for a coin, with the name of a card.</span><span className="grow" /><Coins n={coins} /><button className="close" onClick={onClose}>Step back</button></header>
+      <header><h2>The well</h2><span className="quiet">Ask the well a question and throw in a coin. It answers with the name of a card.</span><span className="grow" /><Coins n={coins} /><button className="close" onClick={onClose}>Step back</button></header>
       <div className="down">
         <div className="shaft">
           <Water stirred={stirred} />
@@ -58,9 +58,9 @@ function WellScreen({ onClose, game }: ScreenProps) {
           {busy ? <p className="deep">…</p> : null}
         </div>
         <div className="asks">
-          <h3>{trouble ?? (asked ? `\u201c${asked}\u201d` : 'You lean over. It is waiting.')}</h3>
+          <h3>{trouble ?? (asked ? `\u201c${asked}\u201d` : 'You lean over the edge. The well is waiting for your question.')}</h3>
           <p className="echo" aria-live="polite">{answer ? <><b>{answer.card}</b><i>{answer.card.toLowerCase()}</i><small>{answer.card.toLowerCase().split(' ').pop()}</small></> : null}</p>
-          <p className="quiet">{answer ? answer.kept ? 'And it throws the card at you. It\u2019s a little damp. It\u2019s yours.' : AFTER[answer.n % AFTER.length] : busy ? 'The coin is still falling.' : '\u00a0'}</p>
+          <p className="quiet">{answer ? answer.kept ? 'Then the well throws you that very card! It\u2019s a little damp, and it\u2019s yours to keep.' : AFTER[answer.n % AFTER.length] : busy ? 'The coin is still falling.' : '\u00a0'}</p>
           <div className="choices">{QUESTIONS.map((q, i) => <button key={q} disabled={busy || coins < 1} onClick={() => void ask(i, q)}>{q}</button>)}</div>
           <div className="own"><input maxLength={90} value={words} placeholder="Or whatever you like" onChange={e => setWords(e.target.value)} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter' && words.trim() && !busy && coins) { void ask(null, words.trim()); setWords('') } }} /><button className="go" disabled={busy || !words.trim() || coins < 1} onClick={() => { void ask(null, words.trim()); setWords('') }}>Ask for <Coins n={1} /></button></div>
         </div>

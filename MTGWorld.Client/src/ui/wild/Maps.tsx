@@ -10,7 +10,7 @@ import type { ScreenProps } from '../screens/screen.ts'
 import './wild.css'
 
 const WIDE = 52, TALL = 34, K = 8
-const NOTES = ['The X isn’t drawn to scale.', 'You are not here.', 'If you can read this, give it back.', 'Bring a shovel. Or hands. Hands are fine.', 'Do NOT ask the scarecrow.', 'I’ll be back for it when they’ve stopped chasing me.', 'Mind the bears. North is up, probably.', 'It’s under the ground. It isn’t ON the ground. I had to explain this once.']
+const NOTES = ['The X isn’t drawn to scale.', 'You are not here yet.', 'If you can read this, give it back.', 'Bring a shovel. Or hands. Hands are fine.', 'Do NOT ask the scarecrow.', 'I’ll be back for it when they’ve stopped chasing me.', 'Mind the bears. North is up, probably.', 'It’s UNDER the ground, so dig. I had to explain this to somebody once.']
 
 /** What the ground is like about the spot, as somebody drew it who was in a hurry. */
 function sketch(canvas: HTMLCanvasElement, sim: Sim, at: Dig, id: number) {
@@ -63,9 +63,9 @@ export function Maps({ game, onClose }: ScreenProps) {
       <header><h2>Torn maps</h2><button className="close" onClick={onClose}>Close</button></header>
       {one ? (
         <div className="scrap">
-          <figure className="bit"><div style={{ clipPath: torn }}>{art ? <img src={`/assets/${pixels(art)}`} alt="A torn piece of a card’s painting" /> : null}</div><figcaption>This much is left of the card it was drawn on. The rest will be where the X is.</figcaption></figure>
+          <figure className="bit"><div style={{ clipPath: torn }}>{art ? <img src={`/assets/${pixels(art)}`} alt="A torn piece of a card’s painting" /> : null}</div><figcaption>The map is drawn on a torn piece of this card. A whole one is buried where the X is. Go there and dig.</figcaption></figure>
           <figure className="back" style={{ clipPath: torn }}>
-            {at ? <canvas ref={ref} width={WIDE * K} height={TALL * K} aria-label="A drawn map with an X on it" /> : <p>The ink has run. It’ll dry out there on the road.</p>}
+            {at ? <canvas ref={ref} width={WIDE * K} height={TALL * K} aria-label="A drawn map with an X on it" /> : <p>The ink is wet. You can read the map once you are out on the road.</p>}
             {at ? <figcaption><b>{at.paces} paces {at.way} of {at.from}</b><i>{NOTES[one.id % NOTES.length]}</i></figcaption> : null}
           </figure>
         </div>

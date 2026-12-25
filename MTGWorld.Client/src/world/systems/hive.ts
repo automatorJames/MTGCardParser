@@ -15,7 +15,7 @@ export function hill(): Hill {
       me.heard = true
       me.since = 0
       sim.happenAt('lid', s)
-      tell(sim, 'In the land of no color a hill has taken its lid off. It hums, and all of the hum is one person.', Colorless)
+      tell(sim, 'In the colorless lands a hill has opened. There is a hive under it, and it hums.', Colorless)
     },
     save: () => (me.heard ? { heard: true } : undefined),
     load(_, saved) { me.heard = (saved as { heard: boolean }).heard },

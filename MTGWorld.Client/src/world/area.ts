@@ -52,6 +52,8 @@ export interface House {
   v: number
   region: number
   floors: number
+  /** Who lives in it, if that is to be seen from outside: their calling, as in world/rooms/dwellings.ts. */
+  owner?: string
 }
 
 /**
@@ -159,6 +161,8 @@ export interface Area {
   den?: Den
   /** The same for one that was laid out by chance (dungeons/), or for a castle. */
   deep?: Deep
+  /** While something takes the player along, over what they couldn't stand on: the archive's car. */
+  carried?: boolean
   /** In the overworld, for each tile: the land in whose cell it lies, what bars the way there (a Barrier value), and whose it is (a territory's id, or 0). */
   cell?: Uint8Array
   barrier?: Uint8Array

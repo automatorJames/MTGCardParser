@@ -27,7 +27,7 @@ export default function Packs({ with: at, onClose, game }: ScreenProps) {
         <div className="packs-body">
           {packs.sealed.length ? (
             <section aria-label="Yours, unopened">
-              <h3>{shop ? 'Yours, unopened' : 'Which one first?'}</h3>
+              <h3>{shop ? 'Yours, unopened' : packs.sealed.length > 1 ? 'Which one first?' : 'Still shut'}</h3>
               <div className="pack-row">{packs.sealed.map(s => (
                 <button key={s.set} className="pack-one yours" onClick={() => setOpening({ key: `p${s.id}`, set: s.set, name: s.name, cards: cardsOf(s.set), pack: s.id })}>
                   <span className="pack-heap">{Array.from({ length: Math.min(3, s.count) }, (_, i) => <PackPicture key={i} set={s.set} name={s.name} cards={cardsOf(s.set)} />)}</span>
@@ -62,6 +62,7 @@ export function PackShelf({ packs, onPacks, onLoose, noise }: { packs: PacksView
           <PackPicture set={o.set} name={o.name} cards={o.cards} scale={scale} />
           <b>{o.name}</b><small>{o.released.slice(0, 4)}</small>
           <button disabled={busy || o.price > packs.coins} onClick={() => void deal(async () => { onPacks(await hall.buy(o.set, o.price)); noise?.('cardSlide') })}>A pack <Coins n={o.price} /></button>
+          {o.price > packs.coins ? <small>You are {o.price - packs.coins} short of a pack</small> : null}
           <button disabled={busy || o.loosePrice > packs.coins} title="Somebody has been at this pack before you, and at its rare too. The rest is still good." onClick={() => void deal(async () => onLoose(await hall.loose(o.set, o.loosePrice), o))}>{o.looseCards} loose cards <Coins n={o.loosePrice} /></button>
         </div>
       ))}</div>

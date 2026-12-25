@@ -8,5 +8,5 @@ export async function draftWord(sim: Sim, coins: number): Promise<string | null>
   if (guide.has('draft')) return null
   const fee = Math.min(...(await hall.offers().catch(() => [])).map(o => o.lent.fee))
   if (!(coins >= fee) || !guide.first('draft')) return null
-  return `Do I hear ${coins} coins jingling? A chair at today\u2019s draft is ${fee}. I lend the cards, you keep three of them, and nobody loses any. The poster is by my door.`
+  return `You have ${coins} coins, enough for today\u2019s draft! A seat costs ${fee}. You pick a deck from my cards, play, and keep three of them. The poster is by my door.`
 }

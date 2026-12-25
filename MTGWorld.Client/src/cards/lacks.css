@@ -8,8 +8,3 @@
 /* There is room for the words on a card one can read. */
 .lacks b { display: none; font-weight: 400; }
 @container (min-width: 180px) { .lacks b { display: inline; } }
-
-/* What stands at the edge of the screen when a wish has come true (ui/widgets/wished.tsx). */
-.wish-came { display: flex; align-items: center; gap: 14px; max-width: 330px; padding: 10px 14px 10px 10px; text-align: left; }
-.wish-came span { font-size: 16px; line-height: 1.35; }
-.wish-came b { display: block; margin-bottom: 4px; font-size: 19px; color: #ffd98a; }

@@ -2,6 +2,7 @@ import type { Site } from '../area.ts'
 import type { Furniture } from '../rooms/plan.ts'
 import type { Sim } from '../sim.ts'
 import { landsOpen } from '../systems/links.ts'
+import { overCounter } from '../systems/voices.ts'
 import { hasStore, keeperOf, storeOf } from './stores.ts'
 
 // What one does with the things in a store.
@@ -32,9 +33,9 @@ export function when(sim: Sim): When {
   return { day: sim.day, near: near.map(s => ({ id: s.id, name: s.name })) }
 }
 
-/** Which store the player is in, and one of its keeper's lines. */
+/** Which store the player is in, and what its keeper has to say. */
 export function about(sim: Sim) {
-  const { id, region } = sim.town!, { name, look, lines } = keeperOf(sim)
-  return { shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: storeOf(sim.world, sim.town!).name, keeper: name, look, says: lines[Math.floor(sim.random() * lines.length)], ...when(sim) }
+  const { id, region } = sim.town!, { name, look } = keeperOf(sim)
+  return { shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: storeOf(sim.world, sim.town!).name, keeper: name, look, says: overCounter(sim, 'store'), ...when(sim) }
 }
 function trade(sim: Sim, _: Site) { sim.wants.push({ kind: 'trade', ...about(sim) }) }

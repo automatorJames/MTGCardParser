@@ -147,7 +147,7 @@ public sealed class Draft
         if (deck is null || deck.Any(x => x.Count < 0) || deck.Sum(x => (long)x.Count) < Drafters.DeckSize)
             return $"A deck here has {Drafters.DeckSize} cards at the least.";
         if (deck.Sum(x => (long)x.Count) > 100)
-            return "That is more of a pile than a deck.";
+            return "That is too many cards for one deck.";
         foreach (var x in deck.GroupBy(x => x.Name))
             if (!Starters.Basics.Contains(x.Key) && x.Sum(c => c.Count) > Table[0].Pool.Count(c => c.Name == x.Key))
                 return $"You didn\u2019t draft that many of {x.Key}.";
@@ -271,11 +271,11 @@ public sealed record Prize(int Place, int Packs, int Coins, string Words, int Fr
     /// <param name="small">Whether the packs are eights: then there are twice as many.</param>
     public static Prize For(int place, int fee, bool small = false) => small ? For(place, fee) with { Packs = 2 * For(place, fee).Packs } : place switch
     {
-        1 => new(1, 4, Coin(fee, 0.6), "First place. The town will talk about it until lunch."),
-        2 => new(2, 3, Coin(fee, 0.35), "Second place, which is first place for the modest."),
-        3 or 4 => new(place, 2, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
-        5 or 6 => new(place, 1, 0, "A pack, for the walk home."),
-        7 => new(7, 0, Coin(fee, 0.07), "Not last. Say it slowly: not last."),
+        1 => new(1, 4, Coin(fee, 0.6), "First place! The whole town will hear about it."),
+        2 => new(2, 3, Coin(fee, 0.35), "Second place. Only one player did better."),
+        3 or 4 => new(place, 2, Coin(fee, 0.2), "A respectable finish."),
+        5 or 6 => new(place, 1, 0, "In the middle. A pack to take home."),
+        7 => new(7, 0, Coin(fee, 0.07), "Second to last. Somebody did worse."),
         _ => new(8, 0, 5, "Last place, and a coin or two so that you\u2019ll come back."),
     };
 
@@ -288,7 +288,7 @@ public sealed record Prize(int Place, int Packs, int Coins, string Words, int Fr
         Packs = place switch { 1 => 2, 2 => 1, _ => 0 },
         Coins = place switch { 1 => 200, 2 => 100, 3 or 4 => 60, 5 or 6 => 30, 7 => 15, _ => 5 },
         Free = place switch { 1 => 400, 2 => 250, 3 or 4 => 150, 5 or 6 => 100, _ => fee * 2 / 5 },
-        Words = place is 5 or 6 ? "Somewhere in the middle, where the biscuits are." : For(place, fee).Words,
+        Words = place is 5 or 6 ? "Somewhere in the middle." : For(place, fee).Words,
     };
 
     static int Coin(int fee, double part) => Math.Max(5, (int)Math.Round(fee * part / 5) * 5);

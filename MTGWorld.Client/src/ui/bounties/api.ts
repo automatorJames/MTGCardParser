@@ -19,6 +19,8 @@ export const bountiesOf = (p: Player | null) => p?.parts?.bounties as Mine | und
 export const payOf = (p: Player | null) => p?.parts?.pay as Pay | undefined
 /** The pays (Pay.last.id) that were told at the table as the duel ended (cards/Ending.tsx), and aren't news any more. */
 export const toldPay = new Set<number>()
+/** Whether a table was left as the winner since the page was opened. What that paid is news even to a page that was opened in the middle of the duel. */
+export const since = { won: false }
 export const useBounties = () => bountiesOf(usePlayer())
 export const usePay = () => payOf(usePlayer())
 

@@ -32,11 +32,11 @@ export const deep: Plan = {
     }
     d.fountain.site.prompt = () => (d.fountain.drunk ? undefined : 'Drink from the fountain')
     d.fountain.site.act = (_, s) => {
-      if (d.fountain.drunk) { say(sim, s, 'There is a drop left in it. It would rather keep that.'); return }
-      if (sim.system<Deeps>('deep').well) { say(sim, s, 'You couldn\u2019t be better. It will be here when you are worse.'); return }
+      if (d.fountain.drunk) { say(sim, s, 'You have drunk from this fountain already. There is only a drop left.'); return }
+      if (sim.system<Deeps>('deep').well) { say(sim, s, 'You have all your life already. Drink from the fountain when you have lost some.'); return }
       d.fountain.drunk = true
       sim.happenAt('drink', s)
-      say(sim, s, 'It is cold, and tastes of pennies and good luck. You feel a great deal better.')
+      say(sim, s, 'You drink from the fountain. It is cold and tastes of pennies, and you get some of your life back.')
       sim.wants.push({ kind: 'ask', ask: 'deep-drink', with: { key: way.key } })
     }
     return area

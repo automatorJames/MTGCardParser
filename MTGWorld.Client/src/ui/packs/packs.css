@@ -55,8 +55,8 @@
 @keyframes pack-stamp { from { scale: 2.4; opacity: 0 } }
 .opening footer { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .opening footer > * { pointer-events: auto; }
-.opening footer .count { position: absolute; right: calc(50% + 120px); color: #cfc3b4; font-size: 18px; }
-.opening footer > button { position: absolute; left: calc(50% + 120px); }
+.opening footer .count { position: absolute; right: calc(50% + var(--by)); color: #cfc3b4; font-size: 18px; }
+.opening footer > button { position: absolute; left: calc(50% + var(--by)); }
 .opening .tally { text-align: center; animation: dealt .3s .25s both; }
 .opening .tally p { margin: 6px 0; font-size: 18px; }
 .opening .tally .word { font-size: 25px; color: #ffe9b8; }

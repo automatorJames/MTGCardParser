@@ -69,8 +69,8 @@ const PLAN = [
 
 const TABLETS = [
   // As they are come to from the north down.
-  ['\u201cShe is a light sleeper. Walk while she snores. When she stops, so should you.\u201d', 'Below, in another hand: \u201cThe last snore whistles.\u201d'],
-  ['\u201cThree cold fires, one shut gate. Strike steel on stone, and be warm.\u201d', 'Somebody has added: \u201cMind the holes.\u201d'],
+  ['\u201cThe dragon is a light sleeper. Walk while she snores. When the snoring stops, stand still.\u201d', 'Below, in another hand: \u201cThe last snore whistles.\u201d'],
+  ['\u201cThree cold braziers and one shut gate. Strike each brazier with your blade to light it, and the gate will open.\u201d', 'Somebody has added: \u201cMind the holes.\u201d'],
 ]
 
 /** snore: nothing wakes her. hush: she has stopped, and hears whoever moves. */
@@ -133,12 +133,12 @@ export function makeDungeon(site: Site): Area & { den: Den } {
     if (c === 'H') den.heaps.push([x, y])
     if (c === 'c') den.coins.add(k)
     if (c === 'M') den.posts.push([x, y])
-    if (c === 'B') den.fires.push({ lit: false, site: thing('Cold Brazier', x, y, { piece: 'fire', tall: 1.5, lines: ['It crackles, pleased with itself.'] }) })
+    if (c === 'B') den.fires.push({ lit: false, site: thing('Cold Brazier', x, y, { piece: 'fire', tall: 1.5, lines: ['The brazier is lit, and crackles nicely.'] }) })
     if (c === 'S') thing('Tablet', x, y, { piece: 'tablet', tall: 1.5, verb: 'Read', lines: TABLETS[tablets++] })
     if (c === 'C') thing('Dragon\u2019s Chest', x, y, { piece: 'chest', reach: 1.6, ex: x - 1.35, ey: y + 0.35, tall: 1.3 })
     if (c === 'X') sites.push({ id: 99, kind: 'exit', name: 'Daylight', region: site.region, x, y, ex: x, ey: y - 0.3, v: 0 })
   }))
-  const lady = thing('Sleeping Dragon', 10.5, 5.5, { piece: 'dragon', reach: 4.4, tall: 3.1, ex: 7.5, ey: 8.2, lines: ['You think better of it.', 'She is much bigger from here.'] })
+  const lady = thing('Sleeping Dragon', 10.5, 5.5, { piece: 'dragon', reach: 4.4, tall: 3.1, ex: 7.5, ey: 8.2, lines: ['You reach out a hand to the sleeping dragon, and think better of it.', 'She is much bigger from here.'] })
   return {
     kind: 'dungeon', name: site.name, seed: 1, w, h, region: new Uint8Array(w * h).fill(site.region), level: new Uint8Array(w * h).fill(1),
     ground: new Uint8Array(w * h), blocked, hurdle, props: [], houses: [], sites, start: { x: 10.5, y: h - 2.4 },

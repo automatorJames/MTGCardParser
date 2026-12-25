@@ -22,8 +22,8 @@ export default function Counter({ onClose, game }: ScreenProps) {
   const packs = (player?.parts?.drafts as { sealed: number } | undefined)?.sealed ?? 0, closed = useRef(false)
   useEscape(onClose)
   useEffect(() => () => { closed.current = true }, [])
-  if (!c || !shop) return <div className="sheet own-shop own-news" role="dialog"><div className="paper"><p>There is nobody there. Only Norbert.</p><button onClick={onClose}>Nod to him</button></div></div>
-  const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, one = townsfolk(rng(c.seed), c.seed % 5, shop.townName, 'the next town', 1)[0], card = c.name ? pool?.byName.get(c.name) : undefined
+  if (!c || !shop) return <div className="sheet own-shop own-news" role="dialog"><div className="paper"><p>There is no customer just now. Only Norbert the hat stand.</p><button onClick={onClose}>Nod to him</button></div></div>
+  const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, one = townsfolk(rng(c.seed), c.seed % 5, 1)[0], card = c.name ? pool?.byName.get(c.name) : undefined
   const sells = c.wants === 'sell', grade = LABELS[c.label] ?? 'Mint', at = Math.min(c.yours, c.theirs), span = Math.max(1, Math.abs(c.yours - c.theirs)), coins = player?.coins ?? 0
 
   const say = async (move: Parameters<typeof own.say>[0]) => {
@@ -51,7 +51,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
                 <span className="theirs" style={{ left: `${((c.theirs - at) / span) * 100}%` }}>{sells ? 'They ask' : 'They offer'} <b>{c.theirs}</b></span>
                 <span className="own-yours" style={{ left: `${((c.yours - at) / span) * 100}%` }}>{sells ? 'You offer' : 'You ask'} <b>{c.yours}</b></span>
               </div>
-              {c.restless ? <p className="restless">They have one foot out of the door.</p> : null}
+              {c.restless ? <p className="restless">The customer is about to leave. This is your last try.</p> : null}
               <div className="own-moves">
                 <button className="go" disabled={busy || (sells && coins < c.theirs)} onClick={() => void say('take')}>Shake on <Coins n={c.theirs} /></button>
                 {c.yours !== c.theirs ? <button disabled={busy} onClick={() => void say('half')}>Meet halfway<small>{Math[sells ? 'floor' : 'ceil']((c.yours + c.theirs) / 2)}</small></button> : null}

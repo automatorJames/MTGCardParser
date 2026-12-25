@@ -8,8 +8,8 @@ public static class Water
     public static readonly FishKind[] Fish =
     [
         new("A Small Fish", 3, 7, "It has the look of somebody who has left the stove on."),
-        new("The Same Small Fish", 3, 7, "It remembers you. This is awkward for you both."),
-        new("A Flat Fish", 8, 15, "It was round until Tuesday. There was a cart."),
+        new("The Same Small Fish", 3, 7, "You have caught this fish before. It remembers you."),
+        new("A Flat Fish", 8, 15, "It wasn\u2019t always flat. A cart was involved."),
         new("A Fish Who Was Just Leaving", 6, 12, "\u201cNo, no,\u201d says its face. \u201cDon\u2019t get up.\u201d"),
         new("A Crab", 5, 9, "You haven\u2019t caught it. It has caught you. Shake hands, and part."),
         new("A Fish Out of Water", 7, 14, "It didn\u2019t need you to point it out."),
@@ -22,7 +22,7 @@ public static class Water
         new("A Very Old Carp", 24, 36, "It knew this lake when it was a puddle, and says it was a better puddle."),
         new("A Swordfish, Unarmed", 40, 60, "It handed the sword in at the gate, like everyone else."),
         new("Grandmother Pike", 38, 56, "She\u2019s coming quietly. That\u2019s what worries you."),
-        new("A Medium Serpent", 60, 110, "It would be larger if you hadn\u2019t an island. You haven\u2019t an island. Put it down."),
+        new("A Medium Serpent", 60, 110, "A sea serpent! Not one of the big ones, thankfully."),
     ];
 
     public static readonly (string Name, string Says)[] Junk =

@@ -84,16 +84,25 @@ export function slashed(sim: Sim, a: Actor, to: number): boolean {
   const p = sim.player, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
   if (d > 4) return false
   const [front, side, high] = a.traits?.girth ?? PERSON, half = (Math.abs(Math.cos(a.facing)) > Math.abs(Math.sin(a.facing)) * 0.9 ? side : front) * a.size, tall = high * a.size, deep = 0.2 + DEEP * a.size
+  return crosses(sim, { x: a.x, y: a.y, up: lift(sim, a), half, tall, deep }, to)
+}
+
+/** What the slash may meet: where its middle stands, how high its foot is, how wide it is to each side, how tall, and how near its middle the blow has to be from north to south. low is how far below its foot it is still seen, for a thing that is as deep as it is wide. */
+export interface Mark { x: number; y: number; up: number; half: number; tall: number; deep: number; low?: number }
+
+/** Whether the slash, so far round, is seen to touch something that stands there. */
+export function crosses(sim: Sim, a: Mark, to: number): boolean {
+  const p = sim.player, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy), { half, tall, deep, low = 0 } = a
   // A tall mob standing well behind the player covers the slash on the screen, but isn't struck by it. One a little behind is, if an end of the slash reaches it.
   if (d > 0.3 && Math.abs(turnTo(sim.swungAt, Math.atan2(dy, dx))) > SLASH.half + 0.35 + Math.asin(Math.min(1, half / d))) return false
-  const up = lift(sim, p) - lift(sim, a) + SLASH.up
+  const up = lift(sim, p) - a.up + SLASH.up
   for (let r = SLASH.inner; r <= SLASH.reach + 0.001; r += (SLASH.reach - SLASH.inner) / 6)
     for (let w = -SLASH.half; w <= to + 0.001; w += SLASH.half / 10) {
       // Towards its ends the slash is drawn only far out; there is nothing of it close to the player there.
       if (Math.abs(w) > 1 && r < 1) continue
       const x = Math.cos(sim.swungAt + w * sim.sweepWay) * r, y = Math.sin(sim.swungAt + w * sim.sweepWay) * r, at = up + (dy - y) * sim.slope
       // Heads far in front of the slash cross it on the screen too, but no one takes that for a touch.
-      if (Math.abs(x - dx) < half && Math.abs(dy - y) < deep && at > 0 && at < tall) return true
+      if (Math.abs(x - dx) < half && Math.abs(dy - y) < deep && at > -low && at < tall) return true
     }
   return false
 }

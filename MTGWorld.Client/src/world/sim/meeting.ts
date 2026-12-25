@@ -1,5 +1,6 @@
 import { type Actor, type Encounter, MEETING, SHIELD } from './types.ts'
 import { kill } from './blow.ts'
+import { slipAway } from './pursuit.ts'
 import { stop } from './walk.ts'
 import type { Sim } from '../sim.ts'
 
@@ -32,6 +33,7 @@ export function dismiss(sim: Sim, won = true) {
   sim.encounter = null
   sim.shield = SHIELD
   sim.away = true
+  slipAway(sim, foe)
   if (won) fall(sim, foe)
   else if (foe.traits!.behavior !== 'guard') {
     foe.mood = 'bolt'

@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react'
 import { wildOf } from '../../cards/wild.ts'
 import type { Player } from '../../cards/world.ts'
 import type { Game } from '../../game.ts'
-import { namesOf, tell } from '../../world/wild/told.ts'
+import { tell } from '../../world/wild/told.ts'
 import { Edge } from '../Edge.tsx'
 import type { Widget } from './index.ts'
 
@@ -14,9 +14,9 @@ const Road = memo(function Road({ game, player }: { game: Game; player: Player |
     const was = known.current
     known.current = wild
     if (!was || !player) return
-    if (wild.scraps.some(x => !was.scraps.some(y => y.id === x.id))) game.onSay('A torn bit of card, and somebody has drawn a map on the back of it. It\u2019s under Torn map, up there.')
+    if (wild.scraps.some(x => !was.scraps.some(y => y.id === x.id))) game.onSay('You found a torn card with a treasure map on the back! To look at it, press Torn map at the top of the screen.')
     const back = was.away.filter(x => !wild.away.some(y => y.id === x.id)), cards = back.flatMap(x => x.cards)
-    if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${namesOf(cards)}.`)
+    for (const { name } of cards) game.onWant({ kind: 'ask', ask: 'returned', with: { card: name, line: `You won your ${name} back.` } })
   }, [game, player, wild])
   // It asks from the edge of the screen, and stays there until it has its answer: nothing opens over the world by itself.
   const { dare } = wild

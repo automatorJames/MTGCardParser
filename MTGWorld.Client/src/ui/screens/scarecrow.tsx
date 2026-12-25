@@ -6,8 +6,8 @@ import { Sprite, useClock } from '../small/Sprite.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
 /** What he guesses, whatever he is asked. He is never right. */
-const GUESSES = ['Is it a turnip?', 'It\u2019s Martin. It\u2019s Martin, isn\u2019t it?', 'A field. No! A bigger field.', 'Is it straw? Tell me it\u2019s straw. I\u2019d be so good at it.', 'You. No, me. No... the other one.', 'A hat with somebody under it.', 'It\u2019s a hole. I\u2019ve got it. It\u2019s a hole. Is it a hole?', 'The number four.', 'Rain! It\u2019s usually rain.', 'My mother always said it was a gate.']
-const NEVER = ['No, don\u2019t tell me. I\u2019ve got till the harvest.', 'Don\u2019t say. Martin will want to have a go.', 'Leave it with me. I\u2019m not doing anything.', 'I\u2019ll think about it. I\u2019ve nothing else on. Ever.']
+const GUESSES = ['Is it a turnip?', 'It\u2019s a crow. It\u2019s Martin the crow, isn\u2019t it?', 'A field. No! A bigger field.', 'Is it straw? Tell me it\u2019s straw. I\u2019d be so good at it.', 'You. No, me. No... the other one.', 'Is it a hat? I bet it\u2019s a hat.', 'It\u2019s a hole. I\u2019ve got it. It\u2019s a hole. Is it a hole?', 'The number four.', 'Rain! It\u2019s usually rain.', 'My mother always said it was a gate.']
+const NEVER = ['No, don\u2019t tell me. I\u2019ve got till the harvest.', 'Don\u2019t tell me the answer. Martin the crow will want to have a go first.', 'Leave it with me. I\u2019m not doing anything.', 'I\u2019ll think about it. I\u2019ve nothing else on. Ever.']
 const HELLO = ['I\u2019d shake your hand, only I\u2019d never get the arm back up. Here\u2019s one for you.', 'Company! Martin, company. Right. Right. Don\u2019t rush me. Here:', 'I\u2019ve had all night to get this one right.']
 
 function Scarecrow({ with: at, onClose, game }: ScreenProps) {
@@ -34,7 +34,7 @@ function Scarecrow({ with: at, onClose, game }: ScreenProps) {
           <blockquote><b>{name}</b>{says}</blockquote>
           {mine !== null ? (
             <>
-              <p className="riddle">Your turn. He leans in as far as he can, which isn’t far.</p>
+              <p className="riddle">Your turn: ask him a riddle. He leans in as far as he can, which isn’t far.</p>
               <div className="own"><input autoFocus maxLength={140} value={mine} placeholder="What has four legs in the morning…" onChange={e => setMine(e.target.value)} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') ask() }} /><button className="go" disabled={!mine.trim()} onClick={ask}>Ask him</button></div>
               <button onClick={() => { setSays('My go!'); next() }}>Let him ask one</button>
             </>

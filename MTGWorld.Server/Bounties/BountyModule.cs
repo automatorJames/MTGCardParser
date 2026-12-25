@@ -156,8 +156,10 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
             if (bounty.Wants is { } wants)
             {
                 var ids = (body?.Copies ?? []).Distinct().ToList();
-                var given = w.Copies(player).Where(x => ids.Contains(x.Id)).ToList();
+                var owned = w.Copies(player).Where(x => !x.Stored).ToList();
+                var given = owned.Where(x => ids.Contains(x.Id)).ToList();
                 Boards.Check(wants, given);
+                Receipts.Spared(w, player, owned, given);
                 coins = prize.For(given.Sum(market.Worth));
                 foreach (var copy in ids)
                     w.Take(player, copy, "bounty");
@@ -195,7 +197,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
             return null;
         var row = store.Together(w => Need(w, player, id));
         if (row.Offer.Bounty is not { Kind: BountyBoards.Hunt } bounty || row.State != "held" || BountyBook.Book.Of(bounty.Creature) is not { } creature)
-            throw new RefusedException("There is no quarrel there anymore.");
+            throw new RefusedException("That bounty is settled already.");
         return new Challenge(bounty.Creature, $"{bounty.Name}, {bounty.Title}", bounty.Strength, creature.Life, More: (bounty.Strength + 1) / 2 + (bounty.Mark == "giant" ? 1 : 0), Place: with.Place, Key: Prefix + id);
     }
 

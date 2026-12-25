@@ -1,32 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Lot } from '../ui/wild/Lot.tsx'
-import { Against } from '../ui/bounties/Against.tsx'
+import { Against, isIt } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { Edge } from '../ui/Edge.tsx'
-import { type Copy, type Duel, type Player, RARITY, usePlayer } from './world.ts'
-
-export interface Find { n: number; card: string; coins: number; copy?: number | null }
+import { type Copy, type Duel, type Player, usePlayer } from './world.ts'
 
 /** The player's own copy of a card: the one of that id, or the one that came last. */
 function useCopy(name: string, id?: number | null): Copy | undefined {
   const copies = usePlayer()?.cards.find(c => c.name === name)?.copies ?? []
   return id ? copies.find(c => c.id === id) : copies.reduce<Copy | undefined>((a, b) => (a && a.id > b.id ? a : b), undefined)
-}
-
-/** A card just found, shown for a moment at the edge of the screen while the world goes on. */
-export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
-  const { pool, values } = useCards(), card = pool?.byName.get(find.card), rarity = values?.get(find.card)?.rarity ?? 0, copy = useCopy(find.card, find.copy)
-  useEffect(() => { if (!card) return; const t = setTimeout(onGone, 6000); return () => clearTimeout(t) }, [card, onGone])
-  return card ? (
-    <Edge side="right"><div className="found long" role="status" key={find.n}>
-      <PixelCard card={card} width={190} copy={copy} offered={copy?.set ?? true} but={copy?.id} />
-      <Mark of={copy} />
-      <p>You found {RARITY[rarity] === 'uncommon' ? 'an' : 'a'} {RARITY[rarity]} card{find.coins ? <>, and <Coins n={find.coins} /></> : null}.<br />{find.card} is in your album now.</p>
-    </div></Edge>
-  ) : null
 }
 
 export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string; says?: string }
@@ -39,15 +24,15 @@ export function Ante({ duel, foe, onBegin, onPay }: { duel: Duel; foe: Foe; onBe
       <h2>{duel.foe}</h2>
       <Against duel={duel} foe={foe} />
       <Temper of={foe.deck} said={duel.foe} />
-      {foe.says && <p className="says">“{foe.says}”</p>}
+      {foe.says && <blockquote>{foe.says}</blockquote>}
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
+          return <figure key={whose}><figcaption>{whose === 'Their ante' && isIt(foe.deck ?? '') ? 'Its ante' : whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
         })}
       </div>
       <p>The winner keeps both.</p>
-      {duel.small ? <p className="gentle">{duel.foe} is only little, so just commons were drawn from. Against anybody else, the ante can be any card in your deck.</p> : null}
+      {duel.small ? <p className="gentle">{duel.foe} is only little, so you both stake just a common card. Against anybody else, your ante can be any card in your deck.</p> : null}
       <Lot duel={duel} />
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
@@ -97,6 +82,7 @@ export function Pack({ player, onDone }: { player: Player; onDone: () => void })
       <div className="spread">
         {extras.map((x, i) => { const card = pool?.byName.get(x.name); return <div key={x.name} style={{ animationDelay: `${i * 60}ms` }}>{card ? <PixelCard card={card} width={150} /> : null}</div> })}
       </div>
+      <p className="quiet">These aren’t in the deck yet. You can put them in, under Decks.</p>
       <button className="go" autoFocus onClick={onDone}>Set out</button>
     </div>
   )

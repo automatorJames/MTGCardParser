@@ -63,7 +63,7 @@ public sealed partial class WorldStore
         if (sold.Count != count)
             throw new RefusedException("You haven\u2019t that many.");
         if (sold.Any(x => x.Fake))
-            throw new RefusedException("They hold it up to the light, and then hold you up to the light. That one isn\u2019t real.");
+            throw new RefusedException("That card is a fake. No shop will buy it.");
         if (sold.Sum(gives) != price)
             throw new RefusedException("The price has changed. Have another look.");
         if (w.Scalar<int?>("select 1 from WorldShop with (updlock) where PlayerId = @player and ShopId = @shop", new { player, shop }) is null)

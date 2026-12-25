@@ -1084,7 +1084,7 @@ public sealed partial class Game
             if (attacked.Count > 1 && state.BandList.FirstOrDefault(b => attacked.Any(a => b.Contains(a.Id))) is { } band)
             {
                 var members = attacked.Where(a => band.Contains(a.Id)).Select(a => TargetRef.Of(a.Id)).ToImmutableList();
-                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Banding: the band member {blocker.Card.Name} deals its combat damage to", members, 1, 1)).Targets?.Where(members.Contains).Select(x => (TargetRef?)x).FirstOrDefault() ?? members[0];
+                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Choose which of your band takes {blocker.Card.Name}'s combat damage", members, 1, 1)).Targets?.Where(members.Contains).Select(x => (TargetRef?)x).FirstOrDefault() ?? members[0];
                 attacked = attacked.Where(a => a.Id == picked.Object.Value).ToList();
             }
             // A creature blocking several attackers divides its damage among them in the same way.

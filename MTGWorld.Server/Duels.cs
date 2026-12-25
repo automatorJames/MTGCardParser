@@ -106,7 +106,7 @@ public sealed class Duels
                 return already with { Older = !_store.IsWith(already.Id, rival.Name, with.Place) };
             var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
             if (_game.Carried(player) is not { } deck)
-                throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
+                throw new RefusedException($"You carry no deck, so you can\u2019t duel {foe}. Open Decks at the top of the screen and pick one.");
             // With one of the little ones it is drawn from the commons of both: nobody's dragon goes before they know what an ante is.
             var (yours, theirs) = Young.Of(rival.Name) is null ? _game.Stakes(deck.Main, rival) : _game.SmallStakes(deck.Main, rival);
             // Of several copies in the deck it is any of them.

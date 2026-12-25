@@ -47,7 +47,7 @@ function answer(d: Deep, sim: Sim, b: Bell) {
     c.playing = -1
     c.left = 1.1
     sim.happenAt('thunk', c.site)
-    say(sim, c.site, near ? 'No, no, no. From the top. Listen.' : c.heard < 2 ? 'Listen first. Then ring.' : 'That is a lovely song. It is not this one.')
+    say(sim, c.site, near ? 'No, no, no. From the top. Listen.' : c.heard < 2 ? 'Listen first. Then ring.' : 'That was the wrong tune. A lovely one, though. Listen again.')
     c.heard = Math.max(c.heard, 1)
     c.playing = -2
     return
@@ -62,7 +62,7 @@ function answer(d: Deep, sim: Sim, b: Bell) {
 function begin(c: Cantor) { c.playing = 0; c.left = 0.4; c.got = 0 }
 
 export const crypt: Kind = {
-  name: 'crypt', land: White, title: 'a crypt of bells', rumor: 'What is rung to you, ring back.',
+  name: 'crypt', land: White, title: 'a crypt of bells', rumor: 'The bells play you a tune. Ring the same bells back, in the same order.',
   boss: {
     name: 'Big Agnes', look: 'bigAgnes', life: 34, size: 1.25, girth: [0.8, 0.7, 2.1],
     about: 'Big Agnes, a bell so large that nobody has ever dared to ring her. She would like somebody to dare.',

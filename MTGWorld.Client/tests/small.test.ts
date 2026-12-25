@@ -31,15 +31,14 @@ test('one can walk up to the hatter, who wants a screen opened', () => {
   assert.deepEqual(sim.wants[0], { kind: 'open', screen: 'hatter', with: { town: towns(sim)[0].id, name: towns(sim)[0].name } })
 })
 
-test('townsfolk have something to say of a hat, and what they said before is still theirs', () => {
+test('townsfolk have something to say of a hat, among all else', () => {
   const sim = begun(), hats = hatsOn(sim), of = HAT_WORDS.find(h => h.key === 'propeller')!
   sim.enterTown(towns(sim)[0])
-  const before = sim.actors.map(a => a.lines.filter(l => !REMARKS.none.includes(l)))
   hats.wear(sim, 'propeller')
-  const said = sim.actors.filter(a => a.lines.length).map(a => a.lines[0])
+  const said = sim.actors.filter(a => a.soul).map(a => hats.opinion(sim, a) ?? '')
   assert.ok(said.filter(l => of.opinions.includes(l) || REMARKS.any.includes(l)).length > said.length / 2, 'most have an opinion')
   hats.wear(sim, null)
-  assert.deepEqual(sim.actors.map(a => a.lines.filter(l => !REMARKS.none.includes(l))), before)
+  assert.ok(sim.actors.every(a => { const of = hats.opinion(sim, a); return !of || REMARKS.none.includes(of) }))
 })
 
 test('someone calls out as the player walks by in a hat, but not all at once', () => {

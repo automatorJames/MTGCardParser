@@ -12,11 +12,11 @@ import './guardian.css'
 function Prize({ with: w, onClose, open, say }: ScreenProps) {
   const g = guardianOf((w as { key: string }).key)!, { values } = useCards(), part = partOf(usePlayer()), due = part?.beaten.find(b => b.key === g.key), fresh = due && due.set !== null && due.set === part!.news.set ? part!.news.name : null
   // The world is back at once. If the server doesn't answer, it is asked again.
-  const take = (card: string) => { onClose(); choose(g.key, card).then(() => say(`${card} is in your album now.`), e => { say(`${(e as Error).message} You don’t have ${card} yet, so pick again.`); open('prize', w) }) }
+  const take = (card: string) => { onClose(); choose(g.key, card).then(() => say(`${card} is in your album now.${fresh ? ' The pack is in your bag, under Packs.' : ''}`), e => { say(`${(e as Error).message} You don’t have ${card} yet, so pick again.`); open('prize', w) }) }
   return (
     <div className="sheet guardian prize" role="dialog" aria-label={`What ${g.name} owes you`}>
       <Portrait look={g.look} />
-      <h2>Pick a card. Any card.</h2>
+      <h2>Pick one of these cards to keep.</h2>
       <p>{g.name} hands over {due ? <Coins n={due.coins} /> : 'a purse'}{fresh ? `, and a pack of ${fresh}, still warm` : ''}, and lays three cards on the ground. One of them is yours.</p>
       <Three cards={(due?.offer ?? []).map(name => ({ name, price: values?.get(name)?.price }))} width={250} onTake={take} />
     </div>

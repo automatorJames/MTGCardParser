@@ -9,6 +9,8 @@ import { nextGoal } from '../src/world/guardians/next.ts'
 import { deckOf, REGULARS } from '../src/world/rooms/regulars.ts'
 import { Sim, type Snapshot } from '../src/world/sim.ts'
 import { type Bounties, CIRCLE, type Held } from '../src/world/systems/bounties.ts'
+import { voicesOf } from '../src/world/systems/voices.ts'
+import { soulsIn } from '../src/world/talk/who.ts'
 import type { Fans } from '../src/world/systems/fans.ts'
 import { guideOf } from '../src/world/systems/guide.ts'
 import { linksOf } from '../src/world/systems/links.ts'
@@ -37,7 +39,7 @@ test('in every duelists\u2019 hall four sit down for a game, no two alike, by th
     assert.deepEqual(asked.map(a => a.place), [1, 2, 3, 4].map(chair => `hall/${town.id}/${chair}/${sim.day}`))
     assert.ok(sim.speech!.text.length)
     // The marshal says what it is all for.
-    assert.ok(sim.actors.some(a => a.name.includes('Marshal') || a.lines?.some(l => l.includes(nextGoal(sim)!.guardian.name))))
+    assert.equal(voicesOf(sim).sayable(sim, soulsIn(sim.world, town.id, 'hall')[0])[0].b.guardian, nextGoal(sim)!.guardian.name)
     sim.leave(); sim.leave()
   }
 })

@@ -16,10 +16,19 @@ const PATIENCE = 1.2
 const BERTH = 3
 /** How near in height a mob must be to take hold of the player. */
 const HOLD = 0.55
-/** How hard an ambusher springs. Until it comes down on the player, about half a second, it can be parried. */
-const SPRING = LEAP * 1.05
+/**
+ * How an ambusher springs. It breaks cover and gathers itself for a moment, then goes up so high and is so long in the air; and
+ * having come down on the player it takes a moment to get hold of them. All that while, nearly a second, it can be parried.
+ */
+const SPRING = { gather: 0.25, high: 1.15, long: 0.7, grasp: 0.1 }
+/** How far from the player a mob may stumble, just as it has them, how likely it is to, and for how many seconds after that it is sure of its feet. */
+const STUMBLE = { near: 1.6, odds: 0.65, rest: 2.5 }
+/** Out of breath, a mob goes after no one who is further ahead than this. */
+const HEART = 2.5
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
+/** For how many seconds beyond its nerve a courier may go on being about, whatever holds it up, before it is gone. */
+const LATEST = 14
 
 export function stepActor(sim: Sim, a: Actor, dt: number) {
   const t = a.traits, p = sim.player
@@ -44,7 +53,8 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
   }
   if (a.stun > 0) { a.stun -= dt; a.best = Infinity; a.vain = 0; drive(sim, a, 0, 0, dt, 8); if (t.behavior === 'flee') { a.nerve -= dt; touch(sim, a, toPlayer) } return }
   if (a.fedUp) { a.fedUp = false; quit(sim, a, SULK) }
-  if (['flee', 'peek', 'trip', 'squeeze'].includes(a.mood)) a.nerve -= dt
+  if (['flee', 'peek', 'trip', 'squeeze', 'bolt'].includes(a.mood)) a.nerve -= dt
+  if (a.fled && a.nerve < -LATEST) { flown(sim, a); return }
   // Couriers run from the player whatever the player has just been through.
   const sight = t.sight * sim.knack.seen, flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
   const wary = sim.grace <= 0 && p.mood !== 'fallen' && !spared
@@ -58,22 +68,32 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       if (toPlayer < 4.4 && a.timer < 0) { a.timer = 1.6 + sim.random() * 2.2; sim.happen('rustle', a) }
       if (wary && a.numb <= 0 && toPlayer < sight) {
         a.mood = 'chase'
-        a.vz = SPRING
+        a.gather = SPRING.gather
+        a.grasp = SPRING.grasp
         a.facing = Math.atan2(p.y - a.y, p.x - a.x)
-        sim.happen('pop', a)
+        sim.happen('ambush', a)
       }
       return
     case 'notice':
       // A short pause of surprise gives the player a moment to see it coming.
       a.facing = Math.atan2(p.y - a.y, p.x - a.x)
       drive(sim, a, 0, 0, dt, 10)
-      if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + sim.random() * 1.2; a.gait = 'press'; a.gaitPace = a.gaitGoal = 1; a.gaitLeft = 0.5 }
+      if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + sim.random() * 1.2; a.sure = 0; a.gait = 'press'; a.gaitPace = a.gaitGoal = 1; a.gaitLeft = 0.5 }
       return
     case 'chase': {
       if (toPlayer > (t.behavior === 'ambush' ? 14 : 10)) { a.mood = 'home'; a.timer = 5; return }
       // So far from home, or over the border, it thinks better of it, even hard on their heels.
       if (fromHome(a) > TETHER.far || abroad(a) > TETHER.abroad) { quit(sim, a, 4); return }
-      if (touch(sim, a, toPlayer)) return
+      if (a.gather) {
+        drive(sim, a, 0, 0, dt, 14)
+        a.facing = Math.atan2(p.y - a.y, p.x - a.x)
+        if ((a.gather = Math.max(0, a.gather - dt)) === 0) { a.vz = (4 * SPRING.high) / SPRING.long; a.heft = (8 * SPRING.high) / SPRING.long ** 2 }
+        return
+      }
+      if (a.heft && grounded(sim, a)) a.heft = undefined
+      if (touch(sim, a, toPlayer, dt)) return
+      // Its breath gone and the player well ahead, a mob loses heart.
+      if (t.behavior === 'roam' && a.running > t.wind && toPlayer > HEART) { quit(sim, a, 8); return }
       // Coming no nearer to someone who isn't even moving, it gives up trying, though not gladly.
       // How near is by the way it means to go, as going round something leads away at first.
       const left = wayLeft(sim, a), round = a.route.length > 0, turned = round && !a.round
@@ -101,8 +121,8 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       if (touch(sim, a, toPlayer)) return
       if (a.nerve < 0) { a.mood = 'bolt'; a.timer = 6; sim.happen('bolt', a); return }
       if (cornered(sim, a, toPlayer) && squeeze(sim, a)) return
-      // Once it has got away it settles wherever it got to.
-      if (toPlayer > 13) { a.mood = 'idle'; a.hx = a.x; a.hy = a.y; a.timer = 1; return }
+      // Once out of reach it makes sure of it. It never settles down again: it is caught, or it is gone.
+      if (toPlayer > 13) { a.mood = 'bolt'; a.timer = 6; sim.happen('bolt', a); return }
       if (a.timer < 0) {
         a.timer = 1.7 + sim.random() * 1.7
         if (sim.random() < LOOT[t.loot].trips) { a.mood = 'trip'; a.timer = TRIP; sim.happen('trip', a); return }
@@ -116,9 +136,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
     case 'bolt': {
       if (touch(sim, a, toPlayer)) return
       if (toPlayer > sim.horizon || a.timer < 0) {
-        sim.happen('escape', a)
-        if (t.behavior === 'flee') sim.notice = `The ${a.name} got away.`
-        remove(sim, a)
+        flown(sim, a)
         return
       }
       if (cornered(sim, a, toPlayer) && squeeze(sim, a)) return
@@ -156,13 +174,24 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
   }
   if (wary && toPlayer < sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush' && (flees || (a.numb <= 0 && fromHome(a) < TETHER.near && abroad(a) < 1))) {
     a.mood = 'notice'
-    a.timer = t.behavior === 'flee' ? 0.25 : 0.45
+    if (flees) a.fled = true
+    a.timer = t.behavior === 'flee' ? 0.25 : 0.5
     sim.happen('notice', a)
     return
   }
   if (t.still && a.mood === 'idle') drive(sim, a, 0, 0, dt, 10)
   else stroll(sim, a, dt, 1.6)
 }
+
+/** One that ran is gone for good, out of sight or out of patience. */
+export function flown(sim: Sim, a: Actor) {
+  sim.happen('escape', a)
+  if (a.traits!.behavior === 'flee') sim.notice = `The ${a.name} got away.`
+  remove(sim, a)
+}
+
+/** Whichever couriers were running from the player have used the time in which the player was busy with something else, but for one who is part of it. */
+export function slipAway(sim: Sim, but?: Actor) { for (const a of [...sim.actors]) if (a.fled && a !== but) flown(sim, a) }
 
 export function fromHome(a: Actor): number { return Math.hypot(a.hx - a.x, a.hy - a.y) }
 
@@ -217,8 +246,13 @@ export function wayClear(sim: Sim, a: Actor, x: number, y: number): boolean {
   return true
 }
 
-/** Changes how it runs as the chase goes on. */
+/** Changes how it runs as the chase goes on. Just as it has the player, it may stumble. */
 export function vary(sim: Sim, a: Actor, gap: number, dt: number) {
+  a.sure = (a.sure ?? 0) - dt
+  if (gap < STUMBLE.near && a.sure < 0) {
+    a.sure = STUMBLE.rest
+    if (sim.random() < STUMBLE.odds) { a.gait = 'flag'; a.gaitGoal = 0.35; a.gaitLeft = 0.45 + sim.random() * 0.3; sim.happen('stumble', a) }
+  }
   if ((a.gaitLeft -= dt) < 0) {
     const was = a.gait
     a.gait = nextGait(was, gap, sim.random)
@@ -276,17 +310,19 @@ export function keepOff(sim: Sim, a: Actor, toPlayer: number, dt: number): boole
 /** In its leap an ambusher bears down so as to land on the player, and not to hang over them. */
 export function spring(sim: Sim, a: Actor, dt: number) {
   const p = sim.player, dx = p.x - a.x, dy = p.y - a.y, d = Math.max(0.01, Math.hypot(dx, dy))
-  const left = (a.vz + Math.sqrt(Math.max(0, a.vz * a.vz + 2 * GRAVITY * (lift(sim, a) - groundAt(sim.area, p.x, p.y) * STEP - HOLD)))) / GRAVITY
-  const pace = Math.min(a.traits!.pace * WALK, d / Math.max(0.06, left))
+  const g = a.heft ?? GRAVITY, left = (a.vz + Math.sqrt(Math.max(0, a.vz * a.vz + 2 * g * (lift(sim, a) - groundAt(sim.area, p.x, p.y) * STEP - HOLD)))) / g
+  const pace = Math.min(a.traits!.pace * WALK * 1.25, d / Math.max(0.06, left))
   drive(sim, a, (dx / d) * pace, (dy / d) * pace, dt, 14)
 }
 
 /** Whether a mob has hold of the player; if so, they meet. */
-export function touch(sim: Sim, a: Actor, toPlayer: number): boolean {
+export function touch(sim: Sim, a: Actor, toPlayer: number, dt = 0): boolean {
   if (sim.grace > 0 || sim.away || (sim.shield > 0 && a.traits!.behavior !== 'flee') || toPlayer > 0.36 + a.size * 0.26 || Math.abs(lift(sim, a) - lift(sim, sim.player)) > HOLD) return false
   const b = a.traits!.behavior
   // It has just been met, and is on its way.
   if (b !== 'flee' && (a.mood === 'bolt' || a.mood === 'squeeze')) return false
+  // Come down on the player, an ambusher has yet to get a grip.
+  if (b === 'ambush' && (a.grasp = (a.grasp ?? 0) - dt) > 0) return false
   meet(sim, a, b === 'flee' ? 'loot' : b === 'ambush' ? 'ambush' : 'caught')
   return true
 }

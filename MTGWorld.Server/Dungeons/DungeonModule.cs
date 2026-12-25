@@ -90,9 +90,9 @@ public sealed class DungeonModule : IWorldModule
     public PlayerView Drink(int player)
     {
         if (_store.Together(w => Running(w, player)) is { } run && run.Life >= run.Most)
-            throw new RefusedException("You couldn\u2019t be better. Come back when you are worse.");
+            throw new RefusedException("You have all your life already. Save the fountain for when you\u2019ve lost some.");
         if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Draught })) == 0)
-            throw new RefusedException("The fountain is dry.");
+            throw new RefusedException("You have drunk from this fountain already.");
         return _game.Now(player);
     }
 
@@ -116,7 +116,7 @@ public sealed class DungeonModule : IWorldModule
             return new(found.Card, null, 0, found.Coins, found.Player);
         }
         if (row.Beaten is null)
-            throw new RefusedException($"{row.Boss} is sitting on it.");
+            throw new RefusedException($"{row.Boss} is guarding this chest. Win the duel first.");
         var prize = _store.Together(w =>
         {
             if (w.Execute("update WorldDungeon set Taken = sysutcdatetime() where PlayerId = @player and [Key] = @Key and Beaten is not null and Taken is null", new { player, row.Key }) == 0)

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { EFFECTS } from '../src/sound/effects.ts'
+import type { Synth } from '../src/sound/synth.ts'
 import { PERSON } from '../src/world/mobs.ts'
+import { rng } from '../src/world/rng.ts'
 import type { Actor, Sim } from '../src/world/sim.ts'
 import { DT, field, until } from './field.ts'
 
@@ -11,16 +14,16 @@ function sprung(way: number): { sim: Sim; a: Actor } {
   return { sim, a }
 }
 
-test('an ambush takes about half a second to land, whether the player stands, closes or runs', () => {
+test('an ambush takes nearly a second to land, whether the player stands, closes or runs', () => {
   for (let i = 0; i < 8; i++) for (const go of [-1, 0, 1]) {
     const way = (i / 8) * 6.28, { sim } = sprung(way)
     const took = until(sim, () => !!sim.encounter, 3, () => ({ x: Math.cos(way) * go, y: Math.sin(way) * go }))
-    assert.ok(took > 0.42 && took < 0.75, `${took} going ${go}`)
+    assert.ok(took > 0.8 && took < 1.3, `${took} going ${go}`)
   }
 })
 
 test('attacking while an ambusher springs parries it, whichever way the player aims, and it dies', () => {
-  for (let i = 0; i < 8; i++) for (const wait of [0.03, 0.25, 0.42]) {
+  for (let i = 0; i < 8; i++) for (const wait of [0.03, 0.25, 0.5, 0.85]) {
     const way = (i / 8) * 6.28, { sim, a } = sprung(way)
     until(sim, () => false, wait)
     sim.act(way + Math.PI)
@@ -31,6 +34,41 @@ test('attacking while an ambusher springs parries it, whichever way the player a
   }
 })
 
+test('an alert player, who needs half a second or a little more, parries four ambushes in five; and it is seen to gather itself, go up and come down', () => {
+  const r = rng(5), hand = () => 0.5 + (r() + r() + r()) * 0.17
+  let parried = 0
+  for (let i = 0; i < 100; i++) {
+    const { sim } = sprung(i), after = hand(), go = r() < 0.5 ? 1 : 0, way = r() * 6.28
+    until(sim, () => !!sim.encounter, after, () => ({ x: Math.cos(way) * go, y: Math.sin(way) * go }))
+    sim.act()
+    if (!sim.encounter) parried++
+  }
+  assert.ok(parried >= 80, `${parried} of 100`)
+  const { sim, a } = sprung(1)
+  let high = 0
+  until(sim, () => a.z > 0, 1)
+  const up = until(sim, () => { high = Math.max(high, a.z); return !!sim.encounter }, 2)
+  assert.ok(high > 1 && high < 1.3 && up > 0.5, `${high} high, ${up} s`)
+})
+
+test('every ambush is told of alike, once, as it springs and no sooner, and nothing else is', () => {
+  for (let region = 0; region < 9; region++) for (const strength of [1, 3, 5]) {
+    const sim = field(), a = sim.spawn('ambush', sim.player.x + 4, sim.player.y, strength, region), told: string[] = []
+    const look = () => { for (const h of sim.happenings.splice(0)) if (h.actor === a) told.push(h.kind); return a.mood !== 'hidden' }
+    until(sim, look, 3)
+    assert.ok(!told.includes('ambush') && a.mood === 'hidden')
+    until(sim, look, 2, () => ({ x: 1, y: 0 }))
+    look()
+    assert.deepEqual(told.filter(k => k !== 'rustle'), ['ambush'], a.name)
+    until(sim, () => { look(); return !!sim.encounter }, 2)
+    assert.equal(told.filter(k => k === 'ambush').length, 1)
+  }
+  // One sound, with nothing left to chance in it, and no land, strength or kind asked about.
+  const play = () => { const all: unknown[] = []; EFFECTS.ambush({ tone: (t: unknown) => all.push(t), hiss: (h: unknown) => all.push(h) } as unknown as Synth); return all }
+  assert.deepEqual(play(), play())
+  for (const [name, make] of Object.entries(EFFECTS)) if (name !== 'ambush') assert.notEqual(String(make), String(EFFECTS.ambush))
+})
+
 test('an attack before the ambusher shows itself, or after it lands, parries nothing', () => {
   const early = field(), a = early.spawn('ambush', early.player.x + 2.7, early.player.y, 3)
   early.swing(0)
@@ -38,6 +76,10 @@ test('an attack before the ambusher shows itself, or after it lands, parries not
   until(early, () => a.mood === 'chase', 1, () => ({ x: 1, y: 0 }))
   early.swing(0)
   assert.ok(early.actors.includes(a), 'a blow so soon after the last should not come')
+  // But there is time for another, which there wasn't once.
+  until(early, () => false, 0.45)
+  early.act(0)
+  assert.ok(!early.encounter && !early.actors.includes(a))
   const late = sprung(0)
   until(late.sim, () => !!late.sim.encounter, 2)
   late.sim.act(0)
