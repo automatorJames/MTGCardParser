@@ -964,4 +964,19 @@ public sealed class BotJudgementTests3
         Assert.InRange(Played(true).Overlord, 4, 5);
         Assert.InRange(Played(false).Overlord, 0, 1);
     }
+
+    // Disturbing Mirth on the second turn with only lands out: nothing to sacrifice for its two cards, and no plan was weighed against it.
+    [Fact]
+    public void What_draws_for_a_sacrifice_arrives_idle_with_nothing_to_sacrifice()
+    {
+        bool Idle(params (string, PlayerId, Zone)[] more)
+        {
+            var game = Board(null, null, "Swamp", 2, [("Disturbing Mirth", P0, Zone.Hand), .. more]);
+            return Restraint.ArrivesIdle(game.State, P0, new CastSpell(The(game, "Disturbing Mirth")));
+        }
+        Assert.True(Idle());
+        Assert.True(Idle(("Grizzly Bears", P1, Zone.Battlefield)));
+        Assert.False(Idle(("Grizzly Bears", P0, Zone.Battlefield)));
+        Assert.False(Idle(("Glassworks // Shattered Yard", P0, Zone.Battlefield)));
+    }
 }
