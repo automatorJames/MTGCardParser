@@ -223,7 +223,22 @@ Read on 24 December 2026 from all 22,107 decisions of n1, with the first 4,014 o
 - **Equipment** is worth 1 to 2 points more to its owner in strong hands (hand-made judge only): equipping has no role for the simple player, which does it at random, one time in twelve. Not shown to change a choice.
 - **No misplay found** behind removal (the hand-made judge likes it better cast than the learned ones do), even trades, single blocks or attacks into open mana. Rooms in the first main phase are overrated by one to two points, but making them wait gains 0.1 (0.3 either way); the land before a spell within four points gains 0.1 (0.6) on n1 and 1.2 (1.0) on n2.
 
-Most of the 10.9 points fit no pattern found. How much of it is only the luck of few rollouts isn't known; asking the same decisions again with 256 and 1,024 rollouts is to tell.
+Most of the 10.9 points fit no pattern found, and little of it is the luck of few rollouts, as the next section shows.
+
+### More rollouts gain little
+
+Read on 25 December 2026, with one earlier look halfway. The live bot of `f4068192` was asked again on 1,186 decisions of n1 (149 games, 75 deals of decks and cards) with 64 and 256 rollouts, and on 311 of them with 1,024, two or one seeds each. Its choices are told by the recorded strong words, in points a player's game, with 95% intervals by deal; "all" is the mean of the three judges (hand-made, c80, p96) over the words after one and two strong turns.
+
+| | Hand-made, after one turn | All | Choices changed |
+|---|---|---|---|
+| 256 less 64 | +0.7 (-1.8 to 3.1) | +0.8 (-1.2 to 2.8) | 7.7% |
+| 1,024 less 64 | +1.5 (-1.2 to 4.5) | +2.0 (-1.2 to 5.1) | 7.4% |
+| 1,024 less 256 | +0.7 (-0.5 to 2.3) | +0.2 (-0.6 to 1.1) | 3.5% |
+| 64 less 64 with another seed | -0.7 (-4.3 to 2.9) | -1.3 (-5.2 to 2.5) | 11.8% |
+| One strong deal known, beside 64 | +10.1 (6.2 to 14.3) | +3.1 (-2.4 to 8.3) | 19.1% |
+| One strong deal known, beside 1,024 | +7.1 (2.7 to 12.8) | +4.1 (0.5 to 8.6) | 15.6% |
+
+Four times the rollouts gain at most about 3 points a game by this measure, more likely one, for four times the time: 1.9, 7.5 and 26.8 seconds a decision on one busy thread. With 1,024 a strong deal still knows most of what it knew beside 64. So the gap lies in how the rollouts are played and judged, not in their number. Beyond the hand-made judge the strong deal's own gain is unsure too.
 
 ### More decisions don't make a better policy
 
