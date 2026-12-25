@@ -12,9 +12,10 @@ import './arrival.css'
 const SHOWN = [1700, 1900, 2300, 2700], RISE = 480, FLY = 520, READ = 1300
 
 /** Where in the world it came from, on the screen: whoever was met, spoken to or stood at, else the player, as also for what has just flown to them out of a chest. */
-function whence(game: Game, line: string): { x: number; y: number } | null {
+function whence(game: Game, line: string, at?: { x: number; y: number } | null): { x: number; y: number } | null {
+  if (at) return game.spot(at.x, at.y, 1)
   const { sim } = game, near = [...sim.actors, ...sim.mobs].find(a => a.name && line.includes(a.name) && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < 8)
-  const of = sim.encounter?.foe ?? near ?? (sim.speech && (isActor(sim.speech.of) || sim.speech.of.piece !== 'chest') ? sim.speech.of : sim.player)
+  const of = near ?? (sim.speech && (isActor(sim.speech.of) || sim.speech.of.piece !== 'chest') ? sim.speech.of : sim.player)
   return game.spot(of.x, of.y, isActor(of) ? 1 : 0.6)
 }
 
@@ -32,7 +33,7 @@ export function Arrival({ of, foe, lost = false, game, onGone }: { of: Coming; f
     const box = el.getBoundingClientRect(), mid = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
     const to = (p: { x: number; y: number } | null | undefined, size: number) => (p && !calm ? `translate(${p.x - mid.x}px, ${p.y - mid.y}px) scale(${size})` : 'none')
     const book = [...document.querySelectorAll<HTMLElement>('.edge > .bar button')].find(b => b.textContent === 'Book'), there = book?.getBoundingClientRect()
-    const from = to(lost ? null : whence(game, line), 0.08), away = lost ? (calm ? 'none' : 'translateY(46px) scale(.9)') : to(there && { x: there.left + there.width / 2, y: there.top + there.height / 2 }, 0.09)
+    const from = to(lost ? null : whence(game, line, of.at), 0.08), away = lost ? (calm ? 'none' : 'translateY(46px) scale(.9)') : to(there && { x: there.left + there.width / 2, y: there.top + there.height / 2 }, 0.09)
     const went = el.animate([
       { transform: from, opacity: 0, easing: 'cubic-bezier(.2, 1.35, .5, 1)' }, { opacity: 1, offset: (RISE * 0.35) / all },
       { transform: 'none', opacity: 1, offset: RISE / all }, { transform: 'none', opacity: 1, offset: (RISE + long) / all, easing: 'cubic-bezier(.6, 0, .9, .6)' },

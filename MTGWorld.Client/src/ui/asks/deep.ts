@@ -1,6 +1,6 @@
 import { current, type Player, world } from '../../cards/world.ts'
 import { EMPTIED, FLIGHT, sayOfChest } from '../../world/sim/places.ts'
-import { foundCard, STILL } from '../../cards/found.ts'
+import { STILL } from '../../cards/found.ts'
 import { packs, told } from '../deep/Door.tsx'
 import type { Deeps } from '../../world/systems/deep.ts'
 import type { Run } from '../deep/Life.tsx'
@@ -32,7 +32,7 @@ export const deep: Record<string, Ask> = {
       const b = await world.ask<Box>('/dungeon/open', box).catch((e: Error) => { const one = deep?.boxes.find(o => o.n === (box as { box: number }).box); if (one) one.open = false; throw new Error(`${e.message} ${STILL}`) })
       await flown
       world.has(b.player)
-      if (b.card) { sayOfChest(sim, foundCard(b.card, b.coins)); found(b.card, b.coins); return }
+      if (b.card) { sayOfChest(sim, ''); found(b.card, b.coins); return }
       const text = b.pack ? `You found ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}. ${b.packs === 1 ? 'It is' : 'They are'} yours now.` : b.coins ? `You found ${b.coins} coins. They are yours now.` : EMPTIED
       sayOfChest(sim, text); say(text)
     })
