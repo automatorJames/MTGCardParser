@@ -10,13 +10,13 @@ import './guardian.css'
 
 /** What a beaten guardian owes: the coins are in the purse already, and one card of three is the player's to choose. */
 function Prize({ with: w, onClose, say }: ScreenProps) {
-  const g = guardianOf((w as { key: string }).key)!, { pool, values } = useCards(), due = partOf(usePlayer())?.beaten.find(b => b.key === g.key), [taken, setTaken] = useState<string | null>(null)
+  const g = guardianOf((w as { key: string }).key)!, { pool, values } = useCards(), part = partOf(usePlayer()), due = part?.beaten.find(b => b.key === g.key), fresh = due && due.set !== null && due.set === part!.news.set ? part!.news.name : null, [taken, setTaken] = useState<string | null>(null)
   const take = (card: string) => { setTaken(card); choose(g.key, card).then(() => { say(`${card} is yours.`); onClose() }, e => { say((e as Error).message); onClose() }) }
   return (
     <div className="sheet guardian prize" role="dialog" aria-label={`What ${g.name} owes you`}>
       <Portrait look={g.look} />
       <h2>Pick a card. Any card.</h2>
-      <p>{g.name} hands over {due ? <Coins n={due.coins} /> : 'a purse'}, and lays three cards on the ground. One of them is yours.</p>
+      <p>{g.name} hands over {due ? <Coins n={due.coins} /> : 'a purse'}{fresh ? `, and a pack of ${fresh}, still warm` : ''}, and lays three cards on the ground. One of them is yours.</p>
       <div className="spread">
         {(due?.offer ?? []).map((name, i) => {
           const card = pool?.byName.get(name)

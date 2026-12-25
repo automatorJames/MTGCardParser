@@ -6,7 +6,7 @@ import type { Sim } from '../sim.ts'
 // What every dungeon has, whatever its kind: rooms one after another with ways between them, creatures in the way, chests, a
 // fountain halfway, something hidden, and whoever is at the end of it. What sets the kinds apart is in files of their own.
 
-export type KindName = 'crypt' | 'library' | 'catacomb' | 'foundry' | 'cellar' | 'archive'
+export type KindName = 'crypt' | 'library' | 'catacomb' | 'foundry' | 'cellar' | 'archive' | 'hive'
 
 /** trick is where the kind plays its trick; hall is only on the way; side leads nowhere. */
 export type Role = 'entry' | 'trick' | 'hall' | 'fountain' | 'side' | 'boss'
@@ -81,6 +81,8 @@ export interface Kind {
   title: string
   rumor: string
   boss: Boss
+  /** Who stands in the way in it, by the name of their card, if it isn't whoever roams its land. */
+  brood?: string
   /** Lays it out in a way of its own, if not as the others are. */
   layout?(depth: number, r: Rng): Laid
   /** Fits it out: doors shut, things to do put up. sites and floors may be added to. */

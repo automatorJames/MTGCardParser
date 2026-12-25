@@ -19,6 +19,8 @@ export interface Company extends System {
   pet: Actor | null
   /** What it is doing just now, if it isn't walking. */
   doing: Habit | 'sit' | 'hide' | 'joy' | null
+  /** Where it has something to do for the player that can't wait (systems/talents.ts): where to be, how high, how fast it gets there, and which way to look from there. */
+  lead: { x: number; y: number; z?: number; fast?: number; face?: number } | null
   /** Has one come along, or none; it keeps the name it had if it has been along before. */
   choose(sim: Sim, look: string | null): void
   call(name: string): void
@@ -39,7 +41,7 @@ export function company(): Company {
     const p = sim.player
     crumbs = [{ x: p.x, y: p.y, z: p.z, d: 0 }]
     at = -BEHIND
-    me.doing = spot = null
+    me.doing = spot = me.lead = null
     if (!me.look) { me.pet = null; return }
     if (me.pet?.look !== me.look) me.pet = Object.assign(actor(sim, me.look, sim.color, me.called, null, p.x, p.y), { size: SIZE, mind: think })
     const { pet } = me
@@ -70,7 +72,15 @@ export function company(): Company {
     if (Math.hypot(p.x - a.x, p.y - a.y) > LOST) { arrive(sim); sim.happen('poof', a); return }
     const foe = chaser(sim), gap = far - BEHIND - at
     let goal: { x: number; y: number }, fast = FAST, hop = 0
-    if (still && foe) {
+    if (me.lead) {
+      me.doing = spot = null
+      goal = me.lead
+      fast = me.lead.fast ?? FAST
+      hop = me.lead.z ?? 0
+      at = Math.max(at, far - BEHIND)
+      along(at)
+      bored = BORED
+    } else if (still && foe) {
       // Whoever comes, the player is between them.
       if (me.doing !== 'hide') { me.doing = 'hide'; speak(sim, FRIGHT) }
       const d = Math.hypot(p.x - foe.x, p.y - foe.y) || 1
@@ -110,6 +120,7 @@ export function company(): Company {
     const v = Math.hypot(a.vx, a.vy)
     a.stride += v * dt * 1.7
     if (v > 0.4) a.facing = Math.atan2(a.vy, a.vx)
+    else if (me.lead?.face !== undefined) a.facing = me.lead.face
     else if (me.doing === 'hide' && foe) a.facing = Math.atan2(foe.y - a.y, foe.x - a.x)
     else if (me.doing !== 'naps') a.facing = Math.atan2(p.y - a.y, p.x - a.x)
     a.z = wetAt(sim.area, a.x, a.y) ? Math.max(hop, SURFACE - 0.1 + Math.sin(sim.time * 3) * 0.04) : hop
@@ -118,7 +129,7 @@ export function company(): Company {
   const near = (sim: Sim) => !!me.pet && still > STILL && !sim.encounter && !sim.speech && !sim.near && !sim.target && !sim.guard && !sim.threatened && me.doing !== 'hide' && Math.hypot(me.pet.x - sim.player.x, me.pet.y - sim.player.y) < REACH
 
   const me: Company = {
-    name: 'company', look: null, called: '', pet: null, doing: null,
+    name: 'company', look: null, called: '', pet: null, doing: null, lead: null,
     choose(sim, look) {
       if (look === me.look) return
       me.look = look

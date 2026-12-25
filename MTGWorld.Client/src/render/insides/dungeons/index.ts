@@ -8,6 +8,7 @@ import { cellar } from './cellar.ts'
 import { crypt } from './crypt.ts'
 import { foundry } from './foundry.ts'
 import { DeepInside, type Style } from './frame.ts'
+import { hive } from './hive.ts'
 import { library } from './library.ts'
 
 // How each kind of dungeon looks (world/dungeons), one to a line.
@@ -19,6 +20,7 @@ const STYLES = (): Record<KindName, Style> => ({
   foundry,
   cellar,
   archive,
+  hive,
 })
 let known: Record<KindName, Style> | null = null
 const styleOf = (area: Area): Style => (known ??= STYLES())[area.deep!.kind]

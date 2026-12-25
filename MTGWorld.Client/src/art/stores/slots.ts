@@ -2,9 +2,9 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { CREAM, disc, GOLD, INK, letters, long, PACKS, some } from './kit.ts'
+import { CREAM, disc, GOLD, INK, letters, long, PACKS, some, upright } from './kit.ts'
 
-// The four things every store has a place for (world/shops/slots.ts), made of what each land makes things of.
+// The five things every store has a place for (world/shops/slots.ts), made of what each land makes things of.
 
 interface Make { wood: RGB; dark: RGB; metal: RGB; cloth: RGB }
 const MAKE: Record<number, Make> = {
@@ -52,6 +52,19 @@ export const SLOTS: PieceArt[] = [
     disc(m, 0, 0.99, 0.075, 0.13, wood, undefined, 14); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; disc(m, Math.cos(a) * 0.22, 0.99 + Math.sin(a) * 0.22, 0.09, 0.045, i ? PACKS[i % PACKS.length] : GOLD, undefined, 8) }
     for (let i = 0; i < 2; i++) face(-0.28, 0.07 + i * 0.06, 0.28 - i * 0.14, 0.095 + i * 0.06, 0.012, INK)
     m.soft(0, 1.62, -0.03, 0.05, 0.05, 0.05, metal, () => 0.5)
+    return m
+  } },
+  // One card on a cushion, behind glass and under a lamp of its own.
+  { piece: 'store cabinet', model: region => {
+    const m = new Model(), { wood, dark, metal, cloth } = made(region), r = rng(region + 40)
+    m.box(-0.4, 0, -0.32, 0.8, 0.1, 0.64, dark); m.box(-0.35, 0.1, -0.28, 0.7, 0.56, 0.56, wood); m.box(-0.41, 0.66, -0.33, 0.82, 0.06, 0.66, metal)
+    m.box(-0.16, 0.26, 0.281, 0.32, 0.18, 0.012, metal); m.box(-0.13, 0.29, 0.29, 0.26, 0.12, 0.012, CREAM); for (let i = 0; i < 2; i++) m.box(-0.1, 0.32 + i * 0.045, 0.3, 0.2 - i * 0.06, 0.018, 0.006, INK)
+    m.box(-0.34, 0.72, -0.28, 0.68, 0.82, 0.03, mix(cloth, INK, 0.55)); for (const x of [-0.36, 0.32]) for (const z of [-0.28, 0.24]) m.box(x, 0.72, z, 0.035, 0.82, 0.035, metal)
+    m.box(-0.41, 1.54, -0.33, 0.82, 0.08, 0.66, dark); m.box(-0.36, 1.62, -0.28, 0.72, 0.05, 0.56, metal); m.soft(0, 1.72, 0, 0.07, 0.07, 0.07, metal, () => 0.5)
+    m.soft(0, 0.76, 0.02, 0.25, 0.08, 0.2, cloth, r, 0.02)
+    upright(m, 0, 0.82, 0.02, GOLD, 1.75, true); m.box(-0.14, 1.5, -0.1, 0.28, 0.035, 0.2, hex('#fff3cf'), 'glow')
+    // A gleam across the glass.
+    for (let i = 0; i < 2; i++) m.quad([-0.3 + i * 0.12, 0.78, 0.27], [-0.26 + i * 0.12, 0.78, 0.27], [-0.02 + i * 0.12, 1.46, 0.27], [-0.06 + i * 0.12, 1.46, 0.27], hex('#dff0f8'))
     return m
   } },
   // Playmats in rolls, a playmat hung up, dice, and boxes.

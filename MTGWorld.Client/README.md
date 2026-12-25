@@ -211,6 +211,20 @@ The houses of a town are all different, and in the manner of their land. They ar
 - **A house** is a line in `world/rooms/homes.ts`: `home(name, size, furniture, lamps, who)`. `FIRE(x)`, `CAT(x, y)` and `CHEST(x, y)` come from `rooms/cottage.ts`. Every house behind doors 1 to 7 needs a chest, as any of them may hold the town's card. `homeShell` (`art/stores/homes.ts`) builds the walls in the manner of the land.
 - Where one stands to use a thing (`from`) must be 0.3 or more from any blocked tile, or the walk there never quite arrives. `tests/stores.test.ts` walks up to everything.
 
+### Trade
+
+**What a card is worth here and now.** `Market.Here(Place at, name, set, wear, foil)`, or `Market.Here(at, copy)` (`Shops/Prices.cs`), is the one function to ask. A `Place` is the seed, the town, its land, the day and how many sets are out. It takes the card's worth everywhere and leans it to between 82 and 128 per cent: a land has plenty of its own color and is short of the ones it fights, each town is after one set and tired of another for eight days, and the season (six days: creatures, instants and sorceries, artifacts, enchantments) helps one type. Lands 5 to 7 go by the book. A store then asks its own 90 to 120 per cent of that and gives half to two thirds. `Market.Lean` says why, which is the arrow on a price and what the keeper says of it; the words are in `src/world/trade/words.ts`.
+
+**No loop in a town.** Every card a store parts with is written down (`Receipts`, table `WorldReceipt`), and no store ever gives more for a copy than was paid there for it, also if it went by way of a collector. Whatever else sells cards in a town should call `Receipts.Write`.
+
+**What the keeper is missing.** One card per store for three days (`Market.Missing`), paid at 140 per cent and 8 coins, once. Stores nearby have it more often than chance, and a keeper asked "What sells here?" tells of one nearby.
+
+**The glass cabinet.** One card, dear (160 per cent), and only for those the keeper knows: a missing card brought, the town linked, or 400 coins dealt there. Once sold it stays empty for four days. It is a stall like the others (`way: 'cabinet'`) and stands in all twelve layouts and in the plain card shops.
+
+**Collectors.** Twelve of the townsfolk (`src/world/trade/collectors.ts`, `Shops/Collectors.cs`: the keys must agree, and a test sees to it), each in the square of a town, the first of them near the start. One swap a day: a card out of their folder for two to four of what they collect. A copy beyond the player's third counts for more. After the fifth swap they make a present of a foil.
+
+**The living it makes.** `TradeRouteTests` lets a trader who sees every shelf play forty days in twelve towns, twelve visits a day: about four to six coins a visit, however rich they start.
+
 ## The map
 
 The overworld is 448 tiles square (`src/world/overworld.ts`), over a minute and a half from side to side at a walk. Each color has one great stretch of land with its keep, in a ring about the middle, and patches further out, so that one is in a land for a good while before it changes. How much stands on the ground goes by wide patches of its own (`fullness`): open country here, a thicket there. No two colors ever touch, which a test holds over thirty worlds: wherever they would, no-man's land lies between, about twenty tiles wide and much wider in places. There are three kinds, each with its own ground, light, plants, towns, folk, mobs and music: the Long Heath (heather and birches), the Pale Flats (salt, and the bones of something enormous) and the Old Works (pillars, and the wheels of some great machine). Strays from every color turn up there too.
@@ -273,6 +287,18 @@ From about half past eight (`DUSK` in `src/world/systems/night.ts`) until a litt
 - A test that runs the open world for more than half a day meets robbers: hold the hour with `sim.held = 12`.
 - **Sleeping** is the inn's (see Houses): its screen pays, moves the clock on (`slept`) and shows the morning.
 
+### The night market
+
+On one night of every three (one of the first two, to begin with) lamps are lit in the wild 13 to 27 tiles from the town the player was nearest to that morning. The dawn news says which way, and it has a ring on the map.
+
+- **When and where**: `src/world/systems/market.ts` (`marketOf(sim)`: `next`, `since`, `lights(x, y)`) and `src/world/market/ground.ts` (what stands where, and what ground is good enough). It is lit from 20:30 to 5:12. The stalls and those who keep them are sites of kind `stall` and actors, put into the world as the lamps come on and taken out again as they go, with the tiles as they were. `night.ts` asks `lights` in `safe`, so that no robber comes near.
+- **Who**: `src/world/market/cast.ts` has everybody and all they say; looks in `art/looks/market.ts`, stalls in `art/market.ts`, put up by `render/shows/market.ts`. A new stall is a `StallKey`, a place in `STALLS`, a model, and a section in `ui/market/NightMarket.tsx`.
+- **What is on the stalls**: `MTGWorld.Server/Night/MarketModule.cs`, drawn once a night and kept in `WorldNightMarket` (one row to a player). Prices hang on `Terms.Best`: other people's cards cost 8 hundredths more than any store gives, so that nothing can be carried from here for a living. Doubtful cards come with their `Flaw`, which the screen shows: a careful eye can tell. The one who buys what no store wants takes fakes (15 coins at the most, less than one costs to make) and copies worn past `Condition.Ragged`. The odd stall sells the swag marked `night`, which is had nowhere else.
+- **By day** the player's own things stand on a shelf at every inn (`keptshelf` in `rooms/inn.ts`), at 45 hundredths of their worth and not a third.
+- **Packs**: a guardian's fall brings one of the set that comes out (`GuardianModule.Packs`), besides those of the album, the bounties and the dungeons.
+- **The sundial** (`world/toys/sundial.ts`) takes three pushes and throws off whoever gives it a fourth within a few minutes, with a beard, which is a hat (`from: 'sundial'`, never sold, `POST players/{id}/hats/grown`).
+- **`world/leaving.ts`** words the button that leaves a place.
+
 ## Surprises on the road
 
 (Server `Wild/WildModule.cs`, `parts.wild`; client types and `tell` in `world/wild/told.ts`, calls in `cards/wild.ts`.) The server says what there is and what is won; a system says where it is. `ui/widgets/wild.tsx` tells every system that has a `told` (Hears) what the server last said.
@@ -296,6 +322,14 @@ What one comes across by the way, all of it beside the point. On the server it i
 - **Fishing** (`systems/fishing`): the action button casts, and strikes while the bob is under.
 - **Paintings** (`world/paintings`, `systems/paintings`): the gallery is behind the sixth door of the first town of each land. `canvas()` makes the place inside a painting, its rule steps in `systems/paintings`, and `render/insides/painted.ts` draws it. A painting whose set isn't out hangs under a cloth.
 - **The eighteen sights** (`world/toys/sights`, `art/sights`, `render/shows/sights`): each has its words and what it does in the first, its model and its moving parts in the second, and how those move in the third, by its number. `fly` sends the player on a row of leaps.
+
+### Talents, and the hive
+
+- **The small one's talent** (N10; `world/company/talents.ts`: who has which, by what the card is, and the mirror's line for each; `systems/talents.ts`: what each does; `render/shows/talents.ts`, `sound/noises/talents.ts`): climb, swim, drift, trample, scent, coins, light, hush, gallop, awe, ping, woods, and sixteen creatures who only mean well (`MEANS_WELL`, a line each). It holds out in the land alone (`sim.area === sim.world`) and by itself, with no key. A new creature in the roster needs its look in one of the two lists, which `tests/talents.test.ts` asks for.
+- **What it does to the player's legs** is all in `sim.knack` (`Knack` in `sim/types.ts`): pace in water and on a road, a mask of trees that let one through, whether a rise is climbed, and from how much of the usual distance one is noticed. Nothing in it opens a SOLID tile, so no barrier or gate can be got round: `tests/passes.test.ts` goes at the barriers with each of the moving talents along. A tree lets the player go on until they are out of it, whoever is along by then.
+- **Where the small one has to be** for its talent is `company.lead`, which goes before its habits. The drifting jump asks `sim.airs` for its length like any jump, so it comes down on the beat; to let go of the mouse is to come down at once.
+- **Bushes bowled over** lie flat for 40 seconds (`talents.flat`, `Diorama.press`), and get up when nobody is on them; they are all up again after a town.
+- **The hive** (`world/dungeons/hive.ts`, a seventh kind, with its Style, `art/beasts/hive.ts` for the Queen, `art/hill.ts` for the hill): one to a world, raised by `map/hive.ts` when everything else is where it is, so that no other site changes its number. `wayInto` gives it the key `dungeon/hive`; a kind may name who stands in the way in it (`Kind.brood`). It is shut until `OPENS` = 13, Stronghold, on the page and on the server (`Dungeons.Open`), and `systems/hive.ts` tells the news when its lid comes off. The prize is always Sliver Queen.
 
 ## Sound
 

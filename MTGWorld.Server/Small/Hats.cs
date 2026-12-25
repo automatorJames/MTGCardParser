@@ -21,10 +21,10 @@ public sealed class Hats(WorldStore store, WorldGame game) : IWorldModule
         new("wurm", 85, "Craw Wurm"), new("toadstool", 55, "Thallid"), new("balloon", 140, "Goblin Balloon Brigade"), new("topper", 130, "percival"), new("toque", 95, "brimble"),
         new("nest", 110, "oswin"), new("knit", 90, "nana"), new("windup", 120, "gormagog"), new("house", 220, "ottoline"), new("rooster", 150, "reveille"), new("wig", 175, "quorum"),
         new("crown", 400, "ossric"), new("volcano", 260, "simmer"), new("acorn", 190, "quercus"), new("nightcap", 65, "night"), new("candle", 75, "night"), new("fedora", 80, "night"),
-        new("bowl", 125, "bounty"), new("cat", 300, "bounty"),
+        new("bowl", 125, "bounty"), new("cat", 300, "bounty"), new("beard", 100, "sundial"),
     ];
 
-    /// <summary>A guardian's hat is a trophy, and never sold.</summary>
+    /// <summary>A guardian's hat is a trophy, and never sold; and nobody sells a beard.</summary>
     public static bool Trophy(Hat x) => x.From.All(char.IsLower) && x.From is not ("shop" or "night" or "bounty");
 
     public string Key => "hats";
@@ -39,6 +39,7 @@ public sealed class Hats(WorldStore store, WorldGame game) : IWorldModule
     {
         world.MapGet("/players/{id:int}/hats/{town:int}", (int id, int town) => Stock(id, town, DateTime.UtcNow));
         world.MapPost("/players/{id:int}/hats", (int id, HatDeal deal) => Buy(id, deal));
+        world.MapPost("/players/{id:int}/hats/grown", (int id) => Grow(id));
     }
 
     public object View(int player) => new { owned = Owned(player) };
@@ -67,6 +68,13 @@ public sealed class Hats(WorldStore store, WorldGame game) : IWorldModule
                 throw new RefusedException("You have that one. One is enough. You only have the one head.");
             w.Coins(player, -hat.Price);
         });
+        return game.Now(player);
+    }
+
+    /// <summary>What becomes of whoever hurries the sun along too often in one day.</summary>
+    public PlayerView Grow(int player)
+    {
+        store.Together(w => Give(w, player, All.First(x => x.From == "sundial"), "grown", "leaning on a sundial"));
         return game.Now(player);
     }
 

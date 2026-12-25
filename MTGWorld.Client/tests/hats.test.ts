@@ -59,10 +59,10 @@ test('a hat that moves by itself does, and comes round again', () => {
 })
 
 test('every hat has its words, and comes from somewhere', () => {
-  assert.equal(HAT_WORDS.length, 24)
+  assert.equal(HAT_WORDS.length, 25)
   assert.deepEqual(HAT_WORDS.map(h => h.key).sort(), [...HAT_KEYS].sort())
-  assert.equal(new Set(HAT_WORDS.map(h => h.name)).size, 24)
-  const places = new Set(['shop', 'bounty', 'night', ...ROSTER.map(r => r.look), ...[...PASSES, ...KEEPS].map(g => g.key)])
+  assert.equal(new Set(HAT_WORDS.map(h => h.name)).size, 25)
+  const places = new Set(['shop', 'bounty', 'night', 'sundial', ...ROSTER.map(r => r.look), ...[...PASSES, ...KEEPS].map(g => g.key)])
   for (const h of HAT_WORDS) {
     assert.ok(places.has(h.from), `${h.key} from ${h.from}`)
     assert.ok(Number.isInteger(h.price) && h.price >= 20 && h.price <= 400, h.key)

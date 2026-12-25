@@ -5,12 +5,14 @@ import { makeOverworld } from '../src/world/overworld.ts'
 import { rng } from '../src/world/rng.ts'
 import { Sim } from '../src/world/sim.ts'
 import { DT, worldSeven } from './field.ts'
+import { companyOn } from '../src/world/systems/company.ts'
 
 const cellAt = (sim: Sim) => sim.world.cell![tileAt(sim.world, sim.player.x, sim.player.y)]
 
-test('nobody walks, jumps, wades or slips across a barrier, of whatever kind and from whichever side', () => {
+for (const along of [null, 'giantSpider', 'stormCrow', 'juggernaut', 'llanowarElves', 'lordOfAtlantis', 'pearledUnicorn']) test(`nobody walks, jumps, wades or slips across a barrier, of whatever kind and from whichever side${along ? `, with ${along} along` : ''}`, () => {
   const sim = new Sim(7, 0, worldSeven()), a = sim.world, p = sim.player, r = rng(5), tried = new Map<number, number>()
   sim.actors.length = 0
+  if (along) companyOn(sim).choose(sim, along)
   for (let n = 0; n < 90000 && [...tried.values()].reduce((x, y) => x + y, 0) < 150; n++) {
     const k = Math.floor(r() * a.w * a.h), x = k % a.w, y = Math.floor(k / a.w), side = [1, -1, a.w, -a.w].find(d => a.barrier![k + d] && !a.barrier![k])
     if (!side || a.blocked[k] === SOLID || x < 3 || y < 3 || x > a.w - 4 || y > a.h - 4) continue

@@ -31,7 +31,7 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
     /// <summary>How often in a night there is anything to be had of each kind, however long it is.</summary>
     static readonly Dictionary<string, int> Most = new() { ["robber"] = 14, ["star"] = 5, ["odd"] = 6, ["flower"] = 14 };
     /// <summary>The robbers, and how many blows each takes (robbers/cast.ts): the harder, the more it has on it.</summary>
-    static readonly Dictionary<string, int> Robbers = new() { ["underwoods"] = 3, ["hush"] = 3, ["dennis"] = 4, ["fingers"] = 5, ["lapel"] = 2, ["dimity"] = 6, ["otherMoon"] = 4, ["crumpet"] = 3, ["overdue"] = 4, ["wick"] = 1 };
+    internal static readonly Dictionary<string, int> Robbers = new() { ["underwoods"] = 3, ["hush"] = 3, ["dennis"] = 4, ["fingers"] = 5, ["lapel"] = 2, ["dimity"] = 6, ["otherMoon"] = 4, ["crumpet"] = 3, ["overdue"] = 4, ["wick"] = 1 };
 
     readonly Random _chance = Random.Shared;
 
@@ -64,8 +64,8 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
         night.MapPost("/spoils", (int id, SpoilsBody body) => Spoils(id, body.Robber, body.Night));
         night.MapPost("/find", (int id, NightFindBody body) => Find(id, body.Kind, body.Night));
         night.MapPost("/faint", (int id) => Faint(id));
-        night.MapGet("/pawned", (int id) => AllPawned(id));
-        night.MapPost("/pawned/{taken:int}/buy", (int id, int taken) => new { Player = Redeem(id, taken) });
+        night.MapGet("/pawned", (int id, bool? kept) => AllPawned(id, kept == true));
+        night.MapPost("/pawned/{taken:int}/buy", (int id, int taken, bool? kept) => new { Player = Redeem(id, taken, kept == true) });
     }
 
     public object View(int player) => new { pawned = store.Together(w => w.Scalar<int>("select count(*) from WorldTaken where PlayerId = @player and State = 2 and Name is not null", new { player })) };
@@ -137,10 +137,10 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
             return;
         w.Execute("""
             set identity_insert WorldCopy on;
-            insert WorldCopy (CopyId, PlayerId, Name, [Set], Foil, Fake, Wear, Stored, Sleeve, SleeveLeft, Got, How, [From], Played, Won)
-            values (@Id, @player, @Name, @Set, @Foil, @Fake, @Wear, @Stored, @Sleeve, @SleeveLeft, @Got, @How, @From, @Played, @Won);
+            insert WorldCopy (CopyId, PlayerId, Name, [Set], Foil, Fake, Flaw, Wear, Stored, Sleeve, SleeveLeft, Got, How, [From], Played, Won)
+            values (@Id, @player, @Name, @Set, @Foil, @Fake, @Flaw, @Wear, @Stored, @Sleeve, @SleeveLeft, @Got, @How, @From, @Played, @Won);
             set identity_insert WorldCopy off;
-            """, new { player, card.Id, card.Name, card.Set, card.Foil, card.Fake, card.Wear, card.Stored, card.Sleeve, card.SleeveLeft, card.Got, card.How, card.From, card.Played, card.Won });
+            """, new { player, card.Id, card.Name, card.Set, card.Foil, card.Fake, card.Flaw, card.Wear, card.Stored, card.Sleeve, card.SleeveLeft, card.Got, card.How, card.From, card.Played, card.Won });
         w.Note(player, "rescued", null, card.Name, 1, 0);
     }
 
@@ -240,22 +240,24 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
         w.Deed(player, kind, null, 1, new { coins = cost });
     }
 
-    int Price(Copy x) => Math.Max(2, (market.Worth(x) + 2) / 3);
+    /// <summary>A third of what it is worth where the pawnbroker is met by night, and somewhat more off the shelf in an inn, where it is <paramref name="kept"/> for whoever doesn't go out at night.</summary>
+    int Price(Copy x, bool kept) => Math.Max(2, kept ? (market.Worth(x) * 45 + 99) / 100 : (market.Worth(x) + 2) / 3);
 
     /// <summary>What a pawnshop has of the player's own, the latest first: they ask no questions, and neither should one.</summary>
-    public IReadOnlyList<Pawned> AllPawned(int player) =>
+    public IReadOnlyList<Pawned> AllPawned(int player, bool kept = false) =>
         [.. store.Together(w => w.Query<Taken>(Rows + " and State = 2 and Name is not null order by TakenId desc", new { player })).Select(x => (x, Card: x.Card))
-            .Select(x => new Pawned(x.x.TakenId, x.Card.Name, x.Card.Set, x.Card.Foil, x.Card.Wear, Condition.Of(x.Card.Wear).Name, market.Worth(x.Card), Price(x.Card), x.x.Robber))];
+            .Select(x => new Pawned(x.x.TakenId, x.Card.Name, x.Card.Set, x.Card.Foil, x.Card.Wear, Condition.Of(x.Card.Wear).Name, market.Worth(x.Card), Price(x.Card, kept), x.x.Robber))];
 
     /// <summary>Buys one's own card back.</summary>
-    public PlayerView Redeem(int player, int taken)
+    public PlayerView Redeem(int player, int taken, bool kept = false)
     {
         store.Together(w =>
         {
             if (w.Query<Taken>(Rows + " and TakenId = @taken and State = 2 and Name is not null", new { player, taken }) is not [var x])
                 throw new RefusedException("Somebody has bought it already.");
-            var price = Price(x.Card);
+            var price = Price(x.Card, kept);
             w.Coins(player, -price);
+            w.Note(player, "redeemed", null, null, 0, -price);
             Return(w, player, x with { Coins = 0 }, 3);
             w.Deed(player, "bought", x.Card.Name, 1, new { coins = price, pawned = true });
         });

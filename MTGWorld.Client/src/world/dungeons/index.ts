@@ -8,6 +8,7 @@ import { type Box, type Deep, type Kind, KIND_OF, type KindName, put, type Room 
 import { foundry } from './foundry.ts'
 import { lay } from './layout.ts'
 import { library } from './library.ts'
+import { hive } from './hive.ts'
 import { cellar } from './cellar.ts'
 
 // The dungeons laid out by chance, a kind to a land, each a file beside this one. How one looks is in render/insides/dungeons.
@@ -19,6 +20,7 @@ const KINDS = (): Kind[] => [
   foundry,
   cellar,
   archive,
+  hive,
 ]
 let known: Map<KindName, Kind> | null = null
 export const kindOf = (name: KindName): Kind => (known ??= new Map(KINDS().map(k => [k.name, k]))).get(name)!
@@ -26,6 +28,7 @@ export const kindOf = (name: KindName): Kind => (known ??= new Map(KINDS().map(k
 /** What lies behind a door, before one goes in: null for a place that is no dungeon of these, as the dragon's den. */
 export interface Way { kind: KindName; land: number; depth: number; castle: boolean; key: string }
 export function wayInto(sim: Sim, door: Site): Way | null {
+  if (door.kind === 'hive') return { kind: 'hive', land: door.region, castle: false, depth: 4, key: 'dungeon/hive' }
   const castle = door.kind === 'castle', land = castle ? (sim.world.territories?.[(door.territory ?? 0) - 1]?.owner ?? door.region) : door.region, kind = KIND_OF[land]
   if (!kind || (!castle && door.kind !== 'dungeon')) return null
   return { kind, land, castle, depth: depthOf(sim, door), key: castle ? `castle/${door.id}/${land}` : `dungeon/${door.id}` }

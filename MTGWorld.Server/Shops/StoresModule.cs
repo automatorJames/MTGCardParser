@@ -8,13 +8,15 @@ public sealed class StoresModule(WorldStore store, WorldGame game, Market market
     public Stores Stores { get; } = new(store, game, market, pool, calendar);
 
     public string Key => "stores";
-    public string Tables => Stores.Tables;
+    public string Tables => Stores.Tables + Receipts.Tables;
     public object View(int player) => Stores.Slips(player) is { Count: > 0 } slips ? new { slips } : null;
 
     public void Map(RouteGroupBuilder world)
     {
         var one = world.MapGroup("/players/{id:int}/stores/{shop:int}");
-        one.MapGet("", (int id, int shop, int? grade, int? land) => Stores.View(id, shop, grade, land));
+        one.MapGet("", (int id, int shop, int? grade, int? land, int? day, int[] near) => Stores.View(id, shop, grade, land, day, near));
+        one.MapPost("/missing", (int id, int shop, StallDeal body) => Stores.Favor(id, shop, body));
+        one.MapPost("/cabinet", (int id, int shop, StoreDeal body) => Stores.Unlock(id, shop, body));
         one.MapPost("/buy", (int id, int shop, StoreDeal body) => Stores.Buy(id, shop, body));
         one.MapPost("/sell", (int id, int shop, StoreDeal body) => Stores.Sell(id, shop, body));
         one.MapPost("/swap", (int id, int shop, StoreDeal body) => Stores.Swap(id, shop, body));
