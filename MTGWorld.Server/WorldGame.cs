@@ -86,6 +86,21 @@ public sealed class WorldGame(WorldStore store, Market market, CardPool pool)
         return new FoundView(had ? null : card, had ? 0 : coins, View(Need(id)));
     }
 
+    /// <summary>
+    /// What a duel with one of the mobs is for: a card at random from the deck the player carries, and one from the mob's.
+    /// Only cards the player really has can be lost.
+    /// </summary>
+    public AnteView Stake(int id, string name)
+    {
+        var player = Need(id);
+        var rival = Rivals.Of(name) ?? throw new RefusedException("No one of that name plays.");
+        var owned = store.Cards(id).ToDictionary(x => x.Name, x => x.Count);
+        var deck = store.Decks(id).FirstOrDefault(x => x.DeckId == player.DeckId)?.Main ?? [];
+        var yours = Ante.Draw(_chance, [.. deck.Select(x => Starters.IsFree(x.Name) ? x : new DeckEntry(x.Name, Math.Min(x.Count, owned.GetValueOrDefault(x.Name)))).Where(x => x.Count > 0)]);
+        var theirs = Ante.Draw(_chance, rival.Deck);
+        return new AnteView(yours is null ? 0 : store.Stake(id, rival.Name, yours, theirs), rival.Name, rival.DeckName, yours, theirs);
+    }
+
     public PlayerView Grant(int id)
     {
         Need(id);

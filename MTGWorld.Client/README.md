@@ -1,6 +1,6 @@
 # Overworld
 
-The overworld of the Shandalar-style RPG: walking, mobs and places, and cards to find, trade and build decks of. There are no duels yet: one is to begin wherever the game now says "a duel would begin here".
+The overworld of the Shandalar-style RPG: walking, mobs and places, and cards to find, trade and build decks of. There are no duels yet: one is to begin wherever a mob now catches the player and shows what the two would play for.
 
 It is drawn as an HD-2D diorama: pixel-art sprites standing in a lit 3D scene (three.js). Two other styles were tried, a 2D pixel isometric and a low-poly isometric; they are in git at `9c966b87`.
 
@@ -41,6 +41,8 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 
 **On screen** (`src/cards`): `PixelCard` draws a card, with its art from `assets/pixel`; `Binder` is the collection, in nine pockets to a page (`binder.ts` says what lies where); `ShopScreen` is the counter; `Decks` is the duel client's deck builder with the player's cards in it ("Only my cards" can be unticked, to plan). Settings has a button for 500 coins, for trying things out.
 
+**Ante.** Every duel is for a card out of each deck, drawn at random by the server when the two meet (`WorldGame.Stake`): each copy is as likely as the next, but basic lands are left out, as they are free. It is written down in `WorldAnte`, and `WorldStore.Settle` gives the loser's card to the winner, once. Nothing calls that yet, as there are no duels to win: the two cards are shown at the edge of the screen for a moment, and everyone keeps their own.
+
 Not there yet: duels for cards or coins, and keeping where the player stood.
 
 ## Mobs
@@ -53,6 +55,12 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 | `guard` | Never leaves its post before a keep, a dungeon or a ring of stones. It fights when challenged. |
 | `ambush` | Lies hidden beside a road, in a plant or stone that stirs a little when the player is near; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
 | `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. Cornered, it forces its way through trees and rocks, where no one can follow (`squeeze` in `sim.ts`), wriggling and shaking them as it goes. |
+
+**Who they are.** The roamers are thirty creatures of Alpha and Beta, five to a color and five of none (`RIVALS`), each named for its card, drawn after its painting (`src/art/bestiary.ts`) and playing a deck of forty built about it (`MTGWorld.Server/Rivals.cs`, by the same name). All five of a land are met there, but the nearer one's strength is to what the place calls for, the likelier it is: a dragon near the start is rare. The lands between the colors have strays from all of them, and the works mostly machines. Alpha and Beta have only four creatures among their artifacts; the fifth is the Jade Statue, which becomes one.
+
+A strength is from 1 to 5. It began with a round of 870 games of all the decks against all, played by the simple bot, and allows for the life the creature has and for decks that bot is no good with (Lord of the Pit). Some have ways of their own: the Juggernaut can hardly turn (`grip`), the Jade Statue stands like a stone until it sees someone (`still`), the Clockwork Beast is fast and soon runs down (`wind`), and what flies hovers and leaps whatever is in its way. What a blow has to touch is each one's own width and height (`girth`).
+
+Guards and ambushers keep their own looks, and play the deck of one of their land's five.
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { type Player, RARITY, usePlayer } from './world.ts'
+import { type Ante, type Player, RARITY, usePlayer } from './world.ts'
 
 export interface Find { n: number; card: string; coins: number }
 
@@ -15,6 +15,28 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
     </div>
   ) : null
+}
+
+export interface Stakes { n: number; foe: string; ante: Ante }
+
+/** What the duel with a mob would be for, shown for a moment at the edge of the screen while the world goes on. */
+export function Stake({ stakes: { n, foe, ante }, onGone }: { stakes: Stakes; onGone: () => void }) {
+  const { pool, values } = useCards(), ready = !!pool
+  useEffect(() => { if (!ready) return; const t = setTimeout(onGone, 5200); return () => clearTimeout(t) }, [ready, n, onGone])
+  if (!pool) return null
+  return (
+    <div className="found stake" role="status" key={n}>
+      <h3>{foe}</h3>
+      <p>plays “{ante.deckName}”</p>
+      <div>
+        {([['Your ante', ante.yours], ['Their ante', ante.theirs]] as const).map(([whose, name]) => {
+          const card = name && pool.byName.get(name)
+          return <figure key={whose}>{card ? <PixelCard card={card} width={150} rarity={values?.get(card.name)?.rarity ?? 0} /> : <p className="none">You carry no deck</p>}<figcaption>{whose}</figcaption></figure>
+        })}
+      </div>
+      <p className="small">There are no duels yet: both of you keep your cards.</p>
+    </div>
+  )
 }
 
 /** What a new player finds in their pack: the deck, and the cards chance put with it. */

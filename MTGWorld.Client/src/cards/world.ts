@@ -11,6 +11,7 @@ export interface Player { id: number; color: number; seed: number; coins: number
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
 export interface Ware { name: string; count: number; price: number }
 export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null }
+export interface Ante { id: number; rival: string; deckName: string; yours: string | null; theirs: string }
 /** What a card is worth, and how rare it is, from 0 to 3. */
 export interface Value { rarity: number; price: number }
 
@@ -51,6 +52,8 @@ export const world = {
     keep(f.player)
     return f.card ? { card: f.card, coins: f.coins } : null
   },
+  /** What a duel with whoever plays that deck would be for: a card out of the player's deck, if they have one, and one out of the other's. */
+  ante: (rival: string) => ask<Ante>(mine('/ante'), 'POST', { rival }),
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
   async trade(id: number, way: 'buy' | 'sell', name: string, price: number, count = 1): Promise<Shop> {

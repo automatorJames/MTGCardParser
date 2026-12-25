@@ -60,6 +60,7 @@ world.MapPost("/players", (NewGame body, WorldGame game) => game.Begin(body.Colo
 world.MapGet("/players/{id:int}", (int id, WorldGame game) => game.Open(id));
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
+world.MapPost("/players/{id:int}/ante", (int id, Challenge body, WorldGame game) => game.Stake(id, body.Rival));
 world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(id));
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
 world.MapPost("/players/{id:int}/shops/{shop:int}/buy", (int id, int shop, Deal body, WorldGame game) => game.Buy(id, shop, body));
@@ -86,6 +87,9 @@ namespace MTGWorld.Server
 
     /// <summary>A card bought or sold, for how much as the player was told, and at which grade of shop.</summary>
     public sealed record Deal(string Name, int Count, int Price);
+
+    /// <summary>A duel about to begin, with whoever plays this mob's deck.</summary>
+    public sealed record Challenge(string Rival);
 
     /// <summary>Something found: how rare it is, and where, if it can only be found there once.</summary>
     public sealed record Found(int Rarity, string Place);

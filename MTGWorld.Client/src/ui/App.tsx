@@ -4,7 +4,7 @@ import '@fontsource/vt323/latin-400.css'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Binder } from '../cards/Binder.tsx'
 import '../cards/cards.css'
-import { type Find, Found, Pack } from '../cards/Finds.tsx'
+import { type Find, Found, Pack, Stake, type Stakes } from '../cards/Finds.tsx'
 import { Coins } from '../cards/PixelCard.tsx'
 import { ShopScreen } from '../cards/ShopScreen.tsx'
 import { ASLEEP, current, type Player, type Summary, usePlayer, world } from '../cards/world.ts'
@@ -103,8 +103,8 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
-  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([])
-  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), [])
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [stakes, setStakes] = useState<Stakes | null>(null)
+  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unstake = useCallback(() => setStakes(null), [])
 
   useEffect(() => {
     const g = new Game(host.current!, color, seed)
@@ -117,6 +117,7 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
     let found = 0
     g.onWant = w => {
       if (w.kind === 'trade') { if (current()) setPanel({ is: 'shop', with: w }); else g.onSay('There are no cards in this game. They need the game\u2019s server, and a game begun from the menu.') }
+      else if (w.kind === 'ante') { if (current()) world.ante(w.deck).then(ante => setStakes({ n: ++found, foe: w.foe, ante }), e => g.onSay((e as Error).message)) }
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
@@ -161,7 +162,7 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
       )}
       {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
-      {finds[0] && <Found find={finds[0]} onGone={gone} />}
+      {finds[0] ? <Found find={finds[0]} onGone={gone} /> : stakes && <Stake stakes={stakes} onGone={unstake} />}
       {panel?.is === 'binder' && <Binder onClose={shut} />}
       {panel?.is === 'decks' && <Suspense fallback={<div className="sheet"><p className="trouble">Clearing the table…</p></div>}><Decks onClose={shut} /></Suspense>}
       {panel?.is === 'shop' && <ShopScreen with={panel.with} onClose={shut} />}

@@ -1,3 +1,4 @@
+import { heightOf } from './art/bestiary.ts'
 import { hex, type RGB } from './art/pixels.ts'
 import { MOODS } from './art/palette.ts'
 import type { Diorama } from './render/diorama.ts'
@@ -16,7 +17,7 @@ const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 
 
 /** How high over the ground a name is written so as to clear what it names. */
 function topOf(o: Interest): number {
-  if (isActor(o)) return 1.95 * o.size + 0.1 + o.z
+  if (isActor(o)) return heightOf(o.look) * o.size + 0.1 + o.z
   return o.tall ?? (o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 3.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8)
 }
 
@@ -164,7 +165,7 @@ export class Overlay {
       if (!t || a.mood === 'hidden' || a.mood === 'fallen') continue
       const d = Math.hypot(a.x - me.x, a.y - me.y)
       if (d > 11) continue
-      const at = view.project(a.x, a.y, a.z + 1.95 * a.size)
+      const at = view.project(a.x, a.y, a.z + heightOf(a.look) * a.size)
       if (!at) continue
       if (a.stun > 0) this.stars(at.x, at.y, a.size)
       else if (a.mood === 'notice') this.text('!', at.x, at.y - 9 - Math.sin(Math.max(0, a.timer) * 7) * 8, 28, 1, '#ff5a3c')

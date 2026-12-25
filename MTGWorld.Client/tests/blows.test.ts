@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { PERSON } from '../src/world/mobs.ts'
 import type { Actor, Sim } from '../src/world/sim.ts'
 import { DT, field, until } from './field.ts'
 
@@ -72,12 +73,12 @@ test('a blow throws back and stuns, buys a little time, and destroys nothing', (
 
 const ring = field()
 /** Whether a blow at an angle strikes a player-sized mob standing at a place from the player. */
-function strikes(dx: number, dy: number, toward: number, size = 1, z = 0): boolean {
+function strikes(dx: number, dy: number, toward: number, size = 1, z = 0, girth = PERSON): boolean {
   const sim = ring
   sim.actors.length = 0
   until(sim, () => false, 0.6)
   const a = sim.spawn('roam', sim.player.x + dx, sim.player.y + dy, 1)
-  a.size = size; a.traits!.poise = 0
+  a.size = size; a.traits!.poise = 0; a.traits!.girth = girth
   sim.swing(toward)
   // Held where it is for the length of the sweep.
   for (let t = 0; t < 0.45 && a.stun <= 0; t += DT) { a.x = sim.player.x + dx; a.y = sim.player.y + dy; a.z = z; a.vz = 0; a.mood = 'idle'; sim.step(DT, { x: 0, y: 0 }) }
@@ -203,7 +204,7 @@ test('while a blow lasts the cursor turns the slash and not the walk, and then t
     const sim = field(), p = sim.player
     until(sim, () => false, 0.6, () => west)
     const a = sim.spawn('roam', p.x + 1.2, p.y, 1), from = [p.x, p.y]
-    a.size = 1; a.traits!.poise = 0; a.traits!.pace = 1; a.mood = 'chase'; a.vx = -4.4; a.timer = 9
+    a.size = 1; a.traits!.girth = PERSON; a.traits!.poise = 0; a.traits!.pace = 1; a.mood = 'chase'; a.vx = -4.4; a.timer = 9
     if (point) sim.swing(Math.PI)
     let rear = false
     for (let t = 0; t < 0.39; t += DT) {

@@ -1,4 +1,5 @@
 import type { Look } from '../world/sim.ts'
+import type { BeastLook } from './bestiary.ts'
 import { type Hat, tradeOf } from '../world/people.ts'
 import { pick, rng } from '../world/rng.ts'
 import { hex, lit, Pixels, type RGB } from './pixels.ts'
@@ -39,18 +40,15 @@ type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail'
 const b = (skin: string, hair: string, body: string, trim: string, legs: string, head: Build['head'], more: Partial<Build> = {}): Build =>
   ({ skin: hex(skin), hair: hex(hair), body: hex(body), trim: hex(trim), legs: hex(legs), head, ...more })
 
-const BUILDS: Record<Exclude<Look, 'wolf' | 'hero' | 'villager'>, Build> = {
+const BUILDS: Record<Exclude<Look, BeastLook | 'wolf' | 'hero' | 'villager'>, Build> = {
   knight: b('#e8b98f', '#c9ced8', '#c9ced8', '#e5c65a', '#8d94a3', 'helm', { hold: 'sword', cape: hex('#e8e2cf') }),
-  cleric: b('#c98f63', '#f3ead0', '#f3ead0', '#e2b33c', '#cbbf9b', 'hood', { hold: 'staff', robe: true }),
   merfolk: b('#6fc3b2', '#2f8f9e', '#2a6f9c', '#8fe3d0', '#4aa89a', 'fin', { hold: 'trident' }),
   wizard: b('#e8b98f', '#2f56a8', '#2f56a8', '#9fd0ff', '#24407d', 'hat', { hold: 'staff', robe: true }),
   skeleton: b('#e4dfcc', '#e4dfcc', '#4a4152', '#8a7fa0', '#cfc9b4', 'skull', { hold: 'sword' }),
-  zombie: b('#8aa06f', '#3d3a34', '#5a4a4f', '#7a5a4a', '#3f3a45', 'bald'),
   goblin: b('#7fae4a', '#7fae4a', '#a34a2c', '#e0a040', '#5a3a2c', 'ears', { hold: 'club', short: 5 }),
   brute: b('#b0643f', '#3a2320', '#6b4030', '#d9a05a', '#4a2f28', 'bald', { hold: 'club', wide: 2 }),
   elf: b('#e9c49a', '#d8b45a', '#3f7d45', '#c9d98a', '#5a4a30', 'ears', { hold: 'bow', cape: hex('#2f5f38') }),
   golem: b('#b3a78f', '#7c725f', '#9a8f79', '#e0a23a', '#6f6757', 'bald', { wide: 2 }),
-  myr: b('#dbe1e8', '#dbe1e8', '#a9b4c0', '#e0a84a', '#76808e', 'ears', { short: 5 }),
   construct: b('#c99a55', '#c99a55', '#b9793f', '#8ff0e0', '#74553a', 'helm', { wide: 2 }),
   scarecrow: b('#dcbc7c', '#7a5530', '#8a6a44', '#d9a83a', '#6a5230', 'hat', { hold: 'staff' }),
   drifter: b('#c98f63', '#5f5670', '#75698a', '#d8c8a8', '#4f4658', 'hood', { hold: 'staff', cape: hex('#8f82a0') }),
@@ -99,7 +97,7 @@ export const TUCK = 4, SPLIT = 5, CLICK = 6, CROUCH = 7
 export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0, struck = false): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
-  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look]
+  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look as keyof typeof BUILDS]
   const knee = step === KNEE[0] || step === KNEE[1], bound = step === BOUND[0] || step === BOUND[1], drag = step === DRAG
   const glide = step === GLIDE[0] || step === GLIDE[1], tip = step === TIPTOE[0] || step === TIPTOE[1], slump = step === SLUMP, low = drag || slump
   // With the arms doing something of their own.
@@ -205,7 +203,7 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     case 'skull': case 'bald': if (c.hair !== c.skin && c.head === 'bald') p.rect(hx + 2, hy - 1, 4, 1, c.hair); break
   }
   if (!behind) {
-    const eye = look === 'golem' || look === 'myr' ? hex(look === 'myr' ? '#2f8fa8' : '#8ff0e0') : look === 'zombie' || look === 'goblin' ? hex('#ffe066') : hex('#20182a')
+    const eye = look === 'golem' ? hex('#8ff0e0') : look === 'goblin' ? hex('#ffe066') : hex('#20182a')
     const ey = hy + 4, big = c.head === 'skull' ? 2 : 1
     if (c.head === 'helm') { p.set(cx - 2 + turn, hy + 3, hex('#ffffff')); p.set(cx + 1 + turn, hy + 3, hex('#ffffff')) }
     // Screwed shut.

@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
+import { type BeastLook, type BeastView, beastOf, frameOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
 import { REEL, SAT } from '../art/legs.ts'
 import type { Pose } from '../feet.ts'
@@ -143,7 +144,7 @@ export class Diorama {
   private readonly blaze = { of: 0, frame: 0, colors: PLAIN, map: texture(new Pixels(ARC, ARC).canvas()) }
   private readonly pops = new Map<number, number>()
   /** Those who have just died, on their way out. */
-  private readonly dying: { f: Stand; since: number; x: number; y: number; z: number; way: number; size: number }[] = []
+  private readonly dying: { f: Stand; since: number; x: number; y: number; z: number; way: number; size: number; look: Actor['look'] }[] = []
   private readonly stirs = new Map<number, number>()
   private clock = 0
   private shake = 0
@@ -491,14 +492,15 @@ export class Diorama {
       if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
       ;({ view, left } = TURN[(f.dir + this.gait.spin) % 8])
     }
-    const step = this.poise(a, f, trick) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
+    const beast = beastOf(a.look)
+    const step = (beast ? null : this.poise(a, f, trick)) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : beast?.flies ? Math.floor(this.clock * (Math.hypot(a.vx, a.vy) > 1.6 ? 9 : 5.5) + a.id * 1.7) % 4 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
-    const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
+    const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3 + (beast?.glow ?? 0)
     const sooty = eight && this.sooty
     const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}`
     let m = this.sprites.get(key)
     if (!m) {
-      const drawn = paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
+      const drawn = beast ? paintBeast(a.look as BeastLook, view as BeastView, step) : paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
         shade: cardShade(),
@@ -623,8 +625,9 @@ export class Diorama {
     // It stretches as it bursts out or takes a blow. In a jump it hardly does: what is seen of that is in the legs.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
     const tall = o.stun > 0 ? 0.94 + Math.sin(this.clock * 22) * 0.03 : 1 + Math.max(-0.03, Math.min(0.05, o.vz * 0.008)) + wobble
-    f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
-    f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
+    const frame = frameOf(o.look), hover = beastOf(o.look)?.flies ? (0.16 + Math.sin(this.clock * 3.1 + o.id) * 0.07) * o.size * (o.stun > 0 ? 0.3 : 1) : 0
+    f.body.scale.set((frame.w / PX) * frame.k * o.size * (2 - tall), (frame.h / PX) * frame.k * 1.15 * o.size * tall, 1)
+    f.body.position.set(o.x, ground + o.z + hover - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
     if (hero) {
       f.body.position.x += this.gait.aside
@@ -669,9 +672,9 @@ export class Diorama {
         f.body.position.y += 0.12 * down
       }
     }
-    if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, SPRITE_W, SPRITE_H)
+    if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, frame.w, frame.h)
     if (f.ghost && mat.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.rotation.copy(f.body.rotation); f.ghost.visible = hero ? o.mood !== 'fallen' : o.mood === 'squeeze' }
-    f.blob.visible = o.z > (hero && wetAt(this.area, o.x, o.y) ? SURFACE : 0.03)
+    f.blob.visible = hover > 0 || o.z > (hero && wetAt(this.area, o.x, o.y) ? SURFACE : 0.03)
     const wet = hero && wetAt(this.area, o.x, o.y)
     f.blob.position.set(o.x, ground + 0.03 + (wet ? SURFACE : 0), o.y)
     f.blob.scale.setScalar((0.95 - Math.min(0.35, o.z * 0.35)) * o.size)
@@ -680,12 +683,12 @@ export class Diorama {
   /** The dead are thrown on their backs, sink away, and are gone. */
   private passing() {
     for (let i = this.dying.length - 1; i >= 0; i--) {
-      const { f, since, x, y, z, way, size } = this.dying[i], t = (this.clock - since) / 0.5
+      const { f, since, x, y, z, way, size, look } = this.dying[i], t = (this.clock - since) / 0.5, { w, h, k } = frameOf(look)
       if (t >= 1) { this.people.remove(f.body, f.blob); this.dying.splice(i, 1); continue }
       const fall = Math.min(1, t / 0.4), sink = Math.max(0, (t - 0.55) / 0.45)
       f.body.rotation.z = way * fall * 1.5
       f.body.position.set(x + way * -0.5 * fall, groundAt(this.area, x, y) * STEP + z * (1 - fall) + Math.sin(fall * Math.PI) * 0.3 + 0.12 * size, y)
-      f.body.scale.set((SPRITE_W / PX) * size * (1 - sink), (SPRITE_H / PX) * 1.15 * size * (1 - sink), 1)
+      f.body.scale.set((w / PX) * k * size * (1 - sink), (h / PX) * k * 1.15 * size * (1 - sink), 1)
       f.blob.visible = false
     }
   }
@@ -766,7 +769,7 @@ export class Diorama {
         if (!f) continue
         this.folk.delete(a.id)
         if (f.ghost) this.people.remove(f.ghost)
-        this.dying.push({ f, since: this.clock, x: a.x, y: a.y, z: Math.max(0, a.z), way: Math.cos(a.facing) < 0 ? 1 : -1, size: a.size })
+        this.dying.push({ f, since: this.clock, x: a.x, y: a.y, z: Math.max(0, a.z), way: Math.cos(a.facing) < 0 ? 1 : -1, size: a.size, look: a.look })
       }
       if (h.kind === 'splash' && h.force > 4) { this.shake = 0.18; this.pops.set(h.actor.id, this.clock) }
       if (h.kind === 'hit') this.shake = Math.max(this.shake, 0.14)

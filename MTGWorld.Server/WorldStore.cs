@@ -46,6 +46,9 @@ public sealed class WorldStore(string connectionString)
         if object_id('WorldTrade') is null create table WorldTrade (
             TradeId int identity not null constraint PK_WorldTrade primary key, PlayerId int not null constraint FK_WorldTrade_Player references WorldPlayer on delete cascade,
             Kind varchar(16) not null, ShopId int null, Name nvarchar(256) null, Count int not null, Coins int not null, At datetime2 not null);
+        if object_id('WorldAnte') is null create table WorldAnte (
+            AnteId int identity not null constraint PK_WorldAnte primary key, PlayerId int not null constraint FK_WorldAnte_Player references WorldPlayer on delete cascade,
+            Rival nvarchar(256) not null, Yours nvarchar(256) not null, Theirs nvarchar(256) not null, At datetime2 not null, Won bit null);
         """;
 
     readonly Lock _lock = new();
@@ -162,6 +165,30 @@ public sealed class WorldStore(string connectionString)
             return false;
         db.Execute("update WorldPlayer set Coins += @coins where PlayerId = @player", new { player, coins }, one);
         Gain(db, one, player, card, 1, "found", null, coins);
+        return true;
+    });
+
+    /// <summary>Writes down what a duel is for. Nothing changes hands until it is settled.</summary>
+    public int Stake(int player, string rival, string yours, string theirs)
+    {
+        using var db = Open();
+        return db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime())", new { player, rival, yours, theirs });
+    }
+
+    sealed record AnteRow(string Yours, string Theirs);
+
+    /// <summary>The duel is over: the winner takes the other's card. Once only; false where it was settled before, or was never this player's.</summary>
+    public bool Settle(int player, int ante, bool won) => Together((db, one) =>
+    {
+        var row = db.QuerySingleOrDefault<AnteRow>("update WorldAnte set Won = @won output inserted.Yours, inserted.Theirs where AnteId = @ante and PlayerId = @player and Won is null", new { player, ante, won }, one);
+        if (row is null)
+            return false;
+        // A free land is anyone's.
+        if (won && !Starters.IsFree(row.Theirs))
+            Gain(db, one, player, row.Theirs, 1, "won");
+        // It may have been sold since, by someone who saw it coming; there is no taking what isn't there.
+        else if (!won && !Starters.IsFree(row.Yours) && Take(db, one, "WorldCard", "PlayerId = @player and Name = @name", new { player, name = row.Yours, count = 1 }))
+            Note(db, one, player, "lost", null, row.Yours, 1, 0);
         return true;
     });
 

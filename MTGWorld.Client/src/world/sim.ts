@@ -1,7 +1,8 @@
+import type { BeastLook } from '../art/bestiary.ts'
 import { type Area, Black, groundAt, GROWTH, Ground, Hurdle, REGIONS, type Site, SOLID, tileAt, WATER, wetAt, type PropType } from './area.ts'
 import { hourAt } from './day.ts'
 import { breathe, type Den, makeDungeon, TIPTOE } from './dungeon.ts'
-import { type Behavior, type Gait, GAITS, GRIT, LOOT, nextGait, rollMob, runningPace, strayedBy, SULK, TETHER, type Traits } from './mobs.ts'
+import { type Behavior, type Gait, GAITS, GRIT, LOOT, nextGait, PERSON, rollMob, runningPace, strayedBy, SULK, TETHER, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import { townsfolk } from './people.ts'
 import { findPath, findTiles, type Point } from './path.ts'
@@ -12,7 +13,7 @@ import { makeTown } from './town.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
 
-export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'myr' | 'construct' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
+export type Look = BeastLook | 'knight' | 'merfolk' | 'wizard' | 'skeleton' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'construct' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
 
 /** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
 export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt' | 'fume' | 'squeeze'
@@ -96,7 +97,7 @@ export interface Actor {
 }
 
 /** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
-export type Want = { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+export type Want = { kind: 'ante'; foe: string; deck: string } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
 
 /** Something the player can go up to and do something with. */
 export type Interest = Site | Actor
@@ -145,8 +146,8 @@ export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, open: 0.16, 
 export const slashFrame = (since: number): number => (since >= SLASH.time ? 0 : Math.min(SLASH.frames, Math.floor((since / SLASH.open) * SLASH.frames) + 1))
 /** How far round a slash reaches that has opened so much, from -half to half. */
 export const sweptTo = (frame: number): number => -SLASH.half + (frame / SLASH.frames) * SLASH.half * 2
-/** What of a mob counts as struck when the slash is seen to touch it, for one of the player's size: its body, without what it holds or wears on its head. */
-const BODY = { half: 0.36, tall: 1.6, deep: 0.6 }
+/** How far behind or before its middle a mob is struck, for one of the player's size. How wide and tall it is to a blow is its girth: its body, without what it holds or wears on its head. */
+const DEEP = 0.6
 /** How hard an ambusher springs. Until it comes down on the player, about half a second, it can be parried. */
 const SPRING = LEAP * 1.05
 /** How long a courier takes over a fall, of which the last part is getting up. */
@@ -545,7 +546,7 @@ export class Sim {
   private slashed(a: Actor, to: number): boolean {
     const p = this.player, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
     if (d > 4) return false
-    const half = BODY.half * a.size, tall = BODY.tall * a.size, deep = 0.2 + BODY.deep * a.size
+    const [front, side, high] = a.traits?.girth ?? PERSON, half = (Math.abs(Math.cos(a.facing)) > Math.abs(Math.sin(a.facing)) * 0.9 ? side : front) * a.size, tall = high * a.size, deep = 0.2 + DEEP * a.size
     // A tall mob standing well behind the player covers the slash on the screen, but isn't struck by it. One a little behind is, if an end of the slash reaches it.
     if (d > 0.3 && Math.abs(turnTo(this.swungAt, Math.atan2(dy, dx))) > SLASH.half + 0.35 + Math.asin(Math.min(1, half / d))) return false
     const up = this.lift(p) - this.lift(a) + SLASH.up
@@ -765,6 +766,7 @@ export class Sim {
     this.player.vx = this.player.vy = 0
     this.encounter = { foe, how, left: MEETING }
     if (how === 'loot') this.wants.push({ kind: 'found', rarity: foe.traits!.loot - 1, place: null })
+    else if (foe.traits!.deck) this.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck })
   }
 
   private enterTown(site: Site) {
@@ -1133,7 +1135,8 @@ export class Sim {
       this.happen('notice', a)
       return
     }
-    this.stroll(a, dt, 1.6)
+    if (t.still && a.mood === 'idle') this.drive(a, 0, 0, dt, 10)
+    else this.stroll(a, dt, 1.6)
   }
 
   private fromHome(a: Actor): number { return Math.hypot(a.hx - a.x, a.hy - a.y) }
@@ -1285,7 +1288,7 @@ export class Sim {
     }
     const x = Math.cos(go), y = Math.sin(go)
     if (t.jumps && this.grounded(a) && this.hurdleAhead(a, x, y)) a.vz = LEAP
-    this.drive(a, x * pace, y * pace, dt, 9)
+    this.drive(a, x * pace, y * pace, dt, t.grip)
   }
 
   private open(a: Actor, angle: number, far: number, leaps = !!a.traits?.jumps): boolean {

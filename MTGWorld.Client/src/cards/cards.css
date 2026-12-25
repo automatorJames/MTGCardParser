@@ -106,6 +106,14 @@ button.pocket:hover { background: #3b3448; }
 @keyframes dealt { from { transform: translateY(40px) rotate(4deg); opacity: 0 } }
 .found { position: absolute; right: 22px; top: 70px; z-index: 3; text-align: center; pointer-events: none; animation: found 4.2s forwards; text-shadow: 0 1px 3px #000; }
 .found > p { margin: 8px 0 0; }
+.found.stake { animation-duration: 5.2s; }
+.stake h3 { margin: 0; font-weight: 400; font-size: 26px; line-height: 1; }
+.stake > p { margin: 2px 0 8px; }
+.stake > div { display: flex; gap: 10px; justify-content: center; }
+.stake figure { margin: 0; width: 150px; }
+.stake figcaption { margin-top: 4px; }
+.stake .none { display: grid; place-content: center; height: 209px; margin: 0; border: 1px dashed #fff8; border-radius: 6px; }
+.stake .small { margin-top: 6px; opacity: .85; }
 @keyframes found { 0% { transform: translateY(26px) scale(.7); opacity: 0 } 7% { transform: scale(1.05); opacity: 1 } 11%, 90% { transform: none; opacity: 1 } 100% { transform: translateY(-14px); opacity: 0 } }
 
 /* The duel's deck builder brings its own look with it, which is to stay inside. */
