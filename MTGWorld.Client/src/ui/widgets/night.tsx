@@ -1,6 +1,7 @@
 import type { Night } from '../../world/systems/night.ts'
 import { ROOM_COSTS } from '../../world/rooms/inn.ts'
 import type { WidgetProps } from './index.ts'
+import { Edge } from '../Edge.tsx'
 import '../screens/night.css'
 
 // The night at the edge of the screen: the player's hearts, while they matter, and a word on the first evening.
@@ -17,19 +18,19 @@ export function hearts({ game }: WidgetProps) {
   const { sim } = game, night = sim.system<Night>('night')
   if ((night.over || sim.area !== sim.world) && night.hearts === night.most) return null
   const stung = sim.time - night.stung < 0.5
-  return <div className={`hearts${stung ? ' stung' : ''}`} role="status" aria-label={`${night.hearts} of ${night.most} hearts`}>{Array.from({ length: night.most }, (_, i) => <Heart key={i} full={i < night.hearts} />)}</div>
+  return <Edge side="left"><div className={`hearts${stung ? ' stung' : ''}`} role="status" aria-label={`${night.hearts} of ${night.most} hearts`}>{Array.from({ length: night.most }, (_, i) => <Heart key={i} full={i < night.hearts} />)}</div></Edge>
 }
 
 export function evening({ game }: WidgetProps) {
   const night = game.sim.system<Night>('night')
   if (night.letter !== 'shown') return null
   return (
-    <aside className="evening" role="status">
+    <Edge side="left"><aside className="evening news" role="status">
       <h2>Evening is coming</h2>
       <p>After dark the creatures sleep, and robbers walk the wild ground. They don’t duel. They fight, and what touches you takes a few coins or a card, and runs. Catch it and you have it all back.</p>
       <p>They only take what you carry, and <b>never a card of your deck</b>.</p>
       <p>The ground about a town is lit, and no robber sets foot there. At its inn a bed for the night is {ROOM_COSTS} coins.</p>
       <button onClick={e => { e.currentTarget.blur(); night.letter = 'read' }}>Good to know</button>
-    </aside>
+    </aside></Edge>
   )
 }

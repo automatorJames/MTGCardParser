@@ -8,6 +8,7 @@ import { draftPoster } from './draftposter.ts'
 import { guardians } from './guardians.ts'
 import { night } from './night.ts'
 import { first } from './first.ts'
+import { ownShopFront } from './ownshop.ts'
 import type { Show } from './show.ts'
 import { stones } from './stones.ts'
 import { tempers } from './tempers.ts'
@@ -43,5 +44,6 @@ export const makeShows = (): Show[] => [
   fishing(),
   paintings(),
   sights(),
+  ownShopFront(),
   market(),
 ]

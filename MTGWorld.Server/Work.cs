@@ -5,7 +5,7 @@ using Microsoft.Data.SqlClient;
 namespace MTGWorld.Server;
 
 /// <summary>
-/// One copy of a card. Wear goes from 0, mint, to 100, ruined (<see cref="Condition"/>). A stored one was left at an inn and isn't
+/// One copy of a card. Wear goes from 0, mint, to 100, ruined (<see cref="Condition"/>). A stored one stands in the player's own shop and isn't
 /// carried. <see cref="How"/> it was got (starter, won, found, bought, drafted) and <see cref="From"/> whom or where.
 /// </summary>
 public sealed record Copy(int Id, string Name, string Set, bool Foil, bool Fake, int Wear, bool Stored, int Sleeve, int SleeveLeft, DateTime Got, string How, string From, int Played, int Won, string Flaw = null)

@@ -78,8 +78,8 @@ public static class Pack
 
     /// <summary>
     /// What a shop asks for a pack, as a part of what its cards come to: less, so that packs are what duels are won for. But never as little as those cards
-    /// bring when each of them is carried to the keeper who gives most for it (PackTests), or one could open packs for a living.
+    /// bring when each of them is carried to the keeper who gives most for it (PackTests), or sold across one's own counter (OwnShopTests), or one could open packs for a living.
     /// </summary>
-    public const double Share = 0.85;
+    public const double Share = 0.9;
     public static int Price(CardSet set, Market market) => (int)Math.Ceiling(Worth(set, market) * Share / 5) * 5;
 }

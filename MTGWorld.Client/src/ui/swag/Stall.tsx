@@ -33,7 +33,7 @@ export function Stall({ shop, onSays, onTraded, onClose }: { shop: Seller; onSay
     } catch (e) { onSays((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <div className="stall">
+    <div className="swag-stall">
       <section className="racks">
         <h3>Sleeves, a deck’s worth</h3>
         <div className="goods sleeves">

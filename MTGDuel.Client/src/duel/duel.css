@@ -66,7 +66,7 @@
 .bf-may-play-until { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .bf-held .card:hover { filter: none; }
 
-.hand { display: flex; justify-content: center; padding: 10px 12px; background: #15171b; overflow: hidden; min-height: 0; }
+.duel .hand { display: flex; justify-content: center; padding: 10px 12px; background: #15171b; overflow: hidden; min-height: 0; }
 .hand-card { flex: none; position: relative; }
 .hand-card:hover { z-index: 5; }
 
@@ -201,7 +201,7 @@
 .badge { font-size: 10px; text-transform: uppercase; border-radius: 3px; padding: 0 4px; }
 .badge.active { background: #6b4d14; } .badge.priority { background: #1d6b3a; }
 .player-life { display: flex; align-items: baseline; gap: 10px; }
-.life { font-size: 40px; font-weight: 700; line-height: 1.1; }
+.duel .life { font-size: 40px; font-weight: 700; line-height: 1.1; }
 .poison { color: #8fd18f; }
 .energy { color: #e8d36a; }
 .player-emblems { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; font-size: 12px; }

@@ -27,7 +27,7 @@ public sealed partial class WorldGame
         {
             var (needs, has, by, fit) = (x.Sum(e => e.Count), owned[x.Key].Count(), owned[x.Key].Count(c => !c.Stored), owned[x.Key].Count(c => !c.Stored && c.Playable));
             return needs > has ? $"{x.Key}: {needs} in the deck, and you have {has}"
-                : needs > by ? $"{x.Key}: {needs} in the deck, and {has - by} of your {has} left at an inn"
+                : needs > by ? $"{x.Key}: {needs} in the deck, and {has - by} of your {has} on a shelf in your shop"
                 : needs > fit ? $"{x.Key}: too worn to play without sleeves"
                 : null;
         }).Where(x => x is not null),

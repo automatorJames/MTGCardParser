@@ -163,13 +163,13 @@ export class Overlay {
       const at = view.project(s.x, s.y, topOf(s))
       // What a signpost says, a line for each way.
       if (at && s.ways) s.ways.forEach((o, i) => this.text(`${o.to}, ${o.way}`, at.x, at.y - (s.ways!.length - 1 - i) * 16, letters, Math.min(1, reach - d)))
-      else if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, letters, Math.min(1, (reach - d) / 2))
+      else if (at) this.name(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, letters, Math.min(1, (reach - d) / 2), d)
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {
       if (!a.lines.length || a === hover || a === of) continue
       const d = Math.hypot(a.x - me.x, a.y - me.y), at = d < 4 ? view.project(a.x, a.y, topOf(a)) : null
-      if (at) this.text(a.name, at.x, at.y, 13, Math.min(0.9, 4 - d))
+      if (at) this.name(a.name, at.x, at.y, 13, Math.min(0.9, 4 - d), d)
     }
     for (const a of sim.actors) {
       const t = a.traits
@@ -211,12 +211,13 @@ export class Overlay {
     if (foe) {
       const at = view.project(foe.x, foe.y, foe.z + heightOf(foe.look) * foe.size), set = foe.traits!.set
       const y = at && Math.max(set ? 42 : 24, at.y - (foe.mood === 'notice' || foe.mood === 'chase' || foe.mood === 'fume' ? 40 : 12))
-      if (at) { this.text(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, '#ffe08a'); if (set) this.text(set, at.x, y!, 14, 1, '#d8cfe8') }
+      if (at) { this.name(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, -1, '#ffe08a'); if (set) this.name(set, at.x, y!, 14, 1, -2, '#d8cfe8') }
     }
     if (hover && hover !== of && hover !== foe) {
       const at = view.project(hover.x, hover.y, topOf(hover))
-      if (at) this.text(hover.name, at.x, at.y - 4, 18, 1, '#ffe08a')
+      if (at) this.name(hover.name, at.x, at.y - 4, 18, 1, -1, '#ffe08a')
     }
+    this.spell()
     this.cries = this.cries.filter(c => (c.age += dt) < 0.9)
     for (const c of this.cries) {
       if (c.age < 0) continue
@@ -296,6 +297,28 @@ export class Overlay {
       const a = this.clock * 6 + (i / 3) * 6.28
       this.glint(x + Math.cos(a) * 18 * size, y - 4 + Math.sin(a) * 6, 5)
     }
+  }
+
+  /** The names that are to be up in this frame, and how far off whoever bears them is. */
+  private names: { s: string; x: number; y: number; size: number; alpha: number; far: number; fill?: string }[] = []
+
+  private name(s: string, x: number, y: number, size: number, alpha: number, far: number, fill?: string) { if (alpha > 0) this.names.push({ s, x, y, size, alpha, far, fill }) }
+
+  /** Writes the names, the nearest first: one that would lie over another goes up a little, clear of it, and if there is no room there either it is left out. */
+  private spell() {
+    const { g } = this, up: { l: number; r: number; t: number; b: number }[] = []
+    for (const n of this.names.sort((a, b) => a.far - b.far)) {
+      g.font = `700 ${n.size}px Georgia, serif`
+      const half = g.measureText(n.s).width / 2 + 4
+      let y = n.y
+      for (let tries = 0; ; tries++) {
+        const over = up.find(o => n.x - half < o.r && n.x + half > o.l && y - n.size < o.b && y + 3 > o.t)
+        if (!over) { this.text(n.s, n.x, y, n.size, n.alpha, n.fill); up.push({ l: n.x - half, r: n.x + half, t: y - n.size, b: y + 3 }); break }
+        y = over.t - 4
+        if (tries === 2 || n.y - y > 46) break
+      }
+    }
+    this.names = []
   }
 
   /** Writes something at a point of the screen, in light letters with a dark edge. */
