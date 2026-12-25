@@ -156,8 +156,10 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
             if (bounty.Wants is { } wants)
             {
                 var ids = (body?.Copies ?? []).Distinct().ToList();
-                var given = w.Copies(player).Where(x => ids.Contains(x.Id)).ToList();
+                var owned = w.Copies(player).Where(x => !x.Stored).ToList();
+                var given = owned.Where(x => ids.Contains(x.Id)).ToList();
                 Boards.Check(wants, given);
+                Receipts.Spared(w, player, owned, given);
                 coins = prize.For(given.Sum(market.Worth));
                 foreach (var copy in ids)
                     w.Take(player, copy, "bounty");
