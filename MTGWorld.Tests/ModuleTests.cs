@@ -74,6 +74,25 @@ public sealed class ModuleTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void The_table_of_a_run_that_was_killed_is_swept_up_and_no_other()
+    {
+        // No program has such a number: they are multiples of four.
+        const string Left = "WorldProbe2147483645", Full = "WorldProbe2147483643";
+        using var db = cards.Store.Open();
+        bool Is(string table) => db.ExecuteScalar<int?>($"select object_id('{table}')") is not null;
+        try
+        {
+            db.Execute($"create table {Left} (N int); create table {Full} (N int); insert {Full} values (1)");
+            cards.SweepUp();
+            Assert.Equal((false, true, true), (Is(Left), Is(Full), Is(Probe.Table)));
+        }
+        finally
+        {
+            db.Execute($"drop table if exists {Left}; drop table if exists {Full}");
+        }
+    }
+
+    [Fact]
     public void A_module_hears_of_what_was_done_and_not_of_what_was_undone()
     {
         var x = Begin();
