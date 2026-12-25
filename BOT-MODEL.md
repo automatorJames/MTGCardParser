@@ -289,9 +289,38 @@ Written on 24 December 2026 at 21:15, before the first game of either.
 
 **What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
 
-## One build against another: the overhauled bot against the one before it, fixed before its first game
+## One build against another: the overhauled bot against the live one, fixed before its first game
 
-Written on 24 December 2026, before any game of the match. It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
+Written on 25 December 2026, before any game of the match, and in place of the plan below it. The new side is now `bfa6730f`: what `bca78f5a` had, and the simple player's blocks mended (facing a lethal attack it makes its good blocks first and chump blocks only as far as it must; what it kills for nothing it blocks before it trades). The old side is `fe3b22db`, live since the night of the 24th; the new side has it merged in, so only the overhaul differs.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,080,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader (`build=`) and play on the engine of `bfa6730f`, whose changes only add to the old one's. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match2/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks. On one free machine alone: `start.sh OMEN only=0-499`, then the rest on all, `only=500-1999`. `python C:/tmp/ag/m1/pairs.py 1000 1080000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `b2/new/MTGEngine.Agents.dll`, clean checkout of bfa6730f | `bf8c233f5ead43afe443bdd358320c359bdce6b34ada73243bcbd46237f1ab68` |
+| Old side, `b2/old/MTGEngine.Agents.dll`, clean checkout of fe3b22db | `c8b974dfb9500060a1b4bcb380dad54ece92d9b04352827c054c76aaedfc26ea` |
+| Engine, `match2/MTGEngine.Core.dll`, bfa6730f | `ca6b360e8a91003594ab737caf51bb82a41685776b1e0e39d5a87cda182d7957` |
+| Program, `match2/ConsoleUtility.dll`, bfa6730f with one line of the comparison moved out of `Run`, without which the old side doesn't load | `d57dfb36af72a983d394eea3513cf1481e5136c24bb19da6fdae48f4ce6d2d12` |
+| Rules, `match2/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%.
+- **Worse:** wholly below 50%. Then the parts want measuring one by one.
+- **No harm worth minding:** 50% is inside and the lower end is above 48%.
+- **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+
+**Checked before,** by each game's `moves`, on 12 games of seed 975,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the loader leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from old against old in 10 and from new against new in 12.
+
+### The plan before it, not played
+
+Written on 24 December 2026 for `bca78f5a` against `13fc0582`, and kept in case the choice-by-choice comparison speaks clearly against the mended blocks; then this one is played as it stands here.
+
+It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
 
 **The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,010,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader and play on the engine of `bca78f5a`, whose changes only add to the old one's. No early stop and no look at the score on the way.
 
@@ -314,6 +343,6 @@ The folder holds the program, the rules file and the decks, so nothing built or 
 - **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
 - It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
 
-**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 10 of 12, so the two really are two bots.
+**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 8 of 12 and from new against new in 6, so the two really are two bots.
 
 On the four machines, eight games of new against old (seed 971,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 60 seconds on FROST, 78 on OMEN, 153 on SURFACE and 176 on BAMBU. OMEN played them with the match's own program, the other three with a copy that only asks a busy worker again after a second in place of a minute. The whole match should take an hour to an hour and a half on all four; the last ordinary one of 2,000 games took 158 minutes on FROST and BAMBU.
