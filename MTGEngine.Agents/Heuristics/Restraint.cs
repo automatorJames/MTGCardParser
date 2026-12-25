@@ -88,7 +88,7 @@ public static class Restraint
                     continue;
                 bool Worth(GameObject x) =>
                     !ConditionFails(state, me, source, root, slot, x.Id) && (purpose.Intent == Intent.Help ? x.Controller == me
-                    : x.Controller != me ? Characteristics.Of(state, x) is var traits && !traits.HasKeyword("Hexproof") && !traits.HasKeyword("Shroud")
+                    : x.Controller != me ? Characteristics.Of(state, x) is var traits && !traits.HasKeyword("Hexproof") && !traits.HasKeyword("Shroud") && !(state.Object(source) is { } from && Keywords.ProtectedFrom(state, x, traits, from))
                     : purpose.Saves && Threatened(state, me, TargetRef.Of(x.Id)));
                 if (!state.Battlefield.Any(x => !(spendsItself && x.Id == source) && Filters.Matches(state, slot.Filter, x, me, source) && Worth(x)))
                     return true;
@@ -276,9 +276,17 @@ public static class Restraint
             && Filters.Matches(state, spellFilter, other with { Zone = Zone.Stack }, me, cast.Card));
     }
 
-    /// <summary>Whether a target filter picks permanents by card type ("target nonbasic land", "target creature an opponent controls"), not cards elsewhere, spells or players.</summary>
+    /// <summary>
+    /// Whether a target filter picks permanents ("target nonbasic land", "target creature an opponent controls", "target Wall",
+    /// "target artifact creature or black creature"), not cards elsewhere, spells or players. (By card type alone, Tunnel's "destroy
+    /// target Wall" went unjudged, and with no Wall across the table the bot destroyed its own Wall of Fire.)
+    /// </summary>
     static bool OnBattlefield(ObjectFilter filter) =>
-        filter is { Kinds: { Count: > 0 } kinds } && kinds.All(k => k.Vocabulary == "CardType") && (filter.Zone is null || filter.Zone.Zone == "Battlefield");
+        filter is not null && (filter.Zone is null || filter.Zone.Zone == "Battlefield")
+        && (Filters.Alternatives(filter) is { Count: > 0 } each ? each.All(OnBattlefield) : filter.Kinds is { Count: > 0 } kinds && kinds.All(k => PermanentKinds.Contains(k.Vocabulary)));
+
+    /// <summary>The vocabularies whose words name permanents, where the text names no other zone and says neither "spell" nor "card".</summary>
+    static readonly HashSet<string> PermanentKinds = ["CardType", "CreatureType", "PermanentSubtype", "LandType", "ArtifactType", "EnchantmentType", "TokenWord"];
 
     /// <summary>Whether an activated ability's cost sacrifices or exiles its own permanent.</summary>
     public static bool SpendsItself(ActivatedAbility ability) =>
@@ -502,14 +510,17 @@ public static class Restraint
         return false;
     }
 
+    /// <summary>
+    /// An aura that would have to go on the wrong side: help with nothing of one's own it can enchant, or harm with nothing of the
+    /// opponent's (Dead Weight with only our own creatures there, Steal Artifact with only our own artifacts).
+    /// </summary>
     public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card.IsAura: true } aura
-        && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))
+        && aura.Card.Abilities.OfType<EnchantAbility>().Select(e => e.Target).OfType<ObjectSelector>().FirstOrDefault() is { Filter: var filter } && OnBattlefield(filter)
         && (TargetIntent.AuraPurpose(state, aura, me).Intent switch
         {
-            Intent.Help => !state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).IsCreature),
-            // Dead Weight with only our own creatures to enchant.
-            Intent.Harm => !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature),
+            Intent.Help => !state.Battlefield.Any(x => x.Controller == me && Filters.Matches(state, filter, x, me, aura.Id)),
+            Intent.Harm => !state.Battlefield.Any(x => x.Controller != me && Filters.Matches(state, filter, x, me, aura.Id)),
             _ => false,
         });
 
