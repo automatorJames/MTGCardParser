@@ -5,9 +5,9 @@ import { useCards, useEscape, useMine } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { ScreenProps } from '../screens/screen.ts'
-import { type Handed, loadAlbum, loadGuide } from './api.ts'
+import { type Handed, loadAlbum, loadGuide, prizesHad } from './api.ts'
 import './book.css'
-import { Cards } from './Cards.tsx'
+import { bare, Cards } from './Cards.tsx'
 import { Creatures } from './Creatures.tsx'
 import { leather, paper } from './paint.ts'
 import { Records } from './Records.tsx'
@@ -29,9 +29,16 @@ export default function Book({ with: with_, onClose, game }: ScreenProps) {
   useEffect(() => { mark.part = part }, [mark, part])
   useEffect(() => {
     let live = true
-    Promise.all([loadAlbum(), loadGuide()]).then(([a, g]) => { if (live) { setAlbum(a); setGuide(g) } }, e => { if (live) setTrouble((e as Error).message) })
+    loadAlbum().then(a => { if (live) setAlbum(a) }, e => { if (live) setTrouble((e as Error).message) })
     return () => { live = false }
   }, [player.id, player.released])
+  // A prize fetched goes into the records at once.
+  const had = prizesHad(player).length
+  useEffect(() => {
+    let live = true
+    loadGuide().then(g => { if (live) setGuide(g) }, e => { if (live) setTrouble((e as Error).message) })
+    return () => { live = false }
+  }, [player.id, player.released, had])
   const known = useMemo(() => (guide ? entries(guide, player.released) : []), [guide, player.released]), who = useMemo(() => (guide ? carriers(guide) : new Map<string, string[]>()), [guide])
   const give = useCallback((h: Handed) => { setHanded(h); stamped() }, []), took = useCallback(() => setHanded(null), [])
   // While a prize is being looked at, Escape puts that away and not the book.
@@ -62,7 +69,7 @@ function Prize({ handed: h, card, onDone }: { handed: Handed; card: Parameters<t
       <div>
         <h2>{WHY[what]} of {h.set}</h2>
         {card ? <div className="shown"><PixelCard card={card} width={284} /><span className="foil" aria-hidden="true" /></div> : null}
-        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs} packs of {h.set}</b> : null, card ? <b key="k">a shining {card.name}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
+        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs} packs of {h.set}</b> : null, card ? <b key="k">a shining {bare(card.name)}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
         <button autoFocus onClick={onDone}>{what === 'set' ? 'I did it' : 'Lovely'}</button>
       </div>
     </div>

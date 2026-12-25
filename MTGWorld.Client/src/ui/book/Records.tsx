@@ -17,10 +17,12 @@ const FEET: [number, string][] = [[500, 'Barely out of the door.'], [1760 * 2, '
 
 /** Everything that can be counted, on two pages. */
 export function Records({ guide, entries, player, game, onCreature }: { guide: Guide; entries: Entry[]; player: Player; game: Game; onCreature(opening: number): void }) {
-  const width = usePocket(), s = useMemo(() => summary(guide.duels), [guide]), { count: legs } = travelsOf(game.sim), best = s.best && entries.find(e => e.creature.name === s.best!.creature)
+  const width = usePocket(), s = useMemo(() => summary(guide.duels), [guide]), { count: legs } = travelsOf(game.sim), most = (of: (e: Entry) => number) => entries.reduce<Entry | null>((a, e) => (of(e) > (a ? of(a) : 0) ? e : a), null), best = s.best && entries.find(e => e.creature.name === s.best!.creature)
   const times = (kind: string) => guide.counts.find(c => c.kind === kind)?.times ?? 0, came = guide.coins.reduce((n, c) => n + c.came, 0), went = guide.coins.reduce((n, c) => n + c.went, 0)
   const places = guide.drafts.map(d => d.place).filter(Boolean), decided = s.won + s.lost
   const rows = (all: [ReactNode, ReactNode][]) => <dl className="lines">{all.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+  const pages = (e: Entry) => Math.ceil(entries.length / 40) + e.no - 1, old = most(e => e.met), sore = most(e => e.lost)
+  const one = (e: Entry | null, what: string, how: string) => e && <button className="proudest" onClick={() => onCreature(pages(e))}><Beast look={e.creature.look} room={[70, 70]} most={2} met /><span><small>{what}</small><b>{e.creature.name}</b><span className="hand">{how}</span></span></button>
   const left = (
     <div className="sheetlet records">
       <h2>Duels</h2>
@@ -30,13 +32,14 @@ export function Records({ guide, entries, player, game, onCreature }: { guide: G
       <ul className="shares">{COLORS.map(([c, name]) => <Row key={c} name={name} share={s.colors.get(c)!} color={COLOR_ACCENT[c]} />)}</ul>
       <h3>By strength</h3>
       <ul className="shares">{s.strengths.map((share, i) => <Row key={i} name={<span className="pips" aria-label={`Strength ${i + 1}`}>{'\u25c6'.repeat(i + 1)}</span>} share={share} color="#a8322a" />)}</ul>
+      <div className="two">{one(old, 'An old acquaintance', `met ${old?.met} times`)}{one(sore, 'We don\u2019t talk about', `lost to it ${sore?.lost === 1 ? 'once' : `${sore?.lost} times`}`)}</div>
     </div>
   )
   const right = (
     <div className="sheetlet records">
       <h2>And everything else</h2>
       {s.best ? (
-        <button className="proudest" disabled={!best} onClick={() => best && onCreature(Math.ceil(entries.length / 40) + best.no - 1)}>
+        <button className="proudest" disabled={!best} onClick={() => best && onCreature(pages(best))}>
           {best ? <Beast look={best.creature.look} room={[96, 84]} most={3} met /> : null}
           <span><small>The best win</small><b>{s.best.foe ?? s.best.creature}</b>{s.best.turns ? <span className="hand">in {s.best.turns} turns{s.best.deck ? `, with ${s.best.deck}` : ''}</span> : null}</span>
         </button>

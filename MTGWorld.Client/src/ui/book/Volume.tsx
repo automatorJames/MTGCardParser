@@ -55,7 +55,7 @@ export function Volume({ pages, at, onGo, page, tabs, below }: VolumeProps) {
         <button className="corner prev" hidden={here === 0} onClick={() => go(here - 1)} aria-label="Turn back" />
         <button className="corner next" hidden={here >= last} onClick={() => go(here + 1)} aria-label="Turn over" />
       </div>
-      <div className="riffle">
+      <div className="riffle" style={last ? undefined : { visibility: 'hidden' }}>
         <button disabled={here === 0} onClick={() => go(here - 1)} aria-label="Turn back">◀</button>
         {below}
         <input type="range" min={0} max={last} value={here} disabled={last === 0} onChange={e => go(Number(e.target.value))} aria-label="Leaf through" />

@@ -10,7 +10,7 @@ import { REGIONS } from '../../world/area.ts'
 import { SET_NAMES } from '../../world/mobs.ts'
 import { Aside } from './Aside.tsx'
 import { Beast, Walking } from './Beast.tsx'
-import { sized, usePocket } from './Cards.tsx'
+import { shrunk, sized, usePocket } from './Cards.tsx'
 import { landscape } from './paint.ts'
 import { Volume } from './Volume.tsx'
 
@@ -28,7 +28,7 @@ export function Creatures({ entries, all, pool, at: first, to, onAt }: { entries
   const here = Math.min(at, pages / 2 - 1), one = entries[here - index / 2] as Entry | undefined, sets = SET_NAMES.filter(s => entries.some(e => e.creature.set === s))
   const slot = useMemo((): Slot | null => (look ? { set: null, no: 0, name: look, rarity: 0, copies: all.find(c => c.name === look)?.copies ?? [], other: [] } : null), [look, all])
   const page = (n: number) => {
-    if (n < index) return <Index entries={entries.slice(n * INDEX, (n + 1) * INDEX)} first={n === 0} met={entries.filter(e => e.met).length} of={entries.length} onPick={e => go(openingOf(e.no - 1))} />
+    if (n < index) return <Index small={shrunk(width)} entries={entries.slice(n * INDEX, (n + 1) * INDEX)} first={n === 0} met={entries.filter(e => e.met).length} of={entries.length} onPick={e => go(openingOf(e.no - 1))} />
     const e = entries[(n - index) >> 1]
     return n % 2 ? <Findings entry={e} chosen={look} onLook={setLook} /> : <Portrait entry={e} width={width * 3} />
   }
@@ -49,14 +49,14 @@ export function Creatures({ entries, all, pool, at: first, to, onAt }: { entries
   )
 }
 
-function Index({ entries, first, met, of, onPick }: { entries: Entry[]; first: boolean; met: number; of: number; onPick(e: Entry): void }) {
+function Index({ small, entries, first, met, of, onPick }: { small: number; entries: Entry[]; first: boolean; met: number; of: number; onPick(e: Entry): void }) {
   return (
     <div className="sheetlet">
       {first ? <h2 className="guide-name">Creatures, and How to Leave Them</h2> : <p className="running"><span>Index</span><span>{met} of {of} met</span></p>}
       <div className="shapes">
         {entries.map(e => (
           <button key={e.creature.name} onClick={() => onPick(e)} title={e.met ? e.creature.name : 'Not met yet'}>
-            <span><Beast look={e.creature.look} room={[84, 76]} most={2} met={e.met > 0} /></span>
+            <span><Beast look={e.creature.look} room={[88 * small, 82 * small]} most={2} met={e.met > 0} /></span>
             <small>{e.met ? e.creature.name : `No. ${e.no}`}</small>{e.won ? <i className="star" title={`Beaten ${e.won} times`} /> : null}
           </button>
         ))}
@@ -74,7 +74,8 @@ function Portrait({ entry: e, width }: { entry: Entry; width: number }) {
       <h2>{met ? k.name : 'Somebody'}</h2>
       <div className={`plate${met ? '' : ' faint'}`} style={{ width, height: Math.round(width * 0.587), backgroundImage: `url(${landscape(k.home[0])})` }}><span className="ground" /><Walking look={k.look} room={room} met={met} /></div>
       <p className="facts"><span>{k.home.map(h => <i key={h} className="dot" style={{ background: COLOR_ACCENT[h] }} />)}At home in the {homes(e)} lands</span><span aria-label={`Strength ${k.strength} of 5`} title={`Strength ${k.strength} of 5`} className="pips">{'\u25c6'.repeat(k.strength)}{'\u25c7'.repeat(5 - k.strength)}</span></p>
-      {met ? <><p>{gait(k)}</p><blockquote className="hand">{NOTES[k.name]}</blockquote></> : <blockquote className="hand">Seen by others, and from behind. Nothing to report until you’ve dueled it.</blockquote>}
+      {met ? <><p>{gait(k)}</p><blockquote className="hand">{NOTES[k.name]}</blockquote>
+        <div className="studies" aria-hidden="true">{(['back', 'side', 'front'] as const).map((view, i) => <Beast key={view} look={k.look} room={[Math.round(width * 0.27), Math.round(width * 0.24)]} most={4} met view={view} step={i} />)}</div></> : <blockquote className="hand">Seen by others, and from behind. Nothing to report until you’ve dueled it.</blockquote>}
     </div>
   )
 }
@@ -83,7 +84,7 @@ const day = (at: string) => new Date(at).toLocaleDateString('en-US', { month: 'l
 function Findings({ entry: e, chosen, onLook }: { entry: Entry; chosen: string | null; onLook(name: string): void }) {
   const decided = e.won + e.lost, name = (n: string, count = 1) => <li key={n}><button aria-pressed={chosen === n} onClick={() => onLook(n)}>{n}</button>{count > 1 ? <small>×{count}</small> : null}</li>
   // The dearest to it first is its own card, then the rest by name; how many of each were seen at once.
-  const deck = e.deck ? [...e.deck.cards].sort((a, b) => Number(b.name === e.creature.name) - Number(a.name === e.creature.name) || (a.name < b.name ? -1 : 1)) : [], seen = deck.reduce((n, c) => n + c.count, 0)
+  const deck = e.deck ? [...e.deck.cards].sort((a, b) => Number(b.name === e.creature.name) - Number(a.name === e.creature.name) || (a.name < b.name ? -1 : 1)) : [], seen = deck.length
   return (
     <div className="sheetlet findings">
       <h3>From the field</h3>
@@ -96,7 +97,7 @@ function Findings({ entry: e, chosen, onLook }: { entry: Entry; chosen: string |
           {e.gave.size ? <><h3>Taken from you</h3><ul className="names lost">{[...e.gave].map(([n, c]) => name(n, c))}</ul></> : null}
         </>
       ) : <p className="hand">These lines are waiting for you.</p>}
-      {e.deck ? <><h3>Its deck, “{e.deck.name}”<small>{seen} of {e.deck.of} cards seen</small></h3><ul className="names deck">{deck.map(c => name(c.name, c.count))}</ul>{e.met ? null : <p className="hand">Someone else played this against you. They said it was borrowed.</p>}</> : null}
+      {e.deck ? <><h3>Its deck, “{e.deck.name}”<small>{seen} of {e.deck.of} different cards seen</small></h3><ul className="names deck">{deck.map(c => name(c.name, c.count))}</ul>{e.met ? null : <p className="hand">Someone else played this against you. They said it was borrowed.</p>}</> : null}
     </div>
   )
 }

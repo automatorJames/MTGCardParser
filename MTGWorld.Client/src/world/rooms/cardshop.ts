@@ -16,9 +16,10 @@ const FURNITURE: Furniture[] = [
     '\u201cBASIC LANDS. Take what you need.\u201d Somebody has added: \u201cNot you, Fennel.\u201d', 'Every one of them is a little bit bent. They\u2019re free, though.'] } },
   { piece: 'cabinet', at: [9.35, 2.2], on: [9, 1, 9, 3], use: { name: 'Glass Cabinet', from: [8.4, 2.9], reach: 1.6, tall: 2.3, lines: [
     'One card, on a velvet cushion, under a lamp. \u201cNot for sale. Don\u2019t ask.\u201d', 'Your breath fogs the glass. Somebody coughs.', 'You ask. It\u2019s not for sale.'] } },
+  { piece: 'bookstand', at: [1.55, 7.45], on: [1, 7, 1, 7], use: { name: 'Your Book', verb: 'Open', from: [2.6, 7.5], reach: 1.4, tall: 1.5, lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'book' }) } } },
   { piece: 'duel1', at: [3, 5.5], on: [1, 5, 4, 5] },
   { piece: 'duel2', at: [8, 6.5], on: [6, 6, 9, 6] },
-  { piece: 'fern', at: [1.5, 7.5], on: [1, 7, 1, 7] },
+  { piece: 'fern', at: [1.5, 3.9], on: [1, 3, 1, 4] },
 ]
 
 /** Where people are in the shop, and which way they face: behind the counter, at the tables, and looking about. */

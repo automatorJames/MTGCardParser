@@ -15,13 +15,16 @@ import { Volume } from './Volume.tsx'
 
 type Show = 'all' | 'missing' | 'spares'
 type Arranged = 'sets' | Order
+const ORDERS: Record<Arranged, string> = { sets: 'All', name: 'By color', cost: 'By mana', worth: 'By worth', newest: 'The newest first' }
 
 /** How wide a card is in its pocket: as large as the window lets the open book be, beside its tabs and the card looked at. */
 export function usePocket(): number {
   const { w, h } = useWindow()
   return Math.max(70, Math.floor(Math.min((w - 600) / 6, (h - 278) / 3 / 1.3929, 200)))
 }
-export const sized = (width: number) => ({ '--cw': `${width}px`, '--ch': `${Math.round(width * 1.3929)}px` }) as React.CSSProperties
+/** How much smaller than in a large window the pages are, for what is written on them. */
+export const shrunk = (width: number) => Math.min(1, (width * 1.3929 * 3 + 76) / 735)
+export const sized = (width: number) => ({ '--cw': `${width}px`, '--ch': `${Math.round(width * 1.3929)}px`, '--z': shrunk(width).toFixed(3) }) as React.CSSProperties
 
 interface CardsProps { album: Album; all: Mine[]; pool: Pool; values: Map<string, Value>; carriers: Map<string, string[]>; creatures: Entry[]; at: number; to?: string; onAt(n: number): void; onHanded(h: Handed): void }
 
@@ -63,7 +66,7 @@ export function Cards({ album, all, pool, values, carriers, creatures, at: first
     if (l.kind === 'contents') return <Contents laid={laid.sets} loose={laid.loose.length} more={album.more} had={had} onSet={key => toPage(key ? book.findIndex(x => x.kind === 'title' && x.set.key === key) : book.findIndex(x => x.kind === 'pockets' && !x.set))} />
     if (l.kind === 'title') return <Title set={l.set} all={laid.sets[album.sets.indexOf(l.set)]} had={had} creatures={creatures} onTake={take} />
     const prize = l.set?.prizes.find(p => p.key === `page/${l.set!.key}/${l.n}`)
-    return <Pockets leaf={l} width={width} chosen={look} card={pool.byName} prize={prize} had={!!prize && had.has(prize.key)} onLook={lookAt} onTake={take} />
+    return <Pockets leaf={l} heading={whole ? 'Loose cards' : words.trim() ? `Found: ${words.trim()}` : show === 'missing' ? 'What is missing' : show === 'spares' ? 'Spares' : ORDERS[order]} width={width} chosen={look} card={pool.byName} prize={prize} had={!!prize && had.has(prize.key)} onLook={lookAt} onTake={take} />
   }
   // What is looked at may have changed hands meanwhile.
   const seen = look && ([...laid.sets.flat(), ...laid.loose].find(s => s.set === look.set && s.name === look.name) ?? look)
@@ -93,7 +96,7 @@ export const Fill = ({ of, color }: { of: [number, number]; color?: string }) =>
 function Front({ laid, due, all, onPrize }: { laid: Slot[][]; due: Promised[]; all: Mine[]; onPrize(p: Promised): void }) {
   const [have, of] = filled(laid.flat()), player = usePlayer()!, latest = all.slice(0, 3), names = new Map(laid.map(s => [s[0].set!.key, s[0].set!.name]))
   return (
-    <div className="sheetlet front">
+    <div className="sheetlet flyleaf">
       <h2>The Album</h2>
       <p className="hand">Please return to its owner. They’ll be crying.</p>
       <p className="tally"><b>{have}</b> of {of} pockets full</p>
@@ -105,9 +108,10 @@ function Front({ laid, due, all, onPrize }: { laid: Slot[][]; due: Promised[]; a
           {due.slice(0, 5).map(p => { const [what, set, n] = p.key.split('/'); return <button key={p.key} onClick={() => onPrize(p)}>{names.get(set)}, {what === 'page' ? `page ${n}` : what === 'set' ? 'the whole set' : `all ${what}`}<Reward of={p} /></button> })}
           {due.length > 5 ? <p className="hand">and {due.length - 5} more</p> : null}
         </div>
-      ) : (
+      ) : null}
+      {due.length < 4 && latest.length ? (
         <div className="latest"><h3>The latest</h3><div>{latest.map(c => <figure key={c.name}><PixelCard card={c.card} width={104} /></figure>)}</div></div>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -119,14 +123,17 @@ function Contents({ laid, loose, more, had, onSet }: { laid: Slot[][]; loose: nu
       <ol>
         {laid.map(all => { const set = all[0].set!, of = filled(all); return <li key={set.key}><button onClick={() => onSet(set.key)}><span>{set.name}{had.has(`set/${set.key}`) ? <i className="star" title="Complete" /> : null}</span><Fill of={of} /><small>{of[0]} of {of[1]}</small></button></li> })}
         {loose ? <li><button onClick={() => onSet(null)}><span>Loose cards</span><small>{loose}</small></button></li> : null}
+        {Array.from({ length: more }, (_, i) => <li key={i} className="yet" aria-hidden="true"><button disabled><span className="hand">?</span></button></li>)}
       </ol>
       {more ? <p className="hand">{more === 1 ? 'One more set is' : `${more} more sets are`} still to come out. Leave room.</p> : <p className="hand">That’s all there are. Imagine.</p>}
     </div>
   )
 }
 
+/** "a shining Tabernacle", and not "a shining The Tabernacle". */
+export const bare = (name: string) => name.replace(/^The /, '')
 export const Reward = ({ of: p }: { of: Promised }) => (
-  <span className="reward">{p.coins ? <Coins n={p.coins} /> : null}{p.packs ? <span className="packs">{p.packs} packs</span> : null}{p.shines ? <span className="shines">{p.shines === 'uncommon' ? 'a shining uncommon' : p.shines === 'rare' ? 'a shining rare' : `a shining ${p.shines}`}</span> : null}</span>
+  <span className="reward">{p.coins ? <Coins n={p.coins} /> : null}{p.packs ? <span className="packs">{p.packs} packs</span> : null}{p.shines ? <span className="shines">{p.shines === 'uncommon' ? 'a shining uncommon' : p.shines === 'rare' ? 'a shining rare' : `a shining ${bare(p.shines)}`}</span> : null}</span>
 )
 
 const when = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
@@ -136,10 +143,10 @@ const KINDS = [['commons', 'Commons'], ['uncommons', 'Uncommons'], ['rares', 'Ra
 function Title({ set, all, had, creatures, onTake }: { set: AlbumSet; all: Slot[]; had: Set<string>; creatures: Entry[]; onTake(p: Promised): void }) {
   const own = creatures.filter(e => e.creature.set === set.name), some = own.filter((_, i) => i % Math.max(1, Math.floor(own.length / 5)) === 0).slice(0, 5)
   return (
-    <div className="sheetlet title">
+    <div className="sheetlet set-title">
       <h2>{set.name}</h2>
       <p className="hand">{when(set.released)}</p>
-      <div className="frieze">{some.map(e => <Beast key={e.creature.name} look={e.creature.look} room={[92, 104]} most={2} met={e.met > 0} />)}</div>
+      <div className="frieze">{some.map(e => <Beast key={e.creature.name} look={e.creature.look} room={[96, 150]} most={3} met={e.met > 0} />)}</div>
       <ul>
         {KINDS.map(([kind, name]) => {
           const p = set.prizes.find(x => x.key === `${kind}/${set.key}`)!, of = filled(needed(p, all)), done = had.has(p.key)
@@ -157,13 +164,12 @@ function Title({ set, all, had, creatures, onTake }: { set: AlbumSet; all: Slot[
 }
 export const Gem = ({ rarity }: { rarity: number }) => <i className={`gem gem-${rarity}`} aria-hidden="true" />
 
-const PLAIN = { all: 'Sorted' }
 /** Nine pockets. A card lies in each that has one; in the others stands in pencil what belongs there. */
-const Pockets = memo(function Pockets({ leaf, width, chosen, card, prize, had, onLook, onTake }: { leaf: Extract<Leaf, { kind: 'pockets' }>; width: number; chosen: Slot | null; card: Map<string, PoolCard>; prize: Promised | undefined; had: boolean; onLook(s: Slot): void; onTake(p: Promised): void }) {
+const Pockets = memo(function Pockets({ leaf, heading, width, chosen, card, prize, had, onLook, onTake }: { leaf: Extract<Leaf, { kind: 'pockets' }>; /** What stands over a page of no set. */ heading: string; width: number; chosen: Slot | null; card: Map<string, PoolCard>; prize: Promised | undefined; had: boolean; onLook(s: Slot): void; onTake(p: Promised): void }) {
   const there = leaf.slots.filter(s => s !== null), of = filled(there)
   return (
     <div className="sheetlet">
-      <p className="running"><span>{leaf.set?.name ?? PLAIN.all}</span><span>page {leaf.n}</span></p>
+      <p className="running"><span>{leaf.set?.name ?? heading}</span><span>page {leaf.n}</span></p>
       <div className="pockets">
         {leaf.slots.map((s, i) => {
           if (!s) return <span key={i} className="pocket none" />

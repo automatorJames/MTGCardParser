@@ -14,7 +14,7 @@ function picture(key: string, paint: () => Pixels) {
 
 /** A square of something with a grain, whose edges meet: each pixel is a little lighter or darker, and here and there a fiber runs. */
 const grain = (key: string, base: string, by: number, fibers: number, fiber: string) => picture(key, () => {
-  const n = 96, p = new Pixels(n, n), r = rng(41), c = hex(base), f = hex(fiber)
+  const n = 192, p = new Pixels(n, n), r = rng(41), c = hex(base), f = hex(fiber)
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) p.set(x, y, lit(c, 1 + (Math.floor(r() * 4) - 1.5) * by))
   for (let i = 0; i < fibers; i++) {
     let x = r() * n, y = r() * n
@@ -23,8 +23,8 @@ const grain = (key: string, base: string, by: number, fibers: number, fiber: str
   }
   return p
 }).url
-export const paper = () => grain('paper', '#efe2c4', 0.011, 26, '#b99a6a')
-export const leather = () => grain('leather', '#5c3424', 0.045, 150, '#2f1a14')
+export const paper = () => grain('paper', '#f0e4c8', 0.011, 34, '#d8c197')
+export const leather = () => grain('leather', '#5c3424', 0.045, 600, '#2f1a14')
 
 /** A creature by itself, as it stands or walks. */
 export const beastPicture = (look: string, view: BeastView = 'front', step = 0) => picture(`${look}/${view}/${step}`, () => paintBeast(look, view, step))
