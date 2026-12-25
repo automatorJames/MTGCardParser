@@ -24,10 +24,10 @@ public sealed class BotShorthandTests
     }
 
     /// <summary>The first player's third turn, hands empty, its creatures able to attack; two of a name are told apart by their order.</summary>
-    static Game Board(IEnumerable<string> mine, IEnumerable<string> theirs, IDecisionMaker first = null)
+    static Game Board(IEnumerable<string> mine, IEnumerable<string> theirs, IDecisionMaker first = null, IDecisionMaker second = null)
     {
         var deck = Cards.DeckOf("A", (Cards.Basic("Forest"), 40));
-        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), new PassiveAgent(), 0);
+        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), second ?? new PassiveAgent(), 0);
         foreach (var player in new[] { P0, P1 })
             foreach (var card in game.State.Player(player).Hand.ToList())
                 game.MoveToZone(card, Zone.Library);
@@ -179,5 +179,101 @@ public sealed class BotShorthandTests
         Parallel.For(0, 6, new ParallelOptions { MaxDegreeOfParallelism = 2 }, seed => Game.Start([red, black], [check.Watch(new HeuristicAgent(seed), $"{seed}"), check.Watch(new HeuristicAgent(seed + 100), $"{seed}")], seed, mulligans: true).Run(30));
         var told = check.Report().Where(x => !x.StartsWith(' ')).ToDictionary(x => x.Split(':')[0], x => x.Split(' '));
         Assert.All(new[] { "attack", "unblocked" }, x => Assert.True(told[x][1] == "0" && int.Parse(told[x][3]) > 20, string.Join(' ', told[x])));
+    }
+
+    /// <summary>The duel service's bot, with fewer rollouts.</summary>
+    static SearchAgent Bot(int seed) => new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 8, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true));
+
+    /// <summary>
+    /// What the bot weighs casting once blockers are declared, with the card in hand and three lands for it: its first creature attacks (or the opponent's, with
+    /// <paramref name="defends"/>) and is blocked by the other's first.
+    /// </summary>
+    static List<string> Weighed(string card, string land, string mine, string theirs, bool defends = false, params string[] graveyard)
+    {
+        var bot = new InFight(Bot(1));
+        var game = Board([mine], [theirs], bot, new InFight(null));
+        game.Emit(new SummoningSicknessCleared(P1));
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, Cards.Basic(land), P0);
+        Put(game, Cards.Named(card), P0, Zone.Hand);
+        foreach (var dead in graveyard)
+            Put(game, Cards.Named(dead), P0, Zone.Graveyard);
+        game.PlayTurn(defends ? P1 : P0);
+        Assert.Contains(game.Log.OfType<BlockersDeclared>(), x => x.Blocks.Count == 1);
+        Assert.True(bot.Asked);
+        return bot.Weighed;
+    }
+
+    /// <summary>Attacks and blocks with its first creature, and asks the bot, if there is one, what to do once blockers are declared.</summary>
+    sealed class InFight(SearchAgent bot) : IGameDecisionMaker
+    {
+        readonly PassiveAgent _otherwise = new();
+        public List<string> Weighed { get; } = [];
+        public bool Asked { get; private set; }
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseAttackers attackers => DecisionResponse.Of([attackers.Candidates[0]]),
+            ChooseBlockers { LegalBlocks: [var first, ..] } => new DecisionResponse(Blocks: [first]),
+            _ => _otherwise.Decide(state, decision),
+        };
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (bot is null || game.State.Step != Step.DeclareBlockers || !game.State.StackIsEmpty || decision is not ChooseAction { Paying: null } choice || !choice.Options.Any(x => x is CastSpell))
+                return Decide(game.State, decision);
+            Asked = true;
+            bot.Decide(game, decision);
+            Weighed.AddRange(bot.LastSearch.Select(x => x.Plan).Where(x => x.StartsWith("cast")));
+            return DecisionResponse.Pass;
+        }
+    }
+
+    // Jump Scare (+2/+2, flying) on Arabella, a 1/3 blocked by a 5/4, or on a Glimmer blocking a 6/5: it dies all the same and kills nothing. On a creature it saves or
+    // that kills for it, it's weighed; and where the card and what dies make the graveyard delirious (an instant, and Arabella an artifact creature).
+    [Fact]
+    public void A_trick_that_changes_nothing_is_no_candidate()
+    {
+        Assert.Empty(Weighed("Jump Scare", "Plains", "Arabella, Abandoned Doll", "Bashful Beastie"));
+        Assert.Empty(Weighed("Jump Scare", "Plains", "Raging Goblin", "Spectral Snatcher", defends: true));
+        Assert.Empty(Weighed("Horrid Vigor", "Forest", "Craw Wurm", "Grizzly Bears"));
+        Assert.NotEmpty(Weighed("Jump Scare", "Plains", "Hill Giant", "Bashful Beastie"));
+        Assert.NotEmpty(Weighed("Horrid Vigor", "Forest", "Grizzly Bears", "Craw Wurm"));
+        Assert.NotEmpty(Weighed("Jump Scare", "Plains", "Arabella, Abandoned Doll", "Bashful Beastie", defends: false, "Rip, Spawn Hunter", "Pacifism"));
+    }
+
+    // Llanowar Elves, a Forest and another in hand, and Grizzly Bears: the land is played first, and the Elves can attack. With two Forests in play they pay, whichever comes first.
+    [Fact]
+    public void A_land_is_played_before_an_attacker_is_tapped_for_mana()
+    {
+        List<string> Offered(int forests)
+        {
+            var bot = new First(Bot(1));
+            var game = Board(["Llanowar Elves"], [], bot);
+            game.Emit(new SummoningSicknessCleared(P0));
+            for (var i = 0; i < forests; i++)
+                Put(game, Cards.Basic("Forest"), P0);
+            Put(game, Cards.Basic("Forest"), P0, Zone.Hand);
+            Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Hand);
+            game.PlayTurn(P0);
+            return bot.Plans;
+        }
+        Assert.DoesNotContain("cast Grizzly Bears", Offered(1));
+        Assert.Contains("cast Grizzly Bears", Offered(2));
+    }
+
+    /// <summary>Notes what the bot weighs at its first choice of an action in the first main phase, and does nothing.</summary>
+    sealed class First(SearchAgent bot) : IGameDecisionMaker
+    {
+        readonly PassiveAgent _otherwise = new();
+        public List<string> Plans { get; private set; }
+        public DecisionResponse Decide(GameState state, Decision decision) => _otherwise.Decide(state, decision);
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (Plans is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null })
+            {
+                bot.Decide(game, decision);
+                Plans = [.. bot.LastSearch.Select(x => x.Plan), bot.LastTaken];
+            }
+            return _otherwise.Decide(game.State, decision);
+        }
     }
 }

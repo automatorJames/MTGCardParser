@@ -408,6 +408,16 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return action.Options.FindIndex(x => x is PassPriority) is var nothing and >= 0 ? DecisionResponse.Choose(nothing) : fallback.Decide(state, decision);
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
+        // Plain waste, whatever a few rollouts make of it: a trick after which the combat ends as it would have without it, and an attacker
+        // tapped for mana that a land still to be played gives.
+        if (action.Options.FindIndex(x => x is PassPriority) is var doNothing and >= 0
+            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p)) > 0)
+        {
+            if (plans.Count == 0)
+                plans.Add(new Plan(doNothing));
+            if (plans.Count == 1)
+                return Take(state, action, plans[0]);
+        }
         // An action that wins on its own (Seal of Fire at an opponent on 2): taken, whatever the rollouts would make of
         // passing, which against a random opponent wins too, only later.
         // (Already: with an attack declared that would win unblocked, the first spell of any kind passed for one that wins:
@@ -970,6 +980,58 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Whether the plan is a trick, the blocks declared, after which the turn ends just as it does without it, no one doing anything else: Jump Scare (+2/+2 and flying) on Arabella, a
+    /// 1/3 blocked by a 5/4, which died and killed nothing. (Not one whose card, with what dies, makes the graveyard delirious.)
+    /// </summary>
+    static bool ChangesNoCombat(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan, int pass)
+    {
+        var state = game.State;
+        if (state.Step != Step.DeclareBlockers || !state.StackIsEmpty)
+            return false;
+        var spell = actions[plan.Action] is CastSpell { Card: var id } && state.Object(id) is { } card ? card : null;
+        if (spell is not null ? Heuristics.CardRoles.Of(CastFace(state, (CastSpell)actions[plan.Action])) != Heuristics.Role.Trick
+            : !(actions[plan.Action] is ActivateAbility { Source: var from, Index: var index } && state.Object(from) is { } source
+                && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(index) is MTGRulesIR.Model.ActivatedAbility ability && Heuristics.CardRoles.OfAbility(ability) == Heuristics.Role.Trick))
+            return false;
+        bool Delirious(GameState end) => end.Player(me).Graveyard.Select(end.Object).SelectMany(x => x.Card.Types).Distinct().Count() >= 4;
+        GameState End(Plan played)
+        {
+            try
+            {
+                var copy = game.Copy(state.Players.Select(p => p.Id == me ? new Forced(played, state.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList(), seed: 0);
+                copy.Continue(maxTurns: int.MaxValue, throughTurn: state.Turn);
+                return copy.State;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+        // (What paid for it is no difference, nor is the card itself.)
+        static string Told(GameState end, PlayerId who, int cards) => string.Join("|", end.Players.Select(p => $"{p.Life} {p.Poison} {p.Hand.Count + (p.Id == who ? cards : 0)} {p.Library.Count} {p.Lost}")
+            .Concat(end.Battlefield.Select(x => Characteristics.Of(end, x).IsCreature ? CombatPlans.Looks(end, x)
+                : $"{x.Controller} {x.Card.Name} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).Select(c => $"{c.Key}{c.Value}").Order(StringComparer.Ordinal))} {x.AttachedTo}").Order(StringComparer.Ordinal)));
+        return End(plan) is { } with && End(new Plan(pass)) is { } without
+            && Told(with, me, spell?.Zone == Zone.Hand ? 1 : 0) == Told(without, me, 0) && Delirious(with) == Delirious(without)
+            && with.Players.All(p => p.Id == me || p.Graveyard.Count == without.Player(p.Id).Graveyard.Count);
+    }
+
+    /// <summary>
+    /// Whether, in its first main phase with a land still to play, the plan's mana is taken from a creature that could attack: an animated 6/6 Forest tapped to move a
+    /// Baseball Bat, with a Plains in hand. The land is played first, and then the plan is there again.
+    /// </summary>
+    static bool TapsAnAttackerForALand(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        if (state.ActivePlayer != me || state.Step != Step.Main1 || !state.StackIsEmpty || actions[plan.Action] is not (CastSpell or ActivateAbility or TurnFaceUp or UnlockDoor)
+            || !actions.Any(x => x is PlayLand { Card: var id } && state.Object(id) is { } land && !land.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is MTGRulesIR.Model.EntersBattlefield { States: { } states } && states.Contains("Tapped"))))
+            return false;
+        var attackers = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x) is { IsCreature: true, Power: > 0 } traits && CombatPlans.CanAttack(state, x, traits) && !ManaPayment.Produces(state, x).IsEmpty).ToList();
+        return attackers.Count > 0 && After(game, me, plan) is { } after && attackers.Any(x => after.Object(x.Id) is { Zone: Zone.Battlefield, Tapped: true }
+            && !(actions[plan.Action] is ActivateAbility { Source: var by } && by == x.Id));
     }
 
     /// <summary>
