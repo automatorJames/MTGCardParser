@@ -162,6 +162,8 @@ export interface Area {
   territory?: Uint8Array
   /** In the order of their ids, which begin at 1. */
   territories?: Territory[]
+  /** What has come to look otherwise since the world was made (map/paint.ts), oldest first: the territory, and the tiles it lies within. Whoever has drawn it draws those again. */
+  changes?: { id: number; x: number; y: number; w: number; h: number }[]
 }
 
 /** Whose land a point is in, if anyone's. */

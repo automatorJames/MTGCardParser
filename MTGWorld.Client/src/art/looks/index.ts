@@ -1,6 +1,7 @@
 import type { Beast } from '../beasts/tools.ts'
 import type { Build } from '../characters.ts'
 import { shiny } from './shiny.ts'
+import { markedLook } from './bounties.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
 // (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
@@ -26,5 +27,7 @@ export function lookArt(look: string): LookArt | undefined {
   known ??= new Map(LOOKS().map(l => [l.look, l]))
   const cut = look.indexOf('/')
   if (cut > 0 && !known.has(look)) known.set(look, MADE[look.slice(0, cut)]?.(look.slice(cut + 1)))
+  // Whatever is hunted for a bounty is one of the others with a mark on it.
+  if (!known.has(look) && look.includes('+')) { const l = markedLook(look); if (l) known.set(look, l) }
   return known.get(look)
 }

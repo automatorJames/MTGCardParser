@@ -55,7 +55,7 @@ export function gone(): Gone {
     },
     marks: sim => (sim.area !== sim.world ? [] : me.told.away.flatMap(x => {
       const at = me.at.get(x.id), more = x.cards.length - 1
-      return at && !sim.beaten.has(`away/${x.id}`) ? [{ x: at.x, y: at.y, wide: WIDE, color: '#ffa9c4', name: `Has your ${x.cards[0].name}${more > 0 ? ` and ${more} more` : ''}` }] : []
+      return at && !sim.beaten.has(`away/${x.id}`) ? [{ x: at.x, y: at.y, ring: WIDE, color: '#ffa9c4', label: `Has your ${x.cards[0].name}${more > 0 ? ` and ${more} more` : ''}` }] : []
     })),
     save: () => [...me.at].map(([id, at]) => [id, at]),
     load(_, saved) { me.at = new Map(saved as [number, Whereabouts][]) },

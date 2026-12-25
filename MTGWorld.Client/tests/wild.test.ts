@@ -63,7 +63,7 @@ test('whoever won a card is marked on the map, stays where it was in another sit
   tell(sim, wild({ away: [having(8), having(9, 'Llanowar Elves')] }))
   wait(sim, 1.2)
   const marks = g.marks!(sim)
-  assert.deepEqual(marks.map(m => m.name), ['Has your Shivan Dragon', 'Has your Shivan Dragon'])
+  assert.deepEqual(marks.map(m => m.label), ['Has your Shivan Dragon', 'Has your Shivan Dragon'])
   const a = g.who.get(8)!
   assert.equal(a.traits!.deck, 'Craw Wurm')
   assert.ok(gap(sim, a) > 20)

@@ -30,7 +30,6 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const map = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null), opens = useRef<(screen: string, with_?: unknown) => void>(() => {})
   const [hud, setHud] = useState<Hud | null>(null)
-  const [large, setLarge] = useState(false)
   const { teleport } = useSyncExternalStore(settings.subscribe, settings.get)
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
@@ -72,7 +71,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
-      if (code === 'KeyM') setLarge(v => !v)
+      if (code === 'KeyM') open('map')
       else if (code === 'KeyH') setHelp(v => !v)
       else if (code === 'Escape') onLeave()
     }
@@ -80,7 +79,6 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     // The walk lasts as long as this screen does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => { if (game.current) game.current.largeMap = large }, [large])
   useEffect(() => {
     if (!said) return
     const t = setTimeout(() => setSaid(null), 2600)
@@ -117,7 +115,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
-      <canvas ref={map} hidden={hud?.indoors} className={`map${large ? ' large' : ''}${teleport ? ' there' : ''}`} width={large ? 1000 : 200} height={large ? 1000 : 200} />
+      <canvas ref={map} hidden={hud?.indoors} className={`map${teleport ? ' there' : ''}`} width={200} height={200} />
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Lot } from '../ui/wild/Lot.tsx'
+import { Against } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
@@ -35,8 +36,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
   return (
     <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
       <h2>{duel.foe}</h2>
-      <p className="pips" aria-label={`Strength ${foe.strength} of 5`}>{'\u25c6'.repeat(foe.strength)}{'\u25c7'.repeat(5 - foe.strength)}</p>
-      <p>{foe.life} life, and plays “{duel.deckName}”</p>
+      <Against duel={duel} foe={foe} />
       <Temper of={foe.deck} said />
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {

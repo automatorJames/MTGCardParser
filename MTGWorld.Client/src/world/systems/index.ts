@@ -1,12 +1,16 @@
 import { gone } from './away.ts'
+import { bounties } from './bounties.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
-import { shiny } from './shiny.ts'
+import { links } from './links.ts'
 import { maps } from './maps.ts'
+import { shiny } from './shiny.ts'
 import { stones } from './stones.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
+import { territories } from './territories.ts'
+import { tidings } from './tidings.ts'
 
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
@@ -19,4 +23,9 @@ export const makeSystems = (): System[] => [
   gone(),
   maps(),
   stones(),
+  bounties(),
+  territories(),
+  links(),
+  // Last, when all the others have had their say at dawn.
+  tidings(),
 ]

@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, groundAt, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
+import { realm } from '../world/systems/territories.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
 import { type BeastLook, type BeastView, beastOf, frameOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
@@ -26,7 +27,7 @@ import { type Inside, Kit } from './insides/inside.ts'
 import { atHour, MoodBlend, strengths } from './mood.ts'
 import { makeShows } from './shows/index.ts'
 import { makeSkins, PX, type Skins, texture } from './skins.ts'
-import { terrain } from './terrain.ts'
+import { CHUNK, terrain } from './terrain.ts'
 import { Air, BLOOM_FROM_LIGHTS, cardShade, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
@@ -87,8 +88,13 @@ interface Stage {
   water: Water | null
   /** What bars the gates, which sinks into the ground when one is opened. */
   bars: THREE.Mesh[]
+  /** How many of the changes to its land have been taken note of, and the squares of ground that are yet to be drawn again for them. */
+  noted: number
+  stale: Set<string>
 }
-const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null, bars: [] })
+/** How many tiles wide the squares are in which plants are drawn. */
+const BED = 32
+const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.length ?? 0, stale: new Set(), area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null, bars: [] })
 
 /** The light of the cursor: how far it reaches and how high it hangs, in tiles, and how strong it is by day, when the sun drowns most of it, and by night. */
 const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
@@ -226,6 +232,7 @@ export class Diorama {
       this.stage = known
       this.scene.add(known.ground, known.greenery)
       if (known.solid !== this.solid) this.plant()
+      this.renew(true)
       return
     }
     this.stage = stageFor(area, this.solid)
@@ -252,31 +259,72 @@ export class Diorama {
       apron.position.set(area.w / 2, STEP - 0.05, area.h / 2)
       this.stage.ground.add(apron)
     }
-    const place = (key: string, make: () => Model, x: number, y: number, site: Site) => {
-      let parts = this.models.get(key)
-      if (!parts) this.models.set(key, (parts = make().build()))
-      for (const p of parts) {
-        const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
-        m.position.set(x, Math.max(1, groundAt(area, x, y)) * STEP, y)
-        m.castShadow = m.receiveShadow = p.skin !== 'glow'
-        m.userData.shared = true
-        m.userData.site = site
-        this.stage.ground.add(m)
-        this.stage.built.push(m)
-      }
-    }
-    for (const s of area.sites) {
-      const b = buildingOf(s)
-      if (!b) continue
-      const key = `${s.kind}/${s.region}/${b.key?.(s, area) ?? ''}`
-      place(key, () => b.model(s, area), s.x, s.y, s)
-      if (!b.bars) continue
-      const from = this.stage.built.length
-      place(`${key}/bars`, () => b.bars!(s), s.x, s.y, s)
-      for (const bar of this.stage.built.slice(from)) { this.stage.bars.push(bar); if (!s.pass!.closed) bar.visible = false }
-    }
-    area.houses.forEach((h, i) => place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
+    for (const s of area.sites) this.raise(s)
+    area.houses.forEach((h, i) => this.place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
     this.plant()
+  }
+
+  private place(key: string, make: () => Model, x: number, y: number, site: Site) {
+    let parts = this.models.get(key)
+    if (!parts) this.models.set(key, (parts = make().build()))
+    for (const p of parts) {
+      const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
+      m.position.set(x, Math.max(1, groundAt(this.area, x, y)) * STEP, y)
+      m.castShadow = m.receiveShadow = p.skin !== 'glow'
+      m.userData.shared = true
+      m.userData.site = site
+      this.stage.ground.add(m)
+      this.stage.built.push(m)
+    }
+  }
+
+  /** Puts up what stands at a site. */
+  private raise(s: Site) {
+    const b = buildingOf(s), { area } = this
+    if (!b) return
+    const key = `${s.kind}/${s.region}/${b.key?.(s, area) ?? ''}`
+    this.place(key, () => b.model(s, area), s.x, s.y, s)
+    if (!b.bars) return
+    const from = this.stage.built.length
+    this.place(`${key}/bars`, () => b.bars!(s), s.x, s.y, s)
+    for (const bar of this.stage.built.slice(from)) { this.stage.bars.push(bar); if (!s.pass!.closed) bar.visible = false }
+  }
+
+  /**
+   * Draws again what has changed of the land since it was drawn (Area.changes): the plants and the castle at once, and the ground a
+   * square to a frame, each of which takes about as long as a frame does, unless all of it is to be there at once.
+   */
+  private renew(atOnce: boolean) {
+    const o = this.stage, { area } = this, changes = area.changes ?? []
+    if (o.noted < changes.length) {
+      const fresh = changes.slice(o.noted), beds = new Set<string>(), over = (c: (typeof fresh)[number], size: number, into: Set<string>) => {
+        for (let y = Math.floor(c.y / size); y * size < c.y + c.h; y++) for (let x = Math.floor(c.x / size); x * size < c.x + c.w; x++) into.add(size === CHUNK ? `${x * size},${y * size}` : `${x},${y}`)
+      }
+      o.noted = changes.length
+      for (const c of fresh) {
+        over(c, CHUNK, o.stale)
+        over(c, BED, beds)
+        o.water?.tinge(area, c)
+        const seat = area.sites[area.territories![c.id - 1].seat]
+        for (const m of o.built.filter(m => m.userData.site === seat)) o.ground.remove(m)
+        o.built = o.built.filter(m => m.userData.site !== seat)
+        this.raise(seat)
+      }
+      this.plant(beds)
+    }
+    // The nearest first, so that what can be seen isn't kept waiting.
+    const off = (key: string) => { const [x, y] = key.split(',').map(Number); return Math.hypot(x + CHUNK / 2 - this.eye.x, y + CHUNK / 2 - this.eye.z) }
+    for (const key of [...o.stale].sort((a, b) => off(a) - off(b))) {
+      o.stale.delete(key)
+      for (const m of o.ground.children.filter(m => m.userData.square === key) as THREE.Mesh[]) {
+        o.ground.remove(m)
+        m.geometry.dispose()
+        if (m.userData.shared) o.cliffs.splice(o.cliffs.indexOf(m.geometry), 1)
+        else (m.material as THREE.Material).dispose()
+      }
+      terrain(area, o.ground, o.cliffs, this.skins, key)
+      if (!atOnce) return
+    }
   }
 
   /** Takes an area apart that won't be shown again. */
@@ -286,17 +334,25 @@ export class Diorama {
     for (const g of o.cliffs) g.dispose()
   }
 
-  private plant() {
-    const a = this.area
+  /** Draws all that grows, or only what does in some of the beds, which are squares of so many tiles. */
+  private plant(only?: ReadonlySet<string>) {
+    const a = this.area, bedOf = (x: number, y: number) => `${Math.floor(x / BED)},${Math.floor(y / BED)}`
     this.settle()
-    clear(this.stage.greenery)
-    this.stage.planted.clear()
+    if (only) {
+      for (const m of this.stage.greenery.children.filter(m => only.has(m.userData.bed as string))) { this.stage.greenery.remove(m); (m as THREE.InstancedMesh).dispose() }
+      for (const k of [...this.stage.planted.keys()]) if (only.has(bedOf(k % a.w, Math.floor(k / a.w)))) this.stage.planted.delete(k)
+    } else {
+      clear(this.stage.greenery)
+      this.stage.planted.clear()
+    }
     this.stage.solid = this.solid
-    const groups = new Map<string, { type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
+    const groups = new Map<string, { bed: string; type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
     for (const p of a.props) {
-      const variant = variantOf(p.v), key = `${Math.floor(p.x / 32)},${Math.floor(p.y / 32)}/${p.type}/${p.region}/${variant}`
+      const bed = bedOf(p.x, p.y)
+      if (only && !only.has(bed)) continue
+      const variant = variantOf(p.v), key = `${bed}/${p.type}/${p.region}/${variant}`
       let g = groups.get(key)
-      if (!g) groups.set(key, (g = { type: p.type, region: p.region, variant, at: [] }))
+      if (!g) groups.set(key, (g = { bed, type: p.type, region: p.region, variant, at: [] }))
       g.at.push(p)
     }
     for (const g of groups.values()) {
@@ -308,6 +364,7 @@ export class Diorama {
         this.note(m, g.at)
         m.castShadow = m.receiveShadow = true
         m.userData.shared = true
+        m.userData.bed = g.bed
         this.stage.greenery.add(m)
         continue
       }
@@ -327,6 +384,7 @@ export class Diorama {
       m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather', 'wires'].includes(g.type) && !propArt(g.type)?.shadeless
       if (g.type === 'lamp') this.kindle(g.at)
       m.userData.shared = true
+      m.userData.bed = g.bed
       this.stage.greenery.add(m)
     }
   }
@@ -657,6 +715,7 @@ export class Diorama {
     const striking = sim.sinceSwing < SLASH.time
     const me = sim.player, a = this.area
     this.clock += dt
+    this.renew(realm(sim).veil !== null)
     const seen = new Set<number>()
     this.sooty = sim.soot > 0
     this.tumble = sim.tumbling

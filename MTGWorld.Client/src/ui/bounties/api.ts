@@ -1,0 +1,40 @@
+import { ask, current, keep, mine, type Player, usePlayer } from '../../cards/world.ts'
+import type { Bounty } from '../../world/bounties/written.ts'
+import type { Held, Prize } from '../../world/systems/bounties.ts'
+import type { Ask } from '../asks/index.ts'
+
+// What the server's bounties and pay (MTGWorld.Server/Bounties) have to say, and are asked.
+
+export interface Offer { key: string; bounty: Bounty; prize: Prize }
+export interface Board { town: number; day: number; offers: Offer[] }
+export interface Mine { held: Held[]; most: number; done: number }
+
+export interface PickCard { name: string; set: string; foil: boolean; wear: number; grade: string }
+/** Three cards of the deck of someone beaten for the first time, of which one may be had. */
+export interface Pick { id: number; creature: string; foe: string; cards: PickCard[] }
+/** The last duel that was paid for, and against each creature how many were won, lost and drawn. */
+export interface Pay { last: { id: number; creature: string; foe: string; coins: number; first: boolean; card: string | null } | null; picks: Pick[]; fared: Record<string, [won: number, lost: number, drawn: number]> }
+
+export const bountiesOf = (p: Player | null) => p?.parts?.bounties as Mine | undefined
+export const payOf = (p: Player | null) => p?.parts?.pay as Pay | undefined
+export const useBounties = () => bountiesOf(usePlayer())
+export const usePay = () => payOf(usePlayer())
+
+const post = async (rest: string, body: unknown = {}) => keep(await ask<Player>(mine(rest), 'POST', body))
+
+export const board = (town: number, day: number, land: number) => ask<Board>(mine(`/bounties/board/${town}?day=${day}&land=${land}`))
+export const take = (town: number, townName: string, land: number, key: string) => post('/bounties/take', { town, townName, land, key })
+export const drop = (id: number) => post(`/bounties/${id}/drop`)
+/** Hands over what was asked for, or tells of a deed done, and is paid. */
+export const hand = (id: number, copies: number[] = []) => post(`/bounties/${id}/hand`, { copies })
+export const choose = (pick: number, name: string) => post(`/picks/${pick}`, { name })
+
+/** The simulation's word that a lost thing was picked up. If the server doesn't hear of it, the thing is still there to be had. */
+export const pickedUp: Ask = async w => {
+  const { id, failed } = w as { id: number; failed: () => void }
+  if (!current()) return
+  try { await post(`/bounties/${id}/found`) } catch (e) { failed(); throw e }
+}
+
+const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+export const many = (n: number) => MANY[n] ?? String(n)
