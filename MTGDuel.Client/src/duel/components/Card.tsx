@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { artOf, faceOf, scanOf, useCard, useTokenArt } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, ManaSymbol, RulesText } from './Symbols'
-import { gainedKeywords } from '../keywords'
+import { buffLabel, gainedKeywords } from '../keywords'
 
 export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | 'source' | 'dim' | null
 
@@ -179,11 +179,17 @@ function Stats({ object, face }: { object?: ObjectView; face: CardFace | undefin
 }
 
 function Badges({ object }: { object: ObjectView }) {
-  const counters = Object.entries(object.counters ?? {}).filter(([kind, n]) => n !== 0 && kind !== 'Loyalty')
+  const counters = Object.entries(object.counters ?? {}).filter(([kind, n]) => n !== 0 && kind.toLowerCase() !== 'loyalty')
+  const buffs = object.buffs ?? []
   return (
     <>
-      {counters.length > 0 ? (
+      {counters.length + buffs.length > 0 ? (
         <div className="card-counters">
+          {buffs.map((b, i) => (
+            <span key={`buff${i}`} className={`counter buff buff-${b.kind}`} title={`${buffLabel(b)} from ${b.from ?? 'an effect'}${b.kind === 'turn' ? ', for a while' : ''}`}>
+              {buffLabel(b)}{b.from ? <em>{b.from}</em> : null}
+            </span>
+          ))}
           {counters.map(([kind, n]) => <span key={kind} className={`counter counter-${kind.replace(/[^A-Za-z0-9]/g, '')}`} title={`${n} ${kind}`}>{counterLabel(kind, n)}</span>)}
         </div>
       ) : null}
