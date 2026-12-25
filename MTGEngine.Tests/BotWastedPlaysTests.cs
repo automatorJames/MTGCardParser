@@ -118,6 +118,32 @@ public sealed class BotWastedPlaysTests
         Assert.StartsWith("cast Unable to Scream", First(true, "Savannah Lions"));
     }
 
+    // 151331 T15 and 153905 T24: Shepherding Spirits ({4}{W}{W}, a 4/5 flier, plainscycling {2}) went for a Plains with eight lands in play and a land in hand.
+    [Fact]
+    public void A_creature_it_can_cast_is_not_given_up_for_a_land_it_has_no_need_of()
+    {
+        bool Cycles(bool cycled, int plains, int swamps, string[] hand = null, string[] graveyard = null)
+        {
+            var game = Board(null, [.. Enumerable.Repeat("Plains", plains), .. Enumerable.Repeat("Swamp", swamps)], ["Hill Giant"], ["Shepherding Spirits", .. hand ?? []]);
+            foreach (var card in graveyard ?? [])
+                Put(game, card, P0, Zone.Graveyard);
+            return Weighed(game, Step.Main1, x => x with { Cycled = cycled }).Any(x => x.StartsWith("activate Shepherding Spirits", StringComparison.Ordinal));
+        }
+        Assert.True(Cycles(false, 4, 4));
+        Assert.False(Cycles(true, 4, 4));
+        // Lands are wanted: five in play, or the second white source.
+        Assert.True(Cycles(true, 3, 2));
+        Assert.True(Cycles(true, 1, 7));
+        // Something in hand wants a color still.
+        Assert.True(Cycles(true, 4, 4, ["Raging Goblin"]));
+        // The graveyard has a use for it.
+        Assert.True(Cycles(true, 4, 4, ["Rite of the Moth"]));
+        Assert.True(Cycles(true, 4, 4, null, ["Rite of the Moth"]));
+        // (Osseous Sticktwister counts the card types there.)
+        Assert.True(Cycles(true, 4, 4, ["Osseous Sticktwister"]));
+        Assert.False(Cycles(true, 4, 4, ["Murder"]));
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]
