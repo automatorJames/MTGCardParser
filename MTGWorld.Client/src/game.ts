@@ -221,7 +221,7 @@ export class Game {
   private prompt(): string | null {
     const { sim } = this, { near: n, guard, target: t, ambusher, speech, calm } = sim
     // An ambush is for the player to answer unprompted.
-    if (ambusher || speech) return null
+    if (ambusher || speech || sim.scene) return null
     for (const s of sim.systems) { const use = s.prompt?.(sim); if (use) return use }
     if (calm) return !t ? null : isActor(t) ? `Talk to ${t.name}` : promptOf(sim, t)
     return guard ? `Challenge the ${guard.name}` : n ? promptOf(sim, n) : null

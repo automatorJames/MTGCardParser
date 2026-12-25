@@ -65,7 +65,9 @@ test('a jump goes as high however long it is made to last', () => {
 test('the mobs can be sent away, and come back as they were', () => {
   const sim = new Sim(5, 2), n = sim.mobs.length, first = sim.mobs[0]
   sim.peace(true); sim.peace(true)
-  assert.equal(sim.actors.length, 0)
+  // But for the guardians, without whom the gates would stay shut.
+  assert.equal(sim.actors.filter(a => !a.post?.startsWith('guardian/')).length, 0)
+  assert.equal(sim.actors.length, 8)
   for (let i = 0; i < 60; i++) sim.step(DT, { x: 1, y: 0 })
   sim.peace(false)
   assert.equal(sim.mobs.length, n)

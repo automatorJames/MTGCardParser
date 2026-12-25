@@ -1,0 +1,86 @@
+import { type Area, type Site, tileAt } from '../area.ts'
+import { SET_NAMES } from '../mobs.ts'
+import { hash2 } from '../rng.ts'
+import type { Sim } from '../sim.ts'
+import { actor } from '../sim/people.ts'
+import { turnTo } from '../sim/types.ts'
+import { holders, postOf } from './index.ts'
+
+// The news of the latest set: someone who cries it in every town, and a poster by the card shop.
+
+/** What there is to say of each set as it comes out, in the order of SET_NAMES. */
+export const NEWS: readonly (readonly [string, string])[] = [
+  ['Cards! Small ones, with pictures! It\u2019s going to be the next big thing!', 'It\u2019s called Alpha. That means they mean to make more. The nerve!'],
+  ['Fresh off the camel! Genies, mostly polite, and sand in every pack!', 'If you find a lamp, rub it. If you find a djinn, apologize.'],
+  ['Dug up this morning! Some of it is still running! Please count your fingers!', 'It\u2019s all cogs and brothers who don\u2019t get on. Best not to ask which one started it.'],
+  ['Legends, every one! Bring a chair, their names are very long!', 'Some of them come in several colors. My wife says that\u2019s showing off.'],
+  ['It\u2019s dark! That\u2019s the whole of the news! Mind the step!', 'Bring a candle. Bring two. Something in there eats candles.'],
+  ['Empires, falling! Get them while they\u2019re still up!', 'Mushrooms and thrulls, all of them small, and never fewer than you had yesterday.'],
+  ['Put on a scarf! It\u2019s ice, all the way down, and the ice has opinions!', 'Snow on the lands, snow in the packs. I\u2019ve stopped feeling my bell hand.'],
+  ['There\u2019s no place like it! Which is just as well!', 'A baron with a very large family, and none of them come out by day. Lovely people, I\u2019m told.'],
+  ['Everybody has made friends! It can\u2019t last! Buy now!', 'You may pay for it with other cards! No, not with turnips. I asked.'],
+  ['From the jungle! Everything in it has teeth or a proverb!', 'If the shade under that tree looks at you, walk on.'],
+  ['I saw this one coming!', 'They come out of nowhere this time and hit you before they\u2019ve said hello.'],
+  ['A ship that flies! They\u2019ve hired everybody, even the squee!', 'It\u2019s light, it\u2019s weather, and there\u2019s a captain in it. That\u2019s all I can tell you.'],
+  ['Storm\u2019s up! Hold on to your hats, your shadows and your slivers!', 'You can buy your spells back now! I wish it worked with trousers.'],
+  ['A great dark fortress, now with walls! Walls that hit back!', 'They all have spikes in this one. Hug nobody.'],
+  ['Everybody out! In an orderly fashion! That\u2019s an exodus!', 'If you\u2019re behind, this one helps you catch up. I\u2019ve bought forty.'],
+  ['A saga! In parts! With a lunch between them!', 'Don\u2019t blink. Some have won before they sat down. I say it should be looked into.'],
+  ['He\u2019s left us a legacy! It hums, and nobody will sign for it!', 'Half of it repairs itself. The other half is under the table laughing.'],
+  ['It was destiny! It says so on the wrapper!', 'It ends well for somebody. I haven\u2019t read the last page.'],
+  ['Put on your mask! No, the other one. Now you look like a merchant!', 'You needn\u2019t pay for half of them. My cousin the shopkeeper is in tears.'],
+  ['Somebody\u2019s nemesis! Look behind you! Not that one!', 'Everything in it fades. So buy it quickly.'],
+  ['It was foretold! And here it is, on a Tuesday, as foretold!', 'Everybody has to pay for everything, even for the prophecy. I saw that coming too.'],
+  ['We\u2019re being invaded! In every color! Do bring the children!', 'Two spells on one card! They\u2019ll be putting two sides on them next.'],
+  ['The planes have shifted! Check that your house is still yours!', 'There are pet dragons about. They choose the person, and they choose wrongly.'],
+  ['It\u2019s the apocalypse! One day only, or possibly for good!', 'Even the colors that hate each other are getting along. That\u2019s how you can tell.'],
+  ['An odyssey! Pack sandwiches!', 'Don\u2019t throw anything away. This time the rubbish heap plays cards as well.'],
+  ['It\u2019s torment! We\u2019ve sold out twice!', 'Mostly black this one. My mother says it\u2019s a phase.'],
+  ['You will all be judged! Kindly, we hope!', 'They want you to have a wish. Be careful what you wish for. I got this bell.'],
+  ['An onslaught! Of cards! Form a line!', 'Some of them come face down. If you\u2019ve bought a surprise, no refunds.'],
+  ['Legions! Nothing but creatures! Nowhere to sit!', 'It\u2019s all feet. The street hasn\u2019t been this full since the goat won.'],
+  ['The scourge! It\u2019s dragons again! It\u2019s always dragons in the end!', 'That\u2019s the last one, they say. They\u2019ve said that before.'],
+]
+
+const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']
+/** Seconds between two rounds of the bell, for whoever is near. */
+const RINGS = 7
+
+/** What a crier has to say just now: the news twice over, and which way the next of it is to be had. */
+function tidings(sim: Sim): string[] {
+  const n = Math.min(sim.released, NEWS.length - 1), more = n + 1 < NEWS.length, p = sim.trail[0]?.by ?? sim.player
+  const lines = [n ? `Hear ye! ${SET_NAMES[n]} is out! ${NEWS[n][0]}` : `Hear ye! ${NEWS[0][0]}`, NEWS[n][1]]
+  const next = [...holders(sim.world)].filter(([, g]) => !sim.beaten.has(postOf(g))).sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+  if (more && next) lines.push(`They say the next set is stuck at ${next[0].name}. ${next[1].name} won\u2019t let the cart through.`)
+  else if (more) lines.push('The next set? It comes to those who have beaten all sorts. Or won a tournament. The carter likes a winner.')
+  return lines
+}
+
+/** Puts a crier into a town the player has come into, and a poster by its card shop. */
+export function criers(sim: Sim, area: Area) {
+  if (area.kind !== 'town') return
+  const old = sim.actors.find(a => a.look === 'crier')
+  if (old) { old.lines = tidings(sim); return }
+  const town = sim.trail.at(-1)!.by, spot = [[17.5, 22.5], [22.5, 22.5], [17.5, 26.5], [22.5, 26.5]].find(([x, y]) => !area.blocked[tileAt(area, x, y)]) ?? [area.start.x, area.start.y - 4]
+  let ring = 1.5
+  sim.actors.push(Object.assign(actor(sim, 'crier', area.region[0], `${NAMES[Math.floor(hash2(town.id, 5, 91) * NAMES.length)]} the Crier`, null, spot[0], spot[1]), {
+    lines: tidings(sim), facing: Math.PI / 2,
+    /** Stands and rings, but not over anyone's talk. */
+    mind(sim: Sim, me: { x: number; y: number; facing: number; waits: number }, dt: number) {
+      const p = sim.player, d = Math.hypot(p.x - me.x, p.y - me.y)
+      me.waits -= dt
+      me.facing += turnTo(me.facing, d < 5 ? Math.atan2(p.y - me.y, p.x - me.x) : Math.PI / 2) * (1 - Math.exp(-6 * dt))
+      if ((ring -= dt) > 0 || d > 11 || sim.speech) return
+      ring = RINGS
+      sim.happenAt('oyez', { x: me.x, y: me.y, region: area.region[0] })
+    },
+  }))
+  const shop = area.sites.find(s => s.kind === 'door' && s.id === 0)
+  if (shop) area.sites.push(poster(sim, shop))
+}
+
+/** The poster in the card shop's window: it tells of whichever set is the latest as one reads it. */
+const poster = (sim: Sim, shop: Site): Site => ({
+  id: 98, kind: 'thing', name: 'Poster', region: shop.region, x: shop.x - 1.05, y: shop.y + 0.25, ex: shop.x - 1.05, ey: shop.y + 0.9, v: 0, tall: 2.1,
+  get lines() { const n = Math.min(sim.released, NEWS.length - 1); return [`\u201cNOW IN: ${SET_NAMES[n].toUpperCase()}. While it lasts. It won\u2019t.\u201d`, 'Somebody has drawn a mustache on the dragon.', '\u201cYes, we have it. No, you can\u2019t smell the packs.\u201d'] },
+})

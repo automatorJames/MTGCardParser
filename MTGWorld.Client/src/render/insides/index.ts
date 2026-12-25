@@ -4,6 +4,7 @@ import { cardShop } from './cardshop.ts'
 import { Cavern } from './cavern.ts'
 import { cottage } from './cottage.ts'
 import { FurnishedRoom } from './furnished.ts'
+import { hall } from './hall.ts'
 import type { InsideKind } from './inside.ts'
 
 // How each plan (world/rooms) is drawn, by its name, one to a line. A room told by a list of furniture needs no line here
@@ -12,6 +13,7 @@ import type { InsideKind } from './inside.ts'
 const INSIDES: InsideKind[] = [
   cottage,
   cardShop,
+  hall,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },
 ]
 

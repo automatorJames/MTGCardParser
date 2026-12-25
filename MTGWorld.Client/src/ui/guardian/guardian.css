@@ -1,0 +1,44 @@
+/* A guardian's talk, what they owe when beaten, and the banner of a new set. */
+.sheet.guardian { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 46px; padding: 24px; overflow-y: auto; background: radial-gradient(ellipse at 27% 62%, color-mix(in srgb, var(--c, #8b6fb0) 42%, #17131f), color-mix(in srgb, var(--d, #8b6fb0) 12%, #17131ffa) 62%); }
+.portrait { height: min(62vh, 600px); display: flex; align-items: flex-end; filter: drop-shadow(0 14px 10px #0009); animation: loom .5s cubic-bezier(.2, 1.5, .5, 1); transform-origin: 50% 100%; }
+.portrait canvas { height: 100%; image-rendering: pixelated; }
+.guardian .words { width: min(560px, 92vw); }
+.guardian h2 { font-size: 42px; line-height: 1.05; }
+.guardian .title { margin: 4px 0 16px; font-size: 19px; font-style: italic; color: #d9cbe4; }
+.guardian blockquote { position: relative; margin: 0 0 12px; background: #fff6dc; color: #2a1f33; padding: 13px 18px; font-size: 20px; line-height: 1.35; border-radius: 4px; animation: dealt .3s both .15s ease-out; }
+.guardian blockquote::before { content: ''; position: absolute; left: -11px; top: 18px; border: 6px solid transparent; border-right-color: #fff6dc; border-left-width: 0; border-right-width: 12px; }
+.guardian blockquote.cheat { background: #ffe0a0; animation-delay: .55s; }
+.guardian blockquote.cheat::before { border-right-color: #ffe0a0; }
+.guardian .terms { font-size: 16px; line-height: 1.45; }
+.guardian .terms table { border-spacing: 0; margin: 14px 0 8px; }
+.guardian .terms th { text-align: left; vertical-align: top; font-weight: 400; color: #ffd98a; padding: 2px 16px 2px 0; white-space: nowrap; }
+.guardian .terms td { padding: 2px 0; }
+.guardian .terms ul { margin: 0; padding-left: 18px; color: #dccfe6; }
+.guardian .answers { display: flex; gap: 14px; align-items: center; margin-top: 18px; }
+.guardian .answers .go { padding: 12px 46px; font-size: 22px; }
+.guardian .tricks { display: flex; gap: 14px; }
+.guardian .tricks figure { margin: 0; text-align: center; animation: dealt .35s both .8s ease-out; width: 172px; }
+.guardian .tricks figcaption { margin-top: 8px; font-size: 14px; color: #ffd98a; }
+
+.sheet.guardian.prize { flex-direction: column; flex-wrap: nowrap; gap: 8px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #4a3a55fa, #17131ffa 75%); }
+.prize .portrait { height: min(24vh, 210px); flex: none; }
+.prize h2 { font-size: 34px; }
+.prize > p { margin: 0 0 10px; font-size: 18px; max-width: 640px; }
+.prize .spread { gap: 26px; min-height: 0; }
+.prize .spread button { border: 0; background: none; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: dealt .3s both ease-out; transition: translate .12s, opacity .2s; }
+.prize .spread button:hover:not(:disabled), .prize .spread button:focus-visible { translate: 0 -9px; outline: none; }
+.prize .spread button:hover .pixel-card, .prize .spread button:focus-visible .pixel-card { filter: drop-shadow(0 0 12px #ffd98a); }
+.prize .spread button.left { opacity: .25; }
+
+.herald { position: absolute; left: 50%; top: 5%; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; animation: herald 6s both; }
+.herald .fan { display: flex; justify-content: center; }
+.herald .fan > div { margin: 0 -14px; rotate: calc(var(--i) * 9deg); translate: 0 calc(var(--i) * var(--i) * 16px); animation: fanned .5s both cubic-bezier(.2, 1.4, .5, 1) calc(.55s + (var(--i) + 1) * .16s); }
+.herald .ribbon { position: relative; margin-top: -34px; min-width: 460px; padding: 10px 60px 12px; background: linear-gradient(#a8323a, #7c1f2c); border: solid #ffd98a; border-width: 3px 0; text-align: center; box-shadow: 0 8px 26px #000a; animation: unroll .5s both cubic-bezier(.3, 1.2, .5, 1); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 22px 50%); }
+.herald strong { display: block; font-weight: 400; font-size: 50px; line-height: 1.05; color: #fff3cf; text-shadow: 0 3px 0 #4a121c; white-space: nowrap; }
+.herald small { display: block; font-size: 16px; color: #ffd9a8; letter-spacing: .08em; }
+.herald > p { margin: 10px 0 0; max-width: 560px; text-align: center; font-size: 19px; font-style: italic; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+@keyframes loom { from { transform: scale(.7) translateY(40px); opacity: 0 } }
+@keyframes unroll { from { transform: scaleX(.05); opacity: 0 } }
+@keyframes fanned { from { transform: translateY(120px) scale(.5); opacity: 0 } }
+@keyframes herald { 0%, 91% { opacity: 1 } 100% { opacity: 0; transform: translateX(-50%) translateY(-20px) } }
+@media (prefers-reduced-motion: reduce) { .portrait, .guardian blockquote, .tricks figure, .prize .spread button, .herald .ribbon, .herald .fan > div { animation-duration: 1ms !important; animation-delay: 0s !important; } }
