@@ -259,16 +259,41 @@ public sealed class BotShorthandTests
         Assert.Contains("cast Rancor", Offered("Rancor"));
     }
 
-    /// <summary>Notes what the bot weighs at its first choice of an action in the first main phase, and does nothing.</summary>
-    sealed class First(SearchAgent bot) : IGameDecisionMaker
+    [Fact]
+    public void An_equipment_moved_this_turn_stays_till_combat()
+    {
+        List<string> Offered(bool tapped)
+        {
+            var bot = new First(Bot(1), equip: true, tapped);
+            var game = Board(["Grizzly Bears", "Hill Giant", "Glimmerlight"], [], bot);
+            game.Emit(new SummoningSicknessCleared(P0));
+            foreach (var _ in Enumerable.Range(0, 6))
+                Put(game, Cards.Basic("Forest"), P0);
+            game.PlayTurn(P0);
+            return bot.Plans;
+        }
+        Assert.DoesNotContain(Offered(tapped: false), x => x.StartsWith("activate Glimmerlight"));
+        // (Its bearer tapped, another may still have it.)
+        Assert.Contains(Offered(tapped: true), x => x.StartsWith("activate Glimmerlight"));
+    }
+
+    /// <summary>Notes what the bot weighs at its first choice of an action in the first main phase, and does nothing. (Or, with <paramref name="equip"/>, once an equipment is on a creature, tapped or not.)</summary>
+    sealed class First(SearchAgent bot, bool equip = false, bool tapped = false) : IGameDecisionMaker
     {
         readonly PassiveAgent _otherwise = new();
         public List<string> Plans { get; private set; }
         public DecisionResponse Decide(GameState state, Decision decision) => _otherwise.Decide(state, decision);
         public DecisionResponse Decide(Game game, Decision decision)
         {
-            if (Plans is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null })
+            if (Plans is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
             {
+                if (equip && game.State.Battlefield.FirstOrDefault(x => x.AttachedTo is not null) is var held)
+                {
+                    if (held is null)
+                        return new DecisionResponse { Index = game.State.StackIsEmpty ? choose.Options.FindIndex(x => x is ActivateAbility a && game.State.Object(a.Source).Card.IsEquipment) : choose.Options.FindIndex(x => x is PassPriority) };
+                    if (tapped)
+                        game.Emit(new Tapped(held.AttachedTo.Value));
+                }
                 bot.Decide(game, decision);
                 Plans = [.. bot.LastSearch.Select(x => x.Plan), bot.LastTaken];
             }

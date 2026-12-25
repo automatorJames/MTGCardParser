@@ -411,7 +411,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // Plain waste, whatever a few rollouts make of it: a trick after which the combat ends as it would have without it, and an attacker
         // tapped for mana that a land still to be played gives.
         if (action.Options.FindIndex(x => x is PassPriority) is var doNothing and >= 0
-            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p)) > 0)
+            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)) > 0)
         {
             if (plans.Count == 0)
                 plans.Add(new Plan(doNothing));
@@ -1037,6 +1037,17 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         return attackers.Count > 0 && After(game, me, plan) is { } after && attackers.Any(x => after.Object(x.Id) is { Zone: Zone.Battlefield, Tapped: true }
             && !(actions[plan.Action] is ActivateAbility { Source: var by } && by == x.Id));
     }
+
+    /// <summary>
+    /// Whether, before combat, the plan moves an equipment on that went to a creature this turn already, and that creature can still attack: a Glimmerlight went from one 1/1 Gremlin to
+    /// the next for a mana, for its estimate was a hair higher, sixteen times in a hundred games. What has come since the player couldn't have chosen then (a creature that can attack at once).
+    /// </summary>
+    static bool MovesItOnceMore(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) =>
+        state.ActivePlayer == me && state.Step == Step.Main1 && actions[plan.Action] is ActivateAbility action && state.Activations.GetValueOrDefault($"{action.Source}:{action.Index}") > 0
+        && state.Object(action.Source) is { AttachedTo: { } on } equipment && state.Object(on) is { Zone: Zone.Battlefield } bearer && bearer.Controller == me
+        && Characteristics.AbilitiesOf(state, equipment).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility { Effect: MTGRulesIR.Model.Attach { Attachment: MTGRulesIR.Model.Self } }
+        && CombatPlans.CanAttack(state, bearer, Characteristics.Of(state, bearer))
+        && !state.Battlefield.Any(x => x.Controller == me && x.EnteredThisTurn && x.Id != on && CombatPlans.CanAttack(state, x, Characteristics.Of(state, x)));
 
     /// <summary>
     /// Whether the plan casts a permanent (or opens a door) that leaves this turn's combat as it was: carried out on a copy, every other
