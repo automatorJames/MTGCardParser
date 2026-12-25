@@ -1117,6 +1117,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             if (CombatPlans.DiesAnyway(state, obj, traits))
                 return 0.1;
         }
+        // Nor what can neither attack nor block as it is (Patchwork Beastie without delirium was tapped and stunned, and the 4/3 beside it attacked).
+        if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { } idle && Characteristics.Of(state, idle) is { IsCreature: true } idling
+            && !CombatPlans.May(state, idle, idling, "Attack") && !CombatPlans.May(state, idle, idling, "Block") && !idling.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf)))
+            return Math.Min(0.3, 0.2 * worth);
         // Power taken for a turn from what's tapped takes nothing (Fear of Falling's -2/-0 at a tapped, stunned Spectral Snatcher), and a
         // ward paid with a card takes that card off what the target is worth.
         if (cardWards && target.Object is { } aimed && state.Object(aimed) is { } hit)
