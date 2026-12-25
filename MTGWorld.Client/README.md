@@ -413,6 +413,13 @@ The Settings button, on the menu and in play, sets how loud the music and the ot
 - **Sets.** `sim.released` is the place in `SET_NAMES` of the latest set that is out (0 is Alpha), and only its and earlier creatures roam. Where the player says nothing it is 6, Ice Age.
 - `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, as is the duel client's `DuelView`.
 
+### Screens and what stands at the edge
+
+- **Styles.** Every stylesheet is on the page once it has been loaded, so each begins its selectors with a root of its own screens (`.store .slip`, not `.slip`). Shared on purpose: `index.css`, `cards/cards.css`, `cards/copies.css`, `cards/copies/worn.css`. `tests/styles.test.ts` lists each sheet's roots and fails on a selector without one, a root styled in two sheets, keyframes with one name, and an animation that isn't there.
+- **The edge of the screen** is one box (`.edge` in `index.css`) with a bar, a column left and right, news at the top, and the prompt below. Widgets put themselves into it with `<Edge side="...">` (`src/ui/Edge.tsx`) and share one look. Of the news in a column only the latest is up. It is laid out for 1280 by 720 and more, and is hidden while a screen is open.
+- **Under a screen the world stands still** (`Game.shade`): it is drawn once, and again only after a change of size or place. Screens open at once and whole, without fading in.
+- **Names** over people and places are written nearest first (`Overlay.spell`): one that would lie over another goes up, clear of it, or is left out.
+
 ## The server's parts
 
 - **A subsystem is a file, not an edit.** A class that implements `IWorldModule` (`MTGWorld.Server/Modules.cs`) is found by itself: `Key`, `Tables` (SQL that makes its tables, each `World…` with a foreign key to WorldPlayer "on delete cascade"), `Map` (addresses under `/api/world`), `View(player)` (its part of `PlayerView.Parts`, `parts` in the client) and `On(deed)` (called after a deed is committed). Its constructor may ask for WorldStore, WorldGame, Market, Ledger, ICalendar, Printings, CardPool or Duels, but mustn't touch the database.

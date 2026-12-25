@@ -61,14 +61,14 @@ function Mulligan({ onClose, game }: ScreenProps) {
             <p className="by">{BYLINES[n % BYLINES.length]}</p>
             <Front lead={lead} game={game} name={paper.called} n={n} />
             <p className="first">{lead.body}</p>
-            {rest[3] ? <div className="story under"><h3>{rest[3].headline}</h3><p>{rest[3].body}</p></div> : null}
+            {rest[3] ? <div className="piece under"><h3>{rest[3].headline}</h3><p>{rest[3].body}</p></div> : null}
           </section>
           <section className="column">
-            {rest.slice(0, 2).map((s, i) => <div key={s.headline} className="story"><h3>{s.headline}</h3><p className="by">{BYLINES[(n + i + 2) % BYLINES.length]}</p><p>{s.body}</p></div>)}
+            {rest.slice(0, 2).map((s, i) => <div key={s.headline} className="piece"><h3>{s.headline}</h3><p className="by">{BYLINES[(n + i + 2) % BYLINES.length]}</p><p>{s.body}</p></div>)}
           </section>
           <section className="column">
-            {rest.slice(2, 3).map(s => <div key={s.headline} className="story"><h3>{s.headline}</h3><p>{s.body}</p></div>)}
-            <div className="story chess">
+            {rest.slice(2, 3).map(s => <div key={s.headline} className="piece"><h3>{s.headline}</h3><p>{s.body}</p></div>)}
+            <div className="piece chess">
               <h4>The Chess Corner</h4>
               <h3>{issue.chess.headline}</h3>
               <div className="board" role="img" aria-label="A chess problem. White has nine pawns.">{BOARD.flatMap((row, y) => [...row].map((c, x) => <i key={`${x}/${y}`} className={(x + y) % 2 ? 'dark' : undefined}>{c === '.' ? '' : <span className={c === c.toLowerCase() ? 'black' : 'white'}>{MEN[c.toLowerCase()]}</span>}</i>))}</div>

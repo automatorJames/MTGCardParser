@@ -33,7 +33,7 @@ export function Hall({ view, busy, onPlay, onChange, onChoose, onPacks, onHome }
         ))}</ol>
       </section>
       {done ? <Prizes view={view} onChoose={onChoose} onPacks={onPacks} onHome={onHome} /> : (
-        <section className="across" aria-label="Your match">
+        <section className="desk" aria-label="Your match">
           {foe ? <Face name={view.foe} scale={7} /> : null}
           <div className="talks">
             {view.canPlay ? (
@@ -66,7 +66,7 @@ function Pairing({ t, now }: { t: PairingView; now: boolean }) {
 function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose: () => void; onPacks: () => void; onHome: () => void }) {
   const p = view.prize!, best = view.standings.filter(s => s.best === s.worst && s.best <= 3)
   return (
-    <section className={`across prize-giving place-${p.place}`} aria-label="Prizes">
+    <section className={`desk prize-giving place-${p.place}`} aria-label="Prizes">
       {best.length === 3 ? <div className="steps">{[1, 0, 2].map(i => <span key={i} className={`step s${i + 1}`}><Face name={nameOf(best[i].seat, best[i].name)} scale={4} /><b>{i + 1}</b></span>)}</div> : <Face name={null} scale={6} />}
       <div className="talks">
         <h3>{p.words}</h3>
