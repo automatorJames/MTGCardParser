@@ -13,7 +13,7 @@ import { soulOf, soulsIn, SPOTS } from '../talk/who.ts'
 // Going into places and coming out of them, and doing things with what is there.
 
 /** Whether somebody has anything to say. */
-export const talks = (a: Actor): boolean => a.lines.length > 0 || (!!a.soul && !a.serves)
+export const talks = (a: Actor): boolean => !a.serves && (a.lines.length > 0 || !!a.soul)
 /** How near one must be to talk to someone. */
 const TALK = 1.3
 
@@ -149,6 +149,7 @@ export function look(sim: Sim, aim?: number) {
     const before = (at: number | undefined): Interest | null => {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
+      // Whoever serves at something is dealt with there, whatever they have to say.
       for (const o of [...sim.actors.filter(talks), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue

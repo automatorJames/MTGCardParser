@@ -13,7 +13,7 @@ import { COATS, townCats } from '../src/world/wild/cats.ts'
 import { dismiss, meet } from '../src/world/sim/meeting.ts'
 import type { Gone } from '../src/world/systems/away.ts'
 import type { Shiny } from '../src/world/systems/shiny.ts'
-import { type Away, NOTHING, tell, type Wild, wayTo } from '../src/world/wild/told.ts'
+import { type Away, namesOf, NOTHING, tell, type Wild, wayTo } from '../src/world/wild/told.ts'
 import { DT, field, gap, until, worldSeven } from './field.ts'
 
 // Surprises on the road: where they are and how they go about (src/world/wild). What is won is the server's (WildTests.cs).
@@ -211,4 +211,11 @@ test('every cat is painted in every coat and pose', () => {
     for (let k = 3; k < p.data.length; k += 4) n += Number(p.data[k] > 0)
     assert.ok(n > 90 && n < p.w * p.h * 0.75, `${coat} ${pose} ${view}: ${n}`)
   }
+})
+
+test('cards that come back are named once each, with how many there are of them', () => {
+  const of = (...names: string[]) => namesOf(names.map(name => ({ name })))
+  assert.equal(of('Lightning Bolt', 'White Knight', 'Lightning Bolt', 'Disintegrate'), '2 Lightning Bolt, White Knight and Disintegrate')
+  assert.equal(of('White Knight', 'White Knight'), '2 White Knight')
+  assert.equal(of('White Knight'), 'White Knight')
 })

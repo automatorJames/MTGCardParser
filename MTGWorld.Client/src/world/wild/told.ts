@@ -36,3 +36,11 @@ export function spotNear(sim: Sim, from: Point, least: number, most: number): Po
 const WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast']
 /** Which way one thing lies from another, in a word. */
 export const wayTo = (from: Point, to: Point): string => WAYS[(Math.round(Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 4)) + 8) % 8]
+
+/** Several cards in one sentence, each named once and with how many there are of it. */
+export function namesOf(cards: { name: string }[]): string {
+  const count = new Map<string, number>()
+  for (const { name } of cards) count.set(name, (count.get(name) ?? 0) + 1)
+  const all = [...count].map(([name, n]) => (n > 1 ? `${n} ${name}` : name))
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] ?? ''
+}
