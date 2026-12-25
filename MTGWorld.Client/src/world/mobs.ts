@@ -32,7 +32,7 @@ import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
 import { grown, hasLearned } from './learned.ts'
 import type { Rng } from './rng.ts'
-import { AMBUSHERS, COURIERS, GUARDS } from './waylayers.ts'
+import { AMBUSHERS, COURIERS, GUARD_LIFE, GUARDS } from './waylayers.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
 // new kind of mob, or a new reason for one to be fast or big, is a change to this file alone.
@@ -181,7 +181,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
       return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
-    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: GUARDS[region].name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
+    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: GUARDS[region].name, life: Math.round(between(r, GUARDS[region].life ?? GUARD_LIFE)), pace: 0, poise: 1, sight: 5 })
     case 'ambush': return mob({ ...AMBUSHERS[region], deck: AMBUSHERS[region].name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
       const carries = loot || rollLoot(r), l = LOOT[carries]

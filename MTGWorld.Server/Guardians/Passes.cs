@@ -27,7 +27,7 @@ static class PassesGuardians
         new("nana", "Nana Thunderhoof",
             new("The Children Are Only Playing", "4 Kird Ape; 3 Llanowar Elves; 3 Erhnam Djinn; 2 War Mammoth; 2 Craw Wurm; 1 Two-Headed Giant of Foriys; 1 Force of Nature; 3 Lightning Bolt; 1 Disintegrate; 2 Giant Growth; 1 Wild Growth; 4 Taiga; 9 Forest; 4 Mountain", new(Lands: 1)),
             new("Second Helpings", "3 Fyndhorn Elves; 3 Gorilla Chieftain; 2 Kird Ape; 2 Erhnam Djinn; 2 Balduvian Horde; 2 Johtull Wurm; 1 Lhurgoyf; 1 Orgg; 1 Autumn Willow; 1 Scaled Wurm; 2 Fireball; 2 Lightning Bolt; 1 Incinerate; 4 Taiga; 3 Karplusan Forest; 7 Forest; 3 Mountain", new(House: "Mana Flare")),
-            new("Nobody Sits Still", "3 Kird Ape; 3 Fyndhorn Elves; 3 Trained Armodon; 2 River Boa; 2 Erhnam Djinn; 2 Spined Wurm; 1 Uktabi Orangutan; 1 Carnassid; 1 Verdant Force; 1 Overrun; 3 Lightning Bolt; 1 Fireball; 4 Taiga; 3 Karplusan Forest; 8 Forest; 2 Mountain", new(Lands: 1, House: "Concordant Crossroads"))),
+            new("Nobody Sits Still", "3 Kird Ape; 3 Fyndhorn Elves; 3 Trained Armodon; 2 River Boa; 2 Erhnam Djinn; 2 Spined Wurm; 1 Uktabi Orangutan; 1 Carnassid; 1 Verdant Force; 1 Overrun; 3 Lightning Bolt; 1 Fireball; 4 Taiga; 3 Karplusan Forest; 8 Forest; 2 Mountain", new(Lands: 1, Life: -5, House: "Concordant Crossroads"))),
 
         // Green and white: a knight who has stood so long that he is mostly hedge. Old names, old trees.
         new("oswin", "Sir Oswin Overgrown",
@@ -50,7 +50,7 @@ static class PassesGuardians
         // Red and artifacts: a tin toy that believes it is a juggernaut, and has brought several.
         new("gormagog", "Gormagog the Unstoppable",
             new("Avalanche, Pocket Size", "4 Juggernaut; 3 Dragon Engine; 2 Brass Man; 2 Atog; 2 Su-Chi; 1 Clockwork Beast; 1 Triskelion; 4 Lightning Bolt; 1 Fireball; 2 Black Vise; 1 Sol Ring; 3 Mishra's Factory; 14 Mountain", new(Play: ["Ornithopter", "Ornithopter"])),
-            new("Wound Too Tight", "3 Juggernaut; 3 Phyrexian War Beast; 2 Ball Lightning; 2 Clockwork Steed; 1 Soldevi Sentry; 1 Atog; 1 Clockwork Swarm; 1 Clockwork Avian; 1 Clockwork Beast; 1 Triskelion; 3 Lightning Bolt; 2 Incinerate; 1 Black Vise; 1 Sol Ring; 4 Mishra's Factory; 13 Mountain", new(Life: -5, Play: ["Ornithopter", "Aesthir Glider"])),
-            new("Nine Inches of Doom", "3 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Phyrexian War Beast; 2 Ball Lightning; 1 Patchwork Gnomes; 1 Su-Chi; 1 Thopter Squadron; 1 Triskelion; 4 Lightning Bolt; 2 Incinerate; 1 Cursed Scroll; 1 Sol Ring; 4 Mishra's Factory; 1 Ancient Tomb; 12 Mountain", new(Cards: 1, Play: ["Juggernaut"]))),
+            new("Wound Too Tight", "3 Juggernaut; 3 Phyrexian War Beast; 2 Ball Lightning; 2 Clockwork Steed; 1 Soldevi Sentry; 1 Atog; 1 Clockwork Swarm; 1 Clockwork Avian; 1 Clockwork Beast; 1 Triskelion; 3 Lightning Bolt; 2 Incinerate; 1 Black Vise; 1 Sol Ring; 4 Mishra's Factory; 13 Mountain", new(Life: -9, Play: ["Ornithopter", "Aesthir Glider"])),
+            new("Nine Inches of Doom", "3 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Phyrexian War Beast; 2 Ball Lightning; 1 Patchwork Gnomes; 1 Su-Chi; 1 Thopter Squadron; 1 Triskelion; 4 Lightning Bolt; 2 Incinerate; 1 Cursed Scroll; 1 Sol Ring; 4 Mishra's Factory; 1 Ancient Tomb; 12 Mountain", new(Cards: 1, Life: -9, Play: ["Juggernaut"]))),
     ];
 }

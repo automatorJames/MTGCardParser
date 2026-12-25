@@ -98,6 +98,9 @@ sealed partial class Climb
             .Select(x => (x.Rival, x.Book, Strength: Math.Min(5, _traits[x.Rival.Name].Strength + (Learned.Has(x.Rival.Name, released) ? 1 : 0)), News: x.Book.From == released ? 3.0 : 1)).Where(x => exactly is null || x.Strength == exactly).ToList();
         var many = all.GroupBy(x => x.Strength).ToDictionary(x => x.Key, x => x.Sum(y => y.News));
         var odds = all.Select(x => (Math.Pow(0.4, Math.Abs(x.Strength - strength)) + 0.015) * x.News / many[x.Strength]).ToList();
+        // Once many sets are out nobody of strength 1 is left: they have learned.
+        if (all.Count == 0)
+            return null;
         var at = chance.NextDouble() * odds.Sum();
         var one = all[Math.Max(0, odds.FindIndex(x => (at -= x) < 0))];
         var (_, _, least, most) = _traits[one.Rival.Name];
@@ -110,7 +113,7 @@ sealed partial class Climb
     Deck Cards(IEnumerable<DeckEntry> deck, string name) => new(name, _decks.Cards([.. deck]));
 
     (bool? Won, int Turns) Road(DeckEntry[] deck, Met foe, int links, int seed) => _table(Cards(deck, "You"), Cards(foe.Deck.Deck, foe.Name), new Challenge(foe.Name, foe.Name, foe.Strength, foe.Life), links, seed);
-    (bool? Won, int Turns) Guard(DeckEntry[] deck, Guardian x, int released, int seed) => _table(Cards(deck, "You"), Cards(_guardians.Fitted(x, released).Deck, x.Key), Guardians.Challenge(x, released, null), 0, seed);
+    (bool? Won, int Turns) Guard(DeckEntry[] deck, Guardian x, int released, int links, int seed) => _table(Cards(deck, "You"), Cards(_guardians.Fitted(x, released).Deck, x.Key), Guardians.Challenge(x, released, null), links, seed);
 
     // Growing.
 
@@ -160,7 +163,7 @@ sealed partial class Climb
                 since = 0;
                 var x = next[chance.Next(next.Count)];
                 foe = _guardians.Fitted(x, released);
-                won = Guard(deck, x, released, seed).Won;
+                won = Guard(deck, x, released, LinksAt(wins), seed).Won;
                 if (won == true)
                 {
                     coins += GuardianModule.Coins(beaten.Count);
@@ -327,7 +330,7 @@ sealed partial class Climb
             if (guardians)
             {
                 foreach (var g in Next(x.Color, x.Beaten).Where(_ => x.Wins > 0))
-                    cells.Add(new(g.Key, x, seed => Guard(x.Deck, g, x.Released, seed)));
+                    cells.Add(new(g.Key, x, seed => Guard(x.Deck, g, x.Released, x.Links, seed)));
                 continue;
             }
             Met Of(int seed, double? far, int? strength) => new Random(seed) is var chance && Open(x.Color, x.Beaten).ToList() is var open
@@ -337,9 +340,9 @@ sealed partial class Climb
             cells.Add(new("yardstick", x, seed => new Random(seed) is var chance ? Road(x.Deck, Roamer(chance, null, 3 + seed % 2, 0, 3 + seed % 2), 0, seed) : default));
             for (var s = 1; s <= 5; s++)
                 if (s is var strength)
-                    cells.Add(new($"{s}", x, seed => Road(x.Deck, Of(seed, null, strength), x.Links, seed)));
+                    cells.Add(new($"{s}", x, seed => Of(seed, null, strength) is { } met ? Road(x.Deck, met, x.Links, seed) : default));
             if (Next(x.Color, x.Beaten) is { Count: > 0 } next)
-                cells.Add(new("guardian", x, seed => Guard(x.Deck, next[seed % next.Count], x.Released, seed)));
+                cells.Add(new("guardian", x, seed => Guard(x.Deck, next[seed % next.Count], x.Released, x.Links, seed)));
         }
         var (played, failed, began) = (new ConcurrentBag<(Cell Cell, double Won, int Turns)>(), new ConcurrentBag<string>(), _clock.Elapsed.TotalSeconds);
         var jobs = Enumerable.Range(0, 400).SelectMany(r => cells.Select((c, i) => (Cell: c, Seed: r * 7919 + i * 13, Order: (i * 104729L + r) % 1000003)).OrderBy(j => j.Order));
@@ -390,7 +393,9 @@ sealed partial class Climb
             return "-";
         var mean = x.Average(y => y.Won);
         var by = x.GroupBy(y => (y.Cell.By.Color, y.Cell.By.Line)).Select(y => (N: y.Count(), Off: y.Sum(z => z.Won - mean))).ToList();
-        var error = Math.Max(Math.Sqrt(mean * (1 - mean) / x.Count), by.Count < 2 ? 0 : Math.Sqrt(by.Sum(y => y.Off * y.Off) * by.Count / (by.Count - 1)) / x.Count);
-        return $"{100 * mean:F0} ±{Math.Max(1, 200 * error):F0}";
+        // Two wins and two losses more than there were: ten games won of ten are no certainty.
+        var careful = (x.Sum(y => y.Won) + 2) / (x.Count + 4);
+        var error = Math.Max(Math.Sqrt(careful * (1 - careful) / (x.Count + 4)), by.Count < 2 ? 0 : Math.Sqrt(by.Sum(y => y.Off * y.Off) * by.Count / (by.Count - 1)) / x.Count);
+        return $"{100 * mean:F0} ±{200 * error:F0}";
     }
 }

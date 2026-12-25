@@ -26,7 +26,7 @@ public static class Balance
     public const int RoadLands = 2;
 
     /// <summary>What towns do for whoever goes to a guardian: with links to so many of them there is a card more in hand, and with so many a land out already.</summary>
-    public const int CardLinks = 2, LandLinks = 4;
+    public const int CardLinks = 1, LandLinks = 5;
 
     /// <summary>The life of a whole game, as guardians, tournaments and drafts are played.</summary>
     public const int TableLife = 20;
