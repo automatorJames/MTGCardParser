@@ -422,6 +422,7 @@ export class Diorama {
     const key = `solid/${type}/${region}/${variant}`
     let parts = this.models.get(key)
     if (!parts) this.models.set(key, (parts = solidModel(type, region, variant).build()))
+    if (parts.length !== 1) throw new Error(`A solid ${type} is to be of one skin, and has ${parts.length} (art/props).`)
     return parts[0]
   }
 
