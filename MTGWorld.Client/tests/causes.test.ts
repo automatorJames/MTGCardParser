@@ -78,26 +78,26 @@ test('a patch emptied, moved into, gathered at or taken has its notices, which a
   board.quiet[id] = 8
   let all = drafted('quiet')
   delete board.quiet[id]
-  assert.match(sinceThen(sim, all[0].bounty as Bounty)!, /quiet/)
+  assert.match(sinceThen(sim, all[0].bounty as Bounty)!, /come back/)
 
   board.guests[id] = { of: 3, until: 10 }
   all = drafted('guests')
   const big = all.find(d => d.bounty.kind === 'hunt')!.bounty as Hunt
   assert.equal(big.mark, 'giant')
-  assert.match(big.notice, /Red/)
+  assert.match(big.notice, /red army/)
   delete board.guests[id]
   assert.ok(all.every(d => !holds(sim, d.bounty.cause)))
 
   board.campaign = { by: 2, at: id, due: 8, left: 3 }
   all = drafted('muster')
-  assert.deepEqual(all.map(d => d.bounty.kind), ['hunt', 'collect'])
+  assert.deepEqual(all.map(d => d.bounty.kind).sort(), ['collect', 'hunt'])
   board.campaign = null
   board.owners[id] = 2; board.since[id] = 5
   assert.ok(all.every(d => !holds(sim, d.bounty.cause)))
   assert.equal(from(draftsFor(sim, NOTHING, town), 'muster').length, 0)
   all = drafted('taken')
   assert.equal(all.length, 3)
-  for (const d of all) { assert.match(d.bounty.notice, /Black/); assert.match(d.bounty.notice, new RegExp(dayName(5))) }
+  for (const d of all) { assert.match(d.bounty.notice, /the black army/i); assert.match(d.bounty.notice, new RegExp(dayName(5))) }
   assert.equal((all.find(d => d.bounty.kind === 'collect')!.bounty as Collection & { wants: { color: string } }).wants.color, 'B')
   board.owners[id] = 1
   assert.ok(all.every(d => !holds(sim, d.bounty.cause)))
@@ -112,7 +112,7 @@ test('what happened to the player is spoken of where it happened, by its day, an
   assert.deepEqual(lost.map(d => d.bounty.kind).sort(), ['collect', 'fetch', 'hunt'])
   assert.equal((lost.find(d => d.bounty.kind === 'hunt')!.bounty as Hunt).creature, 'Craw Wurm')
   assert.equal(lost.find(d => d.bounty.kind === 'collect')!.deckOf, 'Craw Wurm')
-  assert.match(from(all, 'robber/dennis')[0].bounty.notice, /Also Tuesday night.*Dennis/)
+  assert.match(from(all, 'robber/dennis')[0].bounty.notice, /Dennis on Tuesday night/)
   // Nobody beyond the gates has heard, and in a week it is forgotten.
   const away = towns.find(s => s.region === 0)!
   assert.equal(from(draftsFor(sim, { events, paid: [] }, away), 'lost').length, 0)

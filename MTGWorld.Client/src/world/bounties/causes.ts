@@ -1,6 +1,6 @@
 import { Colorless, type Site, type Territory } from '../area.ts'
 import { holder } from '../factions/board.ts'
-import { fill, midway, SIDES } from '../factions/words.ts'
+import { fill, midway } from '../factions/words.ts'
 import { guardianOf } from '../guardians/index.ts'
 import { ROSTER, rivalsOut, SET_NAMES } from '../mobs.ts'
 import { ROBBERS_CAST } from '../robbers/cast.ts'
@@ -11,12 +11,12 @@ import { linksOf } from '../systems/links.ts'
 import { inWords as few, realm } from '../systems/territories.ts'
 import { other, type Soul, soulOf, soulsIn, type Tie, tiesOf } from '../talk/who.ts'
 import { tileAt } from '../area.ts'
-import { dayName } from '../week.ts'
+import { dayName as dayOf } from '../week.ts'
 import { NAMES } from './making.ts'
 import { type Asks, COLLECT_WORDS, FETCH_WORDS, HEARD, HUNT_WORDS, type HuntCause, OFFERS, SIGHT_WORDS, THANKS } from './reasons.ts'
 import { THINGS, type Thing } from './things.ts'
 import { reachable, seedOf } from './where.ts'
-import { type Bounty, COLLECTIONS, FETCHES, HUNTS, type Mark } from './written.ts'
+import { type Bounty, type Collection, COLLECTIONS, FETCHES, HUNTS, type Mark } from './written.ts'
 
 // Why there is a bounty at all: what has come about in this world, and who of a town would want something done about it.
 // The page drafts notices for a town here, the best first; the game's server hangs up one of each kind, says what it pays, and
@@ -58,11 +58,15 @@ const COLOR = ['white', 'blue', 'black', 'red', 'green'], LETTER = ['W', 'U', 'B
 
 const TEENS = ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
 const inWords = (n: number) => TEENS[n - 11] ?? few(n)
+/** The sides as somebody speaks of them who needn't know that they are called by their color. */
+const ARMY: Record<number, string> = { 0: 'the white army', 1: 'the blue army', 2: 'the black army', 3: 'the red army', 4: 'the green army', [Colorless]: 'the machine army' }
+/** A day as one says it in passing: two of the eight have names that only make sense in a calendar. */
+const dayName = (day: number) => ({ 'Also Tuesday': 'Tuesday', 'Nearly Sunday': 'Saturday' })[dayOf(day) as string] ?? dayOf(day)
 /** The name of a set as it is written: the calendar has the plain mark. */
 const called = (set: string) => set.replaceAll('\'', '\u2019')
 
 /** Puts in who, where and when, and sees to the commas after. */
-const words = (text: string, blanks: Record<string, string | number>) => fill(text, blanks).replace(/,([.,!?:])/g, '$1')
+const words = (text: string, blanks: Record<string, string | number>) => fill(text, blanks.kin ? { friend: String(blanks.kin).split(' ').at(-1)!, ...blanks } : blanks).replace(/,([.,!?:])/g, '$1')
 
 /** How somebody speaks of one they have a tie with. */
 export function whose(t: Tie, me: Soul): string {
@@ -74,7 +78,7 @@ export function whose(t: Tie, me: Soul): string {
 
 /** How a notice is signed. */
 export function signed(s: Soul): string {
-  const as = s.child ? ['six', 'seven and a half', 'nine, nearly', 'eight, and tall'][s.variant % 4] : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal of the hall' : s.trade.toLowerCase()
+  const as = s.child ? `${['six', 'seven', 'nine', 'eight'][s.variant % 4]} years old` : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal of the hall' : s.trade.toLowerCase()
   return `${s.first}, ${as}${s.spot === 'inn' ? ', staying at the inn' : ''}`
 }
 
@@ -116,11 +120,11 @@ export function holds(sim: Sim, cause: string | undefined): boolean {
 }
 /** What there is to say of a bounty in hand once that is no longer so. It is as good as it was, and is paid all the same. */
 const SINCE: Record<string, string> = {
-  guests: 'The rest of the big ones have left {patch} since. This is still wanted.',
-  quiet: 'It isn\u2019t quiet in {patch} any more. This is still wanted.',
-  muster: '{patch} isn\u2019t being gathered at any more. This is still wanted.',
+  guests: 'The big creatures have left {patch} since. This is still wanted.',
+  quiet: 'Creatures have come back to {patch} since. This is still wanted.',
+  muster: 'No army is gathering in {patch} any more. This is still wanted.',
   taken: '{patch} has changed hands again since. This is still wanted.',
-  threat: '{patch} has its gate to itself again. This is still wanted.',
+  threat: '{patch} is out of danger again. This is still wanted.',
 }
 export function sinceThen(sim: Sim, b: Bounty): string | null {
   if (holds(sim, b.cause)) return null
@@ -128,13 +132,9 @@ export function sinceThen(sim: Sim, b: Bounty): string | null {
   return fill(SINCE[what], { patch: what === 'threat' ? sim.world.sites.find(s => s.id === id)!.name : midway(sim.world.territories![id - 1].name) })
 }
 
-/** Those of the written ones that a trade could have hung up as they are, or anybody grown. The rest speak of a trade that nobody has. */
+/** Those of the written ones that say plainly what is wanted, with the trade that could have hung them up, or nothing if anybody grown could. */
 const FITS: Record<string, string> = {
-  duchess: '', candor: '', odell: '', barnaby: '', ignatius: 'Traveler', 'also-marlow': 'Innkeeper Baker', osbert: 'Weaver', 'nobodys-uncle': '', zubair: '', button: '', overdue: 'Elder', 'captain-snick': '', clank: 'Smith', 'mrs-cole': 'Baker', zeal: '',
-  'the-only-one': '', 'aunt-filigree': '', 'queen-maud': 'Farmer', reuben: '', 'see-under-b': 'Healer Hunter', 'the-founder': 'Watch', mortimer: 'Farmer', winifred: 'Smith', 'old-sit-down': '', 'punctual-morris': 'Innkeeper', amabel: 'Minstrel',
-  'left-boot': 'Elder', 'half-map': 'Fisher Traveler', douglas: '', 'unseen-cloak': '', 'good-spoon': 'Innkeeper', 'boxed-snore': '', 'key-to-something': 'Smith', 'nobodys-egg': 'Farmer', 'jar-of-july': 'Farmer', 'the-four': 'Watch', 'soup-compass': 'Traveler', 'last-note': 'Minstrel',
-  'honest-kettle': '', 'fire-trombone': 'Watch', evidence: 'Elder Watch', 'potato-crown': 'Farmer',
-  goats: 'Farmer', 'four-bolts': '', pawns: '', 'tall-boy': '', gerald: '', 'rat-piper': 'Minstrel', 'guest-room': '', 'the-plum': 'Farmer', 'cream-crypt': '', nephew: '', circles: '', 'the-view': '', 'sled-shop': 'Card\u00a0Trader',
+  duchess: '', ignatius: 'Traveler', goats: 'Farmer', pawns: '', 'tall-boy': '', nephew: '', circles: '',
 }
 const fits = (id: string, s: Soul) => id in FITS && !s.child && (!FITS[id] || FITS[id].split(' ').some(t => t.replace('\u00a0', ' ') === s.trade))
 
@@ -246,14 +246,14 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
   const fell = memory.events.findLast(e => e.what === 'guardian' && day - e.day <= FRESH && far(e, town) < 190), gate = fell && world.sites.find(s => s.pass && !s.pass.closed && far(s, fell) < 24)
   if (fell && gate?.pass!.joins.includes(cell!)) {
     const over = gate.pass!.joins.find(j => j !== cell)!, k = one((rivalsOut(sim.released)[over] ?? []).filter(k => !unique(k.name) && !k.home.includes(cell!) && k.strength <= 4))
-    hunt(strong, `gate/${gate.id}`, 'gate', k?.name, `near/${gate.id}`, { guardian: guardianOf(fell.who)?.name ?? 'The guardian', day: dayName(fell.day), land: LAND[over] ?? 'over there', gate: gate.name })
+    hunt(strong, `gate/${gate.id}`, 'gate', k?.name, `near/${gate.id}`, { guardian: guardianOf(fell.who)?.name ?? 'The guardian', day: dayName(fell.day), land: LAND[over] ?? 'over there', gate: midway(gate.name) })
   }
 
   // How the land lies.
   if (world.territories) {
     const { board } = realm(sim), list = world.territories, { threat } = linksOf(sim), patches = list.filter(t => !t.heart && t.land === cell && far(t, town) < 170 && reachable(sim, site(t.seat))).sort((a, b) => far(a, town) - far(b, town))
     const of = (side: number, least: number) => { const all = (rivalsOut(sim.released)[side] ?? []).filter(k => !unique(k.name)), good = all.filter(k => k.strength >= least); return one(good.length ? good : all)?.name }
-    const its = (t: Territory, side: number) => ({ patch: midway(t.name), by: SIDES[side] })
+    const its = (t: Territory, side: number) => ({ patch: midway(t.name), by: ARMY[side] })
     for (const t of patches) {
       const { campaign, guests, quiet, since } = board, at = `patch/${t.id}`, now = holder(board, t)
       if (campaign?.at === t.id) {
@@ -266,7 +266,7 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
         fetch(strong, `guests/${t.id}/${until}`, FETCH_WORDS.guests, at, its(t, side))
       } else if (quiet[t.id]) fetch(strong, `quiet/${t.id}/${quiet[t.id]}`, FETCH_WORDS.quiet, at, its(t, now))
       if (since[t.id] > 0 && now !== t.native && day - since[t.id] <= NEWS) {
-        const more = { ...its(t, now), from: SIDES[t.native], day: dayName(since[t.id]) }, cause = `taken/${t.id}/${now}/${since[t.id]}`
+        const more = { ...its(t, now), from: ARMY[t.native], day: dayName(since[t.id]) }, cause = `taken/${t.id}/${now}/${since[t.id]}`
         hunt(strong, cause, 'taken', of(now, 2), at, more)
         fetch(strong, cause, FETCH_WORDS.taken, at, more)
         collect(strong, cause, COLLECT_WORDS.taken, now === Colorless ? { count: 4, type: 'Artifact', different: true } : { count: 4, color: LETTER[now], different: true }, { ...more, color: now === Colorless ? 'artifact' : COLOR[now] })
@@ -332,7 +332,7 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
 }
 
 /** What the player did for somebody, as they and others speak of it. */
-const doneFor = (sim: Sim, p: Paid) => ({ what: p.kind === 'fetch' ? (p.thing ?? midway(p.name)) : p.name, day: dayName(p.day), town: sim.world.sites.find(s => s.id === p.town)?.name ?? 'town' })
+const doneFor = (sim: Sim, p: Paid) => ({ what: p.kind === 'fetch' ? (p.thing ?? midway(p.name)) : p.kind === 'hunt' && p.creature && !unique(p.creature) ? `${p.name} the ${kindOf(p.creature)}` : p.name, day: dayName(p.day), town: sim.world.sites.find(s => s.id === p.town)?.name ?? 'town' })
 const pickBy = <T>(key: string, l: readonly T[]): T => l[seedOf(key) % l.length]
 /** The thing as others call it: my rolling pin is somebody else's in another's mouth. */
 const theirs = (what: string) => what.replace(/^my /, 'the ')
@@ -345,7 +345,18 @@ export function heardOf(sim: Sim, p: Paid, me: Soul): string | null {
   const b = doneFor(sim, p)
   return words(pickBy(p.key + me.id, HEARD[p.kind]), { ...b, what: theirs(b.what), giver: whose(t, me) })
 }
-export const offerOf = (b: Bounty): string => words(pickBy(b.notice, OFFERS[b.kind]), { what: b.kind === 'collect' ? 'some cards' : b.kind === 'fetch' ? thingOf(b) ?? midway(b.name) : b.name })
+/** What cards somebody looks for, in a word or two, to be set after how many. */
+export function cardsOf(wants: Collection['wants']): string {
+  const w = wants as { card?: string | null; set?: string | null; subtype?: string | null; type?: string | null; rarity?: string | null; color?: string | null; nameHas?: string | null; artist?: string | null }
+  if (w.card) return `cards called ${w.card.replaceAll('\'', '\u2019')}`
+  if (w.set) return `cards from ${called(w.set)}`
+  if (w.nameHas) return `cards with “${w.nameHas}” in the name`
+  if (w.artist) return `cards painted by ${w.artist}`
+  if (w.subtype) return `${w.subtype}s`
+  const kind = w.type ? `${w.type.toLowerCase()}s` : w.rarity === 'common' ? 'commons' : 'cards', c = LETTER.indexOf(w.color as never)
+  return `${c < 0 ? '' : `${COLOR[c]} `}${kind}`
+}
+export const offerOf = (b: Bounty): string => words(pickBy(b.notice, OFFERS[b.kind]), { what: b.kind === 'collect' ? `some ${cardsOf(b.wants)}` : b.kind === 'fetch' ? thingOf(b) ?? midway(b.name) : unique(b.creature) ? b.name : `${b.name}, ${oneOf(b.creature)}` })
 /** Whoever hung it up, if it is one of the people of this world. */
 export const giverOf = (sim: Sim, b: Bounty): Soul | undefined => soulOf(sim.world, b.soul)
 export const thingOf = (b: Bounty): string | undefined => (b.kind === 'fetch' ? THINGS.find(t => t.look === b.look)?.thing : undefined)

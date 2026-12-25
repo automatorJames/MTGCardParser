@@ -21,9 +21,9 @@ export interface Thing {
 export const THINGS: readonly Thing[] = [
   {
     key: 'pin', trade: 'Baker', name: '{who}’s Rolling Pin', thing: 'my rolling pin', look: 'A rolling pin with red handles, floury',
-    joke: 'It has flattened better things than you.', found: 'It rolls up to you by itself. Nearly.',
-    thanks: 'Give it here. There’s a loaf waiting to be told what shape it is.',
-    miss: 'I’ve been doing the pies with my elbow.',
+    joke: 'Red handles, and usually floury.', found: 'It still has flour on it.',
+    thanks: 'Thank you! There’ll be pies tonight, and one of them is yours.',
+    miss: 'I can’t bake without it.',
     picture: { palette: { k: '#2a1c1c', b: '#d9a86a', l: '#f0cc96', d: '#a8763f', r: '#b8493a', w: '#fff6e0' }, rows: [
       '.............krr',
       '............krrr',
@@ -45,9 +45,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'hammer', trade: 'Smith', name: '{who}’s Second-Best Hammer', thing: 'my second-best hammer', look: 'A hammer with a red band round the handle',
-    joke: 'The best one is the one that wasn’t lost.', found: 'It’s heavier than it looks, and it looks heavy.',
-    thanks: 'There you are. The best one has been insufferable since you left.',
-    miss: 'The best one does the work, but it wants company.',
+    joke: 'The best one is still in the smithy.', found: 'It’s heavier than it looks.',
+    thanks: 'There it is! Now I can finish the baker’s hinges.',
+    miss: 'I can’t do the fine work without it.',
     picture: { palette: { k: '#2a1c1c', b: '#a9713d', d: '#7a4f2a', g: '#8e98a8', l: '#c9d2de', s: '#5e6878', r: '#c8452f' }, rows: [
       '................',
       '..kkkkkkkkkkk...',
@@ -69,9 +69,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'hat', trade: 'Farmer', name: 'The Scarecrow’s Sunday Hat', thing: 'the scarecrow’s Sunday hat', look: 'A straw hat with a ribbon and a blue patch',
-    joke: 'Worn once a week, by nobody.', found: 'It’s been slept in. By whom is hard to say.',
-    thanks: 'Look at it stand up straight! The crows have taken their own hats off.',
-    miss: 'It has stood there bareheaded since, and the crows have begun to call it by its first name.',
+    joke: 'Straw, with a ribbon.', found: 'It fits you, but it isn’t yours.',
+    thanks: 'Look at that scarecrow now! The crows have gone already. Thank you.',
+    miss: 'Without it, the crows aren’t afraid of my scarecrow.',
     picture: { palette: { k: '#2a1c1c', h: '#d2a63f', l: '#f2d57c', r: '#8c3b52', e: '#6b2a3e', p: '#5a7ec0', q: '#dfe8fa', s: '#c08f2c' }, rows: [
       '................',
       '................',
@@ -93,9 +93,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'float', trade: 'Fisher', name: '{who}’s Lucky Float', thing: 'my lucky float', look: 'A red and white fishing float',
-    joke: 'It has never caught anything. That was the hook.', found: 'It bobs, although there’s no water.',
-    thanks: 'Ha! Now the fish will be sorry. No, they won’t. But I’ll be happier.',
-    miss: 'I haven’t had a bite since. I hadn’t before, but I’d had hope.',
+    joke: 'Red and white. It floats.', found: 'Here’s the lucky float.',
+    thanks: 'My lucky float! Now I’ll catch something, or at least I’ll think so.',
+    miss: 'I haven’t caught a fish since.',
     picture: { palette: { k: '#2a1c1c', r: '#d8402f', w: '#f6f0e2', l: '#ff9a86', s: '#c9bea6', y: '#f0c23c', g: '#5a5148' }, rows: [
       '.......kk.......',
       '......kyyk......',
@@ -116,10 +116,10 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'ladle', trade: 'Innkeeper', name: 'The Ladle That Knows When', thing: 'the ladle that knows when', look: 'A wooden ladle with a little soup in it',
-    joke: 'When what? It never says. It just stops.', found: 'There’s still soup in it. It’s still warm.',
-    thanks: 'Hush, watch it. ...There. It stopped. The soup’s done.',
-    miss: 'I’ve been cooking the soup by guess, and people have noticed.',
+    key: 'ladle', trade: 'Innkeeper', name: '{who}’s Soup Ladle', thing: 'my soup ladle', look: 'A wooden ladle with a little soup in it',
+    joke: 'Somebody has just eaten from it.', found: 'There’s still a little soup in it.',
+    thanks: 'Thank you! Now I can serve soup again. Do sit down and have some.',
+    miss: 'I’ve been serving the soup with a cup.',
     picture: { palette: { k: '#2a1c1c', m: '#b98a4a', l: '#ecc787', o: '#c96a2b', c: '#f4b25a', n: '#5f9a45' }, rows: [
       '..kkk...........',
       '.kmmmk..........',
@@ -141,9 +141,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'scissors', trade: 'Weaver', name: '{who}’s Good Scissors', thing: 'my good scissors', look: 'A pair of scissors with red handles',
-    joke: 'They have never cut paper, and they’d know.', found: 'They snip once, politely.',
-    thanks: 'Oh, thank goodness. I’ve had to finish everything by biting it.',
-    miss: 'I’ve six shirts on the bench, and they’re all still one shirt.',
+    joke: 'Sharp. Mind your fingers.', found: 'They’re still sharp.',
+    thanks: 'My good scissors! Those six shirts will be done by the weekend.',
+    miss: 'I’ve six shirts to cut, and nothing to cut them with.',
     picture: { palette: { k: '#2a1c1c', g: '#8a94a6', l: '#d5dde8', r: '#c8453a', y: '#f2cc52', q: '#f08b78' }, rows: [
       '....kk.....kk...',
       '...kggk...kllk..',
@@ -164,10 +164,10 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'medicine', trade: 'Healer', name: 'The Bottle Marked “Probably”', thing: 'the bottle marked “Probably”', look: 'A green bottle with a red cross',
-    joke: 'Two spoonfuls, or possibly drops.', found: 'It smells of mint, and of being brave.',
-    thanks: 'Nobody has drunk it? Nobody has turned any color? Then good.',
-    miss: 'Half the town has a cough, and I’ve had to tell them all to think of something else.',
+    key: 'medicine', trade: 'Healer', name: '{who}’s Cough Medicine', thing: 'my big bottle of cough medicine', look: 'A green bottle with a red cross',
+    joke: 'It tastes of socks, but it works.', found: 'The bottle’s still full.',
+    thanks: 'Thank you! Everybody in town gets a spoonful, whether they like it or not.',
+    miss: 'Half the town has a cough.',
     picture: { palette: { k: '#2a1c1c', c: '#b0804a', v: '#5f9a4c', l: '#b4e08a', w: '#f3ead2', r: '#b83a34' }, rows: [
       '......kkkk......',
       '.....kcccck.....',
@@ -188,10 +188,10 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'stick', trade: 'Elder', name: '{who}’s Other Leg', thing: 'my walking stick', look: 'A walking stick with a green shoot on it',
-    joke: 'It has taken root twice. One has to keep walking.', found: 'It leans on you. It’s used to it the other way round.',
-    thanks: 'Ah! Now I can point at things again. That! And that!',
-    miss: 'I’ve been leaning on people instead, and they’ve begun to walk faster.',
+    key: 'stick', trade: 'Elder', name: '{who}’s Walking Stick', thing: 'my walking stick', look: 'A walking stick with a green shoot on it',
+    joke: 'It has begun to sprout a leaf.', found: 'There’s a green leaf growing on it.',
+    thanks: 'My walking stick! Now I can get about again. Thank you.',
+    miss: 'I can’t walk far without it.',
     picture: { palette: { k: '#2a1c1c', b: '#8a5a33', l: '#c58d56', d: '#5f3b20', y: '#e8bb45', g: '#7d8796', e: '#6fae4a' }, rows: [
       '......kkkkk.....',
       '.....kllllbk....',
@@ -213,9 +213,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'duck', trade: 'Child', name: 'Sir Quack', thing: 'my duck, Sir Quack,', look: 'A wooden duck on red wheels',
-    joke: 'He has been knighted. It was raining, and everybody else was in.', found: 'It squeaks. It’s the wheels. It’s probably the wheels.',
-    thanks: 'SIR QUACK! He says thank you. He says he wasn’t scared. He was.',
-    miss: 'He’s on wheels, and he can’t do hills.',
+    joke: 'A wooden duck on wheels.', found: 'Sir Quack looks fine. One wheel squeaks.',
+    thanks: 'SIR QUACK! Thank you, thank you, thank you!',
+    miss: 'He’s made of wood, and he has wheels.',
     picture: { palette: { k: '#2a1c1c', y: '#f0c33f', o: '#e0762c', d: '#c4902a', b: '#8a5a33', r: '#c23d33', l: '#fff0a8' }, rows: [
       '................',
       '..........kk....',
@@ -237,9 +237,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'horn', trade: 'Hunter', name: '{who}’s Quiet Horn', thing: 'my hunting horn', look: 'A hunting horn with a brass mouth',
-    joke: 'One blast, and every animal for a mile looks up and shrugs.', found: 'You blow it, just softly. Something answers.',
-    thanks: 'That’s the one. Stand back. ...No? They must have moved.',
-    miss: 'I’ve had to go out into the wood and shout “toot.”',
+    joke: 'You can hear it a mile off.', found: 'You blow it once. A dog barks, far away.',
+    thanks: 'Now I can call my dogs home. Thank you!',
+    miss: 'I can’t call my dogs without it.',
     picture: { palette: { k: '#2a1c1c', b: '#c9a878', g: '#e8b843', l: '#f6e6c4' }, rows: [
       '...........kk...',
       '..........kggk..',
@@ -260,10 +260,10 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'coin', trade: 'Card Trader', name: 'The Coin That Lands on Its Edge', thing: 'the coin that lands on its edge', look: 'A gold coin with a hole in it',
-    joke: 'Heads you win, tails I win, and otherwise we’ll be here all night.', found: 'It’s standing on its edge. It would be.',
-    thanks: 'Call it! ...Well. We’ll be here all night.',
-    miss: 'All my flips have come to an end since, and nobody likes it.',
+    key: 'coin', trade: 'Card Trader', name: '{who}’s Lucky Coin', thing: 'my lucky coin', look: 'A gold coin with a hole in it',
+    joke: 'Gold, with a hole in the middle.', found: 'You flip it. Heads.',
+    thanks: 'My lucky coin! Now we can flip for who goes first again.',
+    miss: 'I flip it to see who goes first.',
     picture: { palette: { k: '#2a1c1c', y: '#f0c343', g: '#c99527', l: '#ffe48c', w: '#fff8d8', d: '#94661a' }, rows: [
       '................',
       '.....kkkkkk.....',
@@ -285,9 +285,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'lantern', trade: 'Watch', name: 'The Watch’s Lantern', thing: 'the watch’s lantern', look: 'An iron lantern, still burning',
-    joke: 'Property of the watch. Please return it before it gets dark.', found: 'It’s still lit. It has been waiting up.',
-    thanks: 'It never went out? Good lamp. I’ll put that in the report.',
-    miss: 'I’ve done my rounds in the dark since, and I’ve arrested a hedge.',
+    joke: 'It’s still burning, so look for a light.', found: 'It’s still burning.',
+    thanks: 'The watch thanks you! Tonight I’ll see where I’m going.',
+    miss: 'I’ve had to do my rounds in the dark.',
     picture: { palette: { k: '#2a1c1c', g: '#5a6474', l: '#9aa5b6', y: '#f3cf6a', o: '#ef8a32', w: '#fffbe2', h: '#ffe9a6' }, rows: [
       '.....kkkkkk.....',
       '....kggggggk....',
@@ -309,9 +309,9 @@ export const THINGS: readonly Thing[] = [
   },
   {
     key: 'fiddle', trade: 'Minstrel', name: '{who}’s Second Fiddle', thing: 'my second fiddle', look: 'A small fiddle with a yellow peg',
-    joke: 'It’s tired of the name, and wants to be heard.', found: 'You touch a string. It has a lot to say.',
-    thanks: 'Oh, it’s in tune! It was never in tune. What have you done to it?',
-    miss: 'I’ve been humming since, and I’ve been asked very nicely to rest.',
+    joke: 'Small, with a yellow peg.', found: 'All four strings are still on it.',
+    thanks: 'Thank you! The wedding is saved. I’ll play a song about you.',
+    miss: 'I’m to play at a wedding, and my first one is broken.',
     picture: { palette: { k: '#2a1c1c', b: '#b8612e', l: '#eaa367', d: '#6b3518', w: '#f6ecd2', y: '#e8bb45' }, rows: [
       '............kyyk',
       '............kyyk',
@@ -332,10 +332,10 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'teapot', trade: 'Traveler', name: 'The Teapot That Has Been About', thing: 'the teapot that has been everywhere', look: 'A blue teapot with a daisy on it',
-    joke: 'There’s sand in the spout, from three deserts.', found: 'There’s tea in it. One doesn’t ask how old.',
-    thanks: 'Sit, sit. It takes four minutes, and then I’ll tell you all of the places.',
-    miss: 'I’ve been drinking out of my hat, and I only have the one hat.',
+    key: 'teapot', trade: 'Traveler', name: '{who}’s Teapot', thing: 'my blue teapot', look: 'A blue teapot with a daisy on it',
+    joke: 'Blue, with a daisy on it.', found: 'Not a chip on it.',
+    thanks: 'My teapot! Sit down, and I’ll make us both some tea.',
+    miss: 'It has come with me on every journey.',
     picture: { palette: { k: '#2a1c1c', t: '#4f86b8', l: '#b8dcf4', s: '#33608c', y: '#f0c343', p: '#f3e6ee' }, rows: [
       '................',
       '................',

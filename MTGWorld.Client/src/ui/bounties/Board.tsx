@@ -4,7 +4,7 @@ import { Mark } from '../../cards/Copies.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { Bounty } from '../../world/bounties/written.ts'
-import { sinceThen } from '../../world/bounties/causes.ts'
+import { cardsOf, sinceThen } from '../../world/bounties/causes.ts'
 import type { Bounties, Hanging as At, Held } from '../../world/systems/bounties.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { type Board as Notices, board, drop, hand, many, type Offer, take, useBounties } from './api.ts'
@@ -16,7 +16,7 @@ const KIND: Record<Bounty['kind'], string> = { hunt: 'Wanted', fetch: 'Lost', co
 const WHERE = { dungeon: 'Last seen in a dungeon', house: 'Left in somebody\u2019s cottage', wreck: 'Washed up by a wreck', courier: 'A courier has it, and runs', castle: 'Somewhere by a castle', open: 'Somewhere out of doors' } as const
 /** Where to go for it: those with a cause in this world say so by name. */
 const place = (b: Bounty) => b.place ?? (b.kind === 'fetch' ? WHERE[b.where] : null)
-const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? place(b)! : `Bring ${many(b.wants.count)} from your binder`
+const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? place(b)! : `Bring ${many(b.wants.count)}${b.wants.different ? ' different' : ''} ${cardsOf(b.wants)}`
 
 /** The notices of a town, or, without one, what the player holds; or the one notice that somebody in the street holds out. */
 export function Board({ with: at, onClose, say, game }: ScreenProps) {
