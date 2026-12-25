@@ -90,7 +90,7 @@ export const SIGHTS: readonly Sight[] = [
   } },
   // The Green lands.
   { name: 'The Swing', prompt: 'Have a go on the swing', tall: 6.6, act: d => {
-    d.noise('swing')
+    d.noise('swinging')
     const a = { x: d.x, y: d.y + 2.1 }
     d.fly({ x: a.x, y: d.y + 1.3, high: 0.5, long: 0.55, end: 1.3 }, { x: a.x, y: d.y + 3.4, high: 0.2, long: 0.75, end: 1.9 }, { x: a.x, y: d.y + 0.6, high: 0.2, long: 0.85, end: 2.2 }, { ...d.land(Math.PI / 2, 11), high: 2.6, long: 1.5 })
     d.later(3.7, () => d.say('Higher!', 'The tree seems to have done that on purpose.', 'You let go at the top, as one does.'))

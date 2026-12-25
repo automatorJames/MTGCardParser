@@ -36,7 +36,7 @@ const MOVES: Moves[] = [
   (g, clock, age) => { const fast = age < 6 ? (1 - (1 - age / 6) ** 3) * 14 : 14; g.forEach((p, i) => { p.rotation.y = -(clock * 0.22 + fast) * (1.6 - i * 0.24) + i * 1.9; p.position.y += Math.sin(clock + i) * 0.02 }) },
 ]
 
-const COLORS: Record<string, [number, number, number]> = { feather: [255, 250, 235], drip: [200, 236, 255], puff: [200, 196, 210], rocket: [255, 170, 70], boing: [240, 226, 190], ahchoo: [190, 226, 170], fanfare: [255, 214, 90], swing: [150, 210, 110], shell: [226, 214, 160], creak: [190, 130, 100] }
+const COLORS: Record<string, [number, number, number]> = { feather: [255, 250, 235], drip: [200, 236, 255], puff: [200, 196, 210], rocket: [255, 170, 70], boing: [240, 226, 190], ahchoo: [190, 226, 170], fanfare: [255, 214, 90], swinging: [150, 210, 110], shell: [226, 214, 160], creak: [190, 130, 100] }
 
 /** The sights of the map: whatever of them moves, near the player, and what flies about when they are tried. */
 export function sights(): Show {

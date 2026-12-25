@@ -41,3 +41,8 @@ export function dismiss(sim: Sim, won = true) {
   }
   for (const s of sim.systems) s.parted?.(sim, foe, how, won)
 }
+
+/** A game is taken up again with no duel on. If the player had been up against somebody, it was over without them seeing it end, and last says how the latest one went; or it never came to a duel. The dungeons see to theirs (systems/deep.ts). */
+export function settle(sim: Sim, last: { post: string | null; won: boolean | null } | null) {
+  if (sim.against && !sim.area.deep) dismiss(sim, last?.post === sim.against && last.won === true)
+}

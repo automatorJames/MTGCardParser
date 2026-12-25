@@ -21,7 +21,7 @@ function Scarecrow({ with: at, onClose, game }: ScreenProps) {
     try {
       const g = await small.guess(riddle!.riddle, i)
       setSays(g.says)
-      if (g.right) { setWon(g.coins); setRight(i); game.sim.happen('caught', game.sim.player) } else { setTried([...tried, i]); game.sim.happen('junk', game.sim.player) }
+      if (g.right) { setWon(g.coins); setRight(i); game.sim.happen('landed', game.sim.player) } else { setTried([...tried, i]); game.sim.happen('junk', game.sim.player) }
     } catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
   }
   const ask = () => { if (mine?.trim()) { setSays(`${GUESSES[Math.floor(Math.random() * GUESSES.length)]} ${NEVER[Math.floor(Math.random() * NEVER.length)]}`); setMine('') } }

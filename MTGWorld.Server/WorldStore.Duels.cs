@@ -69,7 +69,7 @@ public sealed partial class WorldStore
             // It isn't gone: somebody has it now, just as it was.
             w.Deed(player, "lost", card, 1, new { creature = row.Rival, foe = staked.Foe, strength = staked.Strength, kind = staked.Kind, key = staked.Key, copy = lost });
         }
-        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card, kind = staked.Kind, key = staked.Key });
+        w.Deed(player, "duel", row.Rival, 1, new { ante, won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card, kind = staked.Kind, key = staked.Key });
         return true;
     });
 
@@ -81,7 +81,7 @@ public sealed partial class WorldStore
             return;
         var staked = row.Staked;
         Play(w, player, staked.Copies, false);
-        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)null, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, kind = staked.Kind, key = staked.Key });
+        w.Deed(player, "duel", row.Rival, 1, new { ante, won = (bool?)null, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, kind = staked.Kind, key = staked.Key });
     });
 
     /// <summary>A duel's worth of handling for each copy that was in the deck, and for the sleeves they are in.</summary>

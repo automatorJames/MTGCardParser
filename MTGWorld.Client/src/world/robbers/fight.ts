@@ -269,7 +269,7 @@ function think(sim: Sim, night: Night, r: Robbing, dt: number) {
       // Empty pockets are no reason to run.
       if (!r.asked && !r.loot) { begin(r, 'rest'); r.daze = 0.6; return }
       // Laid hold of, it gives up what it has as well as struck.
-      if (d < 0.35 + move.girth[0] * 0.5 && r.t > 0.9 && sim.oof === null) { says(sim, night, r, 'caught'); give(sim, night, r); sim.happen('caught', a); daze(sim, r, 1.5); return }
+      if (d < 0.35 + move.girth[0] * 0.5 && r.t > 0.9 && sim.oof === null) { says(sim, night, r, 'caught'); give(sim, night, r); sim.happen('nabbed', a); daze(sim, r, 1.5); return }
       if (d > AWAY || r.t > LONG) { night.gone(sim, r); remove(sim, a); return }
       const [x, y] = wayOut(sim, a, p)
       // It runs, and has to get its breath, over and over; the slowest of them doesn't bother.

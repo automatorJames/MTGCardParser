@@ -75,7 +75,7 @@ export const hive: Kind = {
     for (const o of t.chasms) {
       for (let m = 0; m < MAKES; m++) {
         if (o.how === 'sink') { const heavy = o === c && on?.make === m; if (heavy && o.under[m] === 0) sim.happenAt('settle', { x: p.x, y: p.y, region: d.land }); o.under[m] = Math.max(0, Math.min(1, o.under[m] + (heavy ? dt / BEARS : -dt / RISES))); o.down[m] = o.under[m] >= 1 || (o.down[m] && o.under[m] > 0.35) }
-        else { const up = sim.time - o.woken[m] < AWAKE; o.under[m] = Math.max(0, Math.min(1, o.under[m] + (up ? -dt / 0.45 : dt / 0.9))); if (o === c && up && AWAKE - (sim.time - o.woken[m]) < 1.6 && every(sim, dt, 0.4)) sim.happenAt('yawn', { x: p.x, y: p.y, region: d.land }) }
+        else { const up = sim.time - o.woken[m] < AWAKE; o.under[m] = Math.max(0, Math.min(1, o.under[m] + (up ? -dt / 0.45 : dt / 0.9))); if (o === c && up && AWAKE - (sim.time - o.woken[m]) < 1.6 && every(sim, dt, 0.4)) sim.happenAt('drowse', { x: p.x, y: p.y, region: d.land }) }
       }
       settle(sim.area, o)
     }

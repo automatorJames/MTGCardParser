@@ -42,7 +42,7 @@ export const stonesOf = (sim: Sim): Stones => sim.system<Stones>('stones')
 /** Rings of stones that sing a few notes, and would like to hear them back. Nobody has to; there is no hurry, and nothing is lost by a wrong one. */
 export function stones(): Stones {
   let next = 0, sung = 0, since = 0, hum = 3
-  const done = new Set<number>(), ringing = (sim: Sim, i: number, ring: Site) => { me.rung[i] = sim.time; const s = SINGING[i]; sim.happen('stone', { ...sim.player, x: ring.x + s.x, y: ring.y + s.y, region: ring.region }, i) }
+  const done = new Set<number>(), ringing = (sim: Sim, i: number, ring: Site) => { me.rung[i] = sim.time; const s = SINGING[i]; sim.happen('resound', { ...sim.player, x: ring.x + s.x, y: ring.y + s.y, region: ring.region }, i) }
   const awake = (sim: Sim, s: Site) => !guardOf(sim, s) && sim.beaten.has(`${s.kind}/${s.id}`)
   const over = (id: number) => done.has(id) || me.told.stones.includes(id)
   const sing = (wait = BEFORE) => { me.doing = 'sing'; me.got = 0; sung = 0; next = wait }
