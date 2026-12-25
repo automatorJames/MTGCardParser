@@ -43,6 +43,14 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         return left.Count;
     }
 
+    /// <summary>No bot plays on for somebody who isn't looking: in the matches nobody is at any more, whoever sat in gets up.</summary>
+    public void Unattended()
+    {
+        foreach (var match in _matches.Values.Where(x => !Presence.Here(x.Id)))
+            foreach (var human in match.Seats.OfType<HumanSeat>().Where(x => x.Piloted))
+                match.Autoplay(human.Index, false);
+    }
+
     /// <summary>"Save and leave": the match kept for its player and closed; false when it's over.</summary>
     public bool SaveForLater(string id)
     {
@@ -268,6 +276,7 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     public async Task LeaveSeat(string matchId, int seat)
     {
         matches.Presence.Left(Context.ConnectionId, matchId, DateTime.UtcNow);
+        matches.Unattended();
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, matchId);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"{matchId}:{seat}");
     }
@@ -275,6 +284,7 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     public override Task OnDisconnectedAsync(Exception exception)
     {
         matches.Presence.Left(Context.ConnectionId, null, DateTime.UtcNow);
+        matches.Unattended();
         return base.OnDisconnectedAsync(exception);
     }
 
@@ -316,6 +326,12 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
 
     /// <summary>Debug: takes the game back to before the seat's last action (Ctrl+Z); false when there's nothing to take back.</summary>
     public bool Undo(string matchId, int seat) => matches.Get(matchId).Undo(seat);
+
+    /// <summary>In a larger game's duel: a bot sits in for the player, or gets up again; false where that isn't offered.</summary>
+    public bool Autoplay(string matchId, int seat, bool on) => matches.Get(matchId).Autoplay(seat, on);
+
+    /// <summary>For whoever works on a larger game: the game being played ends as won or lost by the seat; false where that isn't offered.</summary>
+    public bool EndAs(string matchId, int seat, bool won) => matches.Get(matchId).EndAs(seat, won);
 
     /// <summary>"Change stack resolution order": back to where the seat's triggers were ordered by default, to order them; false when too late.</summary>
     public bool Reorder(string matchId, int seat) => matches.Get(matchId).Reorder(seat);

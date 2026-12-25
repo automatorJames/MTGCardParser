@@ -15,7 +15,7 @@ function extent(p: Pixels) {
 /** A creature in its walk, as it is in the world, marks and all: as large as fits in whole pixels. */
 export function Creature({ name, mark, size }: { name: string; mark?: string; size: number }) {
   const at = useRef<HTMLCanvasElement>(null), kind = ROSTER.find(r => r.name === name)?.look
-  const look = kind && (!mark || mark === 'giant' || mark === 'tiny' ? kind : `${kind}+${mark}`), beast = look ? beastOf(look) : null
+  const look = kind && (!mark || mark === 'giant' || mark === 'tiny' || mark === 'plain' ? kind : `${kind}+${mark}`), beast = look ? beastOf(look) : null
   const steps = useMemo(() => (look && beast ? [0, 1, 2, 3].map(s => paintBeast(look, 'front', s)) : []), [look, beast])
   const box = useMemo(() => { const all = steps.map(extent), l = Math.min(...all.map(e => e.l)), t = Math.min(...all.map(e => e.t)); return { l, t, w: Math.max(...all.map(e => e.l + e.w)) - l, h: Math.max(...all.map(e => e.t + e.h)) - t } }, [steps])
   const fits = Math.max(1, Math.floor(Math.min(size / box.w, size / box.h))), k = mark === 'tiny' ? Math.max(1, Math.floor(fits / 2)) : mark === 'giant' ? fits + (size > 100 ? 1 : 0) : Math.min(4, fits)

@@ -33,10 +33,12 @@ public sealed class Cards : IDisposable
         settings.ResolveAgainst(Path.Combine(root, "MTGWorld.Server"));
         settings.MatchesFolder = Path.Combine(_folder, "matches");
         settings.LogsFolder = Path.Combine(_folder, "games");
+        settings.ReportsFolder = Path.Combine(_folder, "reports");
         Decks = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
         Decks.Add(Duels.Format, Duels.Decks);
-        Services = new ServiceCollection().AddSingleton(settings).AddSingleton(Decks).AddSingleton(new CardCatalog(settings.AssetsRoot))
-            .AddSingleton(new MatchRegistry(Decks, settings, new NoHub(), new EngineInfo("test"), null))
+        var engine = new EngineInfo("test");
+        Services = new ServiceCollection().AddSingleton(settings).AddSingleton(engine).AddSingleton(Decks).AddSingleton(new CardCatalog(settings.AssetsRoot))
+            .AddSingleton(new MatchRegistry(Decks, settings, new NoHub(), engine, null))
             .AddWorld(settings.LibraryConnectionString, typeof(Cards).Assembly).BuildServiceProvider();
         Store = Services.GetRequiredService<WorldStore>();
         Pool = Services.GetRequiredService<CardPool>();

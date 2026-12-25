@@ -72,6 +72,8 @@ export function deep(): Deeps {
       sim.happenAt('crumble', { x: s.x, y: s.y, region: d.land })
       sim.notice = 'It wasn\u2019t a real wall! There is a hidden room behind it.'
     },
+    // One left with the page and skipped since wasn't lost.
+    skipped() { against = null },
     parted(sim, foe, _, won) {
       const d = here(sim)
       if (!d || !foe.post?.startsWith(`${d.key}/`)) return

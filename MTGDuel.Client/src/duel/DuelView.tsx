@@ -29,13 +29,17 @@ export interface DuelViewProps {
   beside?: ReactNode
   /** What a finished match says, in place of this screen's own panel; look: puts it away, to look at the board. */
   ending?: (look: () => void) => ReactNode
+  /** Buttons of the larger game's own, over the toolbar's while the duel is on. */
+  tools?: ReactNode
+  /** What the larger game adds to a bug report filed here. */
+  reportExtra?: () => object
 }
 
 /**
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside, ending }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside, ending, tools, reportExtra }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -49,34 +53,36 @@ export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, b
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} ending={ending} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} ending={ending} tools={tools} reportExtra={reportExtra} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending }: Omit<DuelViewProps, 'transport'>) {
+function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending, tools, reportExtra }: Omit<DuelViewProps, 'transport'>) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
   const showLog = useDuel((s) => s.ui.showLog)
   const actions = useDuelActions()
   const debug = useDuel((s) => s.status?.debug ?? false) && actions.transport.interactive
+  // A larger game takes reports from every duel.
+  const reports = useDuel((s) => !!s.status?.debug || !!s.status?.aids) && actions.transport.interactive
   const [reporting, setReporting] = useState(false)
   const [reported, setReported] = useState<string | null>(null)
   const over = useDuel((s) => s.status?.phase === 'over' || s.status?.phase === 'error')
   const matBrightness = useDuel((s) => s.matBrightness)
   useHotkeys()
   useBigPreview()
-  // F8 or Ctrl+B files a bug report in a debug match.
+  // F8 or Ctrl+B files a bug report where they are taken.
   useEffect(() => {
-    if (!debug) return
+    if (!reports) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F8' || e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); setReporting(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [debug])
+  }, [reports])
   if (!view)
     return error || over ? (
       <div className="duel loading"><div className="modal">
@@ -98,7 +104,8 @@ function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending }: Omit
         <RememberedChoices />
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
-        <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} onReport={debug ? () => setReporting(true) : undefined} />
+        {over ? null : tools}
+        <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} onReport={reports ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
       {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
@@ -110,7 +117,7 @@ function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending }: Omit
       <BigPreview />
       <MatchOverlay seat={seat} onExit={onExit} exitLabel={exitLabel} ending={ending} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
-      {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
+      {reporting ? <BugReportDialog extra={reportExtra} onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
       {reported ? <div className="toast note" onClick={() => setReported(null)}>Bug report saved: {reported}</div> : null}
       {debug && actions.transport.assistantSend ? <AssistantPane /> : null}
     </div>
@@ -177,6 +184,8 @@ function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void;
   const showLog = useDuel((s) => s.ui.showLog)
   const matBrightness = useDuel((s) => s.matBrightness)
   const prefs = useDuel((s) => s.prefs)
+  const aids = useDuel((s) => (s.status?.phase === 'playing' ? s.status.aids : null))
+  const undoable = useDuel((s) => !!s.prompt?.undo || !!s.prompt?.actions?.some((x) => x.kind === 'untap'))
   const [menu, setMenu] = useState(false)
   const settings = useRef<HTMLDivElement>(null)
   const gear = useRef<HTMLButtonElement>(null)
@@ -199,6 +208,8 @@ function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void;
     <div className="rail-footer">
       <button ref={gear} onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
+      {aids ? <button onClick={(e) => { e.stopPropagation(); actions.undoTap() }} disabled={!undoable} aria-label="Undo" title="Undo your last step, and whatever was done in answer (Ctrl+Z). One step only: then you have to do something new first">↶</button> : null}
+      {aids ? <button onClick={(e) => { e.stopPropagation(); e.currentTarget.blur(); actions.autoplay(!aids.autoplay) }} className={aids.autoplay ? 'on' : ''} aria-pressed={aids.autoplay} title={aids.autoplay ? 'Auto-play is on: click to play on yourself' : 'Auto-play: a bot plays your deck until you click again'}>Auto</button> : null}
       {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8 or Ctrl+B)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onSave ? <button onClick={onSave} title="Save and leave: go on with this match later, from the start page">💾</button> : null}

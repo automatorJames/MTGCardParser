@@ -2,9 +2,10 @@
 // Nothing here knows how a bounty is offered, marked on the map or paid.
 
 /** What a hunted creature is known by: worn (crown, bow, spectacles), or how it is drawn (gold, ghost, a scar, its size). */
-export type Mark = 'crown' | 'scar' | 'bow' | 'gold' | 'ghost' | 'giant' | 'tiny' | 'spectacles'
+/** Plain is none at all: it goes by its name. */
+export type Mark = 'plain' | 'crown' | 'scar' | 'bow' | 'gold' | 'ghost' | 'giant' | 'tiny' | 'spectacles'
 /** Where a lost thing is to be found. */
-export type Where = 'dungeon' | 'house' | 'wreck' | 'courier' | 'castle'
+export type Where = 'dungeon' | 'house' | 'wreck' | 'courier' | 'castle' | 'open'
 
 export interface Reward {
   coins: number
@@ -25,6 +26,12 @@ interface Written {
   /** What the giver says when it is done. */
   thanks: string
   reward: Reward
+  /** Of those with a cause in the player's own world (causes.ts): what that is, who of the town hung it up, where to go and how that is said, and which it is of a chain. */
+  cause?: string
+  soul?: string
+  at?: string
+  place?: string
+  step?: number
 }
 
 export interface Hunt extends Written {
@@ -65,6 +72,8 @@ export interface Rule {
   nameHas?: string
   /** Who painted the copy handed over. */
   artist?: string
+  /** The set the copy is from, by its name. */
+  set?: string
 }
 /** So many copies of one card, or so many cards that keep to a rule, no two of one name if they must be different. */
 export type Wants = { card: string; count: number } | (Rule & { count: number; different?: boolean })

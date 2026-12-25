@@ -143,7 +143,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
         Assert.DoesNotContain("fake", JsonSerializer.Serialize(now, WorldStore.Json), StringComparison.OrdinalIgnoreCase);
         Assert.All(now.Cards.Where(c => c.Name != "Shivan Dragon").SelectMany(c => c.Copies), c => Assert.Null(c.Flaw));
         Game.Shop(x.Id, 3, 0);
-        Assert.Contains("real", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, Market.Gives(copy.Worth), Copies: [id]))).Message);
+        Assert.Contains("a fake", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, Market.Gives(copy.Worth), Copies: [id]))).Message);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
         Assert.Empty(Part(now).Scars);
         Things.MendIt(x.Id, id);
         Things.MendIt(x.Id, id);
-        Assert.Contains("nothing wrong", Assert.Throws<RefusedException>(() => Things.MendIt(x.Id, id)).Message);
+        Assert.Contains("need pressing", Assert.Throws<RefusedException>(() => Things.MendIt(x.Id, id)).Message);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
     {
         var x = Begin();
         Coins(x.Id, 100000);
-        Assert.Contains("real one", Assert.Throws<RefusedException>(() => Things.Forge(x.Id, "Black Lotus", new Fixed(0.5))).Message);
+        Assert.Contains("a real card", Assert.Throws<RefusedException>(() => Things.Forge(x.Id, "Black Lotus", new Fixed(0.5))).Message);
         var spoiled = Things.Forge(x.Id, "Giant Growth", new Fixed(0));
         Assert.Null(spoiled.Copy);
         var made = Things.Forge(x.Id, "Giant Growth", new Fixed(0.5));

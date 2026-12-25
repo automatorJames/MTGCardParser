@@ -1,10 +1,11 @@
-import { type Area, type Site, tileAt } from '../area.ts'
+import { type Area, type Site } from '../area.ts'
 import { SET_NAMES } from '../mobs.ts'
 import { hash2 } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import { turnTo } from '../sim/types.ts'
 import { cried, type Wishing } from '../systems/wish.ts'
+import { spotsNear } from '../town.ts'
 import { holders, postOf } from './index.ts'
 
 // The news of the latest set: someone who cries it in every town, and a poster by the card shop.
@@ -62,7 +63,7 @@ export function criers(sim: Sim, area: Area) {
   if (area.kind !== 'town') return
   const old = sim.actors.find(a => a.look === 'crier')
   if (old) { old.lines = tidings(sim); return }
-  const town = sim.trail.at(-1)!.by, spot = [[17.5, 25.5], [22.5, 25.5], [17.5, 22.5], [22.5, 22.5], [17.5, 26.5], [22.5, 26.5]].find(([x, y]) => !area.blocked[tileAt(area, x, y)]) ?? [area.start.x, area.start.y - 4]
+  const town = sim.trail.at(-1)!.by, spot = spotsNear(area, area.start.x - 2, area.start.y - 4, 5, x => Math.abs(x - area.start.x) > 1.4)[0] ?? [area.start.x, area.start.y - 4]
   let ring = 1.5
   sim.actors.push(Object.assign(actor(sim, 'crier', area.region[0], `${NAMES[Math.floor(hash2(town.id, 5, 91) * NAMES.length)]} the Crier`, null, spot[0], spot[1]), {
     lines: tidings(sim), facing: Math.PI / 2,

@@ -1,6 +1,8 @@
 import { ask, current, keep, mine, type Player, usePlayer } from '../../cards/world.ts'
 import type { Bounty } from '../../world/bounties/written.ts'
-import type { Held, Prize } from '../../world/systems/bounties.ts'
+import { holds } from '../../world/bounties/causes.ts'
+import type { Sim } from '../../world/sim.ts'
+import type { Bounties, Held, Prize } from '../../world/systems/bounties.ts'
 import type { Ask } from '../asks/index.ts'
 
 // What the server's bounties and pay (MTGWorld.Server/Bounties) have to say, and are asked.
@@ -26,7 +28,16 @@ export const usePay = () => payOf(usePlayer())
 
 const post = async (rest: string, body: unknown = {}) => keep(await ask<Player>(mine(rest), 'POST', body))
 
-export const board = (town: number, day: number, land: number) => ask<Board>(mine(`/bounties/board/${town}?day=${day}&land=${land}`))
+/** Reads a town's board. What could hang there, by what goes on in this world, is for the simulation to say, and the server hangs it up; a notice that isn't so any more comes down. */
+export async function board(sim: Sim, town: number): Promise<Board> {
+  const all = sim.system<Bounties>('bounties'), site = sim.world.sites.find(s => s.id === town)!
+  const read = (over: string[]) => ask<Board>(mine(`/bounties/board/${town}`), 'POST', { day: sim.day, land: site.region, over, drafts: all.draft(sim, site).filter(d => holds(sim, d.bounty.cause)) })
+  let now = await read([])
+  const over = now.offers.filter(o => !holds(sim, o.bounty.cause)).map(o => o.key)
+  if (over.length) now = await read(over)
+  all.hang(sim, town, now.offers)
+  return now
+}
 export const take = (town: number, townName: string, land: number, key: string) => post('/bounties/take', { town, townName, land, key })
 export const drop = (id: number) => post(`/bounties/${id}/drop`)
 /** Hands over what was asked for, or tells of a deed done, and is paid. */
@@ -42,6 +53,9 @@ export const pickedUp: Ask = async w => {
   if (!current()) return
   try { await post(`/bounties/${id}/found`) } catch (e) { failed(); throw e }
 }
+
+/** The simulation would know what hangs in the town the player has come into, for whoever there would speak of it. */
+export const lookUp: Ask = async (town, { game }) => { if (current()) await board(game.sim, town as number) }
 
 const MANY = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 export const many = (n: number) => MANY[n] ?? String(n)

@@ -6,7 +6,7 @@ import { ANSWER, appear, type Robbing } from '../src/world/robbers/fight.ts'
 import { slept } from '../src/world/robbers/inn.ts'
 import { covers, MOVES, SET } from '../src/world/robbers/moves.ts'
 import { Sim } from '../src/world/sim.ts'
-import { HEARTS, type Night } from '../src/world/systems/night.ts'
+import { HEARTS, type Night, WARNS } from '../src/world/systems/night.ts'
 import { DT, field, until, worldSeven } from './field.ts'
 
 const KEYS = ROBBERS_CAST.map(r => r.key), LATE = 337.5
@@ -26,6 +26,17 @@ function winding(key: string, way = 0): { sim: Sim; n: Night; r: Robbing } {
 const touched = (sim: Sim) => nightOf(sim).hearts < HEARTS
 const over = (r: Robbing) => r.doing !== 'wind' && r.doing !== 'strike'
 const keepUp = (sim: Sim, so: () => boolean, long: number, steer?: () => { x: number; y: number }) => until(sim, () => { nightOf(sim).idle = 0; return so() }, long, steer)
+
+test('nobody is told under the ground that evening is coming, but whoever comes up in time is', () => {
+  const sim = field(), n = nightOf(sim), out = sim.world
+  sim.area.deep = {} as never
+  sim.time = ((WARNS + 0.2 - hourAt(0) + 24) % 24) / 24 * DAY
+  n.step!(sim, DT)
+  assert.equal(n.letter, 'due')
+  delete sim.area.deep
+  n.step!(sim, DT)
+  assert.equal(n.letter, 'shown'); assert.equal(sim.area, out)
+})
 
 test('the ground a blow strikes is all of it shown beforehand', () => {
   for (const key of KEYS) for (const go of [1.2, 2.2, 3.3]) {

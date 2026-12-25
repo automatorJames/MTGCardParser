@@ -108,7 +108,10 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     readonly BlockingCollection<PromptAnswer> _answers = new();
     long _seq;
     volatile string _abandon;
+    volatile int _loser = index;
     volatile bool _rewind;
+    volatile Func<IDecisionMaker> _pilots;
+    volatile IDecisionMaker _pilot;
 
     public override bool IsHuman => true;
     public StopPolicy Stops { get; } = new();
@@ -135,10 +138,47 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     }
 
     /// <summary>Ends the game at this seat's next decision (or the one it's waiting on): a concession, or the match being closed.</summary>
-    public void Abandon(string reason)
+    /// <param name="loser">Who loses it, if it isn't this seat.</param>
+    public void Abandon(string reason, int? loser = null)
     {
+        _loser = loser ?? Index;
         _abandon = reason;
         _answers.Add(null);
+    }
+
+    /// <summary>Whether a bot is sitting in for the player.</summary>
+    public bool Piloted => _pilot is not null;
+
+    /// <summary>Has a bot answer for the player from now on, also what is being asked just now; or with null the player answers again, from the next thing asked.</summary>
+    public void Pilot(Func<IDecisionMaker> create)
+    {
+        lock (_answers)
+            (_pilots, _pilot) = (create, create?.Invoke());
+        _answers.Add(null);
+    }
+
+    /// <summary>A fresh bot for each game, if one is sitting in, as in a seat of its own.</summary>
+    internal void NewGame()
+    {
+        lock (_answers)
+            _pilot = _pilots?.Invoke();
+    }
+
+    /// <summary>
+    /// What the bot sitting in answers, or null if the player took over while it thought. A pass counts as made for the player, so that
+    /// taking a step back afterwards goes to the last thing the bot did.
+    /// </summary>
+    (DecisionResponse, bool)? Piloting(Game game, Decision decision)
+    {
+        if (_pilot is not { } pilot)
+            return null;
+        var response = (pilot is IGameDecisionMaker withGame ? withGame.Decide(game, decision) : pilot.Decide(game.State, decision)) ?? new DecisionResponse();
+        if (_pilot is null)
+            return null;
+        var action = (decision as ChooseAction)?.Options.ElementAtOrDefault(response.Index);
+        if (action is not null)
+            Stops.Answered(game.State, action);
+        return (response, action is PassPriority);
     }
 
     public const string Left = "left the match";
@@ -154,12 +194,14 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     {
         var state = game.State;
         if (_abandon is { } early)
-            throw new GameAbandoned(Index, early);
+            throw new GameAbandoned(_loser, early);
         if (_rewind)
         {
             _rewind = false;
             throw new GameRewound();
         }
+        if (Piloting(game, decision) is { } made)
+            return made;
         // Triggers that triggered together go on the stack in the default order; the player may change it afterwards
         // ("Change stack resolution order", Match.Reorder), which asks again here.
         var ordered = false;
@@ -199,6 +241,8 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             prompt = prompt with { Actions = [.. prompt.Actions, .. assisted] };
         if (Match.CanReorder(game))
             prompt = prompt with { Reorder = true };
+        if (Match.CanUndo(this))
+            prompt = prompt with { Undo = true };
         Pending = prompt;
         Match.SendPrompt(this, prompt);
         Clock?.Start();
@@ -210,12 +254,14 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                 if (!_answers.TryTake(out var answer, wait))
                     throw new GameAbandoned(Index, "ran out of time");
                 if (_abandon is { } reason)
-                    throw new GameAbandoned(Index, reason);
+                    throw new GameAbandoned(_loser, reason);
                 if (_rewind)
                 {
                     _rewind = false;
                     throw new GameRewound();
                 }
+                if (Piloting(game, decision) is { } answered)
+                    return answered;
                 if (answer is null || answer.Seq != prompt.Seq)
                     continue;
                 var response = Prompts.ToResponse(decision, answer);

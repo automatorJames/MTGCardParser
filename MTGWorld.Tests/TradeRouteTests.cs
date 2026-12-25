@@ -75,7 +75,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             }
             if (night is not null && _chance.Next(3) == 0)
                 Night();
-            if (night is not null)
+            if (walks is not null)
                 Smash(day);
             Walk();
             Town here = null;
@@ -308,7 +308,8 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
 
     /// <summary>
     /// Every counter, block, tray, board and stall there is, by somebody who knows it all and does the best that can be done each day. What they
-    /// make is held against somebody who duels four times in a day and wins three of them, and never sells a card.
+    /// make is held against somebody who duels four times in a day and wins three of them, and never sells a card. What is found on the way, in
+    /// hiding places and in what one breaks, both of them find: that is to be worth no more than one more duel won in a day.
     /// </summary>
     [Theory]
     [InlineData(200, 0, 0)]
@@ -322,17 +323,19 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         var night = (MarketModule)cards.Services.GetService(typeof(MarketModule));
         var walks = (CachesModule)cards.Services.GetService(typeof(CachesModule));
         const int days = 40;
-        var made = new List<double>();
+        var (made, found) = (new List<double>(), new List<double>());
         for (var seed = 1; seed <= 4; seed++)
+        foreach (var finds in new[] { false, true })
         {
-            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, walks);
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null);
             for (var day = 0; day < days; day++)
                 trader.Day(day);
-            made.Add((trader.Worth - coins) / (double)days);
-            output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {made[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))}");
+            (finds ? found : made).Add((trader.Worth - coins) / (double)days);
+            output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {(finds ? found : made)[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))}");
         }
-        output.WriteLine($"{made.Average():0} a day");
+        output.WriteLine($"{made.Average():0} a day by trade, and {found.Average() - made.Average():0} more of what is found");
         Assert.InRange(made.Average(), 1, 3 * PayModule.For(3, false));
+        Assert.InRange(found.Average() - made.Average(), 0, PayModule.For(3, false));
     }
 
     [Theory]

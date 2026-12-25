@@ -3,16 +3,20 @@ import type { Sim } from '../sim.ts'
 import { hasGallery } from '../talk/who.ts'
 import { put, spot } from './index.ts'
 import { lookAt } from '../sim/places.ts'
+import { spotsNear } from '../town.ts'
 
 // What stands about in every town, in the first of its places that has room.
 
-const HATTER: [number, number][] = [[26.5, 16.5], [26.5, 13.5], [12.5, 16.5], [27.5, 17.5], [24.5, 22.5]]
-
-const PAPER: [number, number][] = [[14.5, 13.5], [13.5, 13.5], [14.5, 16.5], [12.5, 13.5], [21.5, 19.5]]
+/** Where the hatter stands, and the paper: by the square, somewhat apart, and not before a door. */
+const beside = (town: Area, way: number, wide: number): [number, number] | null => {
+  const { x, y } = town.square!
+  return spot(town, spotsNear(town, x + way * 5, y + 1, 10, (u, v) => Math.hypot(u - x, v - y) > 3.6 + wide && !town.sites.some(s => s.kind === 'thing' && Math.hypot(s.x - u, s.y - v) < 1.7 + wide) && !town.sites.some(s => (s.kind === 'door' || s.kind === 'shopfront') && Math.abs(s.ex - u) < 1.6 + wide && v > s.y - 1 && v < s.ey + 2)), wide)
+}
 
 export function townToys(sim: Sim, town: Area) {
-  const by = sim.town!, hatter = spot(town, HATTER, 1), paper = spot(town, PAPER)
+  const by = sim.town!, side = (by.id * 7) % 3 ? 1 : -1, hatter = beside(town, side, 1)
   if (hatter) put(town, { piece: 'hatter', name: 'The Hatter', tall: 2.9, reach: 2.1, prompt: 'Try a hat on', act: s => { s.wants.push({ kind: 'open', screen: 'hatter', with: { town: by.id, name: by.name } }) } }, ...hatter, 1)
+  const paper = beside(town, -side, 0)
   if (paper) put(town, { piece: 'newsstand', name: 'The Daily Mulligan', tall: 2.4, reach: 2.1, prompt: 'Read the paper', act: s => { s.happenAt('paper', s.near ?? s.player); s.wants.push({ kind: 'open', screen: 'mulligan' }) } }, ...paper)
   // Whoever was standing there steps aside.
   for (const a of sim.actors) {
@@ -26,6 +30,6 @@ export function townToys(sim: Sim, town: Area) {
   const chapel = town.sites.find(s => s.kind === 'door' && s.id === 5), gallery = hasGallery(sim.world, by)
   if (chapel && gallery) chapel.name = 'The Gallery'
   // The well that is there already, which turns out to answer.
-  const well = town.sites.find(s => s.kind === 'thing' && s.x === 17.5 && s.y === 13.5)
+  const well = town.sites.find(s => s.id === 50)
   if (well) { well.prompt = 'Ask the well'; well.act = (s, it) => { lookAt(s, it); s.wants.push({ kind: 'open', screen: 'well' }) } }
 }

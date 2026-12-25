@@ -14,6 +14,7 @@ export function Tracker({ game, player }: WidgetProps) {
   const { sim } = game, sought = sim.system<Bounties>('bounties'), mine = bountiesOf(player), pay = payOf(player), held = mine?.held ?? NONE
   const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === 'yes')
   useEffect(() => { if (mine) sought.hold(sim, mine.held) }, [mine, sim, sought])
+  useEffect(() => { if (pay?.fared) sought.fared(sim, pay.fared) }, [pay, sim, sought])
   const open = (screen: string) => { if (!sim.encounter) sim.wants.push({ kind: 'open', screen }) }
   const paid = usePaid(pay)
   const picks = pay?.picks.length ?? 0

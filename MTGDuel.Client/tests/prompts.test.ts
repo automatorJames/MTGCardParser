@@ -21,6 +21,16 @@ test('an X is the one shown, and can be thought better of', () => {
   assert.deepEqual([most.answers, less.answers, none.answers, must.answers], [[{ seq: 3, number: 6 }], [{ seq: 3, number: 2 }], [{ seq: 3, cancel: true }], []])
 })
 
+test('in a larger game Ctrl+Z takes back one step, and only where the prompt says there is one', async () => {
+  let undone = 0
+  const ask = (undo: boolean) => { const d = asked({ kind: 'action', actions: [], undo }); d.actions.transport.undo = async () => { undone++; return true }; return d }
+  const none = ask(false), one = ask(true)
+  none.actions.undoTap(); one.actions.undoTap()
+  await Promise.resolve()
+  assert.equal(undone, 1)
+  assert.deepEqual(one.store.getState().redo, [])
+})
+
 test('a block that cannot be says why, until the next click', () => {
   const { click, refused, store } = asked({
     kind: 'blockers', blocks: [{ blocker: 1, attacker: 8 }],

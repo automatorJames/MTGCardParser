@@ -37,6 +37,16 @@ function thing(of: Fetch): Pixels {
 
 interface Shown { id: number; it: THREE.Mesh; rays: THREE.Mesh; blob: THREE.Mesh; up: number; x: number; y: number }
 
+/** A small notice, folded once, over the head and the name of somebody. */
+function paper(g: CanvasRenderingContext2D, at: { x: number; y: number } | null, alpha: number) {
+  if (!at) return
+  const x = Math.round(at.x) - 8, y = Math.round(at.y) - 52
+  g.save()
+  g.globalAlpha = alpha
+  for (const [color, ...box] of [['#3a2a20', -2, -2, 20, 24], ['#f3e8cc', 0, 0, 16, 20], ['#d9c9a0', 0, 10, 16, 2], ['#a03325', 6, 2, 4, 4], ['#6b5240', 3, 8, 10, 2], ['#6b5240', 3, 14, 7, 2]] as const) { g.fillStyle = color; g.fillRect(x + box[0], y + box[1], box[2], box[3]) }
+  g.restore()
+}
+
 /** Lost things where they lie, a wreck where there is one, and the names of the hunted. */
 export function bounties(): Show {
   let shown: Shown[] = []
@@ -86,7 +96,11 @@ export function bounties(): Show {
 
     overlay(sim, over, view) {
       const all = sim.system<Bounties>('bounties'), p = sim.player
-      if (!all.held.length || sim.encounter) return
+      if (sim.encounter) return
+      // Whoever has something to ask holds a paper up: one in a town, and it is only there to be seen by who comes near.
+      const asks = all.asker && !sim.speech ? sim.actors.find(a => a.soul === all.asker!.soul) : null, near = asks ? Math.hypot(asks.x - p.x, asks.y - p.y) : 99
+      if (asks && near < 15) paper(over.g, view.project(asks.x, asks.y, asks.z + heightOf(asks.look) * asks.size), Math.min(1, (15 - near) / 4) * 0.92)
+      if (!all.held.length) return
       over.g.textAlign = 'center'
       for (const a of sim.actors) {
         const id = bountyOf(a), d = id === null ? 99 : Math.hypot(a.x - p.x, a.y - p.y)

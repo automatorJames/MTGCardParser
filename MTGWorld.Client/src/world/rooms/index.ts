@@ -1,37 +1,35 @@
 import type { Site } from '../area.ts'
-import { hasStore, makeStores, planName, storeOf } from '../shops/stores.ts'
+import { makeStores, planName, storeOf } from '../shops/stores.ts'
 import { wayInto } from '../dungeons/index.ts'
 import type { Sim } from '../sim.ts'
 import { PAINTINGS } from '../paintings/canvas.ts'
 import { moat } from '../paintings/moat.ts'
 import { orb } from '../paintings/orb.ts'
 import { stasis } from '../paintings/stasis.ts'
-import { cardShop } from './cardshop.ts'
-import { cottage } from './cottage.ts'
+import { cottageName, cottages, dwellingBehind } from './dwellings.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
-import { chapel, duelhall, study } from './homes.ts'
-import { inn } from './inn.ts'
+import { chapel, duelhalls, hallName, studies, studyName } from './homes.ts'
+import { innPlan, inns } from './inn.ts'
 import { hall } from './hall.ts'
 import { gallery } from './gallery.ts'
 import { ownShop } from './ownshop.ts'
 import type { Plan } from './plan.ts'
+import { isSmithy, smithies, smithyName } from './smithy.ts'
 import { grotto, hollow, moonpool } from './nooks.ts'
 import { nookOf } from '../nooks/lay.ts'
-import { isSmithy, smithy } from './smithy.ts'
 
 // Every inside there is, one to a line, and which door leads to which. A new one is a file beside this one, its line in
 // PLANS, a line in LEADS that sends some doors to it, and its looks in render/insides.
 
 const PLANS = (): Plan[] => [
-  cottage,
-  cardShop,
+  ...cottages,
   den,
-  smithy,
+  ...smithies,
   ...makeStores(),
-  inn,
-  duelhall,
-  study,
+  ...inns,
+  ...duelhalls,
+  ...studies,
   chapel,
   hall,
   gallery,
@@ -52,14 +50,13 @@ const LEADS: Lead[] = [
   door => door.piece === 'painting' && PAINTINGS[door.which!].plan,
   (door, sim) => !!wayInto(sim, door) && 'deep',
   door => door.kind === 'dungeon' && 'den',
-  (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && hasStore(door.region) && planName(door.region, storeOf(sim.world, sim.town).way),
+  (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && planName(door.region, storeOf(sim.world, sim.town).way),
   door => door.kind === 'keep' && 'great hall',
-  door => door.kind === 'door' && door.id === 0 && 'card shop',
-  door => isSmithy(door) && 'smithy',
-  (door, sim) => door.kind === 'door' && !!sim.town && (['', 'inn', 'duelists hall', 'study', 'smithy', 'chapel'][door.id] ?? false),
+  door => isSmithy(door) && smithyName(door.region),
+  (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), hallName(door.region), studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),
   door => door.kind === 'shopfront' && 'own shop',
   door => door.kind === 'nook' && `nook ${nookOf(door).key}`,
-  () => 'cottage',
+  (door, sim) => cottageName(dwellingBehind(sim, door)),
 ]
 
 let known: Map<string, Plan> | null = null
@@ -71,5 +68,5 @@ export function planOf(name: string): Plan {
 }
 export function leadsTo(sim: Sim, door: Site): Plan {
   for (const lead of LEADS) { const name = lead(door, sim); if (name) return planOf(name) }
-  return planOf('cottage')
+  return planOf(cottageName(0))
 }

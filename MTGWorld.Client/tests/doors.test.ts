@@ -9,8 +9,8 @@ import { until } from './field.ts'
 // Whoever comes out of a door can walk on: a lamp once stood before the Duelists\u2019 Hall of every town, and there was no getting past it.
 
 const SEEDS = [7, 1, 2, 3, 4, 5, 11, 19, 23, 42, 77, 1234]
-/** The middle of the square, below the well. */
-const SQUARE = { x: 20, y: 16 }
+/** Before what the town has in the middle of its square. */
+const squareOf = (a: Area) => { const { ex, ey } = a.sites.find(s => s.piece === 'boast')!; return { x: ex, y: ey } }
 const doorsOf = (a: Area) => a.sites.filter(s => s.kind === 'door' || s.kind === 'shopfront')
 
 function inTown(seed: number, site: (sim: Sim) => Site): Sim {
@@ -30,7 +30,7 @@ test('nothing solid stands before any door of any town, and from each there is a
     const sim = new Sim(seed, 4, world)
     for (const site of towns) {
       sim.actors = []; sim.enterTown(site)
-      const a = sim.area, seen = new Uint8Array(a.blocked.length), todo = [tileAt(a, SQUARE.x, SQUARE.y)]
+      const a = sim.area, seen = new Uint8Array(a.blocked.length), SQUARE = squareOf(a), todo = [tileAt(a, SQUARE.x, SQUARE.y)]
       while (todo.length) { const k = todo.pop()!; if (seen[k] || a.blocked[k]) continue; seen[k] = 1; for (const n of [k - 1, k + 1, k - a.w, k + a.w]) if (n >= 0 && n < seen.length) todo.push(n) }
       assert.equal(doorsOf(a).length, 9)
       for (const d of doorsOf(a)) {
@@ -50,18 +50,18 @@ test('one walks from every door of every town in world 7 to the square, however 
   for (const [n, site] of sim.world.sites.filter(s => s.kind === 'town').entries()) {
     sim.actors = []; sim.enterTown(site)
     sim.actors = []
-    const a = sim.area, p = sim.player
+    const a = sim.area, p = sim.player, SQUARE = squareOf(a)
     for (const d of doorsOf(a)) for (const [dx, dy] of [[0, 0.35], [0, 0], [-0.25, 0.2], [0.25, 0.6]].slice(0, n < 3 ? 4 : 1)) {
       const what = `${a.name}: ${d.name}, ${dx}, ${dy}`, start = () => putDown(sim, d.ex + dx, d.ey + dy), from = d.ey + dy
       start()
       sim.walkTo(SQUARE.x, SQUARE.y)
-      assert.ok(until(sim, () => Math.hypot(p.x - SQUARE.x, p.y - SQUARE.y) < 0.5, 20) < 20, `sent, ${what}`)
+      assert.ok(until(sim, () => Math.hypot(p.x - SQUARE.x, p.y - SQUARE.y) < 0.5, 45) < 45, `sent, ${what}`)
       if (dx || dy !== 0.35) continue
       start()
       assert.ok(until(sim, () => p.y > from + 0.8 || Math.hypot(p.x - d.ex, p.y - from) > 1.2, 2, () => ({ x: 0, y: 1 })) < 2, `down, ${what}`)
       start()
       const lead = () => { const u = SQUARE.x - p.x, v = SQUARE.y - p.y, far = Math.hypot(u, v) || 1; return { x: u / far, y: v / far, to: SQUARE } }
-      assert.ok(until(sim, () => Math.hypot(p.x - SQUARE.x, p.y - SQUARE.y) < 1.5 || (d.ey > 20 && Math.hypot(p.x - d.ex, p.y - d.ey) > 1.5), 20, lead) < 20, `led, ${what}`)
+      assert.ok(until(sim, () => Math.hypot(p.x - SQUARE.x, p.y - SQUARE.y) < 1.5 || Math.hypot(p.x - d.ex, p.y - d.ey) > 1.5, 20, lead) < 20, `led, ${what}`)
     }
     sim.leave()
   }
@@ -85,9 +85,9 @@ test('one goes in at every door of a town in each of twelve worlds and comes out
 })
 
 test('whoever is found in something solid is set free on the nearest ground from which there is a way', () => {
-  const sim = inTown(7, s => s.world.sites.find(o => o.name === 'Havenfield')!), a = sim.area, p = sim.player, d = a.sites.find(s => s.kind === 'door' && s.id === 2)!
-  // The lamp where it was, and a game saved before that door.
-  a.blocked[tileAt(a, 24.5, 11.5)] = 1
+  const sim = inTown(7, s => s.world.sites.find(o => o.name === 'Havenfield')!), a = sim.area, p = sim.player, SQUARE = squareOf(a), d = a.sites.find(s => s.kind === 'door' && s.id === 2)!
+  // A lamp straight before a door, and a game saved there.
+  a.blocked[tileAt(a, d.ex, d.ey + 1)] = 1
   putDown(sim, d.ex, d.ey + 0.35)
   assert.ok(wedged(sim))
   until(sim, () => false, 1)

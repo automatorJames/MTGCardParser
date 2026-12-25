@@ -62,4 +62,4 @@ test('the judge is as tall as the picture has room for, and comes into it from a
   assert.ok(covered(down) > covered(out) * 2)
 })
 
-test('there is a smithy behind its door, with a bench', () => assert.equal(planOf('smithy').name, 'smithy'))
+test('there is a smithy behind its door, with a bench', () => assert.equal(planOf('smithy 0').name, 'smithy 0'))

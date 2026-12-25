@@ -32,7 +32,13 @@ public sealed record MatchStatus(string Id, string Phase, int GameNumber, int Be
 {
     /// <summary>Whether anyone is at the match now (a connection that joined it, or an agent playing it): in the list of matches only.</summary>
     public bool Here { get; init; }
+
+    /// <summary>What the larger game lets its player do at the table (<see cref="MatchSetup.PartOf"/>); null for a duel on its own.</summary>
+    public TableAids Aids { get; init; }
 }
+
+/// <summary>What is offered at the table of a duel in a larger game. <see cref="Autoplay"/>: a bot is sitting in for the player just now.</summary>
+public sealed record TableAids(bool Autoplay);
 
 /// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
 /// <param name="Life">What this seat starts at, where it isn't the match's starting life.</param>
@@ -48,7 +54,9 @@ public sealed record BotDecision(int Game, int Decision, int Turn, string Step, 
 public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false,
     // House: rules of the house, by the names of the cards that say them (SeatAhead.House).
     // Among: the format whose decks a bot takes its opponent to be playing one of, if neither deck says.
-    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null, string Among = null);
+    // PartOf: the larger game this duel is part of, by a word its bug reports are marked with ("overworld"). Its player may take one
+    // step back, have a bot play on for them, and report bugs, all without a debug match's sight of hidden cards.
+    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null, string Among = null, string PartOf = null);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -108,10 +116,18 @@ public sealed class Match
     readonly Dictionary<int, SeatView> _views = new();
     // Every answer given in the game being played, in order, so it can be replayed up to a point (Ctrl+Z in a debug
     // match); and while replaying, the answers still to give.
-    readonly List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> _answered = [];
-    readonly Queue<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> _replay = new();
+    readonly List<Answered> _answered = [];
+
+    /// <summary>An answer given in the game. <see cref="Mana"/>: 1 for a land tapped by hand, -1 for one untapped again.</summary>
+    readonly record struct Answered(int Seat, DecisionResponse Response, bool Automatic, bool Action, int Mana = 0);
+
+    /// <summary>In a larger game's duel: how many answers there were before the last undo. None of those is taken back any more, so that there is only ever one step.</summary>
+    int _settled;
+
+    bool Aided => _setup.PartOf is not null;
+    readonly Queue<Answered> _replay = new();
     // Debug: what each undo took back, latest last, for redo; emptied when the player answers anything anew.
-    readonly Stack<List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)>> _redo = new();
+    readonly Stack<List<Answered>> _redo = new();
     volatile bool _redoing;
     readonly IReadOnlyList<Deck> _botDeckModel;
     // Resuming after a restart: the record it was saved as, and while the game in progress is replayed, its answers
@@ -249,7 +265,7 @@ public sealed class Match
 
     public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
         _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
-        _games.ToList(), _error, _setup.Debug);
+        _games.ToList(), _error, _setup.Debug) { Aids = Aided ? new(_seats.OfType<HumanSeat>().Any(x => x.Piloted)) : null };
 
     List<DeckEntry> Runnable(IEnumerable<DeckEntry> entries) => entries.Where(x => _catalog.Definition(x.Name) is not null).ToList();
 
@@ -354,6 +370,7 @@ public sealed class Match
             _redo.Clear();
         _reorderAt = -1;
         _reorderCut = null;
+        _settled = 0;
         ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
         // The sideboard is outside the game, where a wish finds it (the cards of it the engine can run).
@@ -361,6 +378,7 @@ public sealed class Match
         foreach (var seat in _seats)
         {
             (seat as BotSeat)?.NewGame();
+            (seat as HumanSeat)?.NewGame();
             seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
         }
         _resumed.Clear();
@@ -422,7 +440,7 @@ public sealed class Match
                     // The same game again from the same seed, every answer replayed up to the human's last one of their
                     // own, which they're asked again; the bots think afresh from there.
                     // A redo replays what the last undo took back as well, back to where the player was.
-                    List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> replay;
+                    List<Answered> replay;
                     lock (_answered)
                     {
                         if (_reorderCut is { } reorder)
@@ -431,18 +449,14 @@ public sealed class Match
                             replay = [.. _answered, .. _redo.Pop()];
                         else
                         {
-                            var cut = LastOwnAnswer(_answered.Count);
-                            // A cast or activation the player backed out of changed nothing: taking it back goes on to the
-                            // answer before it (tapping the land for it, say), not to its choice of targets asked again.
-                            if (cut >= 0 && _answered[cut].Response.Cancel)
-                            {
-                                var backedOut = _answered.FindLastIndex(cut, x => x.Seat == _answered[cut].Seat && x.Action && !x.Automatic);
-                                if (backedOut >= 0)
-                                    cut = LastOwnAnswer(backedOut) is var before and >= 0 ? before : backedOut;
-                            }
-                            replay = _answered.Take(Math.Max(0, cut)).ToList();
-                            _redo.Push(_answered.Skip(Math.Max(0, cut)).ToList());
+                            var cut = Math.Max(0, BeforeLast());
+                            replay = _answered.Take(cut).ToList();
+                            if (Aided)
+                                _settled = cut;
+                            else
+                                _redo.Push(_answered.Skip(cut).ToList());
                         }
+                        _settled = Math.Min(_settled, replay.Count);
                         _redoing = false;
                         _reorderCut = null;
                         _reorderAt = -1;
@@ -453,6 +467,8 @@ public sealed class Match
                         _replay.Enqueue(answer);
                     foreach (var seat in _seats)
                         (seat as BotSeat)?.NewGame();
+                    foreach (var seat in _seats.OfType<HumanSeat>())
+                        seat.NewGame();
                     ResetPublished();
                     lock (_writerLock)
                     {
@@ -506,16 +522,72 @@ public sealed class Match
 
     /// <summary>
     /// Debug: takes the game back to before <paramref name="seat"/>'s last action of its own (not one made for it), undoing
-    /// whatever the bot did since. False when there's nothing to take back or the match isn't a debug match.
+    /// whatever the bot did since. False when there's nothing to take back or the match isn't a debug match. In a larger game's
+    /// duel (<see cref="MatchSetup.PartOf"/>) it is one step: what was before it stays, until the player has done something new.
+    /// Either way the cards lie as they lay: whoever drew one and takes that back draws the same one again.
     /// </summary>
     public bool Undo(int seat)
     {
-        if (!_setup.Debug || _phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+        if (_phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+            return false;
+        if (Aided ? !CanUndo(human) : !_setup.Debug)
             return false;
         lock (_answered)
             if (!_answered.Any(x => x.Seat == seat && !x.Automatic))
                 return false;
         human.Rewind();
+        return true;
+    }
+
+    /// <summary>Whether the player of a larger game's duel has a step to take back: nobody plays for them, and they have done something since the last one.</summary>
+    internal bool CanUndo(HumanSeat human)
+    {
+        if (!Aided || human.Piloted)
+            return false;
+        lock (_answered)
+            return BeforeLast() is var cut and >= 0 && cut >= _settled;
+    }
+
+    /// <summary>How many answers are left once the player's last one of their own is taken back, or -1 where there is none.</summary>
+    int BeforeLast()
+    {
+        var cut = LastOwnAnswer(_answered.Count);
+        // A cast or activation the player backed out of changed nothing: taking it back goes on to the
+        // answer before it (tapping the land for it, say), not to its choice of targets asked again.
+        if (cut >= 0 && _answered[cut].Response.Cancel)
+        {
+            var backedOut = _answered.FindLastIndex(cut, x => x.Seat == _answered[cut].Seat && x.Action && !x.Automatic);
+            if (backedOut >= 0)
+                cut = LastOwnAnswer(backedOut) is var before and >= 0 ? before : backedOut;
+        }
+        // Nor did a land tapped by hand and untapped again. (In a debug match the next undo taps it once more.)
+        for (var untapped = 0; Aided && cut >= 0 && (_answered[cut].Mana < 0 || _answered[cut].Mana > 0 && untapped > 0); cut = LastOwnAnswer(cut))
+            untapped -= _answered[cut].Mana;
+        return cut;
+    }
+
+    /// <summary>
+    /// A bot sits in for the player of a larger game's duel, or gets up again. It is one like their opponent, which guesses at hidden cards as
+    /// that one does, and the player may take over at any time. False where that isn't offered.
+    /// </summary>
+    public bool Autoplay(int seat, bool on)
+    {
+        if (!Aided || _seats.ElementAtOrDefault(seat) is not HumanSeat human || _setup.Seats.Select(x => x.Bot).FirstOrDefault(x => x is not null) is not { } spec)
+            return false;
+        if (human.Piloted == on)
+            return true;
+        human.Pilot(on ? () => Bots.BotFactory.Create(spec, Seed + 104729 * (seat + 1) + _gameNumber, _botDeckModel) : null);
+        if (_phase is not ("over" or "error"))
+            _sink.Status(this, Status());
+        return true;
+    }
+
+    /// <summary>For whoever works on a larger game: ends the game being played as won or lost by <paramref name="seat"/>, the loser having conceded. False where that isn't offered.</summary>
+    public bool EndAs(int seat, bool won)
+    {
+        if (!Aided || _phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+            return false;
+        human.Abandon("conceded", won ? 1 - seat : seat);
         return true;
     }
 
@@ -713,7 +785,8 @@ public sealed class Match
         var player = decision.Player;
         lock (_answered)
         {
-            _answered.Add((seat.Index, response, automatic, decision is ChooseAction));
+            _answered.Add(new(seat.Index, response, automatic, decision is ChooseAction, decision is not ChooseAction { Paying: null } choose ? 0
+                : choose.Options.ElementAtOrDefault(response.Index) switch { TapForMana => 1, UndoManaTap => -1, _ => 0 }));
             // The human's triggers ordered by default: the first of a batch is where a reorder goes back to.
             if (seat.IsHuman && automatic && decision is ChooseOne { Prompt: Game.TriggerOrderPrompt } && !CanReorder(game))
                 (_reorderAt, _reorderLog) = (_answered.Count - 1, game.Log.Count);
@@ -750,6 +823,9 @@ public sealed class Match
 
     PlayerId PlayerOf(int seat) => new(Array.IndexOf(_seatOfPlayer, seat));
 
+    /// <summary>Whether a bot decides for this player, in its own seat or sitting in for somebody: what it does is given a moment on the screen.</summary>
+    bool ByBot(PlayerId player) => _seats[_seatOfPlayer[player.Value]] is not HumanSeat { Piloted: false };
+
     /// <summary>The game to the humans: the log lines since last time and their views. When a bot did something they should see, the screen holds a moment.</summary>
     void Publish(Game game, Seat deciding, bool final = false)
     {
@@ -770,9 +846,9 @@ public sealed class Match
             Track(e);
             var bots = e switch
             {
-                SpellCast c => !_seats[_seatOfPlayer[c.Item.Controller.Value]].IsHuman,
-                AbilityActivated a => !_seats[_seatOfPlayer[a.Item.Controller.Value]].IsHuman,
-                Triggered t => t.Item.Targets.Count > 0 && !_seats[_seatOfPlayer[t.Item.Controller.Value]].IsHuman,
+                SpellCast c => ByBot(c.Item.Controller),
+                AbilityActivated a => ByBot(a.Item.Controller),
+                Triggered t => t.Item.Targets.Count > 0 && ByBot(t.Item.Controller),
                 _ => false,
             };
             if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
@@ -781,9 +857,9 @@ public sealed class Match
                 botStacked |= bots;
             botActed |= e switch
             {
-                LandPlayed l => !_seats[_seatOfPlayer[l.Player.Value]].IsHuman,
-                AttackersDeclared a => !_seats[_seatOfPlayer[a.Player.Value]].IsHuman,
-                BlockersDeclared b => b.Blocks.Count > 0 && !_seats[_seatOfPlayer[b.Player.Value]].IsHuman,
+                LandPlayed l => ByBot(l.Player),
+                AttackersDeclared a => ByBot(a.Player),
+                BlockersDeclared b => b.Blocks.Count > 0 && ByBot(b.Player),
                 _ => false,
             };
             foreach (var human in humans)
@@ -898,6 +974,7 @@ public sealed class Match
             ["description"] = input.Description ?? "",
             ["category"] = kind,
             ["source"] = source,
+            ["game"] = _setup.PartOf,
             ["createdUtc"] = DateTime.UtcNow,
             ["reporter"] = new JsonObject { ["seat"] = seat, ["name"] = _seats.ElementAtOrDefault(seat)?.Name },
             ["client"] = input.Client is { } client ? JsonNode.Parse(client.GetRawText()) : null,

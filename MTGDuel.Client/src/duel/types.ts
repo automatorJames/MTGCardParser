@@ -188,6 +188,8 @@ export interface PromptView {
   shares?: DamageShare[] | null
   /** Triggers were put on the stack in the default order and haven't begun to resolve: the order may be changed. */
   reorder?: boolean
+  /** In a larger game's duel: there is a step to take back. */
+  undo?: boolean
   /** "blockers", asked again: why the blocks declared aren't allowed, and which they were. */
   warning?: string | null
   declared?: BlockOption[] | null
@@ -254,6 +256,8 @@ export interface MatchStatus {
   error: string | null
   /** Playtesting: the log keeps the whole state, and the screen offers bug reports. */
   debug?: boolean
+  /** What a larger game offers at the table: one step back, bug reports, and a bot to sit in, which it does now or not. Null for a duel on its own. */
+  aids?: { autoplay: boolean } | null
 }
 
 /** A bug report as the player writes it; `client` is what the screen knew (hovered card, selection, prompt). */

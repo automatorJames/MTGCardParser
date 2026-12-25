@@ -160,7 +160,9 @@ public sealed record PromptView(
     string Warning = null,
     IReadOnlyList<BlockOption> Declared = null,
     // "blockers": why the blocks that aren't among Blocks can't be, for whoever tries one.
-    IReadOnlyList<BlockRefusal> Refusals = null);
+    IReadOnlyList<BlockRefusal> Refusals = null,
+    // In a larger game's duel: the player has a step to take back.
+    bool Undo = false);
 
 /// <summary>Why a creature can't block an attacker, or with no attacker, why it can block none.</summary>
 public sealed record BlockRefusal(int Blocker, int? Attacker, string Why);

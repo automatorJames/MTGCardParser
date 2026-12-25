@@ -245,7 +245,8 @@ export function createDuelStore(transport: DuelTransport) {
     },
     /**
      * Ctrl+Z: untap the land tapped by hand most recently, its mana leaving the pool; with none, in a debug match, take
-     * the game back to before the player's last action (whatever the bot did since is undone too).
+     * the game back to before the player's last action (whatever the bot did since is undone too). In a larger game's duel
+     * that is one step, which the prompt says there is, and there is no putting it back.
      */
     undoTap: () => {
       const untaps = get().prompt?.actions?.filter((x) => x.kind === 'untap') ?? []
@@ -260,8 +261,10 @@ export function createDuelStore(transport: DuelTransport) {
       } else if (get().status?.debug) {
         const redo = get().redo
         void act(async () => { if (await transport.undo()) set({ redo: [...redo, { kind: 'rewind' }] }) })
-      }
+      } else if (get().prompt?.undo) void act(() => transport.undo())
     },
+    /** In a larger game's duel: a bot sits in for the player, or gets up again. */
+    autoplay: (on: boolean) => void act(() => transport.autoplay?.(on) ?? Promise.resolve()),
     /** Ctrl+Y: puts back what Ctrl+Z took back (a land tapped again for the same mana, or a rewound action), latest first. */
     redoTap: () => {
       const redo = get().redo
