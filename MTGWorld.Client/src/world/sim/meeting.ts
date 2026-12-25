@@ -11,7 +11,7 @@ export function meet(sim: Sim, foe: Actor, how: Encounter['how']) {
   sim.player.vx = sim.player.vy = 0
   sim.encounter = { foe, how, left: MEETING }
   if (how === 'loot') sim.wants.push({ kind: 'found', rarity: foe.traits!.loot - 1, place: null })
-  else if (foe.traits!.deck) sim.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck, strength: foe.traits!.strength, life: foe.traits!.life })
+  else if (foe.traits!.deck) sim.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck, strength: foe.traits!.strength, life: foe.traits!.life, ...(foe.post && { place: foe.post }) })
 }
 
 /**

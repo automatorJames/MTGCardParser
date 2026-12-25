@@ -1,4 +1,5 @@
 import type { Den } from './dungeon.ts'
+import type { Deep } from './dungeons/deep.ts'
 import type { Sim } from './sim.ts'
 
 // The data every renderer draws: an overworld or a town is the same kind of Area, a grid of tiles with things on it.
@@ -156,6 +157,8 @@ export interface Area {
   plan?: string
   /** What there is in a dungeon, and how things stand there. */
   den?: Den
+  /** The same for one that was laid out by chance (dungeons/), or for a castle. */
+  deep?: Deep
   /** In the overworld, for each tile: the land in whose cell it lies, what bars the way there (a Barrier value), and whose it is (a territory's id, or 0). */
   cell?: Uint8Array
   barrier?: Uint8Array

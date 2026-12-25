@@ -1,5 +1,6 @@
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
+import { deep } from './deep.ts'
 import { den } from './den.ts'
 import type { System } from './system.ts'
 
@@ -9,4 +10,5 @@ export const makeSystems = (): System[] => [
   den(),
   chart(),
   comeback(),
+  deep(),
 ]
