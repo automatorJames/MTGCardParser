@@ -4,6 +4,7 @@ import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
+import { KEPT } from './callings.ts'
 import { CHEST, FIRE, stockChest } from './cottage.ts'
 import { type Furnished, type Furniture, furnished, type Lamp } from './plan.ts'
 import { seatThem } from './regulars.ts'
@@ -33,7 +34,8 @@ function home(name: string, size: [number, number], furniture: Furniture[], lamp
 }
 const E = 0, S = Math.PI / 2, W = Math.PI
 
-export const study = home('study', [11, 9], [
+export const studyName = (region: number): string => `study ${region}`
+export const studies: Furnished[] = KEPT.map(({ name, tall, lines }, region) => home(studyName(region), [11, 9], [
   FIRE(5.5),
   thing('shelf', [2.95, 1.4], [2, 1, 3, 1], 'Bookshelf', [2.6, 2.6], 1.6, 2.6, ['\u201cA History of the Stack, in Reverse.\u201d', '\u201cRulings, Volume Nine: Why Not.\u201d', 'A ladder of small bookmarks, each marking the same page.']),
   thing('shelf', [8.05, 1.4], [7, 1, 8, 1], 'Bookshelf', [8, 2.6], 1.6, 2.6, ['\u201cMy Life in Two Colors.\u201d Signed. By the reader.', '\u201cWalls I Have Known.\u201d It\u2019s part one of six.']),
@@ -41,11 +43,12 @@ export const study = home('study', [11, 9], [
   thing('study globe', [9.2, 3.3], [9, 3, 9, 3], 'Globe', [8.2, 3.6], 1.5, 1.8, ['Six lands and a hole in the middle where someone kept putting their finger.', 'You give it a spin. The elder flinches.']),
   thing('study telescope', [1.8, 3.6], [1, 3, 1, 3], 'Telescope', [2.8, 3.7], 1.5, 1.8, ['It\u2019s pointed at the card shop.', 'The moon, very close. Somebody up there is shuffling.']),
   CHEST(9, 6.5), { piece: 'plant', at: [1.5, 7.4], on: [1, 7, 1, 7] },
+  thing(`kept ${region}`, [2.9, 6.1], [2, 6, 3, 6], name, [4.5, 6.4], 1.8, tall, lines),
 ], [{ x: 5.5, y: 4.6, up: 1.7, strong: 7 }], [{ x: 5.5, y: 3.55, facing: S, as: 'Elder', lines: [
   ['Sit, sit. Not there. Not there either.', 'When I was young we had one set, and we were grateful, and we were wrong about every card in it.', 'The gates weren\u2019t always shut. Somebody lost a game, and sulked. That\u2019s all history is.'],
   ['You\u2019re the one with the deck. Everybody\u2019s the one with the deck.', 'Read the card. Then read it again. Then ask me, and I\u2019ll read it to you.', 'Each land pays for something different. That\u2019s not trade, that\u2019s character.'],
   ['I\u2019ve outlived three banned lists.', 'Take the middle road and you\u2019ll meet everyone. Take the edge and you\u2019ll meet yourself. The middle has better soup.', 'They say a keep never sleeps. Nonsense. I\u2019ve heard one snore.'],
-] }])
+] }]))
 
 export const chapel = home('chapel', [11, 11], [
   thing('chapel altar', [5.5, 2.1], [4, 1, 6, 2], 'Altar', [5.5, 3.6], 1.9, 3.4, ['A single land, in a gold frame. You bow. It seems right.', '\u201cBlessed are the patient, for they shall draw it eventually.\u201d', 'The candles lean toward you a little, out of politeness.']),

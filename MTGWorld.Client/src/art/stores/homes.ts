@@ -3,6 +3,7 @@ import { Model, type Skin } from '../models.ts'
 import { COLOR_ACCENT } from '../palette.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
+import { callingModel, ELDER_ART, SMITH_ART } from './callings.ts'
 import { HOBBY_ART, hobbyModel } from './hobbies.ts'
 import { loungeModel } from './lounge.ts'
 import { ringModel } from './rings.ts'
@@ -73,6 +74,7 @@ const barrel = (m: Model, x: number, y: number, z: number, k = 1) => { m.tube([x
 const stool = (m: Model, x: number, z: number, c: RGB) => { for (const a of [0.6, 2.7, 4.8]) m.tube([x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17], [x + Math.cos(a) * 0.1, 0.36, z + Math.sin(a) * 0.1], 0.028, 0.028, 4, DARK); m.tube([x, 0.36, z], [x, 0.42, z], 0.21, 0.21, 11, c) }
 
 export const HOMES: PieceArt[] = [
+  ...SMITH_ART.map((c, n) => ({ piece: `work ${n}`, model: () => callingModel(c) })), ...ELDER_ART.map((c, n) => ({ piece: `kept ${n}`, model: () => callingModel(c) })),
   ...HOBBY_ART.map((_, n) => ({ piece: `hobby ${n}`, model: () => hobbyModel(n) })),
   { piece: 'hall ring', model: ringModel }, { piece: 'inn lounge', model: loungeModel },
   { piece: 'inn bar', model: (region, seed) => {

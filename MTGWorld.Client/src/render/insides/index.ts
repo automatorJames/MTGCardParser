@@ -7,7 +7,7 @@ import { FurnishedRoom } from './furnished.ts'
 import { HOMES } from './homes.ts'
 import { hall } from './hall.ts'
 import type { InsideKind } from './inside.ts'
-import { smithy } from './smithy.ts'
+import { smithies } from './smithy.ts'
 import { STORES } from './stores.ts'
 import { ownShopInside } from './ownshop.ts'
 import { gallery } from './gallery.ts'
@@ -18,7 +18,7 @@ import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 
 const INSIDES: InsideKind[] = [
   ...cottages,
-  smithy,
+  ...smithies,
   hall,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },
   ...STORES,

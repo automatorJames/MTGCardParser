@@ -1,10 +1,11 @@
 import { homeShell } from '../../art/stores/homes.ts'
+import { ELDER_ART } from '../../art/stores/callings.ts'
 import { loungeParts } from '../../art/stores/lounge.ts'
 import { ringParts } from '../../art/stores/rings.ts'
 import type { Part } from '../../art/towns/kit.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import type { Area } from '../../world/area.ts'
-import { hallName } from '../../world/rooms/homes.ts'
+import { hallName, studyName } from '../../world/rooms/homes.ts'
 import { innPlan } from '../../world/rooms/inn.ts'
 import { INDOORS } from '../mood.ts'
 import { going, setUp } from '../parts.ts'
@@ -38,6 +39,6 @@ const contest = centerpiece('hall ring', ringParts), lounge = centerpiece('inn l
 export const HOMES: InsideKind[] = [
   ...HALLS.map(([light, sky], region) => house(innPlan(region), 1.2, { light, sky, bright: 0.6 }, (kit, area) => { const fire = fireside(kit, area), rest = lounge(kit, area); return (sim, clock) => { fire(sim, clock); rest(sim, clock) } }, ['cat'])),
   ...HALLS.map(([light, sky, bright], region) => house(hallName(region), 1.2, { light, sky, bright }, contest)),
-  house('study', 0.92, { bright: 0.54 }, fireside),
+  ...ELDER_ART.map((c, region) => house(studyName(region), 0.92, { bright: 0.54 }, (kit, area) => { const fire = fireside(kit, area), kept = centerpiece(`kept ${region}`, () => c.parts())(kit, area); return (sim, clock) => { fire(sim, clock); kept(sim, clock) } })),
   house('chapel', 1.02, { light: [236, 220, 214], sky: [190, 178, 196], bright: 0.56, motes: 0.6 }, colored),
 ]
