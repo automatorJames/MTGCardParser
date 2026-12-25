@@ -57,7 +57,7 @@
 .edge .found { background: none; border: 0; padding: 0; text-align: center; animation: found 4.2s forwards; text-shadow: 0 1px 3px #000; }
 .found > p { margin: 8px 0 0; }
 .found.lost .pixel-card { filter: saturate(.35) brightness(.8); }
-.ante p { text-wrap: balance; }
+.ante > p { text-wrap: balance; }
 .ante { align-items: center; justify-content: center; gap: 8px; background: radial-gradient(ellipse at 50% 40%, #3a2d4dfa, #17131ffa 75%); text-align: center; overflow-y: auto; padding: 20px; }
 .ante h2 { font-size: 38px; line-height: 1; }
 .ante > p { margin: 0; font-size: 19px; }
