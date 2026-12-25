@@ -141,8 +141,18 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   )
 }
 
+/** Tells the world, once the screen that is opened is there, whether it can be seen through it. */
+function Veil({ game }: { game: Game }) {
+  useEffect(() => {
+    const thick = (e: HTMLElement) => { const [, , , a = '1'] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? []; return +a > 0.9 && e.offsetWidth >= innerWidth && e.offsetHeight >= innerHeight }
+    game.veil([...document.querySelectorAll<HTMLElement>('.sheet')].some(thick))
+    return () => game.veil(false)
+  }, [game])
+  return null
+}
+
 function Opened({ screen, ...props }: { screen: Screen } & ScreenProps) {
   const { onClose } = props, C = screen.component
   useEscape(screen.ownEscape ? () => {} : onClose)
-  return <Suspense fallback={<div className="sheet"><p className="trouble">{screen.waiting ?? 'One moment\u2026'}</p></div>}><C {...props} /></Suspense>
+  return <Suspense fallback={<div className="sheet"><p className="trouble">{screen.waiting ?? 'One moment\u2026'}</p></div>}><C {...props} /><Veil game={props.game} /></Suspense>
 }

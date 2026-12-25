@@ -38,20 +38,20 @@ export class Model {
   tri(a: V3, b: V3, c: V3, color: RGB, skin: Skin = 'plain', round?: [V3, V3, V3]) {
     let p = this.parts.get(skin)
     if (!p) this.parts.set(skin, (p = { pos: [], nor: [], col: [], uv: [] }))
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    const l = Math.hypot(n[0], n[1], n[2]) || 1
-    const rgb = linear(color)
-    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2])
-    for (const [i, q] of [a, b, c].entries()) {
-      p.pos.push(...q)
-      if (round) p.nor.push(...round[i])
-      else p.nor.push(n[0] / l, n[1] / l, n[2] / l)
-      p.col.push(...rgb)
-      if (skin === 'roof') p.uv.push(q[0] + (ax > az ? q[2] : 0), q[1])
-      else if (ay > ax && ay > az) p.uv.push(q[0], q[2])
-      else if (ax > az) p.uv.push(q[2], q[1])
-      else p.uv.push(q[0], q[1])
+    const { pos, nor, col, uv } = p
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1
+    const [red, green, blue] = linear(color), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz)
+    // Written out, as a dungeon has half a million of these and one stands at its door meanwhile.
+    for (let i = 0; i < 3; i++) {
+      const q = i === 0 ? a : i === 1 ? b : c
+      pos.push(q[0], q[1], q[2])
+      if (round) { const o = round[i]; nor.push(o[0], o[1], o[2]) } else nor.push(nx / l, ny / l, nz / l)
+      col.push(red, green, blue)
+      if (skin === 'roof') uv.push(q[0] + (ax > az ? q[2] : 0), q[1])
+      else if (ay > ax && ay > az) uv.push(q[0], q[2])
+      else if (ax > az) uv.push(q[2], q[1])
+      else uv.push(q[0], q[1])
     }
   }
   quad(a: V3, b: V3, c: V3, d: V3, color: RGB, skin?: Skin) { this.tri(a, b, c, color, skin); this.tri(a, c, d, color, skin) }
@@ -144,21 +144,6 @@ export class Model {
     x -= o; z -= o
     this.tri([x, y, Z], [X, y, Z], tip, c, 'roof'); this.tri([X, y, Z], [X, y, z], tip, c, 'roof')
     this.tri([X, y, z], [x, y, z], tip, c, 'roof'); this.tri([x, y, z], [x, y, Z], tip, c, 'roof')
-  }
-
-  /** The same in pieces, by squares so many tiles wide, so that of something large only what is in view need be drawn. */
-  split(size: number): Model[] {
-    const all = new Map<string, Model>()
-    for (const [skin, p] of this.parts) for (let t = 0; t < p.pos.length; t += 9) {
-      const key = `${Math.floor(p.pos[t] / size)},${Math.floor(p.pos[t + 2] / size)}`
-      let m = all.get(key)
-      if (!m) all.set(key, (m = new Model()))
-      let to = m.parts.get(skin)
-      if (!to) m.parts.set(skin, (to = { pos: [], nor: [], col: [], uv: [] }))
-      for (let k = t; k < t + 9; k++) { to.pos.push(p.pos[k]); to.nor.push(p.nor[k]); to.col.push(p.col[k]) }
-      for (let k = (t / 9) * 6; k < (t / 9) * 6 + 6; k++) to.uv.push(p.uv[k])
-    }
-    return [...all.values()]
   }
 
   /** One geometry per skin. */

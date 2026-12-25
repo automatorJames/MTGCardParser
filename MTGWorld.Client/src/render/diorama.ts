@@ -936,6 +936,7 @@ export class Diorama {
     add(shining(new Flat(cut)))
     add(new Lit({ map, transparent: true, depthWrite: false }))
     add(new Lit())
+    add(new Lit({ transparent: true, depthWrite: false }))
     all.position.copy(at)
     all.scale.setScalar(1e-4)
     return all

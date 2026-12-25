@@ -65,6 +65,7 @@ export class Game {
   private since = performance.now()
   private fps = 0
   private covered = false
+  private veiled = false
 
   /** from is a game to go on with, and released how many sets are out (Sim.released). */
   constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number } = {}) {
@@ -137,6 +138,9 @@ export class Game {
     this.input.enabled = !on
     if (on) this.sim.stop()
   }
+
+  /** A screen lies over the world through which hardly anything is seen of it. As it is held besides, a few pictures a second will do, and the screen has the rest of the time. */
+  veil(on: boolean) { this.veiled = on }
 
   /** The player sits down to a duel, over which nothing is seen of the world, so nothing of it is drawn; or gets up from it. */
   table(on: boolean) {
@@ -265,6 +269,7 @@ export class Game {
   private readonly loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop)
     if (this.covered) { this.last = now; return }
+    if (this.veiled && this.held && now - this.last < 60) return
     if (!this.pacer.ready(now)) return
     // A frame's time can lie a moment before the one the game began at, and nothing here is ready for a clock below nought.
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000))

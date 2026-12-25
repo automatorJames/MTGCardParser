@@ -188,8 +188,7 @@ export class DeepInside implements Inside {
     this.fit = style.fit(stage)
     if (d.castle) dress(stage, r)
     this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open, seen: () => b.n !== 2 || d.secret.found }))
-    // In pieces, as it is the most there is in any place, half a million corners and more.
-    for (const m of stage.still.split(12)) kit.add(m)
+    kit.add(stage.still)
     this.mouse = stage.sheet(mouse(), 0.36, 0.24, { alphaTest: 0.5 })
     group.add(this.mouse)
     group.add(kit.soft(shaft([[out.x - 1.5, 0.02, h], [out.x + 1.5, 0.02, h]], [[out.x - 1.2, 0.02, h - 3.4], [out.x + 1.2, 0.02, h - 3.4]], '#cfe6ff'), 0.24), this.lantern, ...this.lamps.map(l => l.light))
