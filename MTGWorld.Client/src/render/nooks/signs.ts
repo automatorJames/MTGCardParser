@@ -63,7 +63,7 @@ export function sign(h: Hide, group: THREE.Group, kit: Kit, stuff: Stuff, colors
       }
     }
     case 'glint': {
-      const glow = kit.keep(new THREE.MeshBasicMaterial({ map: stuff.gleam, color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), star = sheet(glow, 0.7, 0.7, 0, under + 0.09, 0, false), tin = part(art.tinBoxModel().box, 0, under - 0.14, 0)
+      const glow = kit.keep(new THREE.MeshBasicMaterial({ map: stuff.gleam, color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), star = sheet(glow, 0.7, 0.7, 0, under + 0.03, 0.05, false), tin = part(art.tinBoxModel().box, 0, under - 0.14, 0)
       star.rotation.x = LEAN; tin.rotation.y = h.v
       return ({ clock, age }) => { star.visible = tin.visible = age < 0; const k = Math.max(0, Math.sin(clock * 1.15 + seed)) ** 3; glow.opacity = 0.18 + k * 0.82; star.scale.setScalar(0.32 + k * 0.5); star.rotation.z = clock * 0.25; tin.position.y = under - 0.15 + Math.sin(clock * 1.2) * 0.02 }
     }

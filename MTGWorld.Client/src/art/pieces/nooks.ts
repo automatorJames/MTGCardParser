@@ -48,9 +48,9 @@ export function hollowShell(w: number, h: number): Model {
 
 /** The moon, as big as a cartwheel, with the marks on it that it has: it is not in the pool's own model, as it goes out. */
 export function moonModel(): Model {
-  const m = new Model(), r = rng(28), pale = hex('#f4f6ff')
+  const m = new Model(), r = rng(28), pale = hex('#b4bee6')
   m.tube([0, -0.1, 0], [0, 0.0, 0], 0.98, 1.02, 40, pale, 'glow')
-  for (const [x, z, s] of [[-0.34, -0.3, 0.27], [0.2, -0.42, 0.18], [0.42, 0.1, 0.23], [-0.12, 0.28, 0.2], [-0.56, 0.22, 0.12], [0.18, 0.62, 0.1], [0.05, -0.05, 0.09]]) m.tube([x, 0.0, z], [x, 0.004, z], s, s, 14, mix(hex('#cdd6f2'), pale, r() * 0.35), 'glow')
+  for (const [x, z, s] of [[-0.34, -0.3, 0.27], [0.2, -0.42, 0.18], [0.42, 0.1, 0.23], [-0.12, 0.28, 0.2], [-0.56, 0.22, 0.12], [0.18, 0.62, 0.1], [0.05, -0.05, 0.09]]) m.tube([x, 0.0, z], [x, 0.004, z], s, s, 14, mix(hex('#8592c8'), pale, r() * 0.35), 'glow')
   return m
 }
 

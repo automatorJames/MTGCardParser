@@ -1,7 +1,7 @@
 import { type Area, Ground, type Site, tileAt } from '../area.ts'
 import { restingPlaces } from '../dungeons/index.ts'
 import { pick, rng } from '../rng.ts'
-import { withoutNooks } from '../nooks/lay.ts'
+import { besideNooks, withoutNooks } from '../nooks/lay.ts'
 import type { Sim } from '../sim.ts'
 import type { Where } from './written.ts'
 
@@ -37,10 +37,10 @@ export function whereLies(sim: Sim, b: Sought): Spot {
     case 'dungeon': { const s = place('dungeon', 1); if (s) return { inside: `dungeon/${s.id}`, x: s.x, y: s.y }; break }
     // The last two doors of every town are cottages.
     case 'house': { const s = place('town') ?? (town.id >= 0 ? town : null); if (s) return { inside: `town/${s.id}/door/${r() < 0.5 ? 6 : 7}`, x: s.x, y: s.y }; break }
-    case 'wreck': { const s = shore(sim, r, town, here); if (s) return { inside: '', ...s, about: 'wreck' }; break }
-    case 'castle': { const s = place('castle', 1); if (s) return { inside: '', ...open(s, 6, 12) }; break }
+    case 'wreck': { const s = shore(sim, r, town, here); if (s) return { inside: '', ...besideNooks(sim.world, sim.reached, s), about: 'wreck' }; break }
+    case 'castle': { const s = place('castle', 1); if (s) return { inside: '', ...besideNooks(sim.world, sim.reached, open(s, 6, 12)) }; break }
   }
-  return { inside: '', ...open(town, NEAR, FAR) }
+  return { inside: '', ...besideNooks(sim.world, sim.reached, open(town, NEAR, FAR)) }
 }
 
 const reachable = (sim: Sim, s: Site) => !!sim.reached[tileAt(sim.world, s.ex, s.ey + 0.8)] || !!sim.reached[tileAt(sim.world, s.ex, s.ey)]

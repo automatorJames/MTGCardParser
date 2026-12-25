@@ -62,6 +62,9 @@ export function nooks(): Nooks {
       }
       // Its own, as one of them moves about.
       me.hides = hidesOf(a, sim.reached, SET_NAMES.length).map(h => ({ ...h }))
+      // Tall grass would hide what there is to notice.
+      const bare = new Set(me.hides.filter(h => h.sign !== 'nook' && h.sign !== 'heart').flatMap(h => [-1, 0, 1].flatMap(v => [-1, 0, 1].map(u => tileAt(a, h.x + u, h.y + v)))))
+      a.props = a.props.filter(o => { const k = tileAt(a, o.x, o.y); return !bare.has(k) || !!a.blocked[k] || !!a.hurdle[k] })
       me.statues = statues(siteOf(a, 'statues'))
       me.crabs = home(siteOf(a, 'crabs'))
       const into = back && siteOf(a, back.key)

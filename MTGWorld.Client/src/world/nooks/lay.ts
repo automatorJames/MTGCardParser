@@ -1,4 +1,4 @@
-import { type Area, Barrier, Black, Blue, Colorless, Flats, Green, Ground, GROWTH, Heath, Hurdle, Red, type Site, SOLID, White, Works } from '../area.ts'
+import { type Area, Barrier, Black, Blue, Colorless, Flats, Green, Ground, GROWTH, Heath, Hurdle, Red, type Site, SOLID, tileAt, White, Works } from '../area.ts'
 import { hash2 } from '../rng.ts'
 
 // Small places in the open land that one stumbles on: what each is, and where the world has it. They are put in after all
@@ -56,7 +56,7 @@ export const NOOKS: readonly NookPlan[] = [
   { key: 'tinman', name: 'The Last Flower Bed', lands: [Colorless], ground: [4, 2, 2], solid: row(-1, -3, 3), from: [0, 0.1], reach: 1.9, tall: 2.2 },
   { key: 'whale', name: 'The Whale\u2019s Harp', lands: [Flats], ground: [3, 6, 4], solid: [...col(-2, -3, 3), ...col(2, -3, 3), ...row(-5, -1, 1), ...row(-4, -1, 1)], from: [0, -3], reach: 1.4, tall: 2.6 },
   { key: 'picnic', name: 'Four Plates', lands: [Heath], ground: [4, 4, 3], solid: [...row(-4, -2, 2), [-3, -3], [3, -3], [-4, -1], [4, -1], [0, 0]], from: [-0.75, 1.3], reach: 1.8, tall: 1.6 },
-  { key: 'camp', name: 'The Warm Camp', lands: [Works, Red], ground: [4, 2, 2], solid: [...row(-1, -2, 0), ...row(0, -2, 0), [2, 0]], from: [-1, 1], reach: 1.3, tall: 2.2 },
+  { key: 'camp', name: 'The Warm Camp', lands: [Works, Red], ground: [4, 2, 2], solid: [...row(-1, -2, 0), ...row(0, -2, 0), [2, 0]], from: [0.7, 1], reach: 1.4, tall: 2.2 },
 ]
 export const nookAt = (key: NookKey): number => NOOKS.findIndex(n => n.key === key)
 export const nookOf = (s: Site): NookPlan => NOOKS[s.which!]
@@ -71,6 +71,19 @@ const ROAD = 6, SITE = 9, BARRIER = 7, APART = 40
 const before = new WeakMap<Area, { blocked: Uint8Array; hurdle: Uint8Array; level: Uint8Array; ground: Uint8Array }>()
 /** The world as it was without them, for whoever picks a spot of it by chance and has to come to the same one as ever. */
 export function withoutNooks(a: Area): Area { const was = before.get(a); return was ? { ...a, ...was, sites: a.sites.filter(s => s.kind !== 'nook') } : a }
+
+/** The same spot, or if there is a nook there now, the nearest one beside it that can be stood on. */
+export function besideNooks<T extends { x: number; y: number }>(a: Area, reached: Uint8Array, at: T): T {
+  const taken = (x: number, y: number) => a.sites.some(s => { if (s.kind !== 'nook') return false; const [wide, north, south] = nookOf(s).ground; return Math.abs(x - s.x) <= wide + 1 && y - s.y >= -north - 1 && y - s.y <= south + 1 })
+  if (!taken(at.x, at.y)) return at
+  const cell = a.cell?.[tileAt(a, at.x, at.y)]
+  let best = at, least = 99
+  for (let v = -14; v <= 14; v++) for (let u = -14; u <= 14; u++) {
+    const x = at.x + u, y = at.y + v, k = tileAt(a, x, y), d = Math.hypot(u, v)
+    if (d < least && !a.blocked[k] && !a.hurdle[k] && a.level[k] && reached[k] && a.cell?.[k] === cell && !taken(x, y)) { best = { ...at, x, y }; least = d }
+  }
+  return best
+}
 
 /** How many steps every tile is from the nearest of some, up to a number of them. */
 export function steps(a: Area, from: (k: number) => boolean, most: number): Uint8Array {

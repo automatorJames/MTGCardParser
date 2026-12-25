@@ -29,7 +29,7 @@ const ROAD = 4, SITE = 6, APART = 15
 /** The signs of a land, by turns. */
 const SIGNS: Partial<Record<number, Sign[]>> = {
   [White]: ['burrow', 'heart', 'birds', 'stone'], [Blue]: ['drift', 'glint', 'prints', 'birds'], [Black]: ['prints', 'glint', 'heart', 'stone'],
-  [Red]: ['cairn', 'birds', 'stone', 'prints'], [Green]: ['heart', 'burrow', 'stone', 'birds'], [Colorless]: ['prints', 'stone', 'cairn', 'birds'],
+  [Red]: ['cairn', 'birds', 'stone', 'prints'], [Green]: ['heart', 'burrow', 'stone', 'drift'], [Colorless]: ['prints', 'stone', 'cairn', 'glint'],
 }
 /** On what ground each may be. */
 const ON: Record<Exclude<Sign, 'nook'>, (land: number) => boolean> = {
