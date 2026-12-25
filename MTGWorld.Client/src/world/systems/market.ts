@@ -33,7 +33,7 @@ export const isMarketNight = (seed: number, day: number): boolean => (day < EVER
 
 /** The night market: on some nights lamps are lit in the wild not far from a town, and there are stalls till dawn. */
 export function market(): Market {
-  let undo: (() => void) | null = null, here: Actor[] = [], seen = false, after = false
+  let undo: (() => void) | null = null, here: Actor[] = [], seen = false, after = false, stood = false
   const dark = (sim: Sim) => sim.hour >= OPENS || sim.hour < SHUTS
 
   /** Stands where they are put, and turns to whoever comes near. */
@@ -117,8 +117,10 @@ export function market(): Market {
       if (undo && sim.banished?.includes(here[0])) { sim.banished = sim.banished.filter(a => !here.includes(a)); sim.mobs.push(...here) }
       if (sim.day === at.night && dark(sim)) {
         if (undo) { if (!seen && far < 12) { seen = true; sim.notice = pick(sim.random, SIGHTED) } return }
-        // Nobody has a stall put up on top of them, and what has changed hands or grown since may have left no room.
-        if (footing(sim.world, at).some(k => Math.hypot((k % sim.world.w) + 0.5 - p.x, Math.floor(k / sim.world.w) + 0.5 - p.y) < 1.3) && far < 9) return
+        // Nobody has a stall put up on top of them, and what has changed hands or grown since may have left no room. Whoever left the game at a counter finds it where it was.
+        const close = stood ? 0.75 : 1.3
+        if (footing(sim.world, at).some(k => Math.hypot((k % sim.world.w) + 0.5 - p.x, Math.floor(k / sim.world.w) + 0.5 - p.y) < close) && far < 9) return
+        stood = false
         put(sim, at)
         if (far < 40) sim.happenAt('lanterns', { x: at.x, y: at.y, region: sim.world.region[tileAt(sim.world, at.x, at.y)] })
         return
@@ -147,8 +149,8 @@ export function market(): Market {
       }
     },
     marks: sim => (me.next && sim.day === me.next.night && (dark(sim) || sim.hour > SHUTS) ? [{ x: me.next.x, y: me.next.y, ring: HEARD / 4, color: '#ffcf6a', label: me.since === null ? 'Lanterns, tonight' : 'The night market' }] : []),
-    save: () => (me.next ? { next: me.next, seen, after } : undefined),
-    load(_, saved) { ({ next: me.next, seen, after } = saved as { next: Late; seen: boolean; after: boolean }) },
+    save: () => (me.next ? { next: me.next, seen, after, stood: me.since !== null } : undefined),
+    load(_, saved) { ({ next: me.next, seen, after, stood = false } = saved as { next: Late; seen: boolean; after: boolean; stood?: boolean }) },
   }
   return me
 }

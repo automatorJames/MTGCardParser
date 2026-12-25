@@ -141,6 +141,16 @@ test('it is kept with the game, and stands again when one comes back to it by ni
   to(again, 23)
   assert.deepEqual(marketOf(again).next, next)
   assert.ok(marketOf(again).since !== null)
+  // Left at a counter, it is there at once, and not only once one has stepped away from where the counter goes.
+  const abel = again.world.sites.find(s => s.name === 'Honest Abel')!
+  Object.assign(again.player, { x: abel.ex, y: abel.ey + 0.25 })
+  const later = new Sim(7, 4, worldSeven())
+  later.time = again.time
+  later.step(DT, still)
+  marketOf(later).load!(later, JSON.parse(JSON.stringify(marketOf(again).save!(again))))
+  Object.assign(later.player, { x: again.player.x, y: again.player.y })
+  later.step(DT, still); later.step(DT, still)
+  assert.ok(marketOf(later).since !== null, 'gone from under the nose of whoever stood there')
 })
 
 test('its words are said once each, and point the right way', () => {
