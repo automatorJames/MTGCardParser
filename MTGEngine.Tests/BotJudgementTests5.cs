@@ -338,6 +338,22 @@ public sealed class BotJudgementTests5
         Assert.Equal(TargetRef.Of(bank), bot.Way?.Targets?[0]);
     }
 
+    // Shattered Yard, put off till after combat, wasn't weighed against the ability that took the mana for it.
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public void What_is_put_off_till_after_combat_is_weighed_against_what_takes_its_mana(bool postponed)
+    {
+        var bot = new Weighs(new SearchAgent(new HeuristicAgent(1, restrain: true), new SearchOptions(Rollouts: 8, Horizon: 1, Seed: 1, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldInstants: true, Postponed: postponed)));
+        var game = Board(bot, 4, "Hill Giant");
+        Put(game, "Grizzly Bears", P0);
+        Put(game, "Conductive Machete", P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.PlayTurn(P0);
+        Assert.Contains(bot.Weighed, x => x.StartsWith("activate Conductive Machete", StringComparison.Ordinal));
+        Assert.Equal(postponed, bot.Weighed.Any(x => x.StartsWith("cast Hill Giant", StringComparison.Ordinal)));
+        Assert.DoesNotContain("cast Hill Giant", bot.Took);
+    }
+
     // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.
     [Fact]
     public void What_cant_be_lost_and_isnt_needed_at_home_can_go_along()
@@ -386,6 +402,23 @@ public sealed class BotJudgementTests5
             if (decision is ChooseAction { Paying: null } choose && game.State is { Step: Step.Main1, StackIsEmpty: true } && choose.Options.Any(x => x is CastSpell))
                 Way ??= new SearchAgent(new HeuristicAgent(1), new SearchOptions(HoldInstants: true)).Plans(game, choose).FirstOrDefault(x => choose.Options[x.Action] is CastSpell);
             return Decide(game.State, decision);
+        }
+    }
+
+    /// <summary>What its search weighed at its first choice of its first main phase, and what it took there.</summary>
+    sealed class Weighs(SearchAgent inner) : IGameDecisionMaker
+    {
+        public List<string> Weighed { get; private set; } = [];
+        public string Took { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var given = inner.Decide(game, decision);
+            if (Took is null && decision is ChooseAction { Paying: null } choose && game.State is { Step: Step.Main1, StackIsEmpty: true })
+                (Weighed, Took) = (inner.LastSearch.Select(x => x.Plan).ToList(), inner.LastTaken);
+            return given;
         }
     }
 }
