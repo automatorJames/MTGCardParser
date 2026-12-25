@@ -14,7 +14,8 @@
 .settled.picking.modal { width: min(1080px, 94vw); max-width: 94vw; }
 .settled .what { min-height: 46px; }
 .settled.picking .what { display: flex; justify-content: center; align-items: center; gap: 26px; } .settled .first { padding-left: 26px; border-left: 1px solid #55465f; }
-.settled .first .pick-three { gap: 14px; margin: 14px 0 4px; flex-wrap: nowrap; }
+.settled .first { --pick-gap: 14px; --pick-margin: 14px 0 4px; --pick-wrap: nowrap; }
+.settled .oops { margin: 0; padding: 10px 20px; text-align: center; background: #5a2430; }
 .settled .what p { margin: 0; font-size: 19px; }
 .settled .what b { color: #ffd98a; }
 .settled .sore { display: flex; gap: 14px; align-items: center; margin: 12px 0 0; padding: 10px 12px; background: #17131f; text-align: left; }

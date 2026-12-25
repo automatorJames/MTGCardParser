@@ -15,7 +15,7 @@ const ROOTS: Record<string, string[]> = {
   'cards/lacks.css': ['lacks'],
   'foe/across.css': ['at-table', 'across', 'posing', 'rematch'],
   'ui/book/book.css': ['tome'],
-  'ui/bounties/bounties.css': ['bounties', 'pick-one', 'tracker', 'wages'],
+  'ui/bounties/bounties.css': ['bounties', 'pick-one', 'tracker', 'wages', 'pick-three', 'pick-take'],
   'ui/deep/deep.css': ['deep-door', 'deep-life'],
   'ui/draft/draft.css': ['draft'],
   'ui/first/first.css': ['swap', 'wave-off'],
@@ -33,7 +33,7 @@ const ROOTS: Record<string, string[]> = {
   'ui/small/small.css': ['hatter', 'mirror', 'scarecrow', 'well', 'new-hat', 'caught'],
   'ui/swag/swag.css': ['swag', 'bench', 'swag-stall', 'swag-pic', 'swag-won', 'grudge', 'temper', 'till-says'],
   'ui/widgets/tidings.css': ['veil', 'tidings', 'links'],
-  'ui/wild/wild.css': ['torn-maps', 'dare', 'cats', 'stake-note'],
+  'ui/wild/wild.css': ['torn-maps', 'dare', 'cats', 'stake-note', 'wild-dare'],
 }
 
 const sheets = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.css')).map(f => f.replaceAll('\\', '/')).sort()
