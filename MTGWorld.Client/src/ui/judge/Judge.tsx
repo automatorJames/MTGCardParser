@@ -3,7 +3,7 @@ import { HAND, LEAN, paintLean, paintRobe, ROBE } from '../../art/judge.ts'
 import { flawOf } from '../../cards/copies/flaws.ts'
 import { useCards } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
-import { type Duel, world } from '../../cards/world.ts'
+import { world } from '../../cards/world.ts'
 import { hash2 } from '../../world/rng.ts'
 import { steps } from './lines.ts'
 import { Hearing } from './sounds.ts'
@@ -13,13 +13,13 @@ import './judge.css'
 export interface Verdict { copy: number; card: string; flaw: string; wear: number; fine: number; foe: string }
 
 /** Watches over a duel. Now and then it asks the server whether anyone has noticed anything; if so, somebody is on their way down. */
-export function Judged({ duel, onOver }: { duel: Duel; onOver: () => void }) {
+export function Judged({ id, onOver }: { id: number; onOver: () => void }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   useEffect(() => {
     if (verdict) return
-    const n = setInterval(() => void world.ask<Verdict | undefined>(`/things/watch/${duel.id}`).then(v => { if (v) setVerdict(v) }, () => {}), 5000)
+    const n = setInterval(() => void world.ask<Verdict | undefined>(`/things/watch/${id}`).then(v => { if (v) setVerdict(v) }, () => {}), 5000)
     return () => clearInterval(n)
-  }, [duel.id, verdict])
+  }, [id, verdict])
   return verdict ? <Judge verdict={verdict} onOver={onOver} /> : null
 }
 

@@ -313,6 +313,9 @@ public sealed class Match
                     _phase = "sideboarding";
                     _sink.Status(this, Status());
                     _sideboarded.Wait();
+                    // A game conceded is that game, not the match.
+                    foreach (var human in _seats.OfType<HumanSeat>())
+                        human.Begin();
                 }
                 // Game one's first player is chosen at random; after that the loser of the last game goes first.
                 var last = _games.LastOrDefault();
@@ -675,7 +678,7 @@ public sealed class Match
         _phase = "over";
         _sideboarded.Set();
         foreach (var human in _seats.OfType<HumanSeat>())
-            human.Abandon("left the match");
+            human.Abandon(HumanSeat.Left);
     }
 
     // ---- Called on the game's thread by the seats -------------------------------------------------------------

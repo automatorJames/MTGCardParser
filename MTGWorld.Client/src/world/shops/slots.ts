@@ -12,8 +12,8 @@ export interface Slot { name: string; verb?: string; lines: string[]; act?: Site
 
 export const SLOTS: Record<SlotName, Slot> = {
   album: { name: 'Album', verb: 'Open', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'book' }) } },
-  packs: { name: 'Booster Packs', lines: ['Sealed, and they rustle. The sign says \u201cAsk the keeper about packs. Soon.\u201d', 'You weigh one in each hand. They weigh the same. They always do.'] },
-  draft: { name: 'Draft Poster', lines: ['\u201cDRAFT! Eight seats, three packs, no crying.\u201d The date has been left blank.', 'Seven names are on the list already. One is a drawing of a goat.'] },
+  packs: { name: 'Booster Packs', verb: 'Look through', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'packrack', with: { shop: about(sim).name } }) } },
+  draft: { name: 'Draft Poster', verb: 'Read', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'draft', with: { town: sim.town!.name, id: sim.town!.id, day: sim.day } }) } },
   swag: { name: 'Swag Rack', verb: 'Browse', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'rack', with: about(sim) }) } },
 }
 

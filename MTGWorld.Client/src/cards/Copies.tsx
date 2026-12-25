@@ -30,6 +30,9 @@ function came({ how, from }: Copy): string {
   if (how === 'bought') return `Bought${from ? ` at ${from}` : ' in a shop'}`
   if (how === 'prize') return `A prize from ${from}`
   if (how === 'forged') return 'Made by you, by candlelight,'
+  if (how === 'pack') return `Out of a pack${from ? ` of ${from}` : ''}`
+  if (how === 'loose') return `One of three loose cards${from ? ` of ${from}` : ''}, bought`
+  if (how === 'kept') return `Kept from a draft${from ? ` at ${from}` : ''}`
   if (how === 'drafted') return `Drafted${from ? ` at ${from}` : ''}`
   if (how === 'bounty') return `For a bounty${from ? ` of ${from.split(',')[0]}\u2019s` : ''}`
   return `${how[0].toUpperCase()}${how.slice(1)}${from ? `, ${from}` : ''}`

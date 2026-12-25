@@ -1,0 +1,63 @@
+// The townsfolk who draft, by their names (the server's, MTGWorld.Server/Draft/Drafters.cs, which knows how they pick and
+// play): how they are dressed, as one of the people of a land by trade and number (art/characters.ts), and what they say.
+
+export interface Drafter {
+  region: number
+  variant: number
+  /** Said over a pack they like, and over one they don't; as they sit across from one for a match; and when that is over: won by them, or lost. */
+  glad: string[]
+  sad: string[]
+  hello: string
+  won: string
+  lost: string
+}
+
+const WHO: Record<string, Drafter> = {
+  'Marla Quill': { region: 1, variant: 5009, glad: ['Noted.', 'That one gets underlined.'], sad: ['I have a word for this pack, but I\u2019ll write it instead.', 'Noted. Regrettably.'],
+    hello: 'I\u2019ve written down how this ends. Shall we see?', won: 'As I had it. Page forty-one.', lost: 'I shall need a new page.' },
+  'Old Tobbin': { region: 4, variant: 7002, glad: ['Now THAT is a creature.', 'It has legs like barrels. Lovely.'], sad: ['Too small. All of them. Too small.', 'I\u2019ve had bigger things in my soup.'],
+    hello: 'I hope you\u2019ve brought something large.', won: 'You see? Size.', lost: 'Beaten by something that small. At my age.' },
+  'Pip Underbell': { region: 3, variant: 8002, glad: ['Mine! Done! Next!', 'Got it got it got it.'], sad: ['Boring. Boring. Next.', 'Can we go faster?'],
+    hello: 'I\u2019ve already drawn my cards. Go!', won: 'Again? Again! Again?', lost: 'I wasn\u2019t ready! I was too ready!' },
+  'Sister Aldith': { region: 0, variant: 6005, glad: ['Thank you, little one.', 'How kind of the pack.'], sad: ['Thank you all the same.', 'I\u2019m sure you did your best, cards.'],
+    hello: 'May the shuffling be gentle to us both.', won: 'I thank your deck for its trouble.', lost: 'I\u2019m grateful. Give me a moment to be grateful.' },
+  'Grisk the Tanner': { region: 2, variant: 1011, glad: ['Smells like Swamp. Good.', 'Heh.'], sad: ['No Swamp in it.', 'Who keeps opening flowers?'],
+    hello: 'Swamp. You\u2019ll see.', won: 'Swamp.', lost: 'Not enough Swamp.' },
+  'Wendeline Oat': { region: 4, variant: 2007, glad: ['Oh, look at its FACE.', 'You\u2019re coming home with me, dear.'], sad: ['I can\u2019t take you all. I\u2019m so sorry.', 'Somebody be nice to that Wall.'],
+    hello: 'They\u2019re all very excited to meet you.', won: 'They did it together! I\u2019m so proud.', lost: 'It\u2019s all right, everyone. Back in the box. Soup later.' },
+  'Dov Kettleby': { region: 3, variant: 10008, glad: ['Sniff. Aha. SNIFF.', 'I knew it. I could smell it from here.'], sad: ['Nothing. Not a whiff.', 'Someone\u2019s been at this one before me.'],
+    hello: 'You smell of a decent rare. Let\u2019s find out which.', won: 'The nose knows.', lost: 'I had a cold.' },
+  'Professor Lund': { region: 1, variant: 7006, glad: ['This confirms everything!', 'Precisely as predicted, from now on.'], sad: ['An outlier. We ignore outliers.', 'My theory never mentioned this.'],
+    hello: 'You are the control group. Don\u2019t be offended.', won: 'I\u2019ll publish by Thursday.', lost: 'Fascinating. The theory is unharmed. The Professor less so.' },
+  'Hob Farthing': { region: 2, variant: 10006, glad: ['What\u2019d you take for\u2026 no, wait, it\u2019s mine.', 'That\u2019s a night\u2019s lodging, that is.'], sad: ['I couldn\u2019t give this one away.', 'I\u2019ll swap you this whole pack for a button.'],
+    hello: 'Before we begin: what would you take for your chair?', won: 'Pleasure doing business.', lost: 'Double or nothing? On credit?' },
+  'Isolde Marsh': { region: 2, variant: 6004, glad: ['Hmm-hmm-hmmm.', 'Oh, you shouldn\u2019t have let that go.'], sad: ['Hm.', 'That was the better half?'],
+    hello: 'I remember everything I passed you. It wasn\u2019t much.', won: 'Hmm-hmm. Hmmm.', lost: 'I seem to have passed you too good a half.' },
+  'Bram Cooper': { region: 0, variant: 4003, glad: ['Another squire! That makes nine.', 'In you go, lad, plenty of room.'], sad: ['One big one. What would I do with ONE?', 'Not a squire in sight.'],
+    hello: 'There are a lot of us. I thought I should say.', won: 'Everyone did a little. That\u2019s the trick of it.', lost: 'All of them? You got ALL of them?' },
+  'Yolanda Finch': { region: 1, variant: 3004, glad: ['My cousin has one of these.', 'My cousin will never believe this.'], sad: ['My cousin warned me about packs like this.', 'My cousin would have opened a better one.'],
+    hello: 'My cousin says hello. And good luck. My cousin thinks you\u2019ll need it.', won: 'Wait till I tell my cousin!', lost: 'We won\u2019t mention this to my cousin.' },
+  'Ulf Two-Hats': { region: 4, variant: 13002, glad: ['Picking hat stays on.', 'A two-hat card, that one.'], sad: ['Regretting hat. Where\u2019s my regretting hat?', 'I took the wrong one. I always take the wrong one.'],
+    hello: 'One moment. Which hat is for playing?', won: 'I\u2019ll need a third hat for this.', lost: 'Regretting hat it is.' },
+  'Cinder Maddock': { region: 3, variant: 1009, glad: ['That burns. Good.', 'Hot.'], sad: ['Doesn\u2019t burn.', 'Wet. This whole pack is wet.'],
+    hello: 'Twenty life is twenty matches. I counted.', won: 'Mind the ash.', lost: 'I\u2019ve gone out.' },
+  'Aunt Perpetua': { region: 0, variant: 7004, glad: ['Clean, upright, and well pressed. Good.', 'A respectable card at last.'], sad: ['I am not touching that. Where are my gloves?', 'What WOULD its mother say.'],
+    hello: 'Sit up straight, dear. Now shuffle properly.', won: 'And let that be a lesson. You may have a mint.', lost: 'Hmph. You may have a mint anyway.' },
+  'Jory Larkspur': { region: 4, variant: 9002, glad: ['Six forests! No, seven!', 'That\u2019s one more for the green pile.'], sad: ['No forests. Not one. I counted twice.', 'Zero. Zero is also a number.'],
+    hello: 'You have seventeen lands. I can tell by the way you sit.', won: 'And that makes twenty! I kept count.', lost: 'I counted wrong. I have NEVER counted wrong.' },
+  'Tamsin Wick': { region: 2, variant: 5009, glad: ['Oh, that\u2019ll be over quickly.', 'Short and sharp.'], sad: ['This pack is about turn nine. I don\u2019t do turn nine.', 'So slow. So very slow.'],
+    hello: 'I have something in the oven. Let\u2019s be brief.', won: 'And the pie isn\u2019t even brown yet.', lost: 'Well. Now I smell burning.' },
+  'The Miller': { region: 3, variant: 8, glad: ['Mm.', 'Grist.'], sad: ['Chaff.', 'Mm. No.'],
+    hello: 'The last one asked what happened to my deck too.', won: 'Ground fine.', lost: 'The stones will hear of this.' },
+  'Nell Copperpot': { region: 1, variant: 3, glad: ['Shiny! SHINY!', 'Ooh, turn it to the light.'], sad: ['Not a glint. Not one glint.', 'So matte.'],
+    hello: 'If I win, can I just hold your nicest one for a while?', won: 'Did you see it sparkle when it hit you?', lost: 'It was still the prettier deck.' },
+  'Brother Fenwick': { region: 0, variant: 6004, glad: ['I really shouldn\u2019t. But I shall.', 'The vow says nothing about THIS one.'], sad: ['Poverty indeed.', 'I\u2019ll take the worst one. No, truly. It\u2019s the vow.'],
+    hello: 'I own none of these cards. Spiritually.', won: 'I\u2019ll give the win away. To myself, for now.', lost: 'To lose is to have less. Splendid. Splendid.' },
+  Rook: { region: 2, variant: 9001, glad: ['\u2026', '\u2026heh.'], sad: ['\u2026', '\u2026no.'],
+    hello: '\u2026you\u2019re in my chair. No. Stay.', won: '\u2026', lost: '\u2026good.' },
+  'Agatha Thorne': { region: 4, variant: 12003, glad: ['I had one of these when I won. Last year.', 'A winner\u2019s pick. I\u2019d know.'], sad: ['The packs were better last year. When I won.', 'I won with worse. I won, you know.'],
+    hello: 'You\u2019ll want to remember this. I won last year.', won: 'That\u2019s two years, then.', lost: 'I still won last year.' },
+}
+
+export const drafter = (name: string): Drafter => WHO[name] ?? WHO['Old Tobbin']
+export const drafters = Object.keys(WHO)

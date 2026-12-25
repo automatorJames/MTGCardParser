@@ -139,6 +139,9 @@ export class Game {
     this.sound.table(on)
   }
 
+  /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
+  noise(name: string, force = 1) { this.sound.noise(name, force) }
+
   /** The two who have met are to have a duel, and the world waits for it. */
   duel() { this.sim.duel() }
 

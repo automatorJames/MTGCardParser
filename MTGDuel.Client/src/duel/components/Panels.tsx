@@ -285,6 +285,7 @@ function Sideboard({ seat }: { seat: number }) {
   const [error, setError] = useState<string | null>(null)
   useLayoutEffect(() => prefetchCards([...main, ...side].map((x) => x.name)), [main, side])
   if (!me) return null
+  const last = status?.games.at(-1)
   const move = (name: string, from: DeckEntry[], to: DeckEntry[], setFrom: (x: DeckEntry[]) => void, setTo: (x: DeckEntry[]) => void) => {
     setFrom(from.flatMap((x) => (x.name !== name ? [x] : x.count > 1 ? [{ ...x, count: x.count - 1 }] : [])))
     setTo(to.some((x) => x.name === name) ? to.map((x) => (x.name === name ? { ...x, count: x.count + 1 } : x)) : [...to, { name, count: 1 }])
@@ -293,7 +294,9 @@ function Sideboard({ seat }: { seat: number }) {
   const submit = async () => setError(await actions.transport.submitDeck(main, side))
   return (
     <div className="modal-backdrop"><div className="modal sideboard">
-      <div className="modal-title">Sideboarding for game {(status?.gameNumber ?? 0) + 1} — click a card to move it</div>
+      {/* (By now the number is the coming game's.) */}
+      <div className="modal-title">Sideboarding for game {status?.gameNumber ?? 2}: click a card to move it</div>
+      {last ? <div>{last.winnerSeat == null ? 'Nobody' : status!.seats[last.winnerSeat]?.name} won the last game: {last.reason}. The score is {status!.score[seat]}–{status!.score[1 - seat]}.</div> : null}
       {me.submitted ? <div className="hint">Submitted. Waiting for the next game…</div> : null}
       <div className="sideboard-columns">
         <DeckColumn title={`Main deck (${count(main)})`} list={main} onPick={(n) => move(n, main, side, setMain, setSide)} />

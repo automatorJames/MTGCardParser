@@ -5,6 +5,7 @@ import { type Grade, shopName } from '../shop.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
+import { packRack } from '../systems/drafting.ts'
 import { type Furniture, furnished } from './plan.ts'
 
 // The card shop behind a town's first door.
@@ -19,7 +20,7 @@ const FURNITURE: Furniture[] = [
   { piece: 'bookstand', at: [1.55, 7.45], on: [1, 7, 1, 7], use: { name: 'Your Book', verb: 'Open', from: [2.6, 7.5], reach: 1.4, tall: 1.5, lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'book' }) } } },
   { piece: 'duel1', at: [3, 5.5], on: [1, 5, 4, 5] },
   { piece: 'duel2', at: [8, 6.5], on: [6, 6, 9, 6] },
-  { piece: 'fern', at: [1.5, 3.9], on: [1, 3, 1, 4] },
+  { piece: 'packrack', at: [1.55, 3.75], on: [1, 3, 1, 3], use: { name: 'Pack Rack', from: [2.5, 3.9], reach: 1.35, tall: 2.1, lines: [], act: packRack, prompt: 'Look through the packs' } },
 ]
 
 /** Where people are in the shop, and which way they face: behind the counter, at the tables, and looking about. */

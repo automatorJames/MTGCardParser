@@ -72,8 +72,8 @@ test('someone the player has turned away from goes about their day again', () =>
 })
 
 test('everything there is to look at in a town can be gone to and has something to show', () => {
-  const sim = inTown(), things = sim.area.sites.filter(s => s.kind === 'thing')
-  assert.equal(things.length, 4)
+  const sim = inTown(), things = sim.area.sites.filter(s => s.kind === 'thing' && !s.act)
+  assert.equal(things.length, 3)
   for (const t of things) { sim.visit(t); assert.ok(until(sim, () => sim.speech?.of === t, 25) < 25, t.name) }
 })
 

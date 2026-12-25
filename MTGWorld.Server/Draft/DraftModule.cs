@@ -34,6 +34,7 @@ public sealed class DraftModule : IWorldModule, IDisposable
         player.MapGet("/packs", (int id) => _drafts.Packs(id));
         player.MapPost("/packs/buy", (int id, BuyPack body) => _drafts.Buy(id, body));
         player.MapPost("/packs/{pack:int}/open", (int id, int pack) => _drafts.Open(id, pack));
+        player.MapPost("/packs/loose", (int id, BuyPack body) => _drafts.Loose(id, body));
         player.MapGet("/draft/offers", (int id) => _drafts.Offers(id));
         player.MapGet("/draft", (int id) => _drafts.Current(id) is { } draft ? Results.Ok(draft) : Results.NoContent());
         player.MapPost("/draft", (int id, SignUp body) => _drafts.Begin(id, body));
@@ -42,7 +43,8 @@ public sealed class DraftModule : IWorldModule, IDisposable
         player.MapPost("/draft/deck", (int id, DraftDeck body) => _drafts.Submit(id, body));
         player.MapPost("/draft/match", (int id) => _drafts.Play(id));
         player.MapPost("/draft/match/leave", (int id) => _drafts.GetUp(id));
-        player.MapPost("/draft/leave", (int id) => _drafts.Leave(id));
+        player.MapPost("/draft/keep", (int id, KeepBody body) => _drafts.Keep(id, body));
+        player.MapPost("/draft/leave", (int id) => { _drafts.Leave(id); return Results.NoContent(); });
     }
 
     public void Tidy(DateTime now)

@@ -2,6 +2,9 @@ import { book } from './book.tsx'
 import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
 import { map } from './map.tsx'
+import type { Player } from '../../cards/world.ts'
+import { draft, draftTable } from './draft.tsx'
+import { packRack, packs } from './packs.tsx'
 import type { Screen } from './screen.ts'
 import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
@@ -13,6 +16,10 @@ const SCREENS: Screen[] = [
   book,
   decks,
   map,
+  draft,
+  draftTable,
+  packs,
+  packRack,
   shop,
   swag,
   bench,
@@ -24,4 +31,6 @@ const SCREENS: Screen[] = [
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)
+/** The one that is open as this player's game is gone on with, if they were in the middle of one. */
+export const openAtOnce = (player: Player | null): Screen | undefined => SCREENS.find(s => s.atOnce?.(player))
 export const buttons = SCREENS.filter(s => s.button).sort((a, b) => a.button!.order - b.button!.order)
