@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react'
 import { wildOf } from '../../cards/wild.ts'
 import { current, type Player } from '../../cards/world.ts'
 import type { Game } from '../../game.ts'
-import { tell } from '../../world/wild/told.ts'
+import { namesOf, tell } from '../../world/wild/told.ts'
 import { payOf, putOff, undecided } from '../bounties/api.ts'
 import type { Widget } from './index.ts'
 
@@ -16,7 +16,7 @@ const Road = memo(function Road({ game, player }: { game: Game; player: Player |
     if (!was || !player) return
     if (wild.scraps.some(x => !was.scraps.some(y => y.id === x.id))) game.onSay('A torn bit of card, and somebody has drawn a map on the back of it. It\u2019s under Torn map, up there.')
     const back = was.away.filter(x => !wild.away.some(y => y.id === x.id)), cards = back.flatMap(x => x.cards)
-    if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${cards.map(c => c.name).join(', ')}.`)
+    if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${namesOf(cards)}.`)
   }, [game, player, wild])
   const id = player?.id
   useEffect(() => { for (const p of payOf(current())?.picks ?? []) putOff.add(p.id) }, [id])

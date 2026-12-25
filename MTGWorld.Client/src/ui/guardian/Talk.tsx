@@ -47,7 +47,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
           <button onClick={onClose}>Not yet</button>
         </div>
       </div>
-      {shown.length > 0 && pool && <div className="tricks">{shown.map(({ name, how }) => { const card = pool.byName.get(name); return card ? <figure key={how + name}><PixelCard card={card} width={170} /><figcaption>{how}</figcaption></figure> : null })}</div>}
+      {shown.length > 0 && pool && <div className="tricks">{shown.map(({ name, how }, i) => { const card = pool.byName.get(name); return card ? <figure key={i}><PixelCard card={card} width={170} /><figcaption>{how}</figcaption></figure> : null })}</div>}
     </div>
   )
 }

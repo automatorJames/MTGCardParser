@@ -149,7 +149,8 @@ export function look(sim: Sim, aim?: number) {
     const before = (at: number | undefined): Interest | null => {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
-      for (const o of [...sim.actors.filter(talks), ...about]) {
+      // Whoever serves at something is dealt with there, whatever they have to say.
+      for (const o of [...sim.actors.filter(a => talks(a) && !a.serves), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue
         if (d + off < least) { found = o; least = d + off }
