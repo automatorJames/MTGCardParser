@@ -220,6 +220,44 @@ public sealed class SearchPolicyTests
         Assert.NotEqual(one.Said, PlayedOut(new(3, Within: 1, Weight: 1000, Also: backwards)).Said);
     }
 
+    /// <summary>Plays quickly up to a turn and from then on takes a fifth of a second over every decision.</summary>
+    sealed class SlowFrom(IDecisionMaker inner, int turn) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (state.Turn >= turn)
+                Thread.Sleep(200);
+            return inner.Decide(state, decision);
+        }
+    }
+
+    // Time is up while the second turn is played: the word after the first stands in, and the bot doesn't wait for what is still being played.
+    [Fact]
+    public void When_time_is_up_a_deal_goes_by_the_word_after_one_turn()
+    {
+        var strong = new StrongChoice(3, Within: 1, Weight: 1000, Seconds: 3);
+        (IReadOnlyList<(Plan Plan, double Mean, double? Strong)> Plans, int Deals, int Early, bool Changed, double Seconds, IReadOnlyList<double> Playouts, IReadOnlyList<double?> Words)? Out(StrongChoice strong, int slowFrom)
+        {
+            var bot = Bot(3, x => x with { Strong = strong, Parallelism = 9 });
+            var from = 0;
+            bot.StrongPlayer = s => new SlowFrom(new HeuristicAgent(s), from + slowFrom);
+            var first = bot.LastPlayedOut;
+            var game = Board(new Watch(bot, () => first ??= bot.LastPlayedOut), "Mountain", 4, ("Hill Giant", P0, Zone.Hand), ("Raging Goblin", P0, Zone.Hand));
+            from = game.State.Turn + 1;
+            game.PlayTurn(P0);
+            return first;
+        }
+        var cut = Out(strong, 2).Value;
+        Assert.Equal((3, 3), (cut.Deals, cut.Early));
+        Assert.InRange(cut.Seconds, 2.9, 4.5);
+        Assert.All(cut.Words, x => Assert.Null(x));
+        // The words are those of playing on for one turn only; in time, the last word counts, and the same as without a limit.
+        Assert.Equal(Out(strong with { Turns = 1, Seconds = 0 }, 100).Value.Plans.Select(x => (x.Plan.ToString(), x.Mean, x.Strong)), cut.Plans.Select(x => (x.Plan.ToString(), x.Mean, x.Strong)));
+        var (done, free) = (Out(strong with { Seconds = 60 }, 100).Value, Out(strong with { Seconds = 0 }, 100).Value);
+        Assert.Equal((3, 0), (done.Deals, done.Early));
+        Assert.Equal(free.Plans.Select(x => (x.Plan.ToString(), x.Mean, x.Strong)), done.Plans.Select(x => (x.Plan.ToString(), x.Mean, x.Strong)));
+    }
+
     [Fact]
     public void A_choice_isnt_played_out_without_players_or_when_none_is_close_and_stands_when_time_is_up()
     {
