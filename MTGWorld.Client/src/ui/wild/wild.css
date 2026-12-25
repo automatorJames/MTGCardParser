@@ -32,3 +32,4 @@
 .dare .answers { display: flex; gap: 16px; align-items: center; margin-top: 8px; }
 .sheet.dare button.go { margin: 0; }
 .sheet.dare .answers button { font-size: 19px; padding: 12px 26px; }
+.edge .wild-dare { width: 300px; } .edge .wild-dare .go { margin-top: 10px; }

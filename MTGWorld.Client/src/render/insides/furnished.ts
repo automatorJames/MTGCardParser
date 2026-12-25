@@ -47,7 +47,7 @@ export class FurnishedRoom implements Inside {
 
   frame(sim: Sim, clock: number, dt: number) {
     this.lamps.forEach(({ light, strong }, i) => { light.intensity = strong * (1 + Math.sin(clock * 1.3 + i * 2) * 0.039) })
-    this.chest?.frame(sim.chestOpen, clock, dt)
+    this.chest?.frame(sim.chestOpen, clock, dt, sim.player)
     this.more?.(sim, clock, dt)
   }
 

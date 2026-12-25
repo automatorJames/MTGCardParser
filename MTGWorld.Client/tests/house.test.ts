@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Sim } from '../src/world/sim.ts'
 import { DT, until, worldSeven } from './field.ts'
+import { EMPTIED, unopen } from '../src/world/sim/places.ts'
 
 const still = { x: 0, y: 0 }
 function inTown(n = 0): Sim {
@@ -53,15 +54,26 @@ test('everything in the house can be gone up to and used, and nothing stands whe
   }
 })
 
-test('the chest opens, shuts, and is found again as it was left', () => {
-  const sim = inHouse(6), chest = sim.area.sites.find(s => s.piece === 'chest')!, room = sim.area
+test('the chest opens once, stays open, says that it is empty from then on, and is found again as it was left', () => {
+  const sim = inHouse(6), chest = sim.area.sites.find(s => s.piece === 'chest')!, room = sim.area, asked = () => sim.wants.filter(w => w.kind === 'found').length
+  room.prize = 1
   sim.visit(chest)
   until(sim, () => !!sim.speech, 10)
   assert.ok(sim.chestOpen && sim.happenings.some(h => h.kind === 'chest'))
-  until(sim, () => false, 0.6); sim.act()
+  assert.match(sim.speech!.text, /There is a card/)
+  assert.equal(asked(), 1)
+  for (let i = 0; i < 2; i++) {
+    until(sim, () => false, 0.6); sim.speech = null; sim.act()
+    assert.ok(sim.chestOpen)
+    assert.equal(sim.speech!.text, EMPTIED)
+    assert.equal(asked(), 1)
+  }
+  // What never got to the player is still in it.
+  unopen(sim, sim.where)
   assert.ok(!sim.chestOpen)
   until(sim, () => false, 0.6); sim.act()
   assert.ok(sim.chestOpen)
+  assert.equal(asked(), 2)
   sim.leave()
   assert.equal(sim.area.kind, 'town')
   assert.ok(!sim.chestOpen)

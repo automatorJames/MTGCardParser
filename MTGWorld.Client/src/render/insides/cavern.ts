@@ -142,7 +142,7 @@ export class Cavern implements Inside {
     this.head.position.set(this.neck.x, this.neck.y + breath * 0.05 + Math.max(0, this.rear) * 0.42, this.neck.z - this.rear * 0.3)
     this.head.rotation.x = -this.rear * 0.75 + (this.rear > 0.25 ? Math.sin(clock * 38) * 0.03 : 0)
 
-    this.chest.frame(sim.chestOpen, clock, dt)
+    this.chest.frame(sim.chestOpen, clock, dt, sim.player)
   }
 
   dispose() { this.kit.dispose() }

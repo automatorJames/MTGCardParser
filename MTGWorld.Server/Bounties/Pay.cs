@@ -23,6 +23,10 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
     /// <summary>What a duel pays that was won over someone so strong.</summary>
     public static int For(int strength, bool first) => Coins[Math.Clamp(strength, 1, 5) - 1] + (first ? 8 + 4 * Math.Clamp(strength, 1, 5) : 0);
 
+    /// <summary>How strong a creature of the land's is isn't taken from the page, which said so much; one known by a key has its strength from the module.</summary>
+    internal static int Strength(Work w, int player, string rival, string key, int said) =>
+        key is null && BountyBook.Book.Of(rival) is { } creature ? Math.Min(5, creature.Strength + (Learned.Has(rival, w.Released(player)) ? 1 : 0)) : said;
+
     /// <summary>How many cards one may pick from.</summary>
     public const int Choice = 3;
     /// <summary>One of them is of the so many best in the deck.</summary>
@@ -45,8 +49,7 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
             return;
         // The deed itself is among them already.
         var first = w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @Player and Kind = 'duel' and Subject = @Subject and json_value(Detail, '$.won') = 'true'", deed) == 1;
-        // How strong a creature of the land's is isn't taken from the page; one known by a key has its strength from the module.
-        var strength = deed.Get<string>("key") is null && BountyBook.Book.Of(deed.Subject) is { } creature ? Math.Min(5, creature.Strength + (Learned.Has(deed.Subject, w.Released(deed.Player)) ? 1 : 0)) : deed.Get<int>("strength");
+        var strength = Strength(w, deed.Player, deed.Subject, deed.Get<string>("key"), deed.Get<int>("strength"));
         var foe = deed.Get<string>("foe") ?? deed.Subject;
         var coins = For(strength, first);
         w.Coins(deed.Player, coins);

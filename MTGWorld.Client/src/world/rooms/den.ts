@@ -23,7 +23,6 @@ export const den: Plan = {
     const chest = area.sites.find(s => s.piece === 'chest')!, { dragon } = den
     area.prize = 3
     area.prizeId = `den/${door.id}`
-    chest.prompt = sim => `${sim.chestOpen ? 'Close' : 'Open'} the chest`
     chest.act = (sim, s) => { openChest(sim, s); if (sim.chestOpen && !dragon.tame) { tame(dragon.site); dragon.tame = true; dragon.tickle = dragon.voiced = 0; dragon.speak = 3.2 } }
     dragon.site.act = (sim, s) => { if (dragon.tame) sim.happenAt('purr', s); lookAt(sim, s) }
     return area

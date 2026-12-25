@@ -191,8 +191,8 @@ export class Sim {
     return this.area.kind !== 'world' ? this.area.name : REGIONS[this.regionHere]
   }
 
-  /** Whether the chest in the room the player is in stands open. It stays as it was left. */
-  get chestOpen(): boolean { return this.opened.has(this.where) }
+  /** Whether the chest in the room the player is in stands open. Once opened it stays open, and what was in it is the player's. (In older games one could shut it again, but not fill it.) */
+  get chestOpen(): boolean { return this.opened.has(this.where) || this.emptied.has(this.where) }
 
   get tumbling(): number { return this.blown ? Math.max(0.001, this.blown.t) : 0 }
 

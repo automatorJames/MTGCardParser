@@ -20,7 +20,7 @@ const FURNITURE: Furniture[] = [
   { piece: 'mail', at: [1.55, 6.2], on: [1, 6, 1, 6], use: { name: 'Suit of Mail', from: [2.7, 6.2], reach: 1.4, tall: 2.2, lines: [
     'Made for a knight who never came back for it. They\u2019re well. They just got a coat.', 'You could swear the helmet was looking the other way before.'] } },
   { piece: 'chest', at: [9, 5.5], on: [8, 5, 9, 5], use: { name: 'Strongbox', from: [7.5, 5.6], reach: 1.8, tall: 1.3, lines: [
-    'Nails, by size. Then nails by color. Somebody has had a slow winter.', 'You lower the lid, gently. It will keep.'] } },
+    'There is no card in this strongbox, only nails, sorted by size and then by color. Somebody has had a slow winter.'] } },
   { piece: 'barrel', at: [9.4, 7.4], on: [9, 7, 9, 7] },
 ]
 const SAYS = [

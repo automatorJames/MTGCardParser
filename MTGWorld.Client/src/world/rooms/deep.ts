@@ -4,7 +4,8 @@ import { type Way, kindOf, lordOf, makeDeep, reveal, wayInto } from '../dungeons
 import { rollMob, ROSTER } from '../mobs.ts'
 import { rng } from '../rng.ts'
 import { actor } from '../sim/people.ts'
-import { say } from '../sim/places.ts'
+import { chestPrompt } from '../places/thing.ts'
+import { EMPTIED, say } from '../sim/places.ts'
 import type { Actor } from '../sim/types.ts'
 import type { Deeps } from '../systems/deep.ts'
 import type { Plan } from './plan.ts'
@@ -19,12 +20,13 @@ export const deep: Plan = {
     const way: Way = wayInto(sim, door)!, area = makeDeep(way, door.name, sim.world.seed * 4099 + door.id * 131 + way.land), d = area.deep!, lord = lordOf(way)
     const boss = () => sim.actors.some(a => a.post === `${way.key}/boss`)
     for (const b of d.boxes) {
-      b.site.prompt = () => (b.open ? 'Shut the chest' : `Open the ${b.site.name.toLowerCase()}`)
+      b.site.prompt = () => chestPrompt(b.site, b.open)
       b.site.act = (_, s: Site) => {
-        if (b.n === 3 && boss()) { say(sim, s, `It won\u2019t budge while ${lord.name} is looking.`); return }
-        b.open = !b.open
-        sim.happenAt(b.open ? 'chest' : 'shut', s)
-        if (!b.open) return
+        if (b.n === 3 && boss()) { say(sim, s, `This chest is locked until you beat ${lord.name}.`); return }
+        if (b.open) { say(sim, s, EMPTIED); return }
+        b.open = true
+        sim.happenAt('chest', s)
+        say(sim, s, 'There is something in the chest!')
         sim.wants.push({ kind: 'ask', ask: 'deep-box', with: { key: way.key, box: b.n } })
       }
     }

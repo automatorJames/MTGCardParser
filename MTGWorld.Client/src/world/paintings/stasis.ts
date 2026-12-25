@@ -32,18 +32,16 @@ export const stasis: Plan = {
     const area = canvas({
       name: 'Stasis', plan: 'painted stasis', region: Blue, w: W, h: H, out: [3.5, 13], chest: [11, 3.6],
       solid: (x, y) => (x >= 10 && x <= 11 && y >= 7 && y <= 8) || TAPPED.some(t => Math.floor(t.x) === x && Math.floor(t.y) === y),
-      lines: ['It had been waiting for its untap step.', 'Shut. Untapped, though.'],
       sites: [
         ...TAPPED.map(({ after, lines, ...t }): Partial<Site> => ({ ...t, lines: [...lines], tall: 1.7, prompt: 'Look closer', act: (sim, s) => { if (untapped(sim.area)) say(sim, s, after); else lookAt(sim, s) } })),
         { name: 'Fountain', piece: 'fountain', x: 11, y: 8, ex: 11, ey: 9.6, reach: 2, tall: 2.6, prompt: 'Look at the water', act: (sim, s) => say(sim, s, untapped(sim.area) ? 'It splashes, as fountains do. You had stopped noticing that they do.' : 'You can see every drop. None of them is going anywhere.') },
       ],
     })
     const chest = area.sites.find(s => s.piece === 'chest')!
-    chest.prompt = sim => (untapped(sim.area) ? (sim.chestOpen ? 'Close the chest' : 'Open the chest') : 'Open the chest')
     chest.act = (sim, s) => {
       if (untapped(sim.area)) { openChest(sim, s); return }
       const left = HAND - stasisOf(sim.area).caught
-      say(sim, s, `It won\u2019t open. It\u2019s tapped. ${left === HAND ? 'Only the cards on the wind still move.' : `${left} more ${left === 1 ? 'card' : 'cards'} on the wind.`}`)
+      say(sim, s, `The chest is tapped, so it won\u2019t open yet. Catch the ${left === HAND ? `${HAND} cards` : left === 1 ? 'last card' : `${left} cards`} flying about on the wind, and it will.`)
     }
     states.set(area, { clock: 0, caught: 0, since: null, cards: Array.from({ length: HAND }, (_, i) => ({ ...spotOf(i, 0), caught: false })) })
     return area
