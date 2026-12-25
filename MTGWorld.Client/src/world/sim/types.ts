@@ -87,6 +87,8 @@ export interface Actor {
   said: number
   /** Seconds it will stand and wait for the player, who is on the way to it. */
   waits: number
+  /** Which of those who live in the towns it is (talk/who.ts), if it is one of them. */
+  soul?: string
   /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
   stays?: number
   serves?: Site

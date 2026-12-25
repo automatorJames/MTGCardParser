@@ -11,6 +11,9 @@ import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
 /** Where in a town one of them is met. */
 export type Spot = 'street' | 'inn' | 'study' | 'chapel' | 'hall' | 'smithy' | 'store'
 
+/** By the numbers of a town's doors. */
+export const SPOTS: readonly Spot[] = ['store', 'inn', 'hall', 'study', 'smithy', 'chapel']
+
 export interface Soul {
   /** town/spot/number, as in 12/street/3. */
   id: string
