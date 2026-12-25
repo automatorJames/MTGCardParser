@@ -236,12 +236,16 @@ export const strayedBy = (far: number, abroad: number): number => Math.max(0, Ma
 export const GRIT = [1, 2, 3] as const
 export const SULK = 25
 
+/** For how many seconds of a chase a roamer faster than most keeps that up, and what of it is left to it after that. */
+export const BURST = { long: 1.8, then: 1 }
+
 type PaceRule = (m: Traits, c: PaceContext) => number
 
 /** Everything that bears on how fast a mob runs. Each rule is a factor, and they are multiplied together. */
 export const PACE_RULES: Record<string, PaceRule> = {
   footing: (_, c) => c.footing,
   tired: (m, c) => (c.running > m.wind ? 0.8 : 1),
+  burst: (m, c) => (c.strayed !== null && c.running > BURST.long && m.pace > BURST.then ? BURST.then / m.pace : 1),
   gait: (_, c) => c.gait,
   homeGround: (_, c) => (c.onHomeGround ? 1 : 0.94),
   strayed: (_, c) => (c.strayed === null ? 1 : TETHER.spur + (TETHER.drag - TETHER.spur) * c.strayed),
