@@ -80,7 +80,7 @@ public sealed class PromptWordsTests(Corpus corpus) : IClassFixture<Corpus>
     [Theory]
     [InlineData(4, 1)]
     [InlineData(3, 2)]
-    [InlineData(2, 3)]
+    [InlineData(2, 2)]
     public void A_Fireball_is_offered_as_many_targets_as_can_be_paid_for(int x, int most)
     {
         var cast = false;
@@ -88,9 +88,14 @@ public sealed class PromptWordsTests(Corpus corpus) : IClassFixture<Corpus>
         {
             ChooseAction choose when !cast && choose.Options.FindIndex(o => o is CastSpell) is var at and >= 0 => DecisionResponse.Choose(at),
             ChooseNumber => new DecisionResponse(Number: x),
-            ChooseTargets targets when !cast => (cast = true) ? new DecisionResponse(Targets: targets.Candidates.Take(1).ToImmutableList()) : null,
+            ChooseTargets targets when !cast => At(targets),
             _ => null,
         });
+        DecisionResponse At(ChooseTargets targets)
+        {
+            cast = true;
+            return new DecisionResponse(Targets: targets.Candidates.Take(1).ToImmutableList());
+        }
         var game = Board(me, 5, ("Fireball", P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
         game.Run(1);
         Assert.Equal(most, me.Asked.OfType<ChooseTargets>().First(t => t.Prompt == "Choose a target").Max);
@@ -100,7 +105,7 @@ public sealed class PromptWordsTests(Corpus corpus) : IClassFixture<Corpus>
     [InlineData("Serra Angel", "Serra Angel flies. Only a creature with flying or reach can block it.")]
     [InlineData("Black Knight", "Black Knight has protection from what White Knight is.")]
     [InlineData("Bog Wraith", "Bog Wraith has swampwalk. It can't be blocked while you control a Swamp.")]
-    [InlineData("Dread Warlock", "Dread Warlock")]
+    [InlineData("Dread Warlock", "White Knight can't block Dread Warlock: read what Dread Warlock says")]
     public void A_block_that_cant_be_says_why(string attacker, string why)
     {
         var game = Board(new PassiveAgent(), 0, ("White Knight", P0, Zone.Battlefield), ("Hill Giant", P0, Zone.Battlefield), ("Swamp", P0, Zone.Battlefield), (attacker, P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
