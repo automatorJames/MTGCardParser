@@ -101,6 +101,10 @@ export const sleep: Screen = {
 
 Without `show` it needs a player with cards. Make a large one `lazy(() => import(...))`.
 
+A screen's stylesheet begins every selector with the class of the screen itself (`.sleep .bed`, never `.bed`), and its keyframes have names nobody else would think of: all the sheets are on the page together. `tests/styles.test.ts` holds them to it, and a new sheet has its line there with its roots. What several screens use is in `index.css` or `cards/cards.css`. While a screen is open the world beneath it is a still picture (`Game.shade`).
+
+What stands at the edge of the screen is put there with `<Edge side="left">` (or `right`, `top`, `foot`): it takes its place in that column and has the look of the rest from `index.css`. What comes and goes again has the class `news` too.
+
 ## A prop, a piece, a look, a noise
 
 ```ts

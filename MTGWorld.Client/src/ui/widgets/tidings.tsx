@@ -6,6 +6,7 @@ import { type Agreed, linksOf, MOST_LINKS } from '../../world/systems/links.ts'
 import { realm, VEIL } from '../../world/systems/territories.ts'
 import { tidingsOf } from '../../world/systems/tidings.ts'
 import type { Widget, WidgetProps } from './index.ts'
+import { Edge } from '../Edge.tsx'
 import './tidings.css'
 
 /** What is told as it happens, and at dawn; the dark in which the land changes; and the friends one has, with who is in trouble. */
@@ -20,16 +21,16 @@ function Tidings({ game, player }: WidgetProps) {
     <>
       <div className={`veil${veil && veil.since < VEIL.open - 0.7 ? ' shut' : ''}`} style={{ ...color(veil?.color ?? null), transitionDuration: `${VEIL.shut - 0.1}s` }}>{veil && <p>{veil.text}</p>}</div>
       {telling && !veil && (
-        <div className="tidings" role="status" key={telling.pieces[0].text}>
+        <Edge side="top"><div className="tidings news" role="status" key={telling.pieces[0].text}>
           {telling.dawn !== null && <h2>Dawn of day {telling.dawn + 1}</h2>}
           {telling.pieces.slice(-4).map(p => <p key={p.text} style={color(p.color)}>{p.text}</p>)}
-        </div>
+        </div></Edge>
       )}
       {(towns.size > 0 || threat) && (
-        <button className="links" onClick={e => { e.currentTarget.blur(); game.onWant({ kind: 'open', screen: 'map' }) }}>
-          {towns.size > 0 && <span className="hearts" role="img" aria-label={`${towns.size} towns are friends`}>{'\u2665'.repeat(Math.min(MOST_LINKS, towns.size))}</span>}
+        <Edge side="right"><button className="links" onClick={e => { e.currentTarget.blur(); game.onWant({ kind: 'open', screen: 'map' }) }}>
+          {towns.size > 0 && <span className="friends" role="img" aria-label={`${towns.size} towns are friends`}>{'\u2665'.repeat(Math.min(MOST_LINKS, towns.size))}</span>}
           {threat && <span className="trouble">{sim.world.sites.find(s => s.id === threat.town)?.name} in trouble: {left} {left === 1 ? 'day' : 'days'}</span>}
-        </button>
+        </button></Edge>
       )}
     </>
   )

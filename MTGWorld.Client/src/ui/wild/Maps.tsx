@@ -59,7 +59,7 @@ export function Maps({ game, onClose }: ScreenProps) {
   // Another tear for every scrap.
   const torn = useMemo(() => { const s = one?.id ?? 0, jag = (i: number) => (Math.abs(Math.sin(i * 91.7 + s * 3.3)) * 9).toFixed(1); return `polygon(0 ${jag(0)}%, ${[...Array(9)].map((_, i) => `${(i + 1) * 10}% ${jag(i + 1)}%`).join(', ')}, 100% ${jag(20)}%, ${[...Array(9)].map((_, i) => `${100 - Number(jag(i + 30)) / 2}% ${(i + 1) * 10}%`).join(', ')}, 100% ${100 - Number(jag(40))}%, ${[...Array(9)].map((_, i) => `${90 - i * 10}% ${100 - Number(jag(i + 41))}%`).join(', ')}, 0 96%)` }, [one])
   return (
-    <div className="sheet maps" role="dialog" aria-label="Torn maps">
+    <div className="sheet torn-maps" role="dialog" aria-label="Torn maps">
       <header><h2>Torn maps</h2><button className="close" onClick={onClose}>Close</button></header>
       {one ? (
         <div className="scrap">
