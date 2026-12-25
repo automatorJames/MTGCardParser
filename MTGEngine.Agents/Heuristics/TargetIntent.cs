@@ -250,6 +250,10 @@ public static class TargetIntent
         IEnumerable<IrNode> roots = obj.Card.Abilities;
         if (obj.Card.Back is { } back)
             roots = roots.Concat(back.Abilities);
+        // (A room whose second door was opened first is its second half, and its first still to be opened is told by neither: Glassworks was
+        // unlocked with Shattered Yard open and no creature across the table, nothing knowing what its 4 damage was for.)
+        if (obj.FrontFace is { } front && !ReferenceEquals(front, obj.Card))
+            roots = roots.Concat(front.Abilities);
         // (And the text it's cast with cleaved, without its bracketed words: Parasitic Grasp's "target creature" had no intent,
         // so Search aimed its 3 damage at its own Fearsome Werewolf.)
         if (obj.Card.Cleaved is { } cleaved)
