@@ -152,9 +152,11 @@ export const DWELLINGS: readonly Dwelling[] = [
 
 export const cottageName = (n: number): string => `cottage ${n % DWELLINGS.length}`
 /** Which of them a door leads to: a land has fewer cottages than there are kinds, so it has each no more than once. */
-export function dwellingBehind(sim: Sim, door: Site): number {
-  if (!sim.town) return door.id
-  const { region, id } = sim.town, nth = sim.world.sites.filter(s => s.kind === 'town' && s.region === region).findIndex(s => s.id === id)
+export const dwellingBehind = (sim: Sim, door: Site): number => (sim.town ? dwellingIn(sim, sim.town, door) : door.id)
+/** What somebody is who lives in a cottage, which is to be seen from the street as well. */
+export const ownerOf = (sim: Sim, town: Site, door: Site): string => DWELLINGS[dwellingIn(sim, town, door) % DWELLINGS.length].who
+function dwellingIn(sim: Sim, town: Site, door: Site): number {
+  const { region, id } = town, nth = sim.world.sites.filter(s => s.kind === 'town' && s.region === region).findIndex(s => s.id === id)
   return region * 4 + nth * 2 + door.id
 }
 export const cottages: Furnished[] = DWELLINGS.map(({ who, size, stand: [x, y], says, furniture, lamps }, n) => home(cottageName(n), size, furniture, lamps, [{ x, y, facing: Math.PI / 2, as: who, lines: says }], undefined, { seed: 5100 + n * 101, title: `${who}\u2019s Cottage` }))

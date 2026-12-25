@@ -33,7 +33,7 @@ public sealed class CacheTests(Cards cards, ITestOutputHelper output) : IDisposa
         const string from = "the tin Alda the Baker of Thornwick hid, to tease Bram of Dale";
         var got = _caches.Open(x.Id, new("0/3", from), new Random(5));
         Assert.InRange(got.Cards.Count, 1, 3);
-        Assert.InRange(got.Coins, 3, 10);
+        Assert.InRange(got.Coins, 2, 7);
         Assert.Equal(x.Coins + got.Coins, got.Player.Coins);
         var had = cards.Store.Copies(x.Id);
         foreach (var c in got.Cards)
