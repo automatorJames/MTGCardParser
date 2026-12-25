@@ -60,7 +60,7 @@ public static class Waylayers
         new("Honking Warden", "None Shall Pass", "3 Wall of Swords; 4 Mesa Pegasus; 3 Serra Angel; 3 White Knight; 3 Benalish Hero; 2 Castle; 2 Swords to Plowshares; 2 Holy Strength; 1 Samite Healer; 17 Plains",
             (IceAge, "2 Kjeldoran Skyknight for 2 Benalish Hero"), (Homelands, "2 Mesa Falcon for 2 Holy Strength"), (Saga, "3 Pegasus Charger for 3 White Knight"), (Odyssey, "2 Aven Flock for 2 Kjeldoran Skyknight"), (Judgment, "4 Suntail Hawk for 4 Mesa Pegasus")),
         // A hermit crab in a lighthouse.
-        new("Lampkeeper", "Keeping the Light On", "3 Wall of Water; 3 Wall of Air; 3 Phantom Monster; 2 Water Elemental; 3 Prodigal Sorcerer; 2 Air Elemental; 2 Sea Serpent; 3 Unsummon; 2 Counterspell; 17 Island",
+        new("Lampkeeper", "Keeping the Light On", "3 Wall of Water; 3 Wall of Air; 3 Phantom Monster; 2 Water Elemental; 3 Merfolk of the Pearl Trident; 1 Prodigal Sorcerer; 1 Air Elemental; 2 Sea Serpent; 3 Unsummon; 2 Counterspell; 17 Island",
             (Arabian, "2 Giant Tortoise for 2 Wall of Water"), (Homelands, "2 Giant Oyster for 2 Wall of Air"), (Tempest, "2 Giant Crab for 2 Sea Serpent"), (Saga, "3 Horseshoe Crab for 3 Phantom Monster; 1 Fog Bank for 1 Wall of Water"), (Invasion, "2 Repulse for 2 Unsummon")),
         // A skeleton with all the keys.
         new("Night Porter", "The Wrong Key", "4 Drudge Skeletons; 3 Wall of Bone; 2 Scathe Zombies; 2 Sengir Vampire; 3 Terror; 3 Black Knight; 2 Frozen Shade; 2 Bog Wraith; 2 Drain Life; 17 Swamp",
@@ -75,14 +75,14 @@ public static class Waylayers
         new("Toll Cow", "Payable in Grass", "4 Hurloon Minotaur; 3 Grizzly Bears; 3 War Mammoth; 2 Gray Ogre; 2 Craw Wurm; 3 Stone Rain; 2 Ice Storm; 2 Giant Growth; 2 Lightning Bolt; 9 Forest; 8 Mountain",
             (Legends, "2 Raging Bull for 2 Gray Ogre"), (IceAge, "3 Aurochs for 3 War Mammoth"), (Homelands, "2 Anaba Shaman for 2 Grizzly Bears; 2 Anaba Bodyguard for 2 Raging Bull"), (Legacy, "2 Avalanche Riders for 2 Stone Rain")),
         // A sphinx of salt that has forgotten the riddle.
-        new("Salt Sphinx", "What Was the Question?", "3 Phantasmal Forces; 2 Wall of Swords; 3 Mesa Pegasus; 2 White Knight; 3 Prodigal Sorcerer; 2 Air Elemental; 2 Serra Angel; 2 Unsummon; 2 Swords to Plowshares; 2 Phantom Monster; 9 Plains; 8 Island",
+        new("Salt Sphinx", "What Was the Question?", "3 Phantasmal Forces; 2 Wall of Swords; 3 Mesa Pegasus; 2 White Knight; 3 Merfolk of the Pearl Trident; 1 Prodigal Sorcerer; 2 Air Elemental; 1 Serra Angel; 2 Unsummon; 2 Swords to Plowshares; 2 Phantom Monster; 9 Plains; 8 Island",
             (Arabian, "2 Camel for 2 White Knight"), (Legends, "2 Petra Sphinx for 2 Wall of Swords"), (Mirage, "2 Azimaet Drake for 2 Phantasmal Forces"), (Visions, "2 Man-o'-War for 2 Unsummon"), (Odyssey, "2 Aven Windreader for 2 Phantom Monster")),
         // A turnstile that has come to believe in itself.
         new("Turnstile", "No Change Given", "4 Obsianus Golem; 3 Living Wall; 2 Jade Statue; 2 Clockwork Beast; 2 Juggernaut; 2 Ankh of Mishra; 4 Lightning Bolt; 2 Rod of Ruin; 1 Jayemdae Tome; 1 Fireball; 17 Mountain",
             (Antiquities, "3 Dragon Engine for 3 Living Wall; 2 Yotian Soldier for 2 Obsianus Golem"), (Tempest, "2 Bottle Gnomes for 2 Yotian Soldier"), (Exodus, "1 Sphere of Resistance for 1 Jayemdae Tome"), (Saga, "2 Cathodion for 2 Clockwork Beast"), (Legacy, "2 Thran War Machine for 2 Obsianus Golem")),
         // A silver door that opens for those who knock right.
-        new("Standing Door", "Knock, Knock", "4 Living Wall; 4 Obsianus Golem; 3 Juggernaut; 3 Clockwork Beast; 2 Jade Statue; 2 Rod of Ruin; 2 Icy Manipulator; 1 Disrupting Scepter; 2 Howling Mine; 17 Wastes",
-            (Antiquities, "3 Su-Chi for 3 Obsianus Golem; 2 Wall of Spears for 2 Living Wall"), (IceAge, "2 Walking Wall for 2 Living Wall"), (Mirage, "2 Patagia Golem for 2 Clockwork Beast"), (Weatherlight, "2 Steel Golem for 2 Howling Mine"), (Tempest, "1 Phyrexian Hulk for 1 Obsianus Golem")),
+        new("Standing Door", "Knock, Knock", "4 Living Wall; 4 Obsianus Golem; 3 Juggernaut; 3 Clockwork Beast; 4 Jade Statue; 3 Rod of Ruin; 2 Icy Manipulator; 17 Wastes",
+            (Antiquities, "3 Su-Chi for 3 Obsianus Golem; 2 Wall of Spears for 2 Living Wall"), (IceAge, "2 Walking Wall for 2 Living Wall"), (Mirage, "2 Patagia Golem for 2 Clockwork Beast"), (Weatherlight, "2 Steel Golem for 2 Jade Statue"), (Tempest, "1 Phyrexian Hulk for 1 Obsianus Golem")),
     ];
 
     public static readonly IReadOnlyList<Waylayer> Ambushers =
