@@ -3,7 +3,7 @@ import type { Screen, ScreenProps } from './screen.ts'
 import './night.css'
 
 /** How the night went: in a bed, in the stable for want of coins, or not well. */
-interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number }
+interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
 
 const SAYS = {
   slept: ['You sleep like a log. The log is a little offended.', 'You dream of a card with no name and wake up knowing its cost.', 'The bed is short, so you sleep in installments.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept like a tapped land.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You count sheep. One of them is a 0/1 and blocks all night.'],
@@ -22,11 +22,11 @@ const Dawn = () => (
 )
 
 const Morning = ({ with: w, onClose }: ScreenProps) => {
-  const { how, town, coins } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
+  const { how, town, coins, dark } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
   const [up, setUp] = useState(false)
   useEffect(() => { if (!up) return; const t = setTimeout(onClose, 700); return () => clearTimeout(t) }, [up, onClose])
   return (
-    <div className={`night-screen${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
+    <div className={`night-screen${dark ? ' already' : ''}${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
       <Dawn />
       <div>
         <h2>Morning in {town}</h2>

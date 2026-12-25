@@ -301,6 +301,30 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void Someone_in_the_duelists_hall_plays_a_deck_of_their_own_for_the_ante_and_once_a_day()
+    {
+        var x = Begin();
+        var chair = new Challenge("Patient Angler", "Odo the Baker", 5, 40, Place: "hall/3/2/17");
+        var met = _cards.Store.Met(x.Id, chair);
+        // How strong they are isn't for the page to say.
+        Assert.Equal((2, 16, "hall/3/2/17", "Odo the Baker"), (met.Strength, met.Life, met.Key, met.Foe));
+        var duel = _duels.Begin(x.Id, met);
+        Assert.Equal(("Odo the Baker", "It Was This Big", 8, 8), (duel.Foe, duel.DeckName, duel.You.Life, duel.Them.Life));
+        Assert.Contains(duel.Theirs, HallPlayers.All.Single(p => p.Name == "Patient Angler").At(0).Deck.Select(c => c.Name));
+        Assert.Equal("It Was This Big", _duels.Current(x.Id).DeckName);
+        _cards.Store.Settle(x.Id, duel.Id, true);
+        var after = _cards.Game.Open(x.Id);
+        Assert.True(after.Coins > x.Coins);
+        Assert.Equal(["hall/3/2/17"], (IReadOnlyList<string>)after.Parts["hall"]);
+        // The hall is no guard, who is beaten for good.
+        Assert.False(after.Parts.ContainsKey("once"));
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair));
+        Assert.Equal("hall/3/2/18", _cards.Store.Met(x.Id, chair with { Place = "hall/3/2/18" }).Key);
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair with { Place = "hall/3/9/18" }));
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair with { Rival = "Juggernaut", Place = "hall/3/2/19" }));
+    }
+
+    [Fact]
     public void Without_a_deck_there_is_no_duel_and_a_deck_of_cards_not_owned_is_played_without_them()
     {
         var x = Begin();

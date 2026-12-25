@@ -30,11 +30,12 @@ const Won = memo(function Won({ player }: { player: Player | null }) {
 })
 
 const DID: Record<string, [won: string, lost: string]> = {
-  crease: ['picks up one of your cards, folds it in half, looks you in the eye, and hands it back.', 'has won, and folds one of your cards in half to keep the score on.'],
-  ring: ['puts a very wet mug down on one of your cards, and leaves it there for the rest of the conversation.', 'has won, and stands a mug on one of your cards while telling you how.'],
-  scorch: ['says that it was a good game. The breath that goes with it is rather warm.', 'laughs, and it catches.'],
-  bite: ['takes a bite out of one of your cards. It’s chewed for some time.', 'has won, and is hungry.'],
+  crease: ['picks up your {card}, folds it in half, looks you in the eye, and hands it back.', 'has won, and still folds your {card} in half, to keep the score on.'],
+  ring: ['puts a very wet mug down on your {card}, and leaves it there for the rest of the conversation.', 'has won, and stands a wet mug on your {card} while telling you how.'],
+  scorch: ['says that it was a good game, and breathes on your {card}. Its breath is rather warm.', 'has won, and still holds your {card} over a candle, for being on the wrong side.'],
+  bite: ['takes a bite out of your {card}. It’s chewed for some time.', 'has won, which makes it hungry. It takes a bite out of your {card}.'],
 }
+const MARKED: Record<string, string> = { crease: 'It has a crease in it now', ring: 'It has a ring on it now', scorch: 'It’s singed now', bite: 'There’s a corner gone' }
 const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
   const salt = has(player)?.salt, known = useRef<string | null | undefined>(undefined), [now, setNow] = useState<Things['salt']>(null), { pool } = useCards()
   useEffect(() => { if (known.current !== undefined && salt && salt.at !== known.current) setNow(salt); if (player) known.current = salt?.at ?? null }, [salt, player])
@@ -47,8 +48,8 @@ const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
       <div className="hurt"><PixelCard card={card} width={112} copy={copy ?? undefined} /></div>
       <div>
         <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />Salt</h3>
-        <p>{now.foe[0].toUpperCase()}{now.foe.slice(1)} {(DID[now.mark] ?? DID.crease)[now.won ? 0 : 1]}</p>
-        <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.'}</p>
+        <p>{now.foe[0].toUpperCase()}{now.foe.slice(1)} {(DID[now.mark] ?? DID.crease)[now.won ? 0 : 1].replace('{card}', now.card)}</p>
+        <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : `${MARKED[now.mark] ?? MARKED.crease}, as it had no sleeve. You still have it, and a smith could put it right, for something.`}</p>
       </div>
     </div></Edge>
   ) : null

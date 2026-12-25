@@ -10,7 +10,7 @@ import type { Screen, ScreenProps } from './screen.ts'
 const any = (of: string[]) => of[Math.floor(Math.random() * of.length)]
 
 /** A room for the night: five coins, or the hay for nothing. The night passes in the dark, and it is morning. */
-function Inn({ with: at, onClose, game }: ScreenProps) {
+function Inn({ with: at, onClose, open, game }: ScreenProps) {
   const { town, inn: name, region, look, keeper } = at as Room, player = usePlayer(), poor = !!player && player.coins < ROOM_COSTS
   const [says, setSays] = useState(() => any(HOST_SAYS)), [dark, setDark] = useState(false)
   useEscape(() => { if (!dark) onClose() })
@@ -20,8 +20,8 @@ function Inn({ with: at, onClose, game }: ScreenProps) {
       const [slept] = await Promise.all([player ? ask<{ player: Player; hay: boolean }>(mine('/inn'), 'POST', { where: `${name}, ${town}` }) : null, new Promise(f => setTimeout(f, 1700))])
       if (slept) keep(slept.player)
       restAtInn(game.sim)
-      onClose()
-      game.sim.wants.push({ kind: 'open', screen: 'morning', with: { how: slept?.hay ? 'stable' : 'slept', town, coins: slept && !slept.hay ? ROOM_COSTS : 0 } })
+      // Out of the dark straight into the morning.
+      open('morning', { how: slept?.hay ? 'stable' : 'slept', town, coins: slept && !slept.hay ? ROOM_COSTS : 0, dark: true })
     } catch (e) { setDark(false); setSays((e as Error).message) }
   }
   if (dark) return <div className="nighttime" aria-live="polite">Z z z</div>

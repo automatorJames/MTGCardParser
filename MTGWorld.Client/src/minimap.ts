@@ -91,6 +91,15 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
   return { ox: from(a.w, x), oy: from(a.h, y), s }
 }
 
+/** What there is at a spot of the small map, in a word: whatever is marked there, or else a place the player has seen. */
+export function wordAt(sim: Sim, size: number, span: number, u: number, v: number): string {
+  const a = sim.area, { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, span)
+  if (a !== sim.world) return ''
+  const off = (m: { x: number; y: number }) => Math.hypot((m.x - ox) * s - u, (m.y - oy) * s - v)
+  const mark = sim.systems.flatMap(o => o.marks?.(sim) ?? []).filter(m => m.label && off(m) < Math.max(9, (m.ring ?? 0) * s + 3)).sort((p, q) => off(p) - off(q))[0]
+  return mark?.label ?? a.sites.filter(t => placeOf(t).mark && chartOf(sim).has(t.x, t.y) && off(t) < 9).sort((p, q) => off(p) - off(q))[0]?.name ?? ''
+}
+
 /** span is how many tiles across it shows, where that isn't the whole of the land. Of the overworld, what the player hasn't seen is only guessed at. */
 export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, span: number) {
   const g = canvas.getContext('2d')!, a = sim.area, size = canvas.width

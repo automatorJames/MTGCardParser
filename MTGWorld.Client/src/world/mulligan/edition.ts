@@ -93,6 +93,8 @@ function events({ news, since, falls, newTown, where }: Facts): Event[] {
 }
 
 export const fill = (s: string, says: Record<string, string | number | undefined>): string => s.replace(/\{(\w+)\}/g, (_, b: string) => { const x = says[b]; return typeof x === 'number' ? x.toLocaleString('en-US') : x ?? '' })
+/** Whoever "the Shivan Hatchling" is, at the beginning of a sentence it is The. */
+const tidy = (s: string) => s.replace(/^the |([^.][.!?] \u201c?)the /g, (_, a: string | undefined) => `${a ?? ''}The `)
 const asks = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1])
 
 /** The stories that could be told of an event: those with everything they ask for. */
@@ -114,7 +116,7 @@ export function printed(facts: Facts, issue: number, day: number): Edition {
     const story = pick(r, unread.length ? unread : all), s = STORIES[story], fills = { ...e.says, ...says }
     told.push(story)
     kinds.set(e.when, (kinds.get(e.when) ?? 0) + 1)
-    stories.push({ headline: fill(s.headline, fills), body: fill(s.body, fills), when: e.when, story, foe: typeof e.says.foe === 'string' ? e.says.foe : undefined })
+    stories.push({ headline: tidy(fill(s.headline, fills)), body: tidy(fill(s.body, fills)), when: e.when, story, foe: typeof e.says.foe === 'string' ? e.says.foe : undefined })
   }
   // Two of a kind are enough while there is something else, and nobody reads of one duel twice.
   for (const e of events(facts)) if (stories.length < ROOM && (kinds.get(e.when) ?? 0) < 2) tell(e, r)

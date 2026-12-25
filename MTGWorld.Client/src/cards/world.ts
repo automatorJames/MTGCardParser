@@ -41,6 +41,8 @@ export interface Value { rarity: number; price: number }
 export const RARITY = ['common', 'uncommon', 'rare', 'mythic'] as const
 /** The basic lands, which every shop gives away. */
 export const FREE = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'].flatMap(x => [x, `Snow-Covered ${x}`]))
+/** Whether a basic land is to be had yet, by how many sets are out: there is no snow before Ice Age, and no Wastes in any of these sets. */
+export const landOut = (name: string, released: number): boolean => !name.endsWith('Wastes') && (released >= 6 || !name.startsWith('Snow-Covered'))
 /** What a shop gives for a card, of what it asks. The server holds to the same (Market.Gives). */
 export const gives = (price: number): number => Math.max(1, Math.floor(price / 2))
 

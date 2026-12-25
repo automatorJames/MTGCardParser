@@ -1,7 +1,7 @@
 /* What sets one copy of a card apart from the next. The mark hangs in the corner of whatever the card lies in. */
 .pocket, .ware, .shown, .stakes figure > div, .spread > div { position: relative; }
 .grade { position: absolute; z-index: 2; left: 2px; bottom: 2px; padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
-.grade.g-M, .grade.g-NM { color: #a8dcae; }
+.grade.g-MT, .grade.g-NM { color: #a8dcae; }
 .grade.g-LP { color: #e3d58c; }
 .grade.g-MP { color: #e9ab6b; }
 .grade.g-HP, .grade.g-D { color: #f0806c; }

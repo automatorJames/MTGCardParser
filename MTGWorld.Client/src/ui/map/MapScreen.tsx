@@ -84,7 +84,7 @@ export default function MapScreen({ game, onClose }: ScreenProps) {
             return (
               <li key={side} style={{ '--c': COLOR_ACCENT[side] } as React.CSSProperties}>
                 <b>{fill('{by}', { by: SIDES[side] })}</b>
-                <span className="flags" role="img" aria-label={`${n} patches besides its own heart`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>
+                <span className="flags" role="img" aria-label={`${n} patches besides its own heart`} title={`${n === 1 ? 'A flag' : 'Flags'} for each stretch of land it holds beside its own. They change hands at dawn.`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>
                 <span className="push" role="meter" aria-label="How hard it is pushing" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pushOf(board, side) * 100)} title="How hard it is pushing. Beating its creatures wears it down"><i style={{ width: `${pushOf(board, side) * 100}%` }} /></span>
                 {at && c && <button className="march" onClick={() => find(at)}>On its way to {midway(at.name)}. {fill('{n} more of its creatures beaten turns it back.', { n: inWords(c.left) })}</button>}
               </li>

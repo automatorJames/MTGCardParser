@@ -37,7 +37,8 @@
 .opening .turned { position: absolute; z-index: 1; animation: fly .34s cubic-bezier(.25, .8, .35, 1) backwards; }
 .opening .turned:hover { z-index: 5; }
 .opening .turned .flipper { transform-style: preserve-3d; animation: turn .34s ease-out backwards; transition: transform .14s; }
-.opening .turned:hover .flipper { transform: scale(1.32); }
+.opening .turned:hover .flipper { transform: scale(var(--grown)); transform-origin: var(--from); }
+.opening .tally .where { font-size: 15px; color: #b9acc0; }
 .opening .turned .obverse { backface-visibility: hidden; position: relative; }
 .opening .turned .reverse { position: absolute; inset: 0; backface-visibility: hidden; transform: rotateY(180deg); }
 @keyframes fly { from { transform: translate(var(--dx), var(--dy)) scale(var(--k)); transform-origin: 0 0 } to { transform-origin: 0 0 } }

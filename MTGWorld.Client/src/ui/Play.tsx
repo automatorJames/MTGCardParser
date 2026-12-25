@@ -36,6 +36,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
   const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
+  /** What they are to play with, as soon as the server has said so: only it knows with how much life anyone sits down. */
+  const [facing, setFacing] = useState<Duel | null>(null)
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
@@ -66,14 +68,16 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         // They are made to sit down together at once, but the player sees for a moment who it is.
         g.duel()
         void table()
-        Promise.all([world.duel(w), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+        setFacing(null)
+        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
       }
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
       if (code === 'KeyM') open('map')
       else if (code === 'KeyH') setHelp(v => !v)
-      else if (code === 'Escape') onLeave()
+      // Someone who is speaking is let off first.
+      else if (code === 'Escape') { if (g.sim.speech) g.sim.speech = null; else onLeave() }
     }
     return () => { beforeHiding.delete(keep); keep(); g.dispose(); game.current = null }
     // The walk lasts as long as this screen does.
@@ -142,7 +146,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         <div className="meet" role="status">
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
-          <p className="life">{foe.traits.life} life</p>
+          <p className="life">{facing?.them ? `${facing.them.life} life` : '\u00a0'}</p>
           <p>{hud?.encounter?.how === 'challenge' ? 'So be it!' : 'Caught you, tee hee'}</p>
         </div>
       )}

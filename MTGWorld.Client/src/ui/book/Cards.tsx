@@ -125,7 +125,7 @@ function Contents({ laid, loose, more, had, onSet }: { laid: Slot[][]; loose: nu
         {loose ? <li><button onClick={() => onSet(null)}><span>Loose cards</span><small>{loose}</small></button></li> : null}
         {Array.from({ length: more }, (_, i) => <li key={i} className="yet" aria-hidden="true"><button disabled><span className="hand">?</span></button></li>)}
       </ol>
-      {more ? <p className="hand">{more === 1 ? 'One more set is' : `${more} more sets are`} still to come out. Leave room.</p> : <p className="hand">That’s all there are. Imagine.</p>}
+      {more ? <p className="hand">{more === 1 ? 'One more set is' : `${more} more sets are`} still to come out. One does whenever a guardian is beaten, at a gate or in a keep. Leave room.</p> : <p className="hand">That’s all there are. Imagine.</p>}
     </div>
   )
 }

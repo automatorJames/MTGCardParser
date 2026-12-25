@@ -29,6 +29,8 @@ export interface Bounties extends System {
   leadTo(sim: Sim, id: number): Lead | null
 }
 
+/** How wide the circle is on the map about something lost in the open. */
+export const CIRCLE = 8
 export const huntedAs = (id: number) => `bounty/${id}`
 /** The held bounty an actor belongs to, if any. */
 export const bountyOf = (a: Actor): number | null => (a.post?.startsWith('bounty/') ? Number(a.post.slice(7)) : null)
@@ -137,8 +139,9 @@ export function bounties(): Bounties {
     leadTo(sim, id) {
       const s = spots.get(id), h = find(id)
       if (!s || !h || h.ready) return null
-      const { player: p } = sim, l = lying.find(o => o.held.id === id)
-      if (l) { const far = Math.hypot(l.site.x - p.x, l.site.y - p.y); return { far, way: Math.atan2(l.site.y - p.y, l.site.x - p.x), here: true } }
+      const { player: p } = sim, l = lying.find(o => o.held.id === id && o.area === sim.area)
+      // Inside there isn't far to look. In the open it is told which way until one stands in the circle on the map.
+      if (l) { const far = Math.hypot(l.site.x - p.x, l.site.y - p.y); return { far, way: Math.atan2(l.site.y - p.y, l.site.x - p.x), here: sim.area !== sim.world || far < CIRCLE } }
       // From within a town or a house the way is told from where that is.
       const from = sim.trail[0]?.by ?? p, a = sim.mobs.find(m => m.post === huntedAs(id)) ?? s, far = Math.hypot(a.x - from.x, a.y - from.y)
       return { far, way: Math.atan2(a.y - from.y, a.x - from.x), here: false }
@@ -147,7 +150,7 @@ export function bounties(): Bounties {
     marks() {
       return held.flatMap(h => {
         const s = spots.get(h.id)
-        return s && !h.ready ? [{ x: s.x, y: s.y, ring: s.inside ? 4 : 8, color: h.bounty.kind === 'hunt' ? '#ff6a4a' : '#ffe066', label: h.bounty.name }] : []
+        return s && !h.ready ? [{ x: s.x, y: s.y, ring: s.inside ? 4 : CIRCLE, color: h.bounty.kind === 'hunt' ? '#ff6a4a' : '#ffe066', label: h.bounty.name }] : []
       })
     },
   }

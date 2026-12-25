@@ -10,6 +10,15 @@ import { SavedGame } from './Saves.tsx'
 import { COLORS, Title } from './Title.tsx'
 import './menu.css'
 
+/** How each color plays, in a breath, for whoever hasn't met them. */
+const PLAYS = [
+  'Many small soldiers who stand together, some of them on wings.',
+  'Fliers, tricks, and saying no. For the patient, and the smug.',
+  'Things that won\u2019t stay buried, and a price for everything.',
+  'Quick, loud and on fire. Rarely a long game.',
+  'Big creatures, and soon. The easiest to begin with.',
+]
+
 interface Props {
   color: number
   onColor: (color: number) => void
@@ -45,6 +54,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
         <div className="colors" role="radiogroup" aria-label="Your color">
           {COLORS.map((c, i) => <button key={c} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => onColor(i)}>{c}</button>)}
         </div>
+        <p className="plays">{PLAYS[color]}</p>
         <label className="name">Your name
           <span><input value={name} maxLength={LONGEST} spellCheck={false} onChange={e => setOwn(e.target.value)} onFocus={e => e.target.select()} /><button title="Another name" aria-label="Another name" onClick={() => { setOwn(null); setHint(hint.map((h, i) => (i === color ? suggest(i, [h, ...(games ?? []).map(g => g.name)]) : h))) }}>↻</button></span>
         </label>
