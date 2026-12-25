@@ -437,6 +437,12 @@ The folder holds the program, the rules file and the decks; the old side is in `
 
 **Time, measured before the match:** 24 games of seed 978,500,000 (not in the match) on an i9-13900K shared with other work, three games at once, two threads each: 295 ms a searched decision for the new side (761 decisions), 302 for the old (729); the longest single answer 1.6 seconds against 1.3. Those games were played by the build before the last merge, which changes no play.
 
+### The result: better
+
+Read once on 25 December 2026, with all 2,000 games in: the mends won 1,085, lost 914 and drew 1, **54.3% (95% interval by pairs 52.7% to 55.9%)**. They went live the same morning (6e9e6af0c, `arriving`, `opens` and `within` on by default), together with `horizon=2` (52.2% in its own match) and two mends of the user's reports that no match has measured.
+
+**The second round of agents playing to win** (20 games, the ten decks, Opus at high effort, the same draw of decks as the first round): the bot won 12 of 20, where the live bot of the night had won 5 of 20 (Fisher's exact test, two-sided: 0.054). It had all of this on and close choices played out as well (`closeseconds=15`), so the round doesn't tell the parts from one another. The reviewer filed 29 reports of poor play instead of 42.
+
 ## Close choices played out, in the form for the service, fixed before its first game
 
 Written on 25 December 2026, before any game of the match. The two matches above say that strong play wins when the bot uses it directly, the stronger arm by 57.8% of 600 games. This one asks it again of the bot as it is now, with all of the night's mends, and in the form that would go live.
