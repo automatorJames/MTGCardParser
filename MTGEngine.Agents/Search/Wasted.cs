@@ -30,4 +30,19 @@ public sealed partial class SearchAgent
             return false;
         return state.Step == Step.Main1 || actions.OfType<CastSpell>().Select(x => Key(state, x)).Except(settled.Options.Select(x => Key(settled.State, x))).Any();
     }
+
+    /// <summary>
+    /// The permanents in hand that <paramref name="land"/> once played pays for, and that can't be cast yet: Gremlin Tamer, which makes a creature for each Aura, waited for its Plains
+    /// while the Aura it would have seen was cast. (Not an Aura or what is turned away anyway: what they'd be cast at isn't asked here.)
+    /// </summary>
+    static IEnumerable<(string Key, Plan Plan, string Told)> PaidByTheLand(Game game, ChooseAction action, Plan land)
+    {
+        if (Settling(game, action.Player, land) is not { } settled)
+            yield break;
+        var now = action.Options.Select(x => Key(game.State, x)).ToHashSet();
+        for (var i = 0; i < settled.Options.Count; i++)
+            if (settled.Options[i] is CastSpell { Free: false } cast && Key(settled.State, cast) is var key && now.Add(key) && CastFace(settled.State, cast) is { IsPermanentCard: true, IsLand: false, IsAura: false } face
+                && !face.Keywords.Contains("Flash") && !Restraint.DuplicateLegend(settled.State, action.Player, cast) && !Restraint.FindsNothing(settled.State, action.Player, cast) && !Restraint.ArrivesIdle(settled.State, action.Player, cast, true))
+                yield return (key, new Plan(i), new Plan(i).Describe(settled.State, settled.Options));
+    }
 }

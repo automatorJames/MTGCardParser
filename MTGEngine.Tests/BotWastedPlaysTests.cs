@@ -82,6 +82,42 @@ public sealed class BotWastedPlaysTests
         }
     }
 
+    /// <summary>At its first choice of a play with a land to play, which of its plays the bot begins with where it has chosen one.</summary>
+    sealed class Ordering(SearchAgent bot, string chosen) : IGameDecisionMaker
+    {
+        readonly HeuristicAgent _otherwise = new(0);
+        public string First { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAction { Paying: null } ? DecisionResponse.Pass : _otherwise.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (First is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
+            {
+                var plans = bot.Plans(game, choose);
+                First = bot.FirstOfTwo(game, choose, plans.First(x => x.Describe(game.State, choose.Options).StartsWith($"cast {chosen}", StringComparison.Ordinal)), plans).Describe(game.State, choose.Options);
+            }
+            return Decide(game.State, decision);
+        }
+    }
+
+    // 152609 T9: Unable to Scream was cast before Gremlin Tamer ("whenever an enchantment you control enters, create a 1/1 Gremlin"), which waited for the Plains in hand.
+    [Fact]
+    public void Two_plays_are_put_in_order_also_where_a_land_must_come_first()
+    {
+        string First(bool landed, string beside)
+        {
+            var bot = Bot(x => x with { Landed = landed });
+            var ordering = new Ordering(bot, "Unable to Scream");
+            Board(ordering, ["Island", "Island"], ["Hill Giant"], "Unable to Scream", "Plains", beside).PlayTurn(P0);
+            return $"{ordering.First} [{bot.LastOrder}]";
+        }
+        Assert.StartsWith("cast Unable to Scream", First(false, "Gremlin Tamer"));
+        Assert.StartsWith("play Plains", First(true, "Gremlin Tamer"));
+        // No order of these makes a difference.
+        Assert.StartsWith("cast Unable to Scream", First(true, "Savannah Lions"));
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]

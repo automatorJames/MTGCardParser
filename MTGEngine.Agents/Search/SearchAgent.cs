@@ -86,6 +86,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
 /// <param name="Hasty">A creature with haste is cast before combat, passing not weighed, also with an instant in hand that the mana open doesn't pay for, or pays for beside it: neither is a reason to wait.</param>
 /// <param name="Worn">Mana isn't paid to put an equipment on a creature it gives nothing now (<see cref="SearchAgent.WornForNothing"/>): before combat never, after it only when no spell in hand is left unpaid by it.</param>
+/// <param name="Landed"><paramref name="Order"/> also looks at a permanent that only the land still to be played pays for, beside the play chosen.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -170,7 +171,8 @@ public sealed record SearchOptions(
     bool Opening = true,
     bool Within = false,
     bool Hasty = true,
-    bool Worn = true);
+    bool Worn = true,
+    bool Landed = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -708,24 +710,27 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (!game.CanCopy || Play(best) is not (var one, true))
             return best;
         var others = plans.Where(p => Play(p) is (var two, true) && two != one).GroupBy(p => p.Action)
-            .Select(g => g.OrderByDescending(p => _all.Where(x => ReferenceEquals(x.Plan, p)).Select(x => x.Mean).DefaultIfEmpty(-1).First()).First()).DistinctBy(p => Key(state, action.Options[p.Action])).Take(MostOrders).ToList();
+            .Select(g => g.OrderByDescending(p => _all.Where(x => ReferenceEquals(x.Plan, p)).Select(x => x.Mean).DefaultIfEmpty(-1).First()).First()).DistinctBy(p => Key(state, action.Options[p.Action]))
+            .Select(p => (Key: Key(state, action.Options[p.Action]), Plan: p, Told: p.Describe(state, action.Options))).ToList();
+        var land = plans.FirstOrDefault(p => action.Options[p.Action] is PlayLand);
+        if (_options.Landed && land is not null)
+            others.AddRange(PaidByTheLand(game, action, land));
+        others = others.Take(MostOrders).ToList();
         if (others.Count == 0)
             return best;
         Orders = Orders with { Looked = Orders.Looked + 1 };
-        var land = plans.FirstOrDefault(p => action.Options[p.Action] is PlayLand);
-        Plan Line(params Plan[] order)
-        {
-            var all = land is null ? order : [land, .. order];
-            return all[0] with { Then = [.. all.Skip(1).Select(p => (Key(state, action.Options[p.Action]), p))] };
-        }
-        var pairs = others.Select(p => (Other: p, As: Line(best, p), Turned: Line(p, best))).Where(x => Carried(game, me, x.As) is { } a && Carried(game, me, x.Turned) is { } b && Board(a) != Board(b)).Take(2).ToList();
+        var chosen = (Key: Key(state, action.Options[best.Action]), Plan: best, Told: best.Describe(state, action.Options));
+        // (Without a land to play first, the first of them is one it can do now.)
+        Plan Line(params (string Key, Plan Plan, string Told)[] order) =>
+            land is null ? order[0].Plan with { Then = [.. order.Skip(1).Select(x => (x.Key, x.Plan))] } : land with { Then = [.. order.Select(x => (x.Key, x.Plan))] };
+        var pairs = others.Select(p => (Other: p, As: Line(chosen, p), Turned: Line(p, chosen))).Where(x => Carried(game, me, x.As) is { } a && Carried(game, me, x.Turned) is { } b && Board(a) != Board(b)).Take(2).ToList();
         if (pairs.Count == 0)
             return best;
         Orders = Orders with { Differed = Orders.Differed + 1 };
         // (A third of the deals first: where the other way round isn't ahead on those, that is the end of it.)
-        List<Plan> lines = [.. pairs.SelectMany(x => new[] { x.As, x.Turned }), Line(best)];
+        List<Plan> lines = [.. pairs.SelectMany(x => new[] { x.As, x.Turned }), Line(chosen)];
         List<double>[] worth = [.. lines.Select(_ => new List<double>())];
-        List<(Plan Other, double As, double Turned)> told = [];
+        List<((string Key, Plan Plan, string Told) Other, double As, double Turned)> told = [];
         var alone = 0.0;
         foreach (var (from, count) in new[] { (0, OrderRollouts / 3), (OrderRollouts / 3, OrderRollouts - OrderRollouts / 3) })
         {
@@ -739,12 +744,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (told.All(x => x.Turned <= Math.Max(x.As, alone)))
                 break;
         }
-        LastOrder = string.Join(" / ", told.Select(x => $"{best.Describe(state, action.Options)} then {x.Other.Describe(state, action.Options)} {x.As:0.000}, turned round {x.Turned:0.000}")) + $" / alone {alone:0.000}";
+        LastOrder = string.Join(" / ", told.Select(x => $"{chosen.Told} then {x.Other.Told} {x.As:0.000}, turned round {x.Turned:0.000}")) + $" / alone {alone:0.000}";
         var better = told.MaxBy(x => x.Turned - x.As);
         if (better.Turned - better.As < OrderMargin * (_options.Scaled ? Scale(_means) : 1) || better.Turned < Math.Max(alone, told.Max(x => x.As)))
             return best;
         Orders = Orders with { Turned = Orders.Turned + 1 };
-        return land ?? better.Other;
+        return land ?? better.Other.Plan;
     }
 
     /// <summary>The other plays an order is tried with, the deals each order is played out on, and how much better the other way round must be.</summary>
