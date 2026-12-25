@@ -15,7 +15,7 @@ import './market.css'
 
 const any = (of: readonly string[]) => of[Math.floor(Math.random() * of.length)]
 const robber = (key: string | null) => ROBBERS_CAST.find(r => r.key === key)?.name ?? 'Somebody'
-const REAL = ['It’s real! Abel looks more surprised than you do.', 'Real, all the way through. He checks his other ones.'], FAKE = ['By the third lamp it’s plain: it’s a fake. When you look up, the cart has moved a little further off.', 'A fake. “A loving tribute,” says Abel.']
+const REAL = ['The card is real! Honest Abel looks more surprised than you do.', 'The card you bought is real. Honest Abel looks at his others, to see what he did wrong.'], FAKE = ['The card you bought is a fake. You see it plainly by the next lamp. Honest Abel is looking the other way.', 'The card you bought is a fake. “I call it a tribute,” says Honest Abel.']
 
 /** One thing on a stall: what it is by, what it looks like, what it costs, and what is said of it. */
 interface Item { key: string; name: string; price: number; picture: ReactNode; about: ReactNode; mark?: string; go: string; take(): Promise<string> }
@@ -81,7 +81,7 @@ export function NightMarket({ with: at, onClose, game }: ScreenProps) {
     fence: v => [{ items: v.wanted.flatMap(w => { const pile = player?.cards.find(c => c.copies.some(x => x.id === w.copy)), x = pile?.copies.find(c => c.id === w.copy); return pile && x ? [{ key: `w${w.copy}`, name: pile.name, price: w.coins, picture: face(pile.name, x), go: 'Sell', mark: w.fake ? 'not real' : undefined, about: <Story of={x} pool={pool} />, take: async () => { await act('unwanted', { id: w.copy }); return any(who.sold) } }] : [] }) }],
     odd: v => [{ items: v.odd.map(o => { const s = SWAG[o.kind].find(x => x.key === o.key)!, p = paintSwag(o.kind, o.key); return { key: o.key, name: s.name, price: o.price, picture: <span className="late-odd">{p ? <Sprite of={p} k={Math.min(236 / p.w, 220 / p.h, 5)} /> : null}<b>{s.name}</b></span>, go: 'Buy', about: <>{p ? <Sprite of={p} k={Math.min(364 / p.w, 330 / p.h, 7)} /> : null}<p>{s.blurb}</p></>, take: async () => { await act('odd', { key: o.key }); return `${any(who.sold)} It’s with your table things.` } } }) }],
   }
-  return <Stall title={who.sign} cloth={who.cloth} look={who.look} name={who.name} hello={trouble ?? hello} key={trouble} coins={player?.coins ?? 0} sections={view && stall !== 'soup' ? sections[stall](view) : trouble ? [] : null} bare={any(who.bare)} close="Back among the lamps" onClose={onClose} />
+  return <Stall title={who.sign} cloth={who.cloth} look={who.look} name={who.name} hello={trouble ?? hello} key={trouble} coins={player?.coins ?? 0} sections={view && stall !== 'soup' ? sections[stall](view) : trouble ? [] : null} bare={any(who.bare)} close="Back to the market" onClose={onClose} />
 }
 
 const mine = (p: Pawned, face: ReturnType<typeof useFace>['face'], take: () => Promise<string>, set: string): Item => ({ key: `o${p.id}`, name: p.name, price: p.price, picture: face(p.name, p), go: 'Buy back', mark: 'yours', about: <p>{set}, {p.grade.toLowerCase()}, just as it was. {robber(p.by)} had it. It’s worth <Coins n={p.worth} />.</p>, take })
@@ -90,6 +90,6 @@ const mine = (p: Pawned, face: ReturnType<typeof useFace>['face'], take: () => P
 export function KeptShelf({ with: at, onClose }: ScreenProps) {
   const { keeper, look: who } = at as { keeper: string; look: string }, player = usePlayer(), { pool, face } = useFace(), [own, setOwn] = useState<Pawned[] | null>(null), [trouble, setTrouble] = useState<string | null>(null)
   useEffect(() => { if (current()) shelf().then(setOwn, e => setTrouble((e as Error).message)); else setTrouble('Nothing on it but dust, and the dust is mine.') }, [])
-  return <Stall key={trouble} title="Things That Turned Up" cloth={['#7a5238', '#d9b98a']} look={who} name={keeper} hello={trouble ?? 'An old badger leaves these with us of a morning. She has it cheaper herself, if you ever find her at it.'} coins={player?.coins ?? 0}
-    sections={own ? [{ items: own.map(p => mine(p, face, async () => { await fetchBack(p.id); setOwn(await shelf()); return 'There. I never liked it looking at me.' }, setName(pool, p.set))) }] : trouble ? [] : null} bare="Nothing of yours has turned up. That’s good news, if you think about it." close="Leave the shelf" onClose={onClose} />
+  return <Stall key={trouble} title="Things That Turned Up" cloth={['#7a5238', '#d9b98a']} look={who} name={keeper} hello={trouble ?? 'Cards that robbers have stolen turn up here. If one is yours, you can buy it back.'} coins={player?.coins ?? 0}
+    sections={own ? [{ items: own.map(p => mine(p, face, async () => { await fetchBack(p.id); setOwn(await shelf()); return 'There. It\u2019s yours again.' }, setName(pool, p.set))) }] : trouble ? [] : null} bare="Nothing of yours has turned up here." close="Leave the shelf" onClose={onClose} />
 }

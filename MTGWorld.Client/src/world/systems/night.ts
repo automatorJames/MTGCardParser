@@ -65,7 +65,7 @@ export interface Night extends System {
 /** How hard each is, from 1 to 3. */
 const TIER: Record<string, number> = { underwoods: 1, wick: 1, hush: 1, lapel: 1.4, dennis: 1.6, fingers: 1.8, crumpet: 2.2, overdue: 2.4, otherMoon: 2.6, dimity: 3 }
 const MUTTERS = ['Five more minutes.', 'Mmf.', 'Is it Tuesday?', 'I pass the turn\u2026', 'No blocks\u2026', 'Not the left sock\u2026', 'Go home. It\u2019s night.']
-const EVENINGS = ['The light is going. They will be putting out the lanterns in town.', 'Dusk. Somewhere a raccoon is putting on a coat.', 'It is getting dark. An inn would have a bed for you.', 'Evening. The honest folk go in, and the others come out.']
+const EVENINGS = ['It\u2019s getting dark. After dark there are robbers outside the towns.', 'Dusk. The creatures are going to sleep, and the robbers are getting up.', 'It is getting dark. An inn would have a bed for you.', 'Evening. You are safe in any town, and robbers walk everywhere else.']
 
 export function night(): Night {
   let dark = false, next = 9, star = 14, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
@@ -272,4 +272,4 @@ export function night(): Night {
   return me
 }
 
-const EMPTY = ['Nothing? NOTHING? I have never been so sorry for anyone.', 'Your pockets have an echo.', 'Not even lint. I will tell the others to leave you be.']
+const EMPTY = ['You have nothing to steal? NOTHING? I am so sorry for you.', 'I looked in all your pockets. They are empty. I feel dreadful.', 'You have nothing worth stealing. I will tell the other robbers to leave you be.']

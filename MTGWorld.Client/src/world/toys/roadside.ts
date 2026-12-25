@@ -25,6 +25,6 @@ export function standScarecrows(sim: Sim) {
     if (!at) continue
     blocked[at.y * w + at.x] = SOLID
     a.props = a.props.filter(p => Math.hypot(p.x - at.x - 0.5, p.y - at.y - 0.5) > 1.1 || blocked[Math.floor(p.y) * w + Math.floor(p.x)])
-    sites.push({ id: id++, kind: 'toy', piece: 'scarecrow', name: NAMES[land], region: land, x: at.x + 0.5, y: at.y + 0.5, ex: at.x + 0.5, ey: at.y + 1.4, v: 0, reach: 1.6, tall: 2.3, prompt: `Talk to ${NAMES[land]}`, act: (s, site) => { s.wants.push({ kind: 'open', screen: 'scarecrow', with: { name: site.name, land } }) } })
+    sites.push({ id: id++, kind: 'toy', piece: 'scarecrow', name: NAMES[land], region: land, x: at.x + 0.5, y: at.y + 0.5, ex: at.x + 0.5, ey: at.y + 1.4, v: 0, reach: 1.6, tall: 2.3, prompt: `Talk to ${NAMES[land]} the scarecrow`, act: (s, site) => { s.wants.push({ kind: 'open', screen: 'scarecrow', with: { name: site.name, land } }) } })
   }
 }

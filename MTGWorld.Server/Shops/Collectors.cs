@@ -127,18 +127,18 @@ public sealed class Collectors(WorldStore store, WorldGame game, Market market, 
         var one = Need(who);
         var view = store.Together(w =>
         {
-            var row = Find(w, player, who) ?? throw new RefusedException("You haven\u2019t met.");
+            var row = Find(w, player, who) ?? throw new RefusedException("You haven\u2019t met this collector yet.");
             if (row.Done)
-                throw new RefusedException("One swap a day. Two would be shopping.");
+                throw new RefusedException("You have swapped once today. Come back tomorrow.");
             var offer = row.Held.FirstOrDefault(x => x.Id == deal.Offer) ?? throw new RefusedException("That one isn\u2019t in the folder anymore.");
             var counts = Counts(one, w.Copies(player));
-            var given = Receipts.Offered(w, player, deal.Copies, "They tilt it to the light, and hand it back very gently. That one isn\u2019t real.");
+            var given = Receipts.Offered(w, player, deal.Copies, "One of those cards is a fake. I can\u2019t swap for it, sorry.");
             if (given.Count is < Least or > Most)
                 throw new RefusedException(given.Count < Least ? "Two at the least. One would be lonely." : "Four at the most. There is only so much room in the folder.");
             if (given.Any(x => !counts.ContainsKey(x.Id)))
                 throw new RefusedException("That isn\u2019t the sort they collect.");
             if (!Fair(given.Sum(x => counts[x.Id]), offer))
-                throw new RefusedException("They look at yours, and at theirs, and at yours. A little more, perhaps.");
+                throw new RefusedException("Your cards aren\u2019t worth enough for that one. Add another.");
             foreach (var x in given)
                 w.Take(player, x.Id, "swapped");
             var copy = w.Gain(player, new NewCopy(offer.Name, "swapped", one.Name, offer.Set, offer.Foil));

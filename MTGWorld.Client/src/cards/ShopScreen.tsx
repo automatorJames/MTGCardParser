@@ -25,7 +25,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
     world.shop(at.shop, at.grade).then(s => {
       if (!live) return
       setShop(s)
-      if (s.needs) setSays(`The good case stays locked, friend. Come back when your own cards are worth ${s.needs.toLocaleString()} or so, and we\u2019ll talk. I\u2019ll buy, though.`)
+      if (s.needs) setSays(`I keep the case locked until your own cards are worth ${s.needs.toLocaleString()} coins in all. I\u2019ll buy cards from you, though.`)
       void draftWord(sim, current()?.coins ?? 0).then(word => { if (live && word) setSays(word) })
     }, e => { if (live) setTrouble((e as Error).message) })
     return () => { live = false }
@@ -44,7 +44,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
     setBusy(true)
     try {
       setShop(await world.trade(at.shop, way, what))
-      setSays(way === 'buy' ? (price >= 100 ? 'Look after that one.' : 'Good choice. They\u2019re all good choices.') : count > 1 ? 'I\u2019ll take the lot.' : price >= 60 ? 'Oh, that\u2019s going straight in the case.' : 'I can find a home for it.')
+      setSays(way === 'buy' ? (price >= 100 ? 'Look after that one.' : 'Good choice. They\u2019re all good choices.') : count > 1 ? 'I\u2019ll take the lot.' : price >= 60 ? 'Oh, that\u2019s a good one. That\u2019s going straight in the case.' : 'I can find a home for it.')
       // What is left to talk about once it has changed hands is the next copy, if there is one.
       setTrouble(null)
     } catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
@@ -73,7 +73,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
                   <span className={`price${c.price > coins ? ' dear' : ''}`}><Coins n={c.price} /></span>
                 </button>
               ))}
-              {!wares.length ? <p className="quiet">{shop.needs ? 'A shutter, and a very good lock.' : 'You have cleaned the place out.'}</p> : null}
+              {!wares.length ? <p className="quiet">{shop.needs ? 'The case is locked for now.' : 'You have bought everything. There will be new cards.'}</p> : null}
             </div>
           </section>
           <section className="talk" style={{ width: middle }}>
@@ -96,7 +96,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
             ) : (
               <>
                 <p className="quiet">Pick a card on either side to talk about it.</p>
-                <button onClick={() => { setStall(true); setSays('Sleeves for the whole deck, and a few things nobody needs. Those go first.') }}>Sleeves and swag</button>
+                <button onClick={() => { setStall(true); setSays('Sleeves keep your deck from wearing out. And I have playmats, dice and the like.') }}>Sleeves and swag</button>
               </>
             )}
           </section>

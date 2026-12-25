@@ -29,7 +29,7 @@ function NewHat({ game, player }: WidgetProps) {
     <Edge side="right"><div className="new-hat news" role="status">
       <HatPicture hat={hat.words.key} k={3} clock={clock} />
       <b>{hat.words.name}</b>
-      <p>{hat.from ? `${hat.from[0].toUpperCase()}${hat.from.slice(1)} left without it.` : 'It was left behind.'} {hat.words.blurb}</p>
+      <p>{hat.from ? `${hat.from[0].toUpperCase()}${hat.from.slice(1)} left without it.` : 'A hat for you! You can change hats at the Mirror.'} {hat.words.blurb}</p>
       <div className="row"><button className="go" onClick={() => { hatsOn(game.sim).wear(game.sim, hat.words.key); setHat(null) }}>Put it on</button><button onClick={() => setHat(null)}>Later</button></div>
     </div></Edge>
   )

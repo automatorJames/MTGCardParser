@@ -51,7 +51,7 @@ public static class Dungeons
     public static void Open(DungeonDoor at, int released)
     {
         if (at.Kind == "hive" && released < Bosses.Stronghold)
-            throw new RefusedException("There is a lid on it.");
+            throw new RefusedException("This place is still shut. It opens when a later set comes out.");
     }
 
     /// <summary>Whom one plays at the end, and what they openly begin with: the deeper, the more.</summary>

@@ -6,5 +6,5 @@ import type { Ask } from './index.ts'
 export const marketAsk: Ask = async (night, { say }) => {
   if (!current()) return
   const { coins } = await soup(night as number)
-  if (!coins) say('You turn out your pockets. Old Ladle looks away, which takes some doing without eyelids.')
+  if (!coins) say('You have no coins left, so Old Ladle gives you the soup for nothing.')
 }

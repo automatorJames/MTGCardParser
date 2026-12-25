@@ -11,7 +11,7 @@ import { holders, postOf } from './index.ts'
 
 /** What there is to say of each set as it comes out, in the order of SET_NAMES. */
 export const NEWS: readonly (readonly [string, string])[] = [
-  ['Cards! Small ones, with pictures! It\u2019s going to be the next big thing!', 'It\u2019s called Alpha. That means they mean to make more. The nerve!'],
+  ['Cards! Small ones, with pictures! It\u2019s going to be the next big thing!', 'The first set of cards is called Alpha. They say more sets will follow!'],
   ['Fresh off the camel! Genies, mostly polite, and sand in every pack!', 'If you find a lamp, rub it. If you find a djinn, apologize.'],
   ['Dug up this morning! Some of it is still running! Please count your fingers!', 'It\u2019s all cogs and brothers who don\u2019t get on. Best not to ask which one started it.'],
   ['Legends, every one! Bring a chair, their names are very long!', 'Some of them come in several colors. My wife says that\u2019s showing off.'],
@@ -52,8 +52,8 @@ function tidings(sim: Sim): string[] {
   const n = Math.min(sim.released, NEWS.length - 1), more = n + 1 < NEWS.length, p = sim.trail[0]?.by ?? sim.player
   const lines = [n ? `Hear ye! ${SET_NAMES[n]} is out! ${NEWS[n][0]}` : `Hear ye! ${NEWS[0][0]}`, NEWS[n][1], ...cried(sim.systems.find(s => s.name === 'wish') as Wishing | undefined, sim.day + (sim.town?.id ?? 0))]
   const next = [...holders(sim.world)].filter(([, g]) => !sim.beaten.has(postOf(g))).sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-  if (more && next) lines.push(`They say the next set is stuck at ${next[0].name}. ${next[1].name} won\u2019t let the cart through.`)
-  else if (more) lines.push('The next set? It comes once there has been enough of a stir. A page filled, a cellar cleared, something new beaten: he hears of all of it, the carter. It\u2019s in the front of your album, how far he has got.')
+  if (more && next) lines.push(`The next set of cards is stuck at ${next[0].name}! The guardian there, ${next[1].name}, won\u2019t let the cart through. Will somebody please win a duel?`)
+  else if (more) lines.push('The next set comes once you\u2019ve done enough great deeds: a new creature beaten, a dungeon cleared, a page of your album filled. The front page of your album says how far along it is.')
   return lines
 }
 
@@ -83,5 +83,5 @@ export function criers(sim: Sim, area: Area) {
 /** The poster in the card shop's window: it tells of whichever set is the latest as one reads it. */
 const poster = (sim: Sim, shop: Site): Site => ({
   id: 98, kind: 'thing', name: 'Poster', region: shop.region, x: shop.x - 1.05, y: shop.y + 0.25, ex: shop.x - 1.05, ey: shop.y + 0.9, v: 0, tall: 2.1,
-  get lines() { const n = Math.min(sim.released, NEWS.length - 1); return [`\u201cNOW IN: ${SET_NAMES[n].toUpperCase()}. While it lasts. It won\u2019t.\u201d`, 'Somebody has drawn a mustache on the dragon.', '\u201cYes, we have it. No, you can\u2019t smell the packs.\u201d'] },
+  get lines() { const n = Math.min(sim.released, NEWS.length - 1); return [`\u201cNOW IN THE SHOPS: ${SET_NAMES[n].toUpperCase()}.\u201d`, 'Somebody has drawn a mustache on the dragon on the poster.', '\u201cYes, we have packs. No, you may not sniff them first.\u201d'] },
 })

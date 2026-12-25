@@ -41,7 +41,7 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
       setStore(s)
       // What they are missing is on their mind when somebody has it, and most other times too.
       if (s.missing && (s.missing.copy || Math.random() < 0.6)) setSays(missingWords(at.land, s.missing))
-      if (s.needs) setSays(`The good case stays locked, friend. Come back when your own cards are worth ${s.needs.toLocaleString()} or so, and we\u2019ll talk.`)
+      if (s.needs) setSays(`I keep the case locked until your own cards are worth ${s.needs.toLocaleString()} coins in all. Come back then.`)
       void draftWord(sim, current()?.coins ?? 0).then(word => { if (live && word) setSays(word) })
     }, e => { if (live) setTrouble((e as Error).message) })
     return () => { live = false }
@@ -73,12 +73,12 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
     try { setStore((await act(at.shop, deed, { copies: [], where: at.name, ...what })).store); setSays(said); setTrouble(null); setOffer([]) }
     catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
   }
-  const buy = (c: (typeof wares)[number], four = false) => deal('buy', { ware: c.id, price: four ? c.price * 3 : c.price, four }, four ? 'Four of a kind. That\u2019s a set, and the fourth is on the guild.' : any(c.price >= 100 ? patter.dear : patter.buy))
-  const sell = (some: Copy[], price: number) => deal('sell', { copies: some.map(c => c.id), price }, some.length >= 4 && land === 0 ? 'A whole set! The hall will ring the bell. It\u2019s a small bell.' : any(some.length === 1 && gives(some) > some[0].worth * 0.6 ? patter.taste : patter.sell))
+  const buy = (c: (typeof wares)[number], four = false) => deal('buy', { ware: c.id, price: four ? c.price * 3 : c.price, four }, four ? 'Four of a kind! You pay for three, and the fourth is from the guild.' : any(c.price >= 100 ? patter.dear : patter.buy))
+  const sell = (some: Copy[], price: number) => deal('sell', { copies: some.map(c => c.id), price }, some.length >= 4 && land === 0 ? 'Four of the same card! We pay extra for that here.' : any(some.length === 1 && gives(some) > some[0].worth * 0.6 ? patter.taste : patter.sell))
   /** Lays another copy of a card on the scales, or takes them all off again if there are no more to spare. */
   const lay = (c: (typeof mine)[number]) => {
     const free = least(c.copies), on = free.filter(x => offer.includes(x.id)), next = free.find(x => !offer.includes(x.id))
-    if (!next || on.length >= free.length - c.carried) { if (on.length) setOffer(offer.filter(x => !on.some(o => o.id === x))); else setSays(`Your deck needs ${c.name}. I don\u2019t break up a family.`); return }
+    if (!next || on.length >= free.length - c.carried) { if (on.length) setOffer(offer.filter(x => !on.some(o => o.id === x))); else setSays(`Your deck needs ${c.name}. Take it out of the deck first, and I\u2019ll swap for it.`); return }
     setOffer([...offer, next.id]); setSays(wordOn(c.card))
   }
 
@@ -99,7 +99,7 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
             <h3>{HEADS[land][0]}</h3>
             <div className="wares goods">
               {wares.map((c, i) => (
-                <button key={c.id} className={`ware${ware === c ? ' out' : ''}`} onClick={() => { setPick({ from: 'case', ware: c.id }); if (swaps) setSays(`${wordOn(c.card)} Lay something against it.`); else remark(store.signs.wares[c.id], 'ware', c.id) }}>
+                <button key={c.id} className={`ware${ware === c ? ' out' : ''}`} onClick={() => { setPick({ from: 'case', ware: c.id }); if (swaps) setSays(`${wordOn(c.card)} Click your own cards to offer them for it.`); else remark(store.signs.wares[c.id], 'ware', c.id) }}>
                   <PixelCard card={c.card} width={width} copy={c} offered={c.set} />
                   <Mark of={c} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
@@ -107,7 +107,7 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
                   <span className={`price${!swaps && c.price > coins ? ' dear' : ''}`}>{swaps ? <span className="acorns">{c.price}</span> : <Coins n={c.price} />}<Arrow of={store.signs.wares[c.id]} whose="ware" /></span>
                 </button>
               ))}
-              {!wares.length ? <p className="quiet">{store.needs ? 'A shutter, and a very good lock.' : 'You have cleaned the place out.'}</p> : null}
+              {!wares.length ? <p className="quiet">{store.needs ? 'The case is locked for now.' : 'You have bought everything. There will be new cards.'}</p> : null}
             </div>
           </section>
           <section className="talk" style={{ width: middle }}>
@@ -134,7 +134,7 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
                 </div>
                 <button className="go" disabled={busy || weighs < ware.price || !offer.length} onClick={() => void deal('swap', { ware: ware.id, copies: offer, price: 0 }, any(ware.price >= 100 ? patter.dear : patter.buy))}>{weighs < ware.price ? `${ware.price - weighs} short` : 'Swap'}</button>
                 {weighs > ware.price * 1.5 + 5 ? <p className="quiet">That is a good deal more than it asks.</p> : null}
-                {offer.length ? <button onClick={() => setOffer([])}>Take yours back</button> : <p className="quiet">Click your own cards to lay them on.</p>}
+                {offer.length ? <button onClick={() => setOffer([])}>Take yours back</button> : <p className="quiet">Click your own cards to offer them.</p>}
               </>
             ) : ware ? (
               <>

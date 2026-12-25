@@ -7,10 +7,10 @@ export type Habit = 'naps' | 'digs' | 'hops' | 'circles' | 'stares' | 'gives'
 /** What each does when petted, and now and then of itself; blank stands for its name. */
 export const HABITS: Record<Habit, { is: string; petted: string[]; does: string[] }> = {
   naps: { is: 'can sleep anywhere, and does',
-    petted: ['wakes up, sees that it is you, and goes back to sleep', 'rolls over in case there is a better side', 'snores, but fondly'],
+    petted: ['wakes up, sees you, and goes back to sleep', 'rolls over in case there is a better side', 'snores, but fondly'],
     does: ['Zzz.', 'kicks one leg', 'mutters about soup'] },
   digs: { is: 'digs holes, and is proud of each',
-    petted: ['gets mud on your sleeve, as a present', 'shows you the hole again', 'wags whatever it has got to wag'],
+    petted: ['gets mud on your sleeve, as a present', 'shows you the hole again', 'wags all over, tail or no tail'],
     does: ['has found some dirt under the dirt', 'digs up yesterday\u2019s hole', 'offers you the hole'] },
   hops: { is: 'would sooner be in the air',
     petted: ['hops onto your foot, and off, and on', 'is too happy to hold still for this', 'boing'],

@@ -5,9 +5,9 @@ import type { System } from '../world/systems/system.ts'
 
 /** What it says as it asks for a game, by its look. */
 export const PLEAS: Record<string, string> = {
-  scurryingCourier: 'That was my last parcel. Play you for it? I have small paws and a great deal of nerve.',
-  nimbleCourier: 'I am never late, and now I am late AND empty-handed. One game! Quickly!',
-  gildedCourier: 'I… shall… have… that… back. Do… sit… down.',
+  scurryingCourier: 'That was my last parcel you took! Duel me! I have small paws and a great deal of nerve.',
+  nimbleCourier: 'You caught me, and now I am late AND empty-handed. One duel! Quickly!',
+  gildedCourier: 'You… took… my… parcel. We… shall… duel. Do… sit… down.',
   fabledCourier: '*stamps, twice, and points a toe at a tree stump with cards on it*',
 }
 

@@ -157,7 +157,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
             var x = owned.Find(x => x.Id == copy) ?? throw new RefusedException("You haven\u2019t got it on you.");
             var fetches = Fetches(x);
             if (fetches == 0)
-                throw new RefusedException("Too clean. What would people say?");
+                throw new RefusedException("I don\u2019t buy good cards. Bring me fakes and ruined ones, the ones no shop will take.");
             var needed = w.Scalar<int>("select isnull(sum(c.Count), 0) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @player and c.Name = @Name", new { player, x.Name });
             if (owned.Count(c => c.Name == x.Name) - 1 < needed)
                 throw new RefusedException($"Your deck needs {x.Name}. Take it out of the deck first.");
@@ -175,7 +175,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
         {
             var (now, stock) = Laid(w, player, on);
             if (!stock.Odd.Contains(key) || Swag.Of(key) is not { } item)
-                throw new RefusedException("It has gone. It was never sure about staying.");
+                throw new RefusedException("That one has been sold already.");
             w.Coins(player, -item.Price);
             w.Note(player, "swag", null, key, 1, -item.Price);
             Things.Give(w, player, key);

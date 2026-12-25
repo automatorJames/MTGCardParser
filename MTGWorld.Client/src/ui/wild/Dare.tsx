@@ -8,7 +8,7 @@ import type { ScreenProps } from '../screens/screen.ts'
 import './wild.css'
 
 const ASKS = ['Double or nothing?', 'Again! Double or nothing!', 'All right. ALL RIGHT. One last time.']
-const WHY = ['{Foe} gets up, dusts itself off, and doesn’t leave.', '{Foe} is still here. There is a gleam in its eye now, and a card in its hand it hadn’t meant to show you.', '{Foe} has turned out all its pockets. This was in the last of them.']
+const WHY = ['{Foe} gets up and offers you another duel, for a better card.', '{Foe} wants its cards back. It offers one more duel, and stakes a better card still.', '{Foe} stakes the best card it has left. This is the last duel it offers.']
 
 /** Whoever was just beaten puts up a better card for another go, against the one it lost. Nobody has to. */
 export function Dare({ game, onClose, say }: ScreenProps) {

@@ -11,7 +11,7 @@ export function Regret({ shop, onBack }: { shop: number; onBack: (says: string) 
   if (back?.shop !== shop) return null
   const undo = async () => {
     setBusy(true)
-    try { await world.change(`/shops/${shop}/back`); await onBack(back.count > 1 ? 'Changed your mind? Here they all are. I hadn\u2019t even got the lid off.' : 'Changed your mind? Here it is. It hardly had time to miss you.') } catch (e) { setTrouble((e as Error).message) } finally { setBusy(false) }
+    try { await world.change(`/shops/${shop}/back`); await onBack(back.count > 1 ? 'Changed your mind? Here they all are, for just what I paid you.' : 'Changed your mind? Here it is, for just what I paid you.') } catch (e) { setTrouble((e as Error).message) } finally { setBusy(false) }
   }
   return <button className="regret" disabled={busy} onClick={() => void undo()}>{trouble ?? <>Buy back {back.count > 1 ? `the ${back.count} ` : ''}{back.name} for <Coins n={back.price} /></>}</button>
 }

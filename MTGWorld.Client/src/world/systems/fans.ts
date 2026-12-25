@@ -13,12 +13,12 @@ import type { System } from './system.ts'
 
 /** What it says as somebody comes for the thing it has been sitting with. */
 export const FOND = [
-  'We\u2019ve been very happy here, it and I.',
-  'Shh. It was just about to say something.',
-  'It followed me home. Well, I followed it. Well, it lay here.',
-  'It\u2019s a good listener. Go on, ask it something.',
-  'I\u2019ve told it everything. You\u2019ll have to take me seriously as well now.',
-  'Is it yours? It never mentioned you.',
+  'Oh. Is this yours? I found it, and I\u2019ve been looking after it.',
+  'You\u2019ve come to take it away, haven\u2019t you? I\u2019ve been guarding it all day.',
+  'I found this lying here. I sat down next to it so that nobody would step on it.',
+  'I\u2019ve been talking to this thing all day. It\u2019s a very good listener.',
+  'Somebody lost this. I hoped nobody would come for it. I\u2019ve grown fond of it.',
+  'Are you the one who\u2019s looking for this? Can I walk with you a little way?',
 ]
 
 /** How far off it looks up, how near one is when it says so, and for how long it comes along behind whoever has the thing now. */

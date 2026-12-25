@@ -13,12 +13,12 @@ function Asked({ with: w, onClose, game }: ScreenProps) {
     game.sim.wants.push({ kind: 'ante', foe: it.name, deck, strength: r.strength, life: 16, place: it.place, says: r.asks })
   }
   return (
-    <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} would play you`}>
+    <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} will duel you`}>
       <h2>{it.name}</h2>
       <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
       <p>“{r.asks}”</p>
-      <p>One card from each of you lies on the table, as on any road.{fared ? ` So far you have won ${fared[0]} and lost ${fared[1]} against such a one.` : ''}</p>
-      <div className="answers"><button className="go" autoFocus onClick={play}>Sit down</button><button onClick={onClose}>Not today</button></div>
+      <p>You and {it.name} each stake a card, drawn at random from your decks. The winner keeps both.{fared ? ` You have met this deck before: won ${fared[0]}, lost ${fared[1]}.` : ''}</p>
+      <div className="answers"><button className="go" autoFocus onClick={play}>Play</button><button onClick={onClose}>Not today</button></div>
     </div>
   )
 }

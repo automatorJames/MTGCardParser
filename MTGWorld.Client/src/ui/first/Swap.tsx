@@ -43,7 +43,7 @@ export function Swap({ onClose, open }: ScreenProps) {
         <div className="swap-body">
           <section aria-label="Goes in"><h3>{did ? 'Another one?' : 'Yours, and not in the deck'}</h3>
             <div className="swap-in">{fits.slice(0, 24).map(({ card, copy }) => <button key={card.name} className={`pocket${into === card.name ? ' chosen' : ''}`} aria-pressed={into === card.name} aria-label={card.name} disabled={busy} onClick={() => { setDid(null); setInto(into === card.name ? null : card.name) }}><PixelCard card={card} width={small + 24} copy={copy} /></button>)}
-              {!fits.length ? <p className="quiet">Nothing your deck could use. The man at the counter sells some.</p> : null}</div>
+              {!fits.length ? <p className="quiet">You have no spare card that your deck could use. The shopkeeper at the counter sells some.</p> : null}</div>
           </section>
           <section aria-label="Comes out" className={into && !busy ? 'asked' : undefined}><h3>{deck.name}{size(deck.main) < 40 ? <button disabled={!into || busy} onClick={() => void make(null)}>There is room: nothing comes out</button> : null}</h3>
             <div className="swap-out">{there.map(({ card, count, gone, copy }) => <button key={card.name} className={`pocket${gone ? ' gone' : ''}`} aria-label={`${card.name}, ${count}`} disabled={!into || busy || into === card.name} onClick={() => void make(card.name)}><PixelCard card={card} width={small} copy={copy} />{count > 1 ? <span className="times">×{count}</span> : null}{gone ? <em>Lost</em> : null}</button>)}</div>

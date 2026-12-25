@@ -43,10 +43,10 @@ export const NIGHT: Record<string, Ask> = {
     held.delete(robber)
     if (!loot) return
     if (current()) await world.post(`/night/taken/${loot.id}/gone`)
-    page.say(loot.card ? `${name} got away with your ${loot.card}. Such things turn up again.` : `${name} got away with ${coins(loot.coins).toLowerCase()}.`)
+    page.say(loot.card ? `${name} got away with your ${loot.card}. Look for it on the shelf in any inn: you can buy it back there.` : `${name} got away with ${coins(loot.coins).toLowerCase()}.`)
   },
   spoils: (with_, page) => { const { key, name, night } = with_ as { key: string; name: string; night: number }; return given('/night/spoils', { robber: key, night }, page, g => (g.again ? `${name} had your ${g.card}!` : g.card || !g.coins ? null : `${coins(g.coins)} fell out of ${name}.`)) },
-  'night-find': (with_, page) => { const { kind } = with_ as { kind: string }; return given('/night/find', with_, page, g => (kind === 'flower' && g.coins ? `${coins(g.coins)} in the dew.` : null)) },
+  'night-find': (with_, page) => { const { kind } = with_ as { kind: string }; return given('/night/find', with_, page, g => (kind === 'flower' && g.coins ? `You find ${coins(g.coins).toLowerCase()} under the flower.` : null)) },
   async woke(with_, page) {
     const { town } = with_ as { town: string }, paid = current() ? (await world.post<With & { coins: number }>('/night/faint')).coins : 0
     page.open('morning', { how: 'woke', town, coins: paid })

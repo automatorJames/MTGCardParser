@@ -34,7 +34,7 @@ export function Creatures({ entries, all, pool, at: first, to, onAt }: { entries
   }
   return (
     <>
-      <div className="tools"><span className="hand">{entries.filter(e => e.met).length} of {entries.length} met. The rest have probably seen you.</span></div>
+      <div className="tools"><span className="hand">{entries.filter(e => e.met).length} of {entries.length} met. Creatures you haven’t met yet are shown as shapes.</span></div>
       <div className="tome-body" style={sized(width)}>
         <Volume pages={pages} at={here} onGo={go} page={page}
           tabs={<nav className="tabs" aria-label="Colors">{SECTIONS.slice(0, 7).map((name, s) => {
@@ -75,7 +75,7 @@ function Portrait({ entry: e, width }: { entry: Entry; width: number }) {
       <div className={`plate${met ? '' : ' faint'}`} style={{ width, height: Math.round(width * 0.587), backgroundImage: `url(${landscape(k.home[0])})` }}><span className="ground" /><Walking look={k.look} room={room} met={met} /></div>
       <p className="facts"><span>{k.home.map(h => <i key={h} className="dot" style={{ background: COLOR_ACCENT[h] }} />)}At home in the {homes(e)} lands</span><span aria-label={`Strength ${k.strength} of 5`} title={`Strength ${k.strength} of 5`} className="pips">{'\u25c6'.repeat(k.strength)}{'\u25c7'.repeat(5 - k.strength)}</span></p>
       {met ? <><p>{gait(k)}</p><blockquote className="hand">{NOTES[k.name]}</blockquote>
-        <div className="studies" aria-hidden="true">{(['back', 'side', 'front'] as const).map((view, i) => <Beast key={view} look={k.look} room={[Math.round(width * 0.27), Math.round(width * 0.24)]} most={4} met view={view} step={i} />)}</div></> : <blockquote className="hand">Seen by others, and from behind. Nothing to report until you’ve dueled it.</blockquote>}
+        <div className="studies" aria-hidden="true">{(['back', 'side', 'front'] as const).map((view, i) => <Beast key={view} look={k.look} room={[Math.round(width * 0.27), Math.round(width * 0.24)]} most={4} met view={view} step={i} />)}</div></> : <blockquote className="hand">You haven’t dueled this creature yet. Its page fills in once you have.</blockquote>}
     </div>
   )
 }
@@ -96,8 +96,8 @@ function Findings({ entry: e, chosen, onLook }: { entry: Entry; chosen: string |
           {e.took.size ? <ul className="names">{[...e.took].map(([n, c]) => name(n, c))}</ul> : <p className="hand">Nothing yet.</p>}
           {e.gave.size ? <><h3>Taken from you</h3><ul className="names lost">{[...e.gave].map(([n, c]) => name(n, c))}</ul></> : null}
         </>
-      ) : <p className="hand">These lines are waiting for you.</p>}
-      {e.deck ? <><h3>Its deck, “{e.deck.name}”<small>{seen} of {e.deck.of} different cards seen</small></h3><ul className="names deck">{deck.map(c => name(c.name, c.count))}</ul>{e.met ? null : <p className="hand">Someone else played this against you. They said it was borrowed.</p>}</> : null}
+      ) : <p className="hand">Beat it once, and there will be a note about it here.</p>}
+      {e.deck ? <><h3>Its deck, “{e.deck.name}”<small>{seen} of {e.deck.of} different cards seen</small></h3><ul className="names deck">{deck.map(c => name(c.name, c.count))}</ul>{e.met ? null : <p className="hand">Somebody else has played this deck against you too.</p>}</> : null}
     </div>
   )
 }

@@ -53,7 +53,7 @@ public sealed partial class HallModule(WorldStore store) : IWorldModule
             throw new RefusedException("There is nobody in that chair.");
         var (released, played) = store.Together(w => (w.Released(player), Played(w, player).Contains(with.Place)));
         if (played)
-            throw new RefusedException("One game a day, they say. It keeps them wanting to win.");
+            throw new RefusedException("You have dueled this player today already. Come back tomorrow.");
         var foe = with.Foe?.Trim() is { Length: > 0 } name ? name[..Math.Min(name.Length, 60)] : $"The {who.Name}";
         return new Challenge(who.Name, foe, HallPlayers.Strength(who.Name), 16, Place: with.Place, Key: with.Place) { Own = who.At(released) };
     }
