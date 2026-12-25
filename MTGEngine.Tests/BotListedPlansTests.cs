@@ -1,0 +1,67 @@
+using System.Collections.Immutable;
+using MTGEngine.Agents.Heuristics;
+using MTGEngine.Agents.Search;
+
+namespace MTGEngine.Tests;
+
+/// <summary>
+/// Plays the duel service's bot never weighed, so that no thinking could find them (the games against Opus of 25 December): each a state in which the play
+/// must be among the plans and, with the switch off, isn't.
+/// </summary>
+public sealed class BotListedPlansTests
+{
+    static readonly PlayerId P0 = new(0), P1 = new(1);
+
+    static CardDefinition Named(string name) => name is "Forest" or "Plains" or "Island" or "Swamp" or "Mountain" ? Cards.Basic(name) : Cards.Named(name);
+
+    static ObjectId Put(Game game, CardDefinition card, PlayerId owner, Zone zone = Zone.Battlefield)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, owner, owner, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, owner);
+        return id;
+    }
+
+    /// <summary>A game with empty hands, the first player's third turn, its creatures able to attack.</summary>
+    static Game Board(string[] mine, string[] theirs, params string[] hand) => Board(new PassiveAgent(), mine, theirs, hand);
+
+    static Game Board(IDecisionMaker first, string[] mine, string[] theirs, params string[] hand)
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic("Island"), 20), (Cards.Basic("Swamp"), 20));
+        var game = GameExtensions.Started(deck, deck, first, new PassiveAgent(), 0);
+        foreach (var player in new[] { P0, P1 })
+            foreach (var card in game.State.Player(player).Hand.ToList())
+                game.MoveToZone(card, Zone.Library);
+        foreach (var (card, owner, zone) in mine.Select(x => (x, P0, Zone.Battlefield)).Concat(theirs.Select(x => (x, P1, Zone.Battlefield))).Concat(hand.Select(x => (x, P0, Zone.Hand))))
+            Put(game, Named(card), owner, zone);
+        game.Emit(new TurnBegan(3, P0));
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new SummoningSicknessCleared(P1));
+        return game;
+    }
+
+    static ObjectId The(Game game, string name) => game.State.Objects.Values.First(x => x.Card.Name.StartsWith(name, StringComparison.Ordinal)).Id;
+
+    // 072335-c2053b830e T8: a Forest was played with Unable to Scream ({U}) and Twist Reality ({1}{U}{U}) in hand and two Islands down.
+    [Fact]
+    public void The_land_played_is_one_that_pays_for_two_spells_at_once()
+    {
+        string Land(params string[] hand)
+        {
+            var game = Board(["Island", "Island", "Forest"], [], [.. hand, "Island", "Forest"]);
+            game.Emit(new StepBegan(Step.Main1, P0));
+            game.Emit(new PriorityGiven(P0));
+            var options = game.LegalActions(P0);
+            return Bot().Plans(game, new ChooseAction(P0, options)).Select(p => options[p.Action]).OfType<PlayLand>().Select(x => game.State.Object(x.Card).Card.Name).Single();
+        }
+        Assert.Equal("Island", Land("Unable to Scream", "Twist Reality"));
+        Assert.Equal("Forest", Land("Unable to Scream", "Grizzly Bears", "Grizzly Bears"));
+    }
+
+    static SearchAgent Bot(Func<SearchOptions, SearchOptions> with = null)
+    {
+        var options = new SearchOptions(Rollouts: 8, Horizon: 1, Seed: 1, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true);
+        return new SearchAgent(new HeuristicAgent(1, restrain: true), with?.Invoke(options) ?? options);
+    }
+}

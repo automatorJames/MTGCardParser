@@ -13,7 +13,8 @@ namespace MTGEngine.Agents.Heuristics;
 static class LandChoice
 {
     /// <summary>How good each land is to play or find now. About 1 is a spell of this coming turn that can be paid.</summary>
-    public static Func<CardDefinition, double> Scorer(GameState state, PlayerId me)
+    /// <param name="together">Also what lets two spells be paid for in one turn.</param>
+    public static Func<CardDefinition, double> Scorer(GameState state, PlayerId me, bool together = false)
     {
         var sources = new Dictionary<Color, int>();
         var (lands, untapped) = (0, 0);
@@ -37,11 +38,18 @@ static class LandChoice
             var missing = cost.Colored.Sum(x => Math.Max(0, x.Value - Have(x.Key))) + cost.Hybrid.Count(h => !h.Any(c => Have(c) > 0));
             return missing > 0 && (with.Any(c => cost.Colored.GetValueOrDefault(c) > Have(c)) || cost.Hybrid.Any(h => !h.Any(c => Have(c) > 0) && h.Any(with.Contains))) ? missing - 1 : missing;
         }
+        // Two of the spells in one turn, their symbols together: with a Forest and two Islands down, Unable to Scream ({U}) and Twist Reality ({1}{U}{U}) want a third Island,
+        // though each can be paid without it.
+        var pairs = !together ? [] : spells.SelectMany((x, i) => spells.Skip(i + 1).Select(y => x.SelectMany(a => y.Select(b => (a, b))).MinBy(p => p.a.ManaValue + p.b.ManaValue))).ToList();
+        bool Together((ManaCost a, ManaCost b) p, Color[] with) =>
+            p.a.Colored.Keys.Union(p.b.Colored.Keys).All(c => p.a.Colored.GetValueOrDefault(c) + p.b.Colored.GetValueOrDefault(c) <= sources.GetValueOrDefault(c) + (with.Contains(c) ? 1 : 0))
+            && p.a.Hybrid.Concat(p.b.Hybrid).All(h => h.Any(c => sources.GetValueOrDefault(c) > 0 || with.Contains(c)));
         return land =>
         {
             var finds = Finds(land);
             var makes = finds ? basics.Value : HeuristicAgent.LandColors(land).Colors.Concat(HeuristicAgent.FetchColors(land)).Distinct().ToArray();
             var worth = spells.Sum(costs => costs.Max(cost => (Missing(cost, []) - Missing(cost, makes)) / (1.0 + Math.Max(0, cost.ManaValue - lands - 1))));
+            worth += pairs.Where(p => !Together(p, []) && Together(p, makes)).Sum(p => 0.2 / (1.0 + Math.Max(0, p.a.ManaValue + p.b.ManaValue - lands - 1)));
             // More of what's rarest, and more colours, when nothing in hand says which.
             worth += 0.05 * makes.Count(c => spells.Any(costs => costs.Any(x => x.Colored.ContainsKey(c)))) + (makes.Length > 0 ? 0.02 / (1 + makes.Min(c => sources.GetValueOrDefault(c))) : 0);
             // This turn: what its mana would pay for, or else a turn on which entering tapped costs nothing.

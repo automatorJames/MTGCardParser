@@ -1414,7 +1414,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
         if (lands.Count < 2)
             return;
-        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true);
+        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true);
         var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
         candidates.RemoveAll(i => i != best && lands.Contains(i));
     }
