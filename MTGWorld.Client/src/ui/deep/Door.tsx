@@ -1,6 +1,7 @@
 import './deep.css'
 import { useEffect, useRef, useState } from 'react'
 import { beastOf } from '../../art/bestiary.ts'
+import { paintCharacter } from '../../art/characters.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { Pixels } from '../../art/pixels.ts'
 import { useCards } from '../../cards/hooks.ts'
@@ -8,6 +9,7 @@ import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer, world } from '../../cards/world.ts'
 import type { Site } from '../../world/area.ts'
 import { kindOf, lordOf, type Way, wayInto } from '../../world/dungeons/index.ts'
+import type { Look } from '../../world/sim.ts'
 import { goInside } from '../../world/sim/places.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 
@@ -23,17 +25,22 @@ export const packs = (n: number, set: string | null) => `${n === 1 ? 'a pack' : 
 export const told = (w: Way) => ({ key: w.key, kind: w.kind, depth: w.depth, land: w.land })
 
 /** Whoever is at the end of it, as they look from the front. */
-function Likeness({ look }: { look: string }) {
-  const at = useRef<HTMLCanvasElement>(null), beast = beastOf(look)
+function Likeness({ look, land }: { look: Look; land: number }) {
+  const at = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    if (!beast || !at.current) return
+    const beast = beastOf(look)
     let n = 0
-    const draw = () => { const p = new Pixels(beast.w, beast.h), c = at.current!; beast.paint(p, 'front', n % 4); p.outline(); beast.spark?.(p, 'front', n % 4); c.width = beast.w; c.height = beast.h; c.getContext('2d')!.drawImage(p.canvas(), 0, 0); n++ }
+    const draw = () => {
+      let p: Pixels
+      if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n % 4); p.outline(); beast.spark?.(p, 'front', n % 4) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n % 8])
+      const c = at.current!, from = p.canvas()
+      c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0); n++
+    }
     draw()
     const t = setInterval(draw, 420)
     return () => clearInterval(t)
-  }, [beast])
-  return beast ? <canvas ref={at} aria-hidden="true" /> : null
+  }, [look, land])
+  return <canvas ref={at} aria-hidden="true" />
 }
 
 /** The notice on the door of a dungeon: what is said of it, who is at the end, and what there is to be had. */
@@ -54,7 +61,7 @@ export function Door({ with: at, game, onClose }: ScreenProps) {
         </header>
         {view?.done && <div className="stamp">{view.prize ? 'Done' : ''}</div>}
         <figure>
-          <div className="poster"><Likeness look={lord.look} /></div>
+          <div className="poster"><Likeness look={lord.look as Look} land={way.land} /></div>
           <figcaption>{lord.name}</figcaption>
           {view && <small>{them!.life} life, plays “{view.deckName}”</small>}
           {ahead.length > 0 && <small>Begins with {ahead.join(' and ')}</small>}
@@ -62,7 +69,7 @@ export function Door({ with: at, game, onClose }: ScreenProps) {
         <dl>
           <dt>What people say</dt><dd>{kind.rumor}</dd>
           <dt>Who is at the end</dt><dd>{lord.about}</dd>
-          {view && <><dt>What they guard</dt><dd className="prize">{view.done ? 'Nothing any more. You have it.' : card ? <><PixelCard card={card} width={92} /><span>{view.prize.card}</span></> : view.prize.card ?? (view.prize.pack ? <span>{packs(view.prize.packs, view.packName)}</span> : <Coins n={view.prize.coins} />)}</dd></>}
+          {view && <><dt>What they guard</dt><dd className="prize">{view.done ? 'Nothing any more. You have it.' : card ? <><PixelCard card={card} width={92} /><span>{view.prize.card}</span></> : view.prize.card ?? (view.prize.pack ? <span className="said-large">{packs(view.prize.packs, view.packName)}</span> : <Coins n={view.prize.coins} />)}</dd></>}
           <dt>How deep</dt><dd className="depth" aria-label={`${way.depth} of 5`}>{'\u25bc'.repeat(way.depth)}{'\u25bd'.repeat(5 - way.depth)}</dd>
           <dt>Mind</dt><dd>{player ? `You go down with ${view?.life ?? 20} life for everyone in there together. There is a fountain halfway. Lose, and you wake up out here.` : 'There are no duels in this game, so whoever is in the way can be sent packing.'}</dd>
           {error && <><dt>And</dt><dd>{error}</dd></>}

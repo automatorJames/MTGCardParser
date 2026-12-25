@@ -15,6 +15,9 @@
 .deep-door dt { font-size: 13px; color: #9a3f2c; margin-top: 9px; }
 .deep-door dd { margin: 0; }
 .deep-door .prize { display: flex; gap: 14px; align-items: center; }
+/* A sentence begins large. */
+.deep-door .prize .said-large { display: block; }
+.deep-door .prize .said-large::first-letter { text-transform: uppercase; }
 .deep-door .prize .coins { color: inherit; }
 .deep-door .depth { letter-spacing: .2em; color: #9a3f2c; }
 .deep-door footer { grid-column: 1 / -1; display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
