@@ -37,7 +37,7 @@ export function Swap({ onClose, open }: ScreenProps) {
   const small = Math.max(118, Math.min(150, Math.floor((w - 80) / 9) - 12))
   return (
     <div className="sheet swap" role="dialog" aria-label="One in, one out">
-      <header><h2>{did ? `${did.into} is in${did.out ? `, and ${did.out} is out` : ''}` : into ? 'And which one comes out?' : 'Which one goes in?'}</h2><span className="grow" />{deck ? <button onClick={() => open('decks')}>The whole deck</button> : null}<button className={did ? 'go' : 'close'} onClick={onClose}>{did ? 'Good!' : 'Not now'}</button></header>
+      <header><h2>{busy ? 'In it goes\u2026' : did ? `${did.into} is in${did.out ? `, and ${did.out} is out` : ''}` : into ? 'And which one comes out?' : 'Which one goes in?'}</h2><span className="grow" />{deck ? <button onClick={() => open('decks')}>The whole deck</button> : null}<button className={did ? 'go' : 'close'} onClick={onClose}>{did ? 'Good!' : 'Not now'}</button></header>
       {trouble ?? error ? <p className="trouble">{trouble ?? error}</p> : null}
       {!deck ? <p className="trouble">You carry no deck to put it in.</p> : !pool ? <p className="trouble">Fennel clears a space on the floor…</p> : (
         <div className="swap-body">
@@ -45,7 +45,7 @@ export function Swap({ onClose, open }: ScreenProps) {
             <div className="swap-in">{fits.slice(0, 24).map(({ card, copy }) => <button key={card.name} className={`pocket${into === card.name ? ' chosen' : ''}`} aria-pressed={into === card.name} aria-label={card.name} disabled={busy} onClick={() => { setDid(null); setInto(into === card.name ? null : card.name) }}><PixelCard card={card} width={small + 24} copy={copy} /></button>)}
               {!fits.length ? <p className="quiet">Nothing your deck could use. The man at the counter sells some.</p> : null}</div>
           </section>
-          <section aria-label="Comes out" className={into ? 'asked' : undefined}><h3>{deck.name}{size(deck.main) < 40 ? <button disabled={!into || busy} onClick={() => void make(null)}>There is room: nothing comes out</button> : null}</h3>
+          <section aria-label="Comes out" className={into && !busy ? 'asked' : undefined}><h3>{deck.name}{size(deck.main) < 40 ? <button disabled={!into || busy} onClick={() => void make(null)}>There is room: nothing comes out</button> : null}</h3>
             <div className="swap-out">{there.map(({ card, count, gone, copy }) => <button key={card.name} className={`pocket${gone ? ' gone' : ''}`} aria-label={`${card.name}, ${count}`} disabled={!into || busy || into === card.name} onClick={() => void make(card.name)}><PixelCard card={card} width={small} copy={copy} />{count > 1 ? <span className="times">×{count}</span> : null}{gone ? <em>Lost</em> : null}</button>)}</div>
           </section>
         </div>
