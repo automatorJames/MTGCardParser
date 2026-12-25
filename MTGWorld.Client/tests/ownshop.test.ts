@@ -101,6 +101,7 @@ test('everything there is to tell is told in a line, with nothing left open in i
   }
   const eight = newsLines(Array.from({ length: 8 }, () => ({ kind: 'sold', seed: 3, creature: null, card: 'Fog', coins: 4, with: null, count: 1 })))
   assert.equal(new Set(eight).size, 8)
+  assert.match(newsLine({ kind: 'sold', seed: 0, creature: null, card: 'Fog', coins: 4, with: null, count: 1 }), /^A baker, floury, bought Fog/)
   for (const wants of ['buy', 'sell', 'talk'] as const) for (let seed = 0; seed < 40; seed++) assert.doesNotMatch(greeting(caller({ wants, seed, taste: seed % 2 === 0 })), /[{}]/)
   for (const said of ['deal', 'half', 'yielded', 'pack', 'closer', 'more', 'last', 'left', 'gone', 'fake', 'worn']) for (const sells of [false, true]) assert.doesNotMatch(answerTo(said, 5, 9, sells), /[{}]|undefined/)
 })

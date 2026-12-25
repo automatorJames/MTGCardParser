@@ -99,7 +99,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
                 <input type="range" min={1} max={top} value={Math.min(top, own_.price)} aria-label="Price" onChange={e => set({ price: Number(e.target.value) })} />
               </div>
               <p>{feel(own_.price, most)}</p>
-              {rates[copy.id]?.why ? <p className={`lean ${rates[copy.id].percent > 100 ? 'up' : 'down'}`}>{LEANS[rates[copy.id].why!]}</p> : null}
+              {rates[copy.id]?.why ? <p className={`own-lean ${rates[copy.id].percent > 100 ? 'more' : 'less'}`}>{LEANS[rates[copy.id].why!]}</p> : null}
             </div>
             {seen(copy) ? <p className="quiet">You had this one in a store, and everybody saw the price tag.</p> : null}
             {grade ? (
@@ -144,7 +144,7 @@ function Place({ shop, part, coins, go }: { shop: OwnShop; part: OwnPart; coins:
   const mats = ((player?.parts?.things as { swag: { key: string; count: number }[] } | undefined)?.swag ?? []).flatMap(s => { const mat = SWAG.mats.find(m => m.key === s.key); return mat ? [mat] : [] })
   const put = async (more: Partial<OwnShop>) => { const { emblem, paint, paper, mat, trophies } = shop; setBusy(true); const fine = await go(own.furnish({ name, emblem, paint, paper, mat, trophies, ...more })); setBusy(false); return fine }
   const fit = async (what: string) => { setBusy(true); await go(own.fit(what)); setBusy(false) }
-  const group = (title: string, body: ReactNode, about?: string) => <section><h3>{title}</h3>{about ? <p className="quiet">{about}</p> : null}<div className="choices">{body}</div></section>
+  const group = (title: string, body: ReactNode, about?: string) => <section><h3>{title}</h3>{about ? <p className="quiet">{about}</p> : null}<div className="own-choices">{body}</div></section>
   const buy = (what: string, cost: number, label: string, about: string, picture?: ReactNode) => (
     <div className="fitting" key={what}>{picture}<div><b>{label}</b><p>{about}</p>{shop.guards.includes(what as Guard) ? <span className="has">{what === 'lock' ? 'On the window' : 'On duty'}</span> : <button disabled={busy || coins < cost} onClick={() => void fit(what)}><Coins n={cost} /></button>}</div></div>
   )

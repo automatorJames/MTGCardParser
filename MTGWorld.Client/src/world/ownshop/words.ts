@@ -18,7 +18,7 @@ const coins = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'coin' : 
 const NEWS: Record<string, readonly string[]> = {
   sold: [
     '{who} bought {card} for {coins}. Norbert drove a hard bargain, by saying nothing.', '{who} left {coins} in the box for {card}, and a biscuit.', '{who} took {card} for {coins}, counted it out twice, and thanked the hat stand.',
-    '{who} paid {coins} for {card} and told Norbert the whole story of why. Norbert is a good listener.', '{card} went to {who} for {coins}. It has gone to a good home. It has gone to A home.', '{who} bought {card} for {coins}, sniffed it, and nodded.',
+    '{who} paid {coins} for {card} and told Norbert the whole story of why. Norbert is a good listener.', '{card} went to {who} for {coins}. It has gone to a good home. It has gone to a home, at any rate.', '{who} bought {card} for {coins}, sniffed it, and nodded.',
     '{who} paid {coins} for {card}, all of it in very small change.', '{who} asked Norbert for a discount on {card}. Norbert did not blink. {coins}.',
   ],
   above: ['{who} paid {coins} for {card} without looking at the number. Norbert looked at it for them.', '{who} said {coins} for {card} was robbery, and then paid it, robbed.', '{who} had wanted {card} since childhood. {coins}. Childhood is expensive.'],
@@ -41,7 +41,9 @@ const robber = (key: string | null) => ROBBERS_CAST.find(r => r.key === key)?.na
 /** way is which of the ways to tell it, if not the one it comes to by itself. */
 export function newsLine(n: OwnNews, way = n.seed): string {
   const line = pick(NEWS[n.kind] ?? NEWS.bare, way)
-  const said = line.replaceAll('{who}', whoCame(n)).replaceAll('{card}', n.card ?? 'something').replaceAll('{coins}', coins(n.coins)).replaceAll('{robber}', robber(n.with)).replaceAll('{n}', String(n.count))
+  // Somebody told of with a comma ("a baker, floury") needs another before the sentence goes on.
+  const who = whoCame(n)
+  const said = line.replace(/\{who\}(?= \w)/g, who.includes(',') ? `${who},` : who).replaceAll('{who}', who).replaceAll('{card}', n.card ?? 'something').replaceAll('{coins}', coins(n.coins)).replaceAll('{robber}', robber(n.with)).replaceAll('{n}', String(n.count))
   // Every sentence of it begins with a capital, whoever it begins with.
   return cap(said.replace(/([.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase())) + (n.kind === 'others' && n.coins ? ` Between them they left ${coins(n.coins)}.` : '')
 }
