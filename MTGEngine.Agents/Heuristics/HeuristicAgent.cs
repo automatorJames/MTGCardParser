@@ -807,6 +807,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             var attaching = score;
             score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : attaching(x);
         }
+        // Before combat, equipment goes first to a creature that can attack this turn and gains by it: by worth alone, Conductive
+        // Machete was tried only on three creatures just come, with three others able to attack.
+        if (state.ActivePlayer == me && state.Step <= Step.Main1 && TargetIntent.AttachesItself(state, targets) && Equipping.Able(state, me) is { Count: > 0 } able)
+        {
+            var anywhere = score;
+            score = x => anywhere(x) + (x.Object is { } id && able.Contains(id) && !TargetIntent.AlreadyAttachedTo(state, targets, x) && !TargetIntent.GivesNothing(state, targets, x) ? 100 : 0);
+        }
         // Karn's "becomes an artifact creature with power and toughness each equal to its mana value": a mana value 0 artifact
         // dies as a 0/0, a loss of its own (Search animated its Mox Sapphire and Lotus Petal) and a kill of the opponent's.
         if (targets.Prompt == "Choose a target" && targets.Candidates.Any(x => TargetIntent.AnimatedToDie(state, targets, x) is not null))

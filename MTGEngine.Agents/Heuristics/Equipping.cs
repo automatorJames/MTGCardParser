@@ -38,7 +38,8 @@ static class Equipping
             : 1 + (able.Contains(id) ? 100 : 0) + (going.Contains(id) ? 50 : 0) + Math.Max(0, traits.Power) + 0.5 * Math.Max(0, traits.Toughness - creature.Damage);
     }
 
-    static List<ObjectId> Able(GameState state, PlayerId me) =>
+    /// <summary>Its creatures that can attack this turn.</summary>
+    public static List<ObjectId> Able(GameState state, PlayerId me) =>
         [.. state.Battlefield.Where(x => x.Controller == me && !x.Tapped && Characteristics.Of(state, x) is { IsCreature: true } traits && !traits.HasKeyword("Defender")
             && (!x.EnteredThisTurn || traits.HasKeyword("Haste")) && CombatPlans.May(state, x, traits, "Attack")).Select(x => x.Id)];
 }
