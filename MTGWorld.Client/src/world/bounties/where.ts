@@ -1,6 +1,7 @@
 import { type Area, Ground, type Site, tileAt } from '../area.ts'
 import { restingPlaces } from '../dungeons/index.ts'
 import { pick, rng } from '../rng.ts'
+import { withoutNooks } from '../nooks/lay.ts'
 import type { Sim } from '../sim.ts'
 import type { Where } from './written.ts'
 
@@ -26,7 +27,7 @@ export const seedOf = (text: string): number => { let h = 2166136261; for (let i
 const NEAR = 20, FAR = 58
 
 export function whereLies(sim: Sim, b: Sought): Spot {
-  const a = sim.world, r = rng(seedOf(`${b.key}/${b.town}`)), town = a.sites.find(s => s.kind === 'town' && s.id === b.town) ?? { x: sim.home.x, y: sim.home.y, id: -1, kind: 'town' }
+  const a = withoutNooks(sim.world), r = rng(seedOf(`${b.key}/${b.town}`)), town = a.sites.find(s => s.kind === 'town' && s.id === b.town) ?? { x: sim.home.x, y: sim.home.y, id: -1, kind: 'town' }
   const cell = a.cell?.[tileAt(a, town.x, town.y)]
   const here = (s: { x: number; y: number }) => a.cell?.[tileAt(a, s.x, s.y)] === cell, far = (s: { x: number; y: number }) => Math.hypot(s.x - town.x, s.y - town.y)
   /** One of the nearest places of a kind in the same land behind the same gates. */
@@ -56,7 +57,7 @@ const apart = (a: Area, x: number, y: number) => a.sites.every(s => s.kind === '
 
 /** A tile picked by chance from all that will do, so far from a spot at the least and at the most; or null. */
 function openGround(sim: Sim, r: () => number, at: { x: number; y: number }, least: number, most: number, here: (s: { x: number; y: number }) => boolean): { x: number; y: number } | null {
-  const a = sim.world, found: number[] = []
+  const a = withoutNooks(sim.world), found: number[] = []
   for (let y = Math.max(3, Math.floor(at.y - most)); y < Math.min(a.h - 3, at.y + most); y++)
     for (let x = Math.max(3, Math.floor(at.x - most)); x < Math.min(a.w - 3, at.x + most); x++) {
       const d = Math.hypot(x - at.x, y - at.y), k = y * a.w + x
@@ -70,7 +71,7 @@ function openGround(sim: Sim, r: () => number, at: { x: number; y: number }, lea
 
 /** A dry spot with open water along the north of it, where a ship may have come to grief; the nearest few of them to the town. */
 function shore(sim: Sim, r: () => number, town: { x: number; y: number }, here: (s: { x: number; y: number }) => boolean): { x: number; y: number } | null {
-  const a = sim.world, found: { x: number; y: number; d: number }[] = []
+  const a = withoutNooks(sim.world), found: { x: number; y: number; d: number }[] = []
   for (let y = 6; y < a.h - 4; y++) for (let x = 4; x < a.w - 4; x++) {
     const k = y * a.w + x
     if (!sim.reached[k] || a.level[k] !== 1 || a.blocked[k] || a.hurdle[k] || a.ground[k] === Ground.Bridge || a.ground[k] === Ground.Road) continue

@@ -13,6 +13,8 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
 {
     /// <summary>How many counters one gets to in a day of the game, which is ten minutes: the towns lie some forty tiles apart, and there is a street to walk down in each.</summary>
     const int Visits = 12;
+    /// <summary>How many hidden caches somebody comes upon in a day who looks for them besides.</summary>
+    const int Finds = 2;
     static readonly int[] Lands = [4, 0, 1, 2, 3, 8, 4, 0, 1, 2, 3, 0];
 
     sealed record Held(string Name, string Set, bool Foil, int Wear)
@@ -28,7 +30,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         public List<Lot> Lots; public List<Doubt> Tray; public Posted Sought;
     }
 
-    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null)
+    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null, CachesModule walks = null)
     {
         readonly Random _chance = new(seed * 31 + 7);
         readonly List<Town> _towns = [.. Lands.Select((land, i) => new Town { Id = 18 + i, Terms = Terms.Of(seed, 18 + i, land), Who = i is 1 or 3 or 5 or 8 ? Collectors.All[(i + seed) % Collectors.All.Count] : null })];
@@ -73,6 +75,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             }
             if (night is not null && _chance.Next(3) == 0)
                 Night();
+            Walk();
             Town here = null;
             for (var n = 0; n < Visits; n++)
             {
@@ -92,6 +95,18 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                     if (asks <= purse)
                         (purse, buys) = (purse - asks, buys + gain);
             return sells / 4 + buys;
+        }
+
+        readonly Queue<string> _caches = new(walks is null ? [] : CachesModule.Nooks.Select(x => $"nook/{x}").Concat(Enumerable.Range(0, released + 1).SelectMany(s => Enumerable.Range(0, s == 0 ? CachesModule.First : CachesModule.More).Select(n => $"{s}/{n}"))));
+        /// <summary>So many hiding places are all that anybody comes upon in a day who has other things to do, until there are none left.</summary>
+        void Walk()
+        {
+            for (var n = 0; n < Finds && _caches.TryDequeue(out var id); n++)
+            {
+                var hoard = walks.Draw(_chance, id, released, null, new HashSet<string>());
+                Earn("caches", hoard.Coins);
+                _held.AddRange(hoard.Cards.Select(x => new Held(x.Name, x.Set, x.Foil, x.Wear)));
+            }
         }
 
         void Earn(string how, int coins) { Coins += coins; Deals++; From[how] = From.GetValueOrDefault(how) + coins; }
@@ -283,11 +298,12 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         var collectors = (Collectors)cards.Services.GetService(typeof(Collectors));
         var boards = ((BountyModule)cards.Services.GetService(typeof(BountyModule))).Boards;
         var night = (MarketModule)cards.Services.GetService(typeof(MarketModule));
+        var walks = (CachesModule)cards.Services.GetService(typeof(CachesModule));
         const int days = 40;
         var made = new List<double>();
         for (var seed = 1; seed <= 4; seed++)
         {
-            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night);
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, walks);
             for (var day = 0; day < days; day++)
                 trader.Day(day);
             made.Add((trader.Worth - coins) / (double)days);

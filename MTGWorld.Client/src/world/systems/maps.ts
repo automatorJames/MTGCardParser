@@ -4,6 +4,7 @@ import { ambusher, threatened } from '../sim/blow.ts'
 import { stop } from '../sim/walk.ts'
 import { type Hears, NOTHING, spotNear, wayTo } from '../wild/told.ts'
 import { chartOf } from './chart.ts'
+import { besideHide } from '../nooks/heard.ts'
 
 /** Where a torn map leads, by whose doorstep it goes, and how often it has been dug there. */
 export interface Dig { x: number; y: number; from: string; way: string; paces: number; dug: number }
@@ -32,7 +33,8 @@ export function maps(): Maps {
       for (const id of me.at.keys()) if (!me.told.scraps.some(x => x.id === id)) me.at.delete(id)
       for (const { id } of me.told.scraps) {
         if (me.at.has(id)) continue
-        const at = spotNear(sim, sim.player, NEAR, OFF)
+        // Now and then whoever drew it had hidden something else close by.
+        const at = (id % 3 === 0 && besideHide(sim, sim.player, NEAR, OFF)) || spotNear(sim, sim.player, NEAR, OFF)
         if (!at) continue
         // It is told from a place the player has seen, if there is one at all near.
         const far = (s: Site) => Math.hypot(s.x - at.x, s.y - at.y) * (chartOf(sim).has(s.x, s.y) ? 1 : 3)

@@ -34,6 +34,7 @@ import { talents } from './talents.ts'
 import { toys } from './toys.ts'
 import { market } from './market.ts'
 import { wish } from './wish.ts'
+import { nooks } from './nooks.ts'
 
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
@@ -72,6 +73,7 @@ export const makeSystems = (): System[] => [
   ownshop(),
   market(),
   wish(),
+  nooks(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]
