@@ -24,6 +24,7 @@ using MTGWorld.Server;
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
 //   --all games.csv       instead: every creature against a spread of the others, evenly; writes who won, for tools/world/ratings.py to rate them by
+//   --write games.csv     writes every game on the road as --all does, the player's deck first
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
 //   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it; only those named, if any are
 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
@@ -32,7 +33,7 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 List<string> names = [], files = [], sets = [];
 List<Rules> ways = [];
 var (threads, seconds, real, think) = (8, 60.0, false, false);
-string all = null;
+string all = null, write = null;
 for (var i = 0; i < args.Length; i++)
     switch (args[i])
     {
@@ -42,6 +43,7 @@ for (var i = 0; i < args.Length; i++)
         case "--deck": files.Add(args[++i]); break;
         case "--try": ways.Add(Rules.Read(args[++i])); break;
         case "--all": all = args[++i]; break;
+        case "--write": write = args[++i]; break;
         case "--real": real = true; break;
         case "--think": think = true; break;
         default:
@@ -100,7 +102,7 @@ if (all is not null)
     // In each round everyone plays two: the one so many places on, and the one as many back.
     var jobs = Enumerable.Range(0, 200).SelectMany(r => Enumerable.Range(0, foes.Count).Select(a => new Job(foes[a], foes[(a + 1 + r * 37 % (foes.Count - 1)) % foes.Count], Rules.Even, r * 100003 + a))).ToList();
     var played = Play(jobs);
-    File.WriteAllLines(all, played.Select(x => $"{x.Job.Yours.Name}\t{x.Job.Yours.Strength}\t{x.Job.Theirs.Name}\t{x.Job.Theirs.Strength}\t{x.Won}\t{x.Turns}"));
+    Write(all, played);
     return;
 }
 if (names.Count == 0)
@@ -108,6 +110,8 @@ if (names.Count == 0)
     var jobs = Mixed(from r in Enumerable.Range(0, real ? 1 : 40) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, foes.Count) select (r, a, b))
         .SelectMany(x => ways.Select(w => new Job(players[x.a], foes[x.b], w, x.r * 100003 + x.a * 311 + x.b))).ToList();
     var played = Play(jobs);
+    if (write is not null)
+        Write(write, played);
     foreach (var way in ways)
     {
         var x = played.Where(y => y.Job.Rules == way).ToList();
@@ -153,6 +157,9 @@ else
     }
     Console.WriteLine($"(usual for strength 1 to 5: players beat it {string.Join(", ", Enumerable.Range(1, 5).Select(s => Share(onRoad.Where(y => y.Job.Theirs.Strength == s && !weighed.Contains(y.Job.Theirs)))))}. The five numbers are how often it beats those of strength 1 to 5.)");
 }
+
+static void Write(string path, IEnumerable<Result> played) =>
+    File.WriteAllLines(path, played.Select(x => $"{x.Job.Yours.Name}\t{x.Job.Yours.Strength}\t{x.Job.Theirs.Name}\t{x.Job.Theirs.Strength}\t{x.Won}\t{x.Turns}"));
 
 // The cards of these decks alone: reading all there are takes most of a minute.
 DeckCatalog Read()
