@@ -148,6 +148,18 @@ yes-or-no questions, and how costs are paid.
 In the arena, `search` uses the heuristic agent both for rollouts and for these choices. On its own, `SearchOptions`
 defaults to the random agent for both.
 
+With `Within` (the arena's and the service's `within=1`, off by default), what is asked while something resolves is weighed
+too: a discard, a card to take, a surveil, a sacrifice, a mode, a target, yes or no, on either player's turn. A game can only
+be copied where a player has priority, so the search comes to the question again: the game keeps a copy from the last such
+point and every answer since (`Game.Remember`, `Game.Way`), a rollout replays them, and at the question the answers part.
+
+- **Nothing unseen is dealt as it lies.** The cards are dealt as the player knows them at the question: what it has drawn or
+  been shown on the way stays in its place, everything else changes places. `WithinTests` asks again with the unseen cards
+  lying otherwise and wants the same estimates to the last digit.
+- **A deal that leads elsewhere is thrown away**: every earlier answer must still fit, and all the player sees must be the same.
+- **It looks through the player's own next turn**, for a card kept shows its worth when it can be used.
+- At most six answers are weighed, the heuristic agent's first; it keeps a near tie, as for a play.
+
 ## Watching it think
 
 ```

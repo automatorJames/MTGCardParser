@@ -608,6 +608,8 @@ public sealed partial class Game
             if (chosen.Count < needed.Min)
                 response = response with { Targets = [.. chosen, .. needed.Candidates.Where(x => !chosen.Contains(x)).Take(needed.Min - chosen.Count)] };
         }
+        if (_remembers)
+            _answered.Add((decision, response));
         return response;
     }
 
@@ -1385,6 +1387,7 @@ public sealed partial class Game
                 actions = LegalActions(player);
             }
             _priorityPoint = new PriorityPoint(player, passes, stalls, inGame, actions);
+            KeepPoint();
             var response = Decide(new ChooseAction(player, actions));
             _priorityPoint = null;
             var action = actions[Math.Clamp(response.Index, 0, actions.Count - 1)];

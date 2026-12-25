@@ -225,23 +225,29 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
         return settings;
     }
 
-    double Worth(SearchAgent.StudiedPlayout x, int fromTurn, PlayerId me) => x.Won is { } won ? won ? 1 : 0 : x.At.LastOrDefault(s => s is not null) is { } end ? a.Judged(end, fromTurn, me) : 0.5;
+    static double Worth(SearchAgent a, SearchAgent.StudiedPlayout x, int fromTurn, PlayerId me) => x.Won is { } won ? won ? 1 : 0 : x.At.LastOrDefault(s => s is not null) is { } end ? a.Judged(end, fromTurn, me) : 0.5;
 
     /// <summary>Two actions, each played on.</summary>
     List<List<(double Worth, double Seconds)>> PlayedOn(Game now, ChooseAction choose, List<Plan> plans, Func<int, IDecisionMaker> judge) =>
         a.Study(now, choose.Player, choose.Options, plans, setup.Deals, Choices, setup.Turns, whole: false, players: judge)
-            .Select(x => x.Select(y => (Worth(y, now.State.Turn, choose.Player), y.Seconds)).ToList()).ToList();
+            .Select(x => x.Select(y => (Worth(a, y, now.State.Turn, choose.Player), y.Seconds)).ToList()).ToList();
 
     /// <summary>Two answers on the way of a play, each played on: the same way there, then what follows, dealt anew from the next action on.</summary>
-    (List<List<(double Worth, double Seconds)>>, string) PlayedOn(Decision decision, DecisionResponse first, DecisionResponse second, Func<int, IDecisionMaker> judge)
+    (List<List<(double Worth, double Seconds)>>, string) PlayedOn(Decision decision, DecisionResponse first, DecisionResponse second, Func<int, IDecisionMaker> judge) =>
+        thread.From is null ? (null, "before the first action") : PlayedOn(a, setup.A, thread.From, thread.Answers, decision, [first, second], setup.Deals, Choices, setup.Turns, judge);
+
+    /// <summary>Answers to a question that comes up on the way of a play, each played on (see <see cref="Setup"/>): how it stood at the end of each deal, the same deals for each answer; or why it couldn't be.</summary>
+    /// <param name="by">Whose evaluation counts where a game isn't over.</param>
+    /// <param name="rest">Who answers what else is asked before the next action, from a seed.</param>
+    /// <param name="from">The game as a player was last asked for an action, and <paramref name="given"/> every answer since (<see cref="Game.Way"/>).</param>
+    public static (List<List<(double Worth, double Seconds)>> Ends, string Why) PlayedOn(SearchAgent by, Func<int, SearchAgent> rest, Game from, IReadOnlyList<DecisionResponse> given, Decision decision, IReadOnlyList<DecisionResponse> answers,
+        int deals, int number, int turns, Func<int, IDecisionMaker> judge)
     {
-        if (thread.From is null)
-            return (null, "before the first action");
         List<List<(double, double)>> ends = [];
-        foreach (var answer in new[] { first, second })
+        foreach (var answer in answers)
         {
-            var script = new Script(thread.Answers, answer, decision.GetType(), setup.A(7919), setup.A(2 * 7919));
-            var copy = thread.From.Copy([script, script]);
+            var script = new Script(given, answer, decision.GetType(), rest(7919), rest(2 * 7919));
+            var copy = from.Copy([script, script]);
             try
             {
                 copy.Continue();
@@ -258,10 +264,10 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
                 if (!copy.State.Over)
                     return (null, "nothing asked after it");
                 var worth = copy.State.Winner is not { } winner ? 0.5 : winner == decision.Player ? 1 : 0;
-                ends.Add([.. Enumerable.Repeat((worth, 0.0), setup.Deals)]);
+                ends.Add([.. Enumerable.Repeat((worth, 0.0), deals)]);
                 continue;
             }
-            ends.Add([.. a.Study(script.At, decision.Player, null, [null], setup.Deals, Choices, setup.Turns, whole: false, players: judge)[0].Select(x => (Worth(x, script.At.State.Turn, decision.Player), x.Seconds))]);
+            ends.Add([.. by.Study(script.At, decision.Player, null, [null], deals, number, turns, whole: false, players: judge)[0].Select(x => (Worth(by, x, script.At.State.Turn, decision.Player), x.Seconds))]);
         }
         return (ends, null);
     }
