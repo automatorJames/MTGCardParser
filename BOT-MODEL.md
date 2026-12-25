@@ -148,6 +148,11 @@ Written on 24 December 2026 at 13:49, before the first game of it was recorded.
 - **The match's weight** (`policyweight`) is chosen before the match by the guard alone, on the strong study's 525 decisions: the largest of 16, 24 and 32 at which the policy carries the choice to a plan that all rollouts put 5 points lower no more often than `e-words` did at 24 (0.36% of decisions, 3 of them). Not by what it gains, and nothing the match shows changes it afterwards.
 - "Go on" says that the correction can be learned, not that it plays better: the label and the measure come from the same judge. Nothing goes live before the strong ends or a match have said so.
 
+**The look, 24 December, 17:48** (18,607 decisions; 3,653 kept back, 228 deals). Chosen on the two tenths: the whole network, +0.25 points over `e-words` (0.13 to 0.38), the last layer +0.21 (0.13 to 0.29). On the deals kept back the whole network tells 3.36 points of the hand-made word after two strong turns, `e-words` 3.10: **+0.27 (0.16 to 0.39), so the recording goes on.** The guard gives weight 24 (0.24% of choices carried against the rollouts; at 32 it is 0.38%, over the limit of 0.36%).
+- On the strong study's 414 decisions, which it never saw, the same gain in the judge's word (+0.24, 0.12 to 0.39) but **none by the strong end: -0.07 (-0.31 to 0.11).** So far it is shown to have learned the judge's word, not to choose better plays. The strong ends and the match decide that.
+- The whole network was at its best after 50 of 600 steps and only remembered afterwards; more decisions, or a gentler training chosen on the four fifths, may get more.
+- The fifth kept back has now been looked at. A policy taught on the whole night's file is judged by strong ends or a match, not by a second look there.
+
 ## Notes of 23 December 2026: outside data and other projects
 
 Looked up on the web; what a source says is marked where it wasn't checked at the source itself.
