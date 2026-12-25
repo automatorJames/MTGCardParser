@@ -84,6 +84,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Lurks">A creature it could cast as well once the attackers are declared (one with flash, or one an instant makes) isn't cast earlier in the opponent's turn unless that changes something at once (<see cref="SearchAgent.AsGoodAfterAttackers"/>).</param>
 /// <param name="Lends">What a permanent's static abilities make of the others is part of its worth as a target for removal, and of what the removal is spent on (<see cref="Standing.Lent"/>): the creature that makes two others bigger goes before either.</param>
 /// <param name="Midway">A flash creature that would change nothing in its own attack isn't cast in the middle of it either, but kept for the opponent's turn, as <paramref name="Unhurried"/> has it before combat.</param>
+/// <param name="Blocked">Once it has attacked, what it could do as well when the blocks are made waits for them (<see cref="SearchAgent.AsGoodAfterBlocks"/>): a pump, an aura or creature with flash, an ability, a creature turned up. An aura with flash that helps is held before the attack, too, as <paramref name="HoldTricks"/> holds an instant that does.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
@@ -170,6 +171,7 @@ public sealed record SearchOptions(
     bool Lurks = true,
     bool Lends = true,
     bool Midway = true,
+    bool Blocked = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false);
@@ -258,6 +260,9 @@ public sealed class SearchStats
     public double WithinSeconds;
     /// <summary>Plans left out because they are as good once the attackers are declared (<see cref="SearchOptions.Lurks"/>).</summary>
     public int Lurked;
+
+    /// <summary>Plans left out because they are as good once the opponent has blocked (<see cref="SearchOptions.Blocked"/>).</summary>
+    public int Awaited;
 }
 
 /// <summary>
@@ -479,6 +484,17 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             if (plans.Count == 0)
                 plans.Add(new Plan(doNothing));
+            if (plans.Count == 1)
+                return Take(state, action, plans[0]);
+        }
+        // Blocked: its attackers declared, what is as good once the opponent has blocked waits for that (Shardmage's Rescue, an aura with flash, put +1/+1 and a turn's hexproof on an
+        // attacker and showed them before the blocks; the game was as good as lost, so no rollout parted the two). Before the look for a win, which takes it that nothing blocks.
+        if (_options.Blocked && state.ActivePlayer == action.Player && state.Step == Step.DeclareAttackers && state.StackIsEmpty && action.Options.FindIndex(x => x is PassPriority) is var toBlocks and >= 0
+            && plans.RemoveAll(p => AsGoodAfterBlocks(game, action.Player, action.Options, p)) is > 0 and var awaiting)
+        {
+            Stats.Awaited += awaiting;
+            if (plans.All(p => action.Options[p.Action] is not PassPriority))
+                plans.Insert(0, new Plan(toBlocks));
             if (plans.Count == 1)
                 return Take(state, action, plans[0]);
         }
@@ -1372,6 +1388,23 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>
+    /// Whether the plan, the player's attackers declared and nothing on the stack, is as good after the blocks: carried out, it leaves every creature of the opponent's as it is, each able to
+    /// block the same attackers as before and no more of them needed for it, and no life or card came or went but the card itself. What gives an attacker flying or menace, taps or removes
+    /// a blocker, or sets off anything else that shows is for the rollouts to weigh.
+    /// </summary>
+    static bool AsGoodAfterBlocks(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        if (actions[plan.Action] is not (CastSpell or ActivateAbility or TurnFaceUp) || After(game, me, plan) is not { } after || after.Turn != state.Turn || after.Step != state.Step)
+            return false;
+        var cast = actions[plan.Action] is CastSpell { Card: var id } && state.Object(id) is { Zone: Zone.Hand } ? 1 : 0;
+        return state.Players.All(p => after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count - (p.Id == me ? cast : 0) && after.Player(p.Id).Library.Count == p.Library.Count)
+            && state.Battlefield.All(x => after.Object(x.Id) is { Zone: Zone.Battlefield } now && now.Controller == x.Controller && (x.Controller == me ? now.Attacking == x.Attacking : Seen(state, x) == Seen(after, now)))
+            && after.Battlefield.All(x => x.Controller == me || state.Object(x.Id) is { Zone: Zone.Battlefield })
+            && CombatPlans.WaysToBlock(state, me) == CombatPlans.WaysToBlock(after, me);
+    }
+
+    /// <summary>
     /// Whether an attack of the player's this turn sets off something that counts the permanent, asks for it or could give it up: Arabella,
     /// Abandoned Doll, whose X is the creatures with power 2 or less (she attacked first, and Fear of Surveillance was cast after combat).
     /// </summary>
@@ -2257,6 +2290,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (holdLand && options[i] is PlayLand)
                 continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]) && !lethalMainPump.Contains(i))
+                continue;
+            // (An aura with flash that helps its creature is a trick as well, while an attack is still to come.)
+            if (_options.Blocked && holdTricks && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Step < Step.DeclareAttackers && !lethalMainPump.Contains(i)
+                && options[i] is CastSpell { Card: var enchanting } && state.Object(enchanting) is { Card: { IsAura: true } flashing } enchantment && flashing.Keywords.Contains("Flash")
+                && Heuristics.TargetIntent.AuraPurpose(state, enchantment, state.Priority).Intent == Heuristics.Intent.Help && AttackPlans(state, state.Priority).Any(x => x.Count > 0))
                 continue;
             // (Not a ritual: its mana is for the sorcery-speed spells only the main phase allows. Search held Dark Ritual with one
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
