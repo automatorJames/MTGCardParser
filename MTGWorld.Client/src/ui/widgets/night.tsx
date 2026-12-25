@@ -23,7 +23,7 @@ export function hearts({ game }: WidgetProps) {
 
 export function evening({ game }: WidgetProps) {
   const night = game.sim.system<Night>('night')
-  if (night.letter !== 'shown') return null
+  if (night.letter !== 'shown' || game.sim.area.deep) return null
   return (
     <Edge side="left"><aside className="evening news" role="status">
       <h2>Evening is coming</h2>
