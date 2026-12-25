@@ -1,27 +1,8 @@
 /* Everything to do with cards: how one looks, the binder, the counter of a shop, and what is found. */
-.pc { --f: #b9b2a4; --d: #6e675c; --p: #e9e2d2; position: relative; display: flex; flex-direction: column; padding: .55em; background: var(--f); color: #241b30; font-family: 'VT323', ui-monospace, Consolas, monospace; line-height: 1.05; text-align: left; user-select: none;
-  /* Corners cut in steps, as pixels would have them. */
-  clip-path: polygon(0 .8em, .4em .8em, .4em .4em, .8em .4em, .8em 0, calc(100% - .8em) 0, calc(100% - .8em) .4em, calc(100% - .4em) .4em, calc(100% - .4em) .8em, 100% .8em, 100% calc(100% - .8em), calc(100% - .4em) calc(100% - .8em), calc(100% - .4em) calc(100% - .4em), calc(100% - .8em) calc(100% - .4em), calc(100% - .8em) 100%, .8em 100%, .8em calc(100% - .4em), .4em calc(100% - .4em), .4em calc(100% - .8em), 0 calc(100% - .8em));
-  box-shadow: inset 0 0 0 .3em #17131f, inset .55em .55em 0 #ffffff4d, inset -.55em -.55em 0 #0000003d; }
-.pc-w { --f: #e6dcbc; --d: #94875f; --p: #fbf6e4 } .pc-u { --f: #5d9fd3; --d: #1f4f80; --p: #ddecf6 } .pc-b { --f: #5d5468; --d: #1f1a28; --p: #d3ccd8 } .pc-r { --f: #da6f52; --d: #7c2a1c; --p: #f8dfd3 }
-.pc-g { --f: #67a968; --d: #265231; --p: #dfeeda } .pc-gold { --f: #dcb550; --d: #80601a; --p: #f7ecc9 } .pc-grey { --f: #a5adb8; --d: #535b68; --p: #e6e9ee } .pc-land { --f: #a98d6d; --d: #5b442e; --p: #ebdfce }
-.pc-name, .pc-type { display: flex; align-items: center; justify-content: space-between; gap: .3em; background: var(--p); border: .14em solid var(--d); padding: .12em .4em; min-height: 1.7em; }
-.pc-name span:first-child, .pc-type span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-.pc-name span:first-child { font: 400 1.55em/1 'Jersey 10', monospace; }
-.pc-type { font: 400 1.18em/1 'Jersey 10', monospace; min-height: 1.35em; }
-.pc-art { aspect-ratio: 112 / 82; margin: .25em .15em; border: .16em solid var(--d); background: #17131f; overflow: hidden; flex: none; }
-.pc-art img { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
-.pc-text { flex: 1; min-height: 0; margin-top: .25em; background: var(--p); border: .14em solid var(--d); padding: .3em .45em; overflow: hidden; font-size: calc(1.42em * var(--fit, 1)); line-height: 1; }
-.pc-text p { margin: 0 0 .3em; }
-.pc-text > .pip { display: flex; width: 1.7em; height: 1.7em; margin: .3em auto; font-size: 2.2em; }
-.pc-name .pip { font-size: 1.3em; }
-/* Keeps the last line clear of the power and toughness, at whatever size the text is. */
-.pc-room { display: inline-block; width: calc(3.2em / var(--fit, 1)); height: calc(1.3em / var(--fit, 1)); vertical-align: text-top; }
-.pc-stats { position: absolute; right: .5em; bottom: .5em; background: var(--p); border: .16em solid var(--d); padding: .02em .5em; font: 400 1.75em/1 'Jersey 10', monospace; }
-.pips-row { display: flex; gap: .1em; flex: none; }
-.pip { display: inline-flex; align-items: center; justify-content: center; width: 1.05em; height: 1.05em; vertical-align: -.16em; margin: 0 .04em; font: 400 .95em/1 'Jersey 10', monospace; color: #17131f; border: .09em solid #17131f; border-radius: .3em; box-sizing: border-box; }
-.gem { flex: none; width: .85em; height: .85em; background: #2a2430; clip-path: polygon(33% 0, 67% 0, 67% 17%, 83% 17%, 83% 33%, 100% 33%, 100% 67%, 83% 67%, 83% 83%, 67% 83%, 67% 100%, 33% 100%, 33% 83%, 17% 83%, 17% 67%, 0 67%, 0 33%, 17% 33%, 17% 17%, 33% 17%); }
-.gem-1 { background: linear-gradient(#a9c3d2 50%, #587587 50%) } .gem-2 { background: linear-gradient(#f0b92c 50%, #96650c 50%) } .gem-3 { background: linear-gradient(#ff7a30 50%, #b32a0c 50%) }
+/* The duel's own card, whose art here is pixels. */
+.pixel-card { text-align: left; user-select: none; text-shadow: none; }
+.pixel-card .card { cursor: inherit; }
+.pixel-card .card-art img { image-rendering: pixelated; }
 .coins { white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd98a; font-weight: 700; }
 .coins i { display: inline-block; width: .72em; height: .72em; margin-right: .28em; background: linear-gradient(135deg, #ffeaa6 45%, #d49a24 45%); clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%); }
 .times { position: absolute; z-index: 2; right: 2px; top: 2px; background: #17131f; color: #ffd98a; font: 400 19px/1 'Jersey 10', monospace; padding: 4px 6px; border: 2px solid #ffd98a; }
@@ -66,7 +47,7 @@ button.pocket:hover { background: #3b3448; }
 .pocket.out { box-shadow: inset 0 0 0 2px #ffd98a; }
 .pocket.empty { box-shadow: inset 0 0 0 1px #3a3545; }
 .pocket .under { position: absolute; left: 7px; top: 1px; background: #8d8398; border: 1px solid #17131f; }
-.pocket .pc { position: relative; z-index: 1; }
+.pocket .pixel-card { position: relative; z-index: 1; }
 .rings { position: absolute; left: 50%; top: 14px; bottom: 14px; width: 0; display: flex; flex-direction: column; justify-content: space-around; pointer-events: none; z-index: 3; }
 .rings i { width: 34px; height: 13px; margin-left: -17px; border-radius: 7px; background: linear-gradient(#f3f0f4, #8f8a99 55%, #5d5868); box-shadow: 0 3px 5px #0009; }
 .tabs { position: absolute; left: calc(100% - 4px); top: 26px; display: flex; flex-direction: column; gap: 5px; }
@@ -90,9 +71,9 @@ button.pocket:hover { background: #3b3448; }
 .ware { position: relative; display: block; border: 0; padding: 2px; background: none; }
 .ware .price { display: block; margin-top: 4px; font: 400 22px/1 'Jersey 10', monospace; }
 .ware .price.dear { opacity: .5; }
-.ware:hover .pc { filter: brightness(1.08); translate: 0 -3px; }
+.ware:hover .pixel-card { filter: brightness(1.08); translate: 0 -3px; }
 .ware.out { outline: 3px solid #ffd98a; }
-.ware.used .pc { opacity: .6; }
+.ware.used .pixel-card { opacity: .6; }
 .talk { align-items: center; gap: 12px; text-align: center; }
 .talk > p { margin: 0; }
 .talk blockquote { margin: 0; width: 100%; background: #fff6dc; color: #2a1f33; padding: 12px 16px; font-size: 17px; line-height: 1.35; text-align: left; box-shadow: 0 0 0 3px #1d1426; min-height: 92px; }
@@ -127,8 +108,7 @@ button.pocket:hover { background: #3b3448; }
 .duel-ui input[type=checkbox], .duel-ui input[type=range] { accent-color: var(--accent); }
 .duel-ui .hint { color: var(--muted); font-size: 13px; }
 .duel-ui .deck-card { background: none; border-radius: 0; overflow: visible; }
-.duel-ui .mana-symbol { width: 14px; height: 14px; vertical-align: -2px; }
-.duel-ui .mana-cost { display: inline-flex; gap: 1px; }
+.duel-ui .list-line .mana-cost { gap: 1px; }
 .duel-ui .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--accent); border-radius: 5px; padding: 10px 18px; z-index: 40; font-size: 16px; }
 .duel-ui .toast.error { border-color: var(--bad); }
 .duel-ui .modal-back { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 50; }

@@ -1,23 +1,8 @@
-using MTGDuel.Server.Decks;
-
 namespace MTGWorld.Server;
 
-/// <summary>A creature of Alpha or Beta that roams the overworld, and the deck it plays, which is built about its own card.</summary>
-public sealed class Rival(string name, string deckName, string cards)
+static class AlphaRivals
 {
-    public string Name => name;
-    public string DeckName => deckName;
-    public IReadOnlyList<DeckEntry> Deck { get; } = [.. cards.Split("; ").Select(x => new DeckEntry(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')])))];
-}
-
-/// <summary>
-/// The decks of the mobs: forty cards each, from any set, old ones first. Who roams where, how strong each is and how
-/// it looks is the client's (src/world/mobs.ts), which goes by the same names. Guards and ambushers play the deck of
-/// one of these.
-/// </summary>
-public static class Rivals
-{
-    public static readonly IReadOnlyList<Rival> All =
+    public static readonly Rival[] All =
     [
         // White
         new("Savannah Lions", "Pride of the Plains", "4 Savannah Lions; 3 Whitemane Lion; 3 Leonin Skyhunter; 2 Ajani's Pridemate; 2 Leonin Den-Guard; 1 Leonin Shikari; 2 Skyhunter Patrol; 1 Raksha Golden Cub; 1 Jareth, Leonine Titan; 1 Leonin Scimitar; 2 Pacifism; 1 Glorious Anthem; 17 Plains"),
@@ -56,26 +41,4 @@ public static class Rivals
         new("Living Wall", "It Has Eyes", "4 Living Wall; 3 Wall of Spears; 2 Walking Wall; 2 Steel Wall; 2 Dancing Scimitar; 2 Phyrexian Hulk; 1 Triskelion; 1 Millstone; 1 The Hive; 1 Icy Manipulator; 2 Rod of Ruin; 2 Fellwar Stone; 17 Wastes"),
         new("Jade Statue", "Things That Stand Still", "4 Jade Statue; 3 Clay Statue; 1 Xanthic Statue; 3 Guardian Idol; 3 Chimeric Idol; 1 Chimeric Staff; 2 Stone Golem; 1 Rod of Ruin; 2 Icy Manipulator; 2 Mind Stone; 1 Jade Monolith; 13 Wastes; 2 Mishra's Factory; 2 Stalking Stones"),
     ];
-
-    static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
-    public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "");
-}
-
-/// <summary>What a duel is played for: a card out of each deck. <see cref="Yours"/> is null for a player whose deck has none of their cards.</summary>
-public sealed record AnteView(int Id, string Rival, string DeckName, string Yours, string Theirs);
-
-public static class Ante
-{
-    /// <summary>
-    /// A card of a deck at random, each copy as likely as the next. Basic lands are left out, since they cost nothing and
-    /// would be no stake, unless there is nothing else.
-    /// </summary>
-    public static string Draw(Random chance, IReadOnlyList<DeckEntry> deck)
-    {
-        var stakes = deck.Where(x => !Starters.IsFree(x.Name)).ToList();
-        if (stakes.Count == 0)
-            stakes = [.. deck];
-        var at = chance.Next(Math.Max(1, stakes.Sum(x => x.Count)));
-        return stakes.FirstOrDefault(x => (at -= x.Count) < 0)?.Name;
-    }
 }

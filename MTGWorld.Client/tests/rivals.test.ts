@@ -1,34 +1,37 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BEASTS, type BeastLook, frameOf, heightOf, paintBeast } from '../src/art/bestiary.ts'
 import { Colorless, Flats, Heath, Works } from '../src/world/area.ts'
-import { PERSON, type Rival, RIVALS, rollMob } from '../src/world/mobs.ts'
+import { PERSON, type Rival, RIVALS, rollMob, ROSTER } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
 import { DT, field, gap, until } from './field.ts'
 
-const all = RIVALS.flat()
+const all = ROSTER
 const met = (region: number, strength: number, times = 3000) => { const r = rng(region * 10 + strength), n = new Map<string, number>(); for (let i = 0; i < times; i++) { const m = rollMob('roam', region, strength, r); n.set(m.name, (n.get(m.name) ?? 0) + 1) } return n }
 
-test('five creatures to a color and five of none, each with a look, a deck and a strength of its own', () => {
-  assert.deepEqual(RIVALS.map(x => x.length), [5, 5, 5, 5, 5, 0, 0, 0, 5])
+test('five creatures at least to a color and to none, and to each set, each with a look, a deck and a strength of its own', () => {
+  RIVALS.forEach((land, region) => assert.ok(region >= Heath && region <= Works ? !land.length : land.length >= 5, `${land.length} in ${region}`))
+  const sets = Map.groupBy(all, k => k.set)
+  assert.deepEqual([...sets].map(([set, own]) => [set, own.length]), [['Alpha', 30], ['Arabian Nights', 5], ['Antiquities', 5], ['Legends', 5], ['The Dark', 5], ['Fallen Empires', 5], ['Ice Age', 5]])
+  assert.equal(new Set(all.map(k => k.name)).size, all.length)
   assert.deepEqual([...new Set(all.map(k => k.look))].sort(), Object.keys(BEASTS).sort())
   // The server has their decks, by the same names.
-  const decks = readFileSync(new URL('../../MTGWorld.Server/Rivals.cs', import.meta.url), 'utf8')
+  const folder = new URL('../../MTGWorld.Server/Rivals/', import.meta.url), decks = readdirSync(folder).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
   assert.deepEqual([...decks.matchAll(/^ +new\("([^"]+)"/gm)].map(m => m[1]).sort(), all.map(k => k.name).sort())
   for (const land of RIVALS) if (land.length) assert.ok(land.some(k => k.strength === 1 || k.strength === 2) && land.some(k => k.strength >= 4))
 })
 
-test('all five of a land are met there, the weak ones mostly near home and the strong ones far off', () => {
+test('all of a land are met there, the weak ones mostly near home and the strong ones far off', () => {
   for (const region of [0, 1, 2, 3, 4, Colorless]) {
     const own = new Set(RIVALS[region].map(k => k.name)), near = met(region, 1), far = met(region, 5)
     assert.deepEqual([...near.keys()].filter(n => !own.has(n)), [])
-    assert.equal(near.size, 5)
-    assert.equal(far.size, 5)
+    assert.equal(near.size, own.size)
+    assert.equal(far.size, own.size)
     const mean = (n: Map<string, number>) => [...n].reduce((s, [name, k]) => s + k * all.find(x => x.name === name)!.strength, 0) / 3000
     assert.ok(mean(near) < 2.8 && mean(far) > mean(near) + 1.2, `${RIVALS[region][0].name}: ${mean(near)} and ${mean(far)}`)
   }
-  for (const region of [Heath, Flats, Works]) assert.equal(met(region, 3, 6000).size, 30)
+  for (const region of [Heath, Flats, Works]) assert.equal(met(region, 3, 12000).size, all.length)
 })
 
 test('whoever fights has a deck, and a courier has none', () => {
@@ -86,8 +89,8 @@ test('what a blow has to touch is what is seen of a mob', () => {
 /** One of a kind, wide awake, at a place from the player. */
 function one(name: string, dx: number) {
   const sim = field(), k = all.find(x => x.name === name) as Rival
-  let a = sim.spawn('roam', sim.player.x + dx, sim.player.y, k.strength, RIVALS.findIndex(l => l.includes(k)))
-  for (let i = 0; i < 400 && a.name !== name; i++) { sim.actors.splice(sim.actors.indexOf(a), 1); a = sim.spawn('roam', sim.player.x + dx, sim.player.y, k.strength, RIVALS.findIndex(l => l.includes(k))) }
+  let a = sim.spawn('roam', sim.player.x + dx, sim.player.y, k.strength, k.home[0])
+  for (let i = 0; i < 400 && a.name !== name; i++) { sim.actors.splice(sim.actors.indexOf(a), 1); a = sim.spawn('roam', sim.player.x + dx, sim.player.y, k.strength, k.home[0]) }
   assert.equal(a.name, name)
   return { sim, a }
 }

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import '@fontsource/jersey-10/latin-400.css'
-import '@fontsource/vt323/latin-400.css'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Binder } from '../cards/Binder.tsx'
 import '../cards/cards.css'

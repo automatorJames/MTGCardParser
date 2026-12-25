@@ -17,6 +17,8 @@ interface CardProps {
   onHover?: (on: boolean) => void
   /** Leave out the text box (tiny cards in a list). */
   compact?: boolean
+  /** A picture (a URL) to show in place of the card's own art. */
+  picture?: string
 }
 
 /**
@@ -24,7 +26,7 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onContextMenu, onHover, compact }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onContextMenu, onHover, compact, picture }: CardProps) {
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
@@ -81,7 +83,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           <span className="card-name">{face?.name ?? object?.name ?? cardName}</span>
           <ManaCost cost={face?.manaCost ?? (types.includes('Land') ? '' : object?.manaCost)} />
         </div>
-        <Art entry={entry} face={face} token={object?.token} tokenArt={tokenArt} printing={object?.printing} sick={!!object?.sick && object.zone === 'Battlefield'} />
+        <Art picture={picture} entry={entry} face={face} token={object?.token} tokenArt={tokenArt} printing={object?.printing} sick={!!object?.sick && object.zone === 'Battlefield'} />
         <div className="card-type-bar">
           <span className="card-type">{typeLine}</span>
           {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{(object?.printing?.split(':')[0] ?? entry.set).toUpperCase()}</span> : null}
@@ -101,8 +103,8 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   )
 })
 
-function Art({ entry, face, token, tokenArt, printing, sick }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; tokenArt?: string | null; printing?: string | null; sick?: boolean }) {
-  const src = artOf(entry, face, printing) ?? tokenArt
+function Art({ picture, entry, face, token, tokenArt, printing, sick }: { picture?: string; entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; tokenArt?: string | null; printing?: string | null; sick?: boolean }) {
+  const src = picture ?? artOf(entry, face, printing) ?? tokenArt
   return (
     <div className="card-art">
       {src ? <img src={src} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <div className={`card-art-empty ${token ? 'token' : ''}`}>{token ? 'Token' : ''}</div>}

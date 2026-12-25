@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",
-    "@fontsource/vt323": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0"

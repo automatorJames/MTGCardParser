@@ -57,7 +57,7 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             <div className="wares felt">
               {wares.map(c => (
                 <button key={c.name} className={`ware${ware === c ? ' out' : ''}`} onClick={() => setPick({ from: 'case', name: c.name })} onDoubleClick={() => void deal('buy', c.name, c.price)}>
-                  <PixelCard card={c.card} width={width} rarity={c.rarity} />
+                  <PixelCard card={c.card} width={width} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   <span className={`price${c.price > coins ? ' dear' : ''}`}><Coins n={c.price} /></span>
                 </button>
@@ -69,13 +69,13 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             <blockquote><b>{at.keeper}</b>{says}</blockquote>
             {ware ? (
               <>
-                <PixelCard card={ware.card} width={262} rarity={ware.rarity} />
+                <PixelCard card={ware.card} width={262} />
                 <p className="quiet">You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void deal('buy', ware.name, ware.price)}>Buy for <Coins n={ware.price} /></button>
               </>
             ) : held ? (
               <>
-                <PixelCard card={held.card} width={262} rarity={held.rarity} />
+                <PixelCard card={held.card} width={262} />
                 <p className="quiet">You have {held.count}{held.carried ? `, and your deck uses ${held.carried}` : ''}.</p>
                 <button className="go" disabled={busy || spare < 1} onClick={() => void deal('sell', held.name, gives(held.price))}>{spare < 1 ? 'Your deck needs it' : <>Sell for <Coins n={gives(held.price)} /></>}</button>
                 {spare > 1 ? <button disabled={busy} onClick={() => void deal('sell', held.name, gives(held.price), spare)}>Sell all {spare} spare for <Coins n={gives(held.price) * spare} /></button> : null}
@@ -87,7 +87,7 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             <div className="wares">
               {own.map(c => (
                 <button key={c.name} className={`ware${held === c ? ' out' : ''}${c.count <= c.carried ? ' used' : ''}`} onClick={() => setPick({ from: 'mine', name: c.name })}>
-                  <PixelCard card={c.card} width={width} rarity={c.rarity} />
+                  <PixelCard card={c.card} width={width} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   <span className="price"><Coins n={gives(c.price)} /></span>
                 </button>

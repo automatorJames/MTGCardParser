@@ -1,0 +1,55 @@
+/* A card in our own frame (Card.tsx), wherever it is shown: the duel, and the overworld game, which borrows it. What it means to a prompt is in duel.css. */
+
+.card {
+  /* --w (the card's width) is set inline; the card's own box is sized from it, and everything inside uses cqw. */
+  --fit: 1;
+  container-type: inline-size;
+  aspect-ratio: 63 / 88; position: relative; border-radius: calc(var(--w) * 0.045); padding: calc(var(--w) * 0.032); background: #111;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); cursor: pointer; transition: box-shadow 0.12s, outline-color 0.12s;
+  outline: 2px solid transparent; outline-offset: 1px;
+}
+.card-inner { position: relative; height: 100%; border-radius: 2cqw; display: flex; flex-direction: column; overflow: hidden; background: var(--frame); padding: 1.6cqw; gap: 1.2cqw; }
+.card-name-bar, .card-type-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 2cqw; background: var(--bar); border-radius: 1.6cqw;
+  padding: 0.6cqw 2cqw; color: #111; box-shadow: inset 0 0 0 0.5cqw rgba(0, 0, 0, 0.18); white-space: nowrap; overflow: hidden;
+}
+.card-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 7cqw; overflow: hidden; text-overflow: ellipsis; }
+.card-type { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 6cqw; overflow: hidden; text-overflow: ellipsis; }
+.card-rarity { font-size: 4.5cqw; font-weight: 700; opacity: 0.6; }
+.rarity-uncommon { color: #4d5f6b; } .rarity-rare { color: #9c7a1d; } .rarity-mythic { color: #c4451d; }
+.card-art { flex: 0 0 auto; aspect-ratio: 626 / 457; overflow: hidden; border: 0.5cqw solid rgba(0, 0, 0, 0.5); background: #222; }
+.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-art { position: relative; }
+.card-art-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #777; font-size: 8cqw; font-style: italic; }
+.card-text {
+  flex: 1 1 0; min-height: 0; overflow: hidden; background: var(--textbox); color: #111; border-radius: 1cqw; padding: 1.6cqw 2.4cqw;
+  font-family: Georgia, 'Times New Roman', serif; font-size: calc(6.2cqw * var(--fit)); line-height: 1.18;
+}
+.card-text p { margin: 0 0 0.35em; }
+.card-text-pip { display: flex; align-items: center; justify-content: center; }
+.card-text-pip .mana-symbol { width: 30cqw; height: 30cqw; font-size: 20cqw; }
+.card-text .reminder { color: #333; }
+.card-text .flavor { font-style: italic; color: #333; border-top: 1px solid rgba(0, 0, 0, 0.2); padding-top: 0.25em; }
+.card-pt, .card-loyalty {
+  position: absolute; right: 1.6cqw; bottom: 1.6cqw; background: var(--bar); color: #111; border-radius: 1.6cqw; padding: 0.4cqw 2.4cqw;
+  font-family: Georgia, serif; font-weight: 700; font-size: 8cqw; box-shadow: 0 0 0 0.6cqw rgba(0, 0, 0, 0.45);
+}
+.card-loyalty { background: #222; color: #fff; border-radius: 50% 50% 30% 30%; }
+.card-pt .up { color: #087a2a; } .card-pt .down { color: #b4161b; }
+
+.mana-cost { display: inline-flex; gap: 0.6cqw; flex: none; }
+.mana-symbol { width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+.card-name-bar .mana-symbol { width: 6.6cqw; height: 6.6cqw; }
+.mana-symbol-text { display: inline-block; background: #ccc; color: #111; border-radius: 50%; text-align: center; font-size: 0.8em; line-height: 1.3em; min-width: 1.3em; }
+
+/* Frames by colour */
+.card { --frame: #b9b4ab; --bar: #ece7dd; --textbox: #efe9dc; }
+.frame-white { --frame: #e8e1c8; --bar: #f8f4e6; --textbox: #f8f4ea; }
+.frame-blue { --frame: #2f6fb0; --bar: #c5dbee; --textbox: #dde9f3; }
+.frame-black { --frame: #2c2a2a; --bar: #c9c2bd; --textbox: #dcd6d2; }
+.frame-red { --frame: #c2452d; --bar: #f2cdbd; --textbox: #f4e0d6; }
+.frame-green { --frame: #2f6b3c; --bar: #c9dfc8; --textbox: #dde9da; }
+.frame-gold { --frame: #c9a640; --bar: #f2e4b5; --textbox: #f5ecd0; }
+.frame-artifact { --frame: #8c8f94; --bar: #d8dade; --textbox: #e4e6e9; }
+.frame-land { --frame: #8a6c4a; --bar: #e8dcc8; --textbox: #ede4d4; }
+.frame-colorless { --frame: #a6a6a6; --bar: #e3e3e3; --textbox: #ececec; }

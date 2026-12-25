@@ -10,8 +10,8 @@ public sealed class RivalTests(Cards cards)
     [Fact]
     public void Every_mob_plays_forty_cards_it_may_and_its_own_among_them()
     {
-        Assert.Equal(30, Rivals.All.Count);
-        Assert.Equal(30, Rivals.All.Select(x => x.DeckName).Distinct().Count());
+        Assert.Equal(60, Rivals.All.Count);
+        Assert.Equal(60, Rivals.All.Select(x => x.DeckName).Distinct().Count());
         foreach (var x in Rivals.All)
         {
             Assert.Empty(cards.Pool.Problems(x.Deck, []));
@@ -24,11 +24,14 @@ public sealed class RivalTests(Cards cards)
     }
 
     [Fact]
-    public void A_deck_of_a_color_keeps_to_it()
+    public void A_deck_keeps_to_the_colors_of_its_own_card()
     {
-        for (var i = 0; i < 30; i++)
-            foreach (var card in Rivals.All[i].Deck)
-                Assert.True(cards.Pool.Card(card.Name).Colors.All(c => i < 25 && $"{c}" == $"{"WUBRG"[i / 5]}"), $"{Rivals.All[i].Name}: {card.Name}");
+        foreach (var x in Rivals.All)
+        {
+            var own = cards.Pool.Card(x.Name).Identity;
+            foreach (var card in x.Deck)
+                Assert.True(cards.Pool.Card(card.Name).Colors.All(c => own.Contains(c)), $"{x.Name}: {card.Name}");
+        }
     }
 
     [Fact]
@@ -40,6 +43,7 @@ public sealed class RivalTests(Cards cards)
         Assert.Equal(2, drawn.Count);
         Assert.InRange(drawn["Giant Growth"], 2850, 3150);
         Assert.Equal("Forest", Ante.Draw(chance, [new("Forest", 40)]));
+        Assert.Equal("Giant Growth", Ante.Draw(chance, [new("Snow-Covered Forest", 39), new("Giant Growth", 1)]));
         Assert.Null(Ante.Draw(chance, []));
     }
 

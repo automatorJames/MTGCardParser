@@ -31,5 +31,5 @@ public static class Starters
         [.. Spells[color].Split("; ").Select(x => new DeckEntry(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')]))), new DeckEntry(Basics[color], 17)];
 
     /// <summary>Cards that come free, as many as one likes: every shop keeps a box of them by the door.</summary>
-    public static bool IsFree(string name) => Basics.Contains(name) || name == "Wastes";
+    public static bool IsFree(string name) => name.Replace("Snow-Covered ", "") is var plain && (Basics.Contains(plain) || plain == "Wastes");
 }

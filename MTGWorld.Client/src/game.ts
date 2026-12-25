@@ -1,3 +1,4 @@
+import { heightOf } from './art/bestiary.ts'
 import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { Lead } from './lead.ts'
@@ -8,7 +9,7 @@ import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
 import { gloom, HELD } from './world/day.ts'
-import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer, type Want } from './world/sim.ts'
+import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Steer, type Want } from './world/sim.ts'
 
 export interface Hud {
   place: string
@@ -177,6 +178,19 @@ export class Game {
     return this.under()
   }
 
+  /** The mob under the cursor, whether or not there is anything to do with it, and also on the walk. One that lies in wait isn't given away. */
+  private foe(): Actor | null {
+    const c = this.input.pointer, { sim, view } = this
+    if (!c || this.held || sim.encounter) return null
+    const wall = view.over(c.x, c.y)
+    return sim.actors.filter(a => {
+      if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || (wall && a.y <= wall.y - 0.1)) return false
+      const tall = heightOf(a.look) * a.size, feet = view.project(a.x, a.y, a.z), head = view.project(a.x, a.y, a.z + tall), edge = view.project(a.x + Math.max(0.4, a.traits.girth[0], a.traits.girth[1]) * a.size, a.y, a.z)
+      // A little slack all round, as it is on the move.
+      return !!feet && !!head && !!edge && c.y < feet.y + 6 && c.y > head.y - 6 && Math.abs(c.x - feet.x) < Math.abs(edge.x - feet.x) + 6
+    }).sort((a, b) => b.y - a.y)[0] ?? null
+  }
+
   /** Leaves the house, the town or the dungeon the player is in. */
   leave() { this.sim.leave() }
 
@@ -270,7 +284,7 @@ export class Game {
     this.feet.step(dt, sim.encounter || this.held || sim.oof !== null ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), sim.wading, sim.area.kind === 'dungeon' && pulse ? { ...pulse, walk: null } : pulse)
     view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
     view.frame(sim, dt, this.feet.pose, hour)
-    this.overlay.frame(sim, view, dt, hover, this.feet)
+    this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
     if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
     this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.

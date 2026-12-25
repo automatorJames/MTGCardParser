@@ -17,7 +17,7 @@ export interface Value { rarity: number; price: number }
 
 export const RARITY = ['common', 'uncommon', 'rare', 'mythic'] as const
 /** The basic lands, which every shop gives away. */
-export const FREE = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'])
+export const FREE = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'].flatMap(x => [x, `Snow-Covered ${x}`]))
 /** What a shop gives for a card, of what it asks. The server holds to the same (Market.Gives). */
 export const gives = (price: number): number => Math.max(1, Math.floor(price / 2))
 

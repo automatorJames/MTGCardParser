@@ -1,5 +1,12 @@
 import type { Look } from './sim.ts'
 import { Colorless, COLORS, isNeutral, Works } from './area.ts'
+import { ALPHA } from './rivals/alpha.ts'
+import { ANTIQUITIES } from './rivals/antiquities.ts'
+import { ARABIAN } from './rivals/arabian.ts'
+import { DARK } from './rivals/dark.ts'
+import { FALLEN } from './rivals/fallen.ts'
+import { ICE_AGE } from './rivals/iceage.ts'
+import { LEGENDS } from './rivals/legends.ts'
 import type { Rng } from './rng.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
@@ -33,6 +40,8 @@ export interface Traits {
   loot: number
   /** Whether it can leap what the player has to jump over. */
   jumps: boolean
+  /** The set its card first came in, for a mob that is a card. */
+  set: SetName | null
   /** The creature whose deck it plays, or none for one that only runs. */
   deck: string | null
   /** How wide its body is to either side of its middle, seen from the front and from the side, and how tall, in tiles for one of size 1. */
@@ -51,6 +60,8 @@ export const PERSON: Girth = [0.36, 0.36, 1.6]
 export interface Rival {
   look: Look
   name: string
+  /** The lands it roams: 0 to 4 for the colors in their order, 8 for the one of no color. */
+  home: number[]
   strength: number
   /** The slowest and fastest of its kind. */
   pace: [number, number]
@@ -79,61 +90,20 @@ function rollLoot(r: Rng): number {
 }
 
 /**
- * Who roams each land: five to a color, and five of no color, each a creature of Alpha or Beta that gives it its name, its
- * looks (art/bestiary.ts) and the heart of its deck (Rivals.cs on the server). How strong each is
- * follows from how its deck did in a round of games of all of them against all, and from how much life it has. The Jade Statue isn't a creature until it is woken, but there were only four artifacts that were.
+ * The mobs that are cards, a set to a file (rivals/): each a creature that gives it its name, its looks (art/bestiary.ts) and
+ * the heart of its deck (MTGWorld.Server/Rivals). How strong each is follows from how its deck did in a round of games of
+ * all of them against all, and from how much life it has.
  */
-export const RIVALS: Rival[][] = [
-  [
-    { look: 'savannahLions', name: 'Savannah Lions', strength: 2, pace: [1.06, 1.18], life: [10, 18], poise: 0.1, jumps: true, girth: [0.5, 0.95, 1.8] },
-    { look: 'pearledUnicorn', name: 'Pearled Unicorn', strength: 1, pace: [1.02, 1.16], life: [12, 20], poise: 0.1, jumps: true, girth: [0.34, 0.75, 1.9] },
-    { look: 'whiteKnight', name: 'White Knight', strength: 3, pace: [0.98, 1.12], life: [16, 26], poise: 0.4, jumps: true, girth: [0.34, 0.6, 2.2] },
-    { look: 'serraAngel', name: 'Serra Angel', strength: 5, pace: [0.98, 1.12], life: [20, 30], poise: 0.3, jumps: true, girth: [0.6, 0.6, 1.9] },
-    { look: 'personalIncarnation', name: 'Personal Incarnation', strength: 4, pace: [0.62, 0.79], life: [28, 40], poise: 0.6, girth: [0.5, 0.4, 1.9] },
-  ],
-  [
-    { look: 'prodigalSorcerer', name: 'Prodigal Sorcerer', strength: 1, pace: [0.84, 1.04], life: [10, 18], poise: 0, girth: [0.4, 0.4, 1.8] },
-    { look: 'lordOfAtlantis', name: 'Lord of Atlantis', strength: 2, pace: [0.92, 1.1], life: [16, 26], poise: 0.2, girth: [0.45, 0.42, 2] },
-    { look: 'airElemental', name: 'Air Elemental', strength: 4, pace: [1.04, 1.18], life: [14, 24], poise: 0, jumps: true, girth: [0.8, 0.95, 2.1] },
-    { look: 'vesuvanDoppelganger', name: 'Vesuvan Doppelganger', strength: 3, pace: [0.94, 1.1], life: [16, 28], poise: 0.1, girth: [0.8, 0.75, 1.6] },
-    { look: 'mahamotiDjinn', name: 'Mahamoti Djinn', strength: 5, pace: [0.66, 0.84], life: [28, 40], poise: 0.5, jumps: true, girth: [0.5, 0.4, 2.2] },
-  ],
-  [
-    { look: 'royalAssassin', name: 'Royal Assassin', strength: 2, pace: [1.0, 1.14], life: [10, 18], poise: 0, jumps: true, girth: [0.44, 0.4, 1.7] },
-    { look: 'sengirVampire', name: 'Sengir Vampire', strength: 3, pace: [0.96, 1.12], life: [20, 30], poise: 0.25, girth: [0.5, 0.45, 1.65] },
-    { look: 'nightmare', name: 'Nightmare', strength: 4, pace: [1.08, 1.2], life: [18, 30], poise: 0.3, jumps: true, girth: [0.42, 0.9, 1.9] },
-    { look: 'hypnoticSpecter', name: 'Hypnotic Specter', strength: 4, pace: [0.94, 1.1], life: [16, 26], poise: 0.1, jumps: true, girth: [0.45, 0.4, 2.2] },
-    { look: 'lordOfThePit', name: 'Lord of the Pit', strength: 5, pace: [0.62, 0.79], life: [32, 40], poise: 0.6, jumps: true, girth: [0.75, 0.65, 2.1] },
-  ],
-  [
-    { look: 'goblinBalloonBrigade', name: 'Goblin Balloon Brigade', strength: 1, pace: [0.66, 0.86], life: [10, 16], poise: 0, jumps: true, girth: [0.62, 0.62, 2.9] },
-    { look: 'hurloonMinotaur', name: 'Hurloon Minotaur', strength: 2, pace: [1.0, 1.14], life: [18, 28], poise: 0.45, girth: [0.46, 0.5, 1.8] },
-    { look: 'goblinKing', name: 'Goblin King', strength: 4, pace: [1.02, 1.16], life: [12, 20], poise: 0.1, jumps: true, girth: [0.45, 0.45, 1.8] },
-    { look: 'twoHeadedGiant', name: 'Two-Headed Giant of Foriys', strength: 3, pace: [0.58, 0.77], life: [30, 40], poise: 0.65, girth: [0.65, 0.5, 2] },
-    { look: 'shivanDragon', name: 'Shivan Dragon', strength: 5, pace: [0.96, 1.1], life: [30, 40], poise: 0.6, jumps: true, girth: [0.8, 1.15, 2.2] },
-  ],
-  [
-    { look: 'llanowarElves', name: 'Llanowar Elves', strength: 2, pace: [1.02, 1.16], life: [10, 18], poise: 0.05, jumps: true, girth: [0.36, 0.42, 1.8] },
-    { look: 'grizzlyBears', name: 'Grizzly Bears', strength: 1, pace: [0.96, 1.12], life: [14, 24], poise: 0.4, girth: [0.5, 0.95, 1.7] },
-    { look: 'giantSpider', name: 'Giant Spider', strength: 2, pace: [0.88, 1.06], life: [18, 28], poise: 0.3, jumps: true, girth: [0.95, 0.95, 1.9] },
-    { look: 'crawWurm', name: 'Craw Wurm', strength: 3, pace: [0.7, 0.9], life: [28, 38], poise: 0.55, girth: [0.8, 1.2, 2.1] },
-    { look: 'forceOfNature', name: 'Force of Nature', strength: 5, pace: [0.56, 0.75], life: [32, 40], poise: 0.75, girth: [0.95, 0.9, 1.95] },
-  ],
-  // The three lands between the colors have no one of their own (homeOf).
-  [], [], [],
-  [
-    { look: 'jadeStatue', name: 'Jade Statue', strength: 1, pace: [1.0, 1.14], life: [14, 24], poise: 0.5, still: true, girth: [0.55, 0.5, 2.1] },
-    { look: 'livingWall', name: 'Living Wall', strength: 1, pace: [0.5, 0.64], life: [28, 40], poise: 0.8, girth: [0.95, 0.47, 2.3] },
-    { look: 'clockworkBeast', name: 'Clockwork Beast', strength: 2, pace: [1.08, 1.2], life: [18, 28], poise: 0.4, wind: 5, girth: [0.5, 0.85, 2] },
-    { look: 'obsianusGolem', name: 'Obsianus Golem', strength: 3, pace: [0.68, 0.88], life: [26, 36], poise: 0.65, girth: [0.75, 0.4, 2.1] },
-    { look: 'juggernaut', name: 'Juggernaut', strength: 4, pace: [1.1, 1.2], life: [28, 38], poise: 0.9, grip: 2.2, girth: [0.95, 1.2, 2.2] },
-  ],
-]
+const SETS = { 'Alpha': ALPHA, 'Arabian Nights': ARABIAN, 'Antiquities': ANTIQUITIES, 'Legends': LEGENDS, 'The Dark': DARK, 'Fallen Empires': FALLEN, 'Ice Age': ICE_AGE }
+export type SetName = keyof typeof SETS
+export const ROSTER: (Rival & { set: SetName })[] = Object.entries(SETS).flatMap(([set, all]) => all.map(k => ({ ...k, set: set as SetName })))
+/** Who roams each land: a creature of several colors is at home in each of them. The three lands between have no one of their own (homeOf). */
+export const RIVALS = Array.from({ length: Colorless + 1 }, (_, region) => ROSTER.filter(k => k.home.includes(region)))
 
 /** The land whose creatures roam here: its own, or on ground of no one's any color's, and at the works mostly those of no color. */
 const homeOf = (region: number, r: Rng): number => (!isNeutral(region) ? region : r() < (region === Works ? 0.65 : 0.12) ? Colorless : Math.floor(r() * COLORS))
-/** Picks one of a land's five, the likelier the nearer it comes to the strength asked for: a dragon may be met near home, but seldom. */
-function rival(region: number, strength: number, r: Rng): Rival {
+/** Picks one of a land's own, the likelier the nearer it comes to the strength asked for: a dragon may be met near home, but seldom. */
+function rival(region: number, strength: number, r: Rng) {
   const all = RIVALS[homeOf(region, r)], odds = all.map(k => 0.4 ** Math.abs(k.strength - strength) + 0.015)
   let t = r() * odds.reduce((a, b) => a + b)
   return all.find((_, i) => (t -= odds[i]) < 0) ?? all[0]
@@ -172,14 +142,14 @@ const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 /** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
+    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
   switch (behavior) {
     case 'roam': {
       const k = rival(region, strength, r)
       // The strong ones tend to the top of their kind's range of life.
       const lean = Math.min(1, Math.max(0, r() * 0.7 + (strength - 1) * 0.1))
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
-      return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
+      return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
     case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: rival(region, Math.max(4, strength), r).name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
     case 'ambush': return mob({ ...AMBUSHERS[region], deck: rival(region, strength, r).name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })

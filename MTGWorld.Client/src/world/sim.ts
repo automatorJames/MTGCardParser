@@ -81,6 +81,8 @@ export interface Actor {
   safeY: number
   /** While giving chase to a player who stands still: how near it has come, and how long it has come no nearer. */
   best: number
+  /** Whether it was going round something when last looked at. */
+  round: boolean
   vain: number
   antic: Antic
   /** The one before that. */
@@ -286,7 +288,7 @@ export class Sim {
     return {
       id: this.nextId++, look, region, name, traits, size: traits?.size ?? 1, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0,
       facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, grit: 0, fedUp: false, running: 0, gait: 'press', gaitPace: 1, gaitGoal: 1, gaitLeft: 0, route: [], replan: 0, nerve: 16 + this.random() * 12, side: 1,
-      hx: x, hy: y, tx: x, ty: y, bx: x, by: y, safeX: x, safeY: y, best: Infinity, vain: 0, antic: 'glare', anticWas: 'glare', variant: 0, lines: [], said: 0, waits: 0,
+      hx: x, hy: y, tx: x, ty: y, bx: x, by: y, safeX: x, safeY: y, best: Infinity, round: false, vain: 0, antic: 'glare', anticWas: 'glare', variant: 0, lines: [], said: 0, waits: 0,
     }
   }
 
@@ -1057,7 +1059,10 @@ export class Sim {
         if (this.fromHome(a) > TETHER.far || this.abroad(a) > TETHER.abroad) { this.quit(a, 4); return }
         if (this.touch(a, toPlayer)) return
         // Coming no nearer to someone who isn't even moving, it gives up trying, though not gladly.
-        if (this.astir || toPlayer < a.best - 0.15) { a.best = toPlayer; a.vain = 0 }
+        // How near is by the way it means to go, as going round something leads away at first.
+        const left = this.wayLeft(a), round = a.route.length > 0, turned = round && !a.round
+        a.round = round
+        if (this.astir || left < a.best - 0.15 || turned) { a.best = left; a.vain = 0 }
         else if ((a.vain += dt) > PATIENCE && this.grounded(a)) { a.mood = 'fume'; a.antic = 'glare'; a.timer = ANTICS.glare; this.happen('fume', a); return }
         if (t.behavior === 'ambush' && !this.grounded(a)) this.spring(a, dt)
         else {
@@ -1173,6 +1178,13 @@ export class Sim {
     while (a.route.length && Math.hypot(a.route[0].x - a.x, a.route[0].y - a.y) < 0.35) a.route.shift()
     const to = a.route[0] ?? p
     return [to.x - a.x, to.y - a.y]
+  }
+
+  /** How far a mob still has to go to the player: along the way it has found, and straight on from its end. */
+  private wayLeft(a: Actor): number {
+    let { x, y } = a, d = 0
+    for (const to of [...a.route, this.player]) { d += Math.hypot(to.x - x, to.y - y); x = to.x; y = to.y }
+    return d
   }
 
   /** Whether a mob could go straight to a point, its shoulders included. */

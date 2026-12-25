@@ -11,7 +11,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, onGone])
   return card ? (
     <div className="found" role="status" key={find.n}>
-      <PixelCard card={card} width={190} rarity={rarity} />
+      <PixelCard card={card} width={190} />
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
     </div>
   ) : null
@@ -21,7 +21,7 @@ export interface Stakes { n: number; foe: string; ante: Ante }
 
 /** What the duel with a mob would be for, shown for a moment at the edge of the screen while the world goes on. */
 export function Stake({ stakes: { n, foe, ante }, onGone }: { stakes: Stakes; onGone: () => void }) {
-  const { pool, values } = useCards(), ready = !!pool
+  const { pool } = useCards(), ready = !!pool
   useEffect(() => { if (!ready) return; const t = setTimeout(onGone, 5200); return () => clearTimeout(t) }, [ready, n, onGone])
   if (!pool) return null
   return (
@@ -31,7 +31,7 @@ export function Stake({ stakes: { n, foe, ante }, onGone }: { stakes: Stakes; on
       <div>
         {([['Your ante', ante.yours], ['Their ante', ante.theirs]] as const).map(([whose, name]) => {
           const card = name && pool.byName.get(name)
-          return <figure key={whose}>{card ? <PixelCard card={card} width={150} rarity={values?.get(card.name)?.rarity ?? 0} /> : <p className="none">You carry no deck</p>}<figcaption>{whose}</figcaption></figure>
+          return <figure key={whose}>{card ? <PixelCard card={card} width={150} /> : <p className="none">You carry no deck</p>}<figcaption>{whose}</figcaption></figure>
         })}
       </div>
       <p className="small">There are no duels yet: both of you keep your cards.</p>
@@ -50,7 +50,7 @@ export function Pack({ player, onDone }: { player: Player; onDone: () => void })
       <p>A deck of forty, <b>{decks[0]?.name}</b>, a purse of <Coins n={player.coins} />, and {extras.length} cards somebody threw in:</p>
       {error ? <p className="trouble">{error}</p> : null}
       <div className="spread">
-        {extras.map((x, i) => { const card = pool?.byName.get(x.name); return <div key={x.name} style={{ animationDelay: `${i * 60}ms` }}>{card ? <PixelCard card={card} width={150} rarity={x.rarity} /> : null}</div> })}
+        {extras.map((x, i) => { const card = pool?.byName.get(x.name); return <div key={x.name} style={{ animationDelay: `${i * 60}ms` }}>{card ? <PixelCard card={card} width={150} /> : null}</div> })}
       </div>
       <button className="go" autoFocus onClick={onDone}>Set out</button>
     </div>

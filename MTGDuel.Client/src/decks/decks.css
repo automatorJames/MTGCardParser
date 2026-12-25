@@ -59,7 +59,7 @@ button.small { font-size: 12px; padding: 1px 8px; }
 .grid-slot { position: absolute; }
 .empty-note { color: var(--muted); padding: 24px; text-align: center; }
 .deck-card { position: relative; border-radius: 4.5%/3.3%; overflow: hidden; cursor: pointer; user-select: none; background: #0c0d0f; }
-.deck-card img { width: 100%; height: 100%; display: block; }
+.deck-card > img { width: 100%; height: 100%; display: block; }
 .deck-card:hover { outline: 2px solid var(--accent); }
 .deck-card.dim { opacity: 0.5; }
 .deck-card > .card { pointer-events: none; }

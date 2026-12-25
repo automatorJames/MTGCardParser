@@ -104,7 +104,7 @@ export class Overlay {
     }
   }
 
-  frame(sim: Sim, view: Diorama, dt: number, hover: Interest | null, feet: Feet) {
+  frame(sim: Sim, view: Diorama, dt: number, hover: Interest | null, foe: Actor | null, feet: Feet) {
     const { g } = this, me = sim.player
     this.clock += dt
     g.clearRect(0, 0, this.canvas.width, this.canvas.height)
@@ -196,7 +196,13 @@ export class Overlay {
       }
       g.globalAlpha = 1
     }
-    if (hover && hover !== of) {
+    // A mob by its name, and under that the set its card first came in, clear of the marks over its head.
+    if (foe) {
+      const at = view.project(foe.x, foe.y, foe.z + heightOf(foe.look) * foe.size), set = foe.traits!.set
+      const y = at && Math.max(set ? 42 : 24, at.y - (foe.mood === 'notice' || foe.mood === 'chase' || foe.mood === 'fume' ? 40 : 12))
+      if (at) { this.text(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, '#ffe08a'); if (set) this.text(set, at.x, y!, 14, 1, '#d8cfe8') }
+    }
+    if (hover && hover !== of && hover !== foe) {
       const at = view.project(hover.x, hover.y, topOf(hover))
       if (at) this.text(hover.name, at.x, at.y - 4, 18, 1, '#ffe08a')
     }

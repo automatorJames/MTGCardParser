@@ -23,7 +23,7 @@ export default function Decks({ onClose }: { onClose: () => void }) {
     },
     about: (card: PoolCard) => (FREE.has(card.name) ? 'Free in any card shop' : <>You have {has.get(card.name) ?? 0} · worth <Coins n={values?.get(card.name)?.price ?? 0} /></>),
   }), [playerId, carried, has, values])
-  const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} rarity={values?.get(card.name)?.rarity} />, [values])
+  const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} />, [values])
   return (
     <div className="duel-ui">
       <CardFace.Provider value={face}>
