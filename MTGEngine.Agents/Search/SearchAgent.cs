@@ -86,6 +86,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Midway">A flash creature that would change nothing in its own attack isn't cast in the middle of it either, but kept for the opponent's turn, as <paramref name="Unhurried"/> has it before combat.</param>
 /// <param name="Blocked">Once it has attacked, what it could do as well when the blocks are made waits for them (<see cref="SearchAgent.AsGoodAfterBlocks"/>): a pump, an aura or creature with flash, an ability, a creature turned up.</param>
 /// <param name="HeldAuras">An aura with flash that helps its creature is held before the attack, too, as <paramref name="HoldTricks"/> holds an instant that does (off: nothing speaks for it yet).</param>
+/// <param name="Pumps">A block that a creature wins by pumping itself for the mana open, and at worst trades evenly, is made when it scores level with not blocking (<see cref="CombatPlans.WonByPumping"/>).</param>
+/// <param name="Lent">A creature it controls for this turn only attacks along with whatever it attacks with (<see cref="CombatPlans.Lent"/>).</param>
 /// <param name="Finishes">An attack that wins however the opponent blocks (<see cref="CombatPlans.WinningAttack"/>) and scores within a point of the best plan is made, and no rule below that keeps a creature home speaks against it.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
@@ -96,6 +98,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
 /// <param name="Unused">An untapped land isn't preferred to one that enters tapped for a spell with nothing to do now: a trick with no creature of its own, a sorcery that removes a creature with none across.</param>
 /// <param name="Digs">With two lands or fewer, those in hand counted, and spells in hand waiting for more, a scry or surveil sends every other spell away, whatever the rollouts make of it (<see cref="Heuristics.LibraryTop.Digging"/>).</param>
+/// <param name="Better">Of the opponent's creatures the better one is aimed at when two score level (within <paramref name="PriorMargin"/>): the one at least as good in every respect that shows, and better in one (<see cref="BetterTargets"/>).</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -182,6 +185,8 @@ public sealed record SearchOptions(
     bool Blocked = true,
     bool HeldAuras = false,
     bool Finishes = true,
+    bool Lent = true,
+    bool Pumps = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false,
@@ -190,7 +195,8 @@ public sealed record SearchOptions(
     bool Landed = true,
     bool Cycled = true,
     bool Unused = true,
-    bool Digs = true);
+    bool Digs = true,
+    bool Better = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -279,6 +285,9 @@ public sealed class SearchStats
 
     /// <summary>Plans left out because they are as good once the opponent has blocked (<see cref="SearchOptions.Blocked"/>).</summary>
     public int Awaited;
+
+    /// <summary>Choices whose target was changed for a better one that scored level (<see cref="SearchOptions.Better"/>).</summary>
+    public int Bettered;
 }
 
 /// <summary>
@@ -370,6 +379,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>Every plan of the last search with its mean, those dropped on the way too (over fewer rollouts).</summary>
     List<(Plan Plan, double Mean)> _all = [];
+
+    /// <summary>What a plan of the last search is worth on as many deals as the winner had: one dropped early is played on for it.</summary>
+    Func<Plan, double> _playedOn;
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
@@ -641,7 +653,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // (Not one that goes along so that another can attack at all: without Toby the 4/4 Beast stays home too.)
         if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player && !CombatPlans.TakenAlong(state, sent)
             && (_options.Fed ? CombatPlans.Fed(state, action.Player, sent) : []) is var fed
-            && sent.Where(x => fed.Contains(x) || _options.Tappers && CombatPlans.RisksItsTap(state, action.Player, x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
+            && sent.Where(x => fed.Contains(x) || _options.Tappers && CombatPlans.RisksItsTap(state, action.Player, x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x))
+                .Where(CombatPlans.StillOffered(state, action.Player, sent, _options.Fed, _options.Tappers, _options.Trades, _options.Doubled)).ToList() is { Count: > 0 } offered
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - Math.Max(TradeMargin * scale, fed.Count > 0 ? 0.01 : 0))
             best = safer;
@@ -650,6 +663,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && _all.Where(x => x.Plan.Blocks is { } other && !CombatPlans.Spends(state, other)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } sparing } keeps
             && CombatPlans.Through(state, action.Player, sparing.Blocks) < state.Player(action.Player).Life && keeps.Mean >= _means.Max(x => x.Mean) - SpendingMargin * scale)
             best = sparing;
+        // Pumps: a block won with the blocker's own pump, for mana that is open, isn't passed up for a hair's difference.
+        if (_options.Pumps && state.ActivePlayer != action.Player && action.Options[best.Action] is PassPriority && best.Blocks is null or { Count: 0 } && _means.FirstOrDefault(x => ReferenceEquals(x.Plan, best)) is { Plan: not null } open
+            && _all.Where(x => x.Plan.Action == best.Action && x.Plan.Blocks is { Count: 1 } one && x.Mean >= open.Mean - TradeMargin * scale && CombatPlans.WonByPumping(state, action.Player, one))
+                .OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } pumping })
+            best = pumping;
         // Finishes: with a win in the attack whatever is blocked, none of the above keeps anything home, nor does a plan that scores as well and only waits (five attackers
         // against three blockers and an opponent at 1 life: 100.0% for the attack, 99.8% for none, and Fed took the one without Bashful Beastie, which was none).
         if (_options.Finishes && action.Options[best.Action] is PassPriority && state.ActivePlayer == action.Player && state.StackIsEmpty && state.Step <= Step.DeclareAttackers
@@ -715,6 +733,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         }
         if (_options.Order && state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty)
             best = FirstOfTwo(game, action, best, [.. plans, .. waits]);
+        if (_options.Better)
+            best = AtTheBetter(game, action, best, scale);
         if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
             best = PlayedOut(game, action.Player, best);
         if (_options.Hasty && HasteFirst(game, action, best, plans) is { } early)
@@ -741,6 +761,29 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             Stats.BlockPlans++;
         }
         return Take(state, action, best);
+    }
+
+    /// <summary>
+    /// The same play at a better target, where the search tried one and it scores level with the plan chosen: no more below it than the rollouts can tell apart (<see cref="SearchOptions.PriorMargin"/>, scaled as
+    /// it is for the fallback's own choice), both on the same deals. Vengeful Possession took a face-down 2/2 for a turn, 41.4% against 41.3%, and left the 3/3 beside it to block.
+    /// </summary>
+    Plan AtTheBetter(Game game, ChooseAction action, Plan best, double scale)
+    {
+        bool Aims(Plan p) => p is { Targets: [{ Object: not null }], Attackers: null, Blocks: null };
+        if (!Aims(best) || game.State.Object(best.Targets[0].Object.Value) is not { Zone: Zone.Battlefield } aimed || aimed.Controller == action.Player || _playedOn is null || !_all.Any(x => ReferenceEquals(x.Plan, best)))
+            return best;
+        var others = _all.Select(x => x.Plan).Where(x => Aims(x) && x.Action == best.Action && x.Mode == best.Mode && !ReferenceEquals(x, best)).ToList();
+        if (others.Count == 0 || Run(game, action, best.Action, best.Mode) is not { Found: { } prompt, State: { } asked })
+            return best;
+        others.RemoveAll(x => !BetterTargets.Better(asked, prompt, x.Targets[0], best.Targets[0]));
+        if (others.Count == 0)
+            return best;
+        var least = _playedOn(best) - _options.PriorMargin * scale;
+        if (others.Select(x => (Plan: x, Mean: _playedOn(x))).Where(x => x.Mean >= least).OrderByDescending(x => x.Mean).Select(x => x.Plan).FirstOrDefault() is not { } better)
+            return best;
+        Stats.Bettered++;
+        // (Of two better ones the better.)
+        return others.FirstOrDefault(x => BetterTargets.Better(asked, prompt, x.Targets[0], better.Targets[0]) && _playedOn(x) >= least) ?? better;
     }
 
     /// <summary>How often an order of two plays was looked at, made a difference to the board, and was turned round.</summary>
@@ -1082,6 +1125,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
     {
         var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial, _options.Tappers);
+        // Lent: what goes back at the end of the turn is no blocker to keep and no loss to fear: it is in every attack, not to be weighed. Vengeful Possession's 2/2 stayed at home beside the attack
+        // of Hand That Feeds: in the rollouts (126 of 400 won with it, 172 without) the simple player spent the mana of its removal on a trick for it, where good players won 17 points (+-9) more with it.
+        if (_options.Lent && CombatPlans.Lent(state, me).ToList() is { Count: > 0 } lent)
+            attacks = [.. attacks.Select(x => x.Union(lent)).DefaultIfEmpty([.. lent]).DistinctBy(x => string.Join(" ", x.Select(id => id.Value).Order()))];
         if (_options.Mirrors)
             attacks = attacks.DistinctBy(x => string.Join(" | ", x.Select(id => Alike(state, TargetRef.Of(id))).Order(StringComparer.Ordinal))).ToList();
         return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)
@@ -1690,6 +1737,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             LastSearch = remaining.Select(c => (plans[c].Describe(game.State, actions), 0, Said(c))).ToList();
             _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], (double?)Said(c), 0)).ToList();
             _all = _means = remaining.Select(c => (plans[c], Said(c))).ToList();
+            _playedOn = plan => Said(plans.FindIndex(x => ReferenceEquals(x, plan)));
             return plans[remaining[0]];
         }
         if (says is not null && _options.PolicyCut > 0)
@@ -1759,6 +1807,14 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 _all = Enumerable.Range(0, plans.Count).Select(c => (plans[c], Mean(c))).ToList();
+                _playedOn = plan =>
+                {
+                    var c = plans.FindIndex(x => ReferenceEquals(x, plan));
+                    if (played[c] < next)
+                        Play(Enumerable.Range(played[c], next - played[c]).Select(j => (c, j)).ToArray());
+                    played[c] = Math.Max(played[c], next);
+                    return Mean(c);
+                };
                 return plans[remaining[0]];
             }
             var halved = remaining.Take((remaining.Count + 1) / 2).ToList();

@@ -113,11 +113,18 @@ export function createDuelStore(transport: DuelTransport) {
   let castAfterLand: number | null = null
   // Lands tapped by hand, in order: what Ctrl+Z untaps is put back by Ctrl+Y the same way (the color it was tapped for).
   let tappedByHand: { object: number; text: string }[] = []
+  // Ctrl held at the click (or key) that answers: the player keeps priority over what they cast or activate.
+  let ctrlHeld = false
+  if (typeof window !== 'undefined') {
+    const note = (e: MouseEvent | KeyboardEvent) => { ctrlHeld = e.ctrlKey || e.metaKey }
+    for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup'] as const) window.addEventListener(type, note, true)
+    window.addEventListener('blur', () => { ctrlHeld = false })
+  }
   const answer = (patch: Omit<Parameters<DuelTransport['answer']>[0], 'seq'>, keepRedo = false) => {
     const prompt = get().prompt
     if (!prompt || !transport.interactive) return
     set({ prompt: null, ui: freshUi(get().ui), ...(keepRedo ? {} : { redo: [] }) })
-    void act(() => transport.answer({ seq: prompt.seq, ...patch }))
+    void act(() => transport.answer({ seq: prompt.seq, ...patch, ...(ctrlHeld ? { hold: true } : {}) }))
   }
 
   const actions = {

@@ -370,6 +370,42 @@ public static partial class CombatPlans
         return left;
     }
 
+    /// <summary>
+    /// Whether an attacker is still offered to blockers once the others attacking with it have tapped what they can: Flesh Burrower stayed at home from the face-down 2/2 that the Baseball Bat on the other
+    /// Burrower was about to tap, the only blocker there was. Each tap takes the blocker without which the fewest are offered; true for all where nothing is tapped, but not for a creature borrowed for the turn.
+    /// </summary>
+    public static Func<ObjectId, bool> StillOffered(GameState state, PlayerId me, IReadOnlyCollection<ObjectId> attack, bool fed, bool tappers, bool trades, bool doubled)
+    {
+        var taps = attack.Select(state.Object).Where(x => x is not null).SelectMany(x => TapsAsItAttacks(state, x, Characteristics.Of(state, x)).Select(t => (t.Filter, t.Count, t.Source, By: x.Id))).ToList();
+        if (taps.Count == 0)
+            return x => !(state.Object(x) is { } it && Borrowed(state, me, it));
+        // (What the attacker taps itself its own look counts already: here only the others' taps do.)
+        bool Offered(ObjectId x)
+        {
+            var left = state;
+            foreach (var (filter, count, source, by) in taps.Where(t => t.By != x))
+                for (var n = 0; n < count; n++)
+                {
+                    var hit = Blockers(left, y => y != me).Where(b => Filters.Matches(left, filter, b.Object, me, source)).Select(b => left.WithObject(b.Object with { Tapped = true })).ToList();
+                    if (hit.Count == 0)
+                        break;
+                    left = hit.MinBy(s => attack.Count(y => In(s, y)));
+                }
+            return In(left, x);
+        }
+        bool In(GameState s, ObjectId x) => fed && Fed(s, me, attack).Contains(x) || tappers && RisksItsTap(s, me, x) || trades && OfferedForLess(s, me, x) || doubled && OfferedToTwo(s, me, x);
+        return x => !(state.Object(x) is { } it && Borrowed(state, me, it)) && Offered(x);
+    }
+
+    /// <summary>Whether the player controls it for this turn only: it won't block for them, and what it goes through is its owner's loss.</summary>
+    public static bool Borrowed(GameState state, PlayerId me, GameObject it) =>
+        it.Controller == me && it.Owner != me && state.ControlEffectList.Any(x => x.Object == it.Id && x.Player == me && x.ExpiresAfterTurn is { } last && last <= state.Turn);
+
+    /// <summary>
+    /// The creatures borrowed for this turn that can attack and deal damage. Not one whose own ability taps it: that may be what it was taken for.
+    /// </summary>
+    public static IEnumerable<ObjectId> Lent(GameState state, PlayerId me) => AbleToAttack(state, me).Where(x => state.Object(x) is { } it && Borrowed(state, me, it) && Characteristics.Of(state, it) is var traits && Dealt(traits) > 0 && !TapUtility(traits));
+
     static List<(ObjectFilter Filter, int Count, ObjectId Source)> TapsAsItAttacks(GameState state, GameObject attacker, Characteristics traits) =>
         (attacker.FaceDown || traits.LostAbilities ? [] : _attackTaps.GetValue(attacker.Card, x => new(x)).Own.Select(x => (x.Filter, x.Count, Source: attacker.Id)))
             .Concat(state.Battlefield.Where(x => x.AttachedTo == attacker.Id).SelectMany(x => _attackTaps.GetValue(x.Card, c => new(c)).Worn.Select(w => (w.Filter, w.Count, Source: x.Id)))).ToList();
@@ -492,6 +528,31 @@ public static partial class CombatPlans
         List<ObjectId> fed = [.. needy.Select(x => x.Attacker.Object.Id)];
         var eaters = needy.SelectMany(x => x.Eaters).Select(x => x.Object.Id).ToHashSet();
         return fed.Count <= eaters.Count ? fed : [];
+    }
+
+    /// <summary>
+    /// Whether the one block of a plan is won with what the blocker pumps itself by, for the mana open, and is at worst an even trade without: Ravine Raider, a 1/1 with "{1}{b}: this creature gets +1/+1",
+    /// let a 1/1 through with two lands open. The rollouts scored the block level, for their player hardly ever pumps; good players won 13 points (+-9.5) more with it.
+    /// </summary>
+    public static bool WonByPumping(GameState state, PlayerId me, IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
+    {
+        if (blocks is not [var (blocker, attacker)] || state.Object(blocker) is not { FaceDown: false } mine || state.Object(attacker) is not { } theirs)
+            return false;
+        var (b, a) = ((Object: mine, Traits: Characteristics.Of(state, mine)), (Object: theirs, Traits: Characteristics.Of(state, theirs)));
+        // Without the pump (a trick in answer to it): it lives, or both die and what it has over the other is little (menace on a 1/1).
+        var (lives, kills) = (Survives(state, b, a), Kills(state, b, a));
+        if (lives && kills || !lives && !(kills && BodyValue(mine, b.Traits) <= BodyValue(theirs, a.Traits) + 0.25))
+            return false;
+        foreach (var ability in Characteristics.AbilitiesOf(state, mine).OfType<ActivatedAbility>())
+            if (ability is { Costs: [PayMana { Symbols: var symbols }], Effect: Pump { Objects: Self, Remove: false, BaseStats: null, PerEach: null, ChoiceOf: null, Power: null or Fixed, Toughness: null or Fixed } pump } && !symbols.Any(x => x.Contains('X')))
+                for (var times = 1; times <= 4 && ManaPayment.CanPay(state, me, ManaCost.Parse(string.Concat(Enumerable.Repeat(string.Concat(symbols), times)))); times++)
+                {
+                    var pumped = (mine, b.Traits with { Power = b.Traits.Power + times * ((pump.Power as Fixed)?.Value ?? 0), Toughness = b.Traits.Toughness + times * ((pump.Toughness as Fixed)?.Value ?? 0),
+                        Keywords = b.Traits.Keywords.Union((pump.Keywords ?? []).Where(k => k.Parameter is null).Select(k => CardDefinition.Normalize(k.Keyword))) });
+                    if (Kills(state, pumped, a) && Survives(state, pumped, a))
+                        return true;
+                }
+        return false;
     }
 
     /// <summary>What a creature is worth in a fight: as <see cref="EvaluationTerms.CreatureValue"/>, less the abilities that did their work as it came in.</summary>
@@ -1010,10 +1071,11 @@ public static partial class CombatPlans
     {
         if (state.OpponentsOf(me).FirstOrDefault(me) is var opponent && opponent == me)
             return 0;
-        var theirs = state.Battlefield.Where(x => x.Controller == opponent).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+        // (A creature borrowed for the turn is theirs again by then.)
+        var theirs = state.Battlefield.Where(x => x.Controller == opponent || Borrowed(state, me, x)).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => CanAttack(state, x.Object, x.Traits, later: true) && !(held && x.Object.Tapped && (x.Object.CountersOf("stun") > 0 || Game.StaysTapped(state, x.Object)))).Select(x => (x.Object, Traits: AsItAttacks(state, x.Object, x.Traits, chosen: false)))
             .Where(x => Dealt(x.Traits) > 0).OrderByDescending(x => Dealt(x.Traits)).ToList();
-        var blockers = Blockers(state, x => x == me).Where(x => !attack.Contains(x.Object.Id) || x.Traits.HasKeyword("Vigilance")).ToList();
+        var blockers = Blockers(state, x => x == me).Where(x => (!attack.Contains(x.Object.Id) || x.Traits.HasKeyword("Vigilance")) && !Borrowed(state, me, x.Object)).ToList();
         var through = 0;
         foreach (var attacker in theirs)
         {

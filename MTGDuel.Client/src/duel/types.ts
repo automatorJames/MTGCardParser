@@ -207,6 +207,8 @@ export interface PromptAnswer {
   attackAt?: number[]
   /** "divide": the damage for each of the prompt's shares, in their order. */
   amounts?: number[]
+  /** Ctrl was held: priority is kept over what this casts or activates. */
+  hold?: boolean
 }
 
 export interface LogLine {

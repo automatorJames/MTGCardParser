@@ -174,7 +174,9 @@ public sealed record PromptAnswer(
     string Text = null,
     IReadOnlyList<int> AttackAt = null,
     // "divide": the damage for each of the prompt's shares, in their order.
-    IReadOnlyList<int> Amounts = null);
+    IReadOnlyList<int> Amounts = null,
+    // Ctrl was held: the player keeps priority over the spell or ability this casts or activates (StopPolicy).
+    bool Hold = false);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 /// <summary>

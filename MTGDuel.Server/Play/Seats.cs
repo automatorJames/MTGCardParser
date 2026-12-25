@@ -228,7 +228,9 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                     continue;
                 }
                 if (decision is ChooseAction choose)
-                    Stops.Answered(state, choose.Options[response.Index]);
+                    Stops.Answered(state, choose.Options[response.Index], answer.Hold);
+                else if (answer.Hold)
+                    Stops.Hold();
                 return (response, false);
             }
         }

@@ -43,11 +43,8 @@ public sealed partial class SearchAgent
         var remaining = Enumerable.Range(0, answers.Count).ToList();
         var rounds = (int)Math.Ceiling(Math.Log2(answers.Count));
         double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c];
-        for (var next = 0; ;)
+        void Play((int Answer, int Deal)[] jobs)
         {
-            var each = Math.Max(4, _options.Rollouts / (remaining.Count * rounds));
-            var jobs = remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Answer: c, Deal: j))).ToArray();
-            next += each;
             var results = new (double? Worth, bool Thrown)[jobs.Length];
             var taken = -1;
             void Work()
@@ -69,6 +66,16 @@ public sealed partial class SearchAgent
                 total[jobs[i].Answer] += worth;
                 counts[jobs[i].Answer]++;
             }
+        }
+        var next = 0;
+        var played = new int[answers.Count];
+        while (true)
+        {
+            var each = Math.Max(4, _options.Rollouts / (remaining.Count * rounds));
+            Play(remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Answer: c, Deal: j))).ToArray());
+            next += each;
+            foreach (var c in remaining)
+                played[c] = next;
             // (A question no deal leads to again isn't weighed: the fallback's word stands.)
             if (counts.All(x => x == 0))
             {
@@ -89,6 +96,22 @@ public sealed partial class SearchAgent
         var best = remaining[0];
         if (Mean(0) >= Mean(best) - _options.PriorMargin * Scale(Mean(best)))
             best = 0;
+        // Better: of the opponent's creatures the better one where two score level, both on the same deals.
+        if (_options.Better && decision is ChooseTargets aiming && answers[best].Response.Targets is [var aimed])
+        {
+            var least = Mean(best) - _options.PriorMargin * Scale(Mean(best));
+            var others = Enumerable.Range(0, answers.Count).Where(c => c != best && answers[c].Response.Targets is [var other] && BetterTargets.Better(state, aiming, other, aimed)).ToList();
+            foreach (var c in others.Where(c => played[c] < next))
+            {
+                Play(Enumerable.Range(played[c], next - played[c]).Select(j => (c, j)).ToArray());
+                played[c] = next;
+            }
+            if (others.Where(c => counts[c] > 0 && Mean(c) >= least).OrderByDescending(Mean).Cast<int?>().FirstOrDefault() is { } better)
+            {
+                best = better;
+                Stats.Bettered++;
+            }
+        }
         if (best != 0)
             Stats.WithinOtherwise++;
         Stats.WithinSeconds += clock.Elapsed.TotalSeconds;

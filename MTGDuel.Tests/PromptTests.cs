@@ -462,10 +462,41 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
-    public void A_players_own_new_trigger_gives_them_priority_when_they_can_respond()
+    public void A_players_own_new_trigger_gives_them_priority_when_they_can_respond_and_want_to()
     {
         var (game, policy) = DreadnoughtTriggered("Vision Charm");
-        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+        var asked = new ChooseAction(P0, game.LegalActions(P0));
+        policy.Settings = policy.Settings with { AutoPassOwnSpells = false };
+        Assert.False(policy.AutoPass(game.State, asked));
+        // The user's report: their own Intrepid Rabbit's trigger stopped them each time.
+        policy.Settings = policy.Settings with { AutoPassOwnSpells = true };
+        Assert.True(policy.AutoPass(game.State, asked));
+    }
+
+    // The user's report: Ctrl held as they cast or activate keeps priority, for the spell and for the triggers of their own that come of it, and for that once.
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void Ctrl_held_as_something_is_cast_keeps_priority(bool duringTargets)
+    {
+        var (game, policy) = DreadnoughtTriggered("Vision Charm");
+        ChooseAction Asked() => new(P0, game.LegalActions(P0));
+        var cast = Asked().Options.OfType<CastSpell>().First();
+        var empty = game.State with { Stack = [] };
+        policy.Answered(empty, cast, holding: !duringTargets);
+        if (duringTargets)
+            policy.Hold();
+        // What they just put on the stack, and passing on it the next that comes of it.
+        Assert.False(policy.AutoPass(game.State, Asked()));
+        policy.Answered(empty, new PassPriority());
+        Assert.False(policy.AutoPass(game.State, Asked()));
+        // The stack empty, it's over.
+        policy.Answered(game.State, new PassPriority());
+        policy.AutoPass(empty, Asked());
+        policy.Answered(empty, new PassPriority());
+        Assert.True(policy.AutoPass(game.State, Asked()));
+        // Without Ctrl what they cast is passed at once.
+        policy.Answered(empty, cast);
+        Assert.True(policy.AutoPass(game.State, Asked()));
     }
 
     [Fact]

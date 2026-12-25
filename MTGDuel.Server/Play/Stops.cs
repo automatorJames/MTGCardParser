@@ -38,6 +38,7 @@ public sealed class StopPolicy
     int _modeTurn;
     int? _lastSeenTop;
     bool _justActed;
+    bool _holding;
 
     public void SetMode(PassMode mode, int turn) => (_mode, _modeTurn) = (mode, turn);
 
@@ -59,10 +60,17 @@ public sealed class StopPolicy
             return Settings.SkipWhenNothingToDo && onlyPass;
         if (_mode == PassMode.UntilNextTurn)
             return true;
-        // A trigger of the player's own just put on the stack (Phyrexian Dreadnought's "sacrifice it unless …"): a moment to
-        // respond to it (phase the Dreadnought out), when they have something to do.
+        // Priority kept (Ctrl held as they cast or activated): asked for what they put on the stack and for the triggers of their
+        // own that come of it, until the stack is empty.
+        if (top is null)
+            _holding &= _justActed;
+        else if (_holding && top.Controller == me && newTop)
+            return false;
+        // A trigger of the player's own just put on the stack: passed like their spells (the user's wish: almost never does anyone
+        // answer their own Intrepid Rabbit), else a moment to respond to it, when they have something to do. Phyrexian Dreadnought's
+        // "sacrifice it unless …" is answered by holding Ctrl as it's cast.
         if (top is not null && top.Controller == me && newTop && !_justActed && top.Kind != StackKind.Spell)
-            return Settings.SkipWhenNothingToDo && onlyPass;
+            return Settings.AutoPassOwnSpells || Settings.SkipWhenNothingToDo && onlyPass;
         if (top is not null && top.Controller == me)
             return newTop && _justActed ? Settings.AutoPassOwnSpells : !_justActed;
         // Having just acted (played a land, say), the player gets priority back to do more, unless there's nothing more
@@ -129,9 +137,15 @@ public sealed class StopPolicy
             && abilities[action.Index + 1] is MTGRulesIR.Model.ActivationLimits { Timings: var timings } && timings.Any(t => t.Kind == "During");
     }
 
+    /// <summary>Ctrl was held at a choice on the way of a spell or ability (its target, its mode).</summary>
+    public void Hold() => _holding = true;
+
     /// <summary>After any answer to a <see cref="ChooseAction"/>: what the player saw, and whether they did something (and so want priority back).</summary>
-    public void Answered(GameState state, LegalAction chosen)
+    /// <param name="holding">Ctrl was held: they keep priority over what they do.</param>
+    public void Answered(GameState state, LegalAction chosen, bool holding = false)
     {
+        if (chosen is not PassPriority)
+            _holding = holding;
         _lastSeenTop = state.Stack.Count > 0 ? state.Stack[^1].Id : null;
         _justActed = chosen is not PassPriority;
     }

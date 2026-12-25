@@ -188,7 +188,7 @@ function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?
       {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
-          <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
+          <label title="Hold Ctrl as you cast or activate to keep priority that once"><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Don't stop for my own spells and abilities (Ctrl: keep priority)</label>
           <label title="The bot's creatures and other permanents that target nothing just appear; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's permanents I can't answer</label>
           {stops?.noStackPauses ? (
             <label className="sub" title="How long the bot's other spells and abilities stay on screen, with arrows to what they target">Show the bot's other spells for {((stops.stackPauseMs ?? 1200) / 1000).toFixed(1)}s

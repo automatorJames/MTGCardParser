@@ -613,6 +613,69 @@ public sealed class BotJudgementTests3
         Assert.Equal((home ? 0 : 12, 12), (Attacks(true), Attacks(false)));
     }
 
+    // The user's report: the Baseball Bat on one Flesh Burrower was about to tap the only creature that could block, and the other Burrower stayed home from it (98.6% with both, 97.9% with one).
+    [Theory]
+    [InlineData(1, true, false), InlineData(1, false, true), InlineData(2, true, true)]
+    public void What_another_attacker_taps_is_no_blocker(int blockers, bool worn, bool offered)
+    {
+        var game = Board(null, null, "Plains", 5, [("Hill Giant", P0, Zone.Battlefield), ("Bashful Beastie", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield), .. Enumerable.Repeat(("Slavering Branchsnapper", P1, Zone.Battlefield), blockers)]);
+        if (worn)
+            On(game, "Baseball Bat", "Hill Giant");
+        var both = game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id).ToList();
+        Assert.Equal(offered, CombatPlans.StillOffered(game.State, P0, both, true, true, true, true)(The(game, "Bashful")));
+    }
+
+    // The user's report: Vengeful Possession took a creature for the turn, and it stayed home while Hand That Feeds attacked. It goes back at the end of the turn: no blocker to keep, no loss to fear.
+    [Fact]
+    public void A_creature_borrowed_for_the_turn_attacks_along()
+    {
+        (Game Game, ObjectId Taken) Taking(IDecisionMaker first, bool forGood, int turns = 0)
+        {
+            var game = Board(first, new PassiveAgent(), "Mountain", 2, ("Grizzly Bears", P0, Zone.Battlefield), ("Raging Goblin", P1, Zone.Battlefield), ("Slavering Branchsnapper", P1, Zone.Battlefield));
+            var taken = The(game, "Raging Goblin");
+            var it = game.State.Object(taken);
+            game.Emit(new ControlEffectCreated(new ControlEffect(1, taken, it.ZoneChangeCount, P0, P1, ExpiresAfterTurn: forGood ? null : game.State.Turn + turns)));
+            game.Emit(new ControlChanged(taken, P0));
+            return (game, taken);
+        }
+        var (lent, goblin) = Taking(null, false);
+        Assert.Equal([goblin], CombatPlans.Lent(lent.State, P0));
+        Assert.Empty(CombatPlans.Lent(Taking(null, true).Game.State, P0));
+        // It blocks nothing for them next turn, and attacks them.
+        Assert.Equal(7 + 1, CombatPlans.SwingBack(lent.State, P0, [The(lent, "Grizzly")]));
+        int Sent(bool with) => Count(6, seed =>
+        {
+            var (game, taken) = Taking(Bot(seed, x => x with { Lent = with }), false, turns: 1);
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Contains(taken));
+        });
+        Assert.Equal(6, Sent(true));
+    }
+
+    // The user's report: Ravine Raider, a 1/1 with "{1}{B}: this creature gets +1/+1", let a 1/1 through with two lands open (47.1% for no block, 46.5% for it; played out by good players the block won 13 points more, +-9.5).
+    [Theory]
+    [InlineData("Ravine Raider", "Brave-Kin Duo", 2, true)]
+    [InlineData("Ravine Raider", "Brave-Kin Duo", 1, false)] // no mana for the pump
+    [InlineData("Ravine Raider", "Grizzly Bears", 2, false)] // trades with it pumped, and dies for nothing without
+    [InlineData("Ravine Raider", "Hill Giant", 6, false)]
+    [InlineData("Brave-Kin Duo", "Brave-Kin Duo", 2, false)] // its ability isn't for itself, nor for combat
+    public void A_block_its_own_pump_wins_is_made(string mine, string theirs, int lands, bool won)
+    {
+        Game Fight(IDecisionMaker first) => Board(first, new AttacksWithAll(), "Swamp", lands, (mine, P0, Zone.Battlefield), (theirs, P1, Zone.Battlefield));
+        var game = Fight(null);
+        ObjectId Of(PlayerId player) => game.State.Battlefield.Single(x => x.Controller == player && x.Card.IsCreature).Id;
+        Assert.Equal(won, CombatPlans.WonByPumping(game.State, P0, [(Of(P0), Of(P1))]));
+        if (won)
+            Assert.Equal(6, Count(6, seed =>
+            {
+                var played = Fight(Bot(seed));
+                var start = played.Log.Count;
+                played.PlayTurn(P1);
+                return played.Log.Skip(start).OfType<BlockersDeclared>().Any(x => x.Blocks.Count > 0);
+            }));
+    }
+
     // The user's report: five creatures against three blockers and the opponent at 1 life. The attack scored 100.0%, staying home 99.8%, and Fed kept them all home.
     // (Three turns looked ahead, for staying home to win as well, only later.)
     [Theory]
