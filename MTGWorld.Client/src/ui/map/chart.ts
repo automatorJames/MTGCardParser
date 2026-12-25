@@ -117,7 +117,7 @@ export function drawChart(g: CanvasRenderingContext2D, sim: Sim, l: Look, w: num
     if (p.u < -40 || p.v < -40 || p.u > w + 40 || p.v > h + 40) continue
     if (of) stamp(of, p.u, p.v, s.kind === 'keep' ? size * 1.25 : s.kind === 'landmark' || s.kind === 'shrine' || s.kind === 'dungeon' ? size * 0.85 : size)
     else { g.beginPath(); g.arc(p.u, p.v, mark!.large, 0, 7); g.fillStyle = mark!.fill ?? COLOR_ACCENT[s.region]; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#1d1426'; g.stroke() }
-    boxes.push([p.u, p.v - 3, 8 * size * 0.8, 6 * size * 0.8])
+    if (s.kind === 'castle' || s.kind === 'keep') boxes.push([p.u, p.v - 4 * size, 7 * size, 6 * size])
   }
   for (const s of friends) { const p = at(s.x, s.y); stamp(icon('heart', '#ff7d92'), p.u, p.v - 9 * size, size) }
   const ring = (x: number, y: number, r: number, color: string) => { const p = at(x, y); g.beginPath(); g.arc(p.u, p.v, r, 0, 7); g.lineWidth = 3; g.strokeStyle = color; g.stroke(); return p }
@@ -143,11 +143,12 @@ export function drawChart(g: CanvasRenderingContext2D, sim: Sim, l: Look, w: num
     const p = at(t.x, t.y), known = holder(board, t)
     const letters = t.heart ? Math.round(Math.min(26, 13 + l.zoom * 2.6)) : Math.round(Math.min(19, 10 + l.zoom * 1.7))
     // In its middle, or where there is room nearest to that.
-    const text = t.heart ? t.name.toUpperCase() : t.name, font = `${t.heart ? '700' : 'italic 700'} ${letters}px Georgia, serif`, tries = [0, 1, -1, 2, -2, 3, -3, 4].map(n => p.v + n * letters)
+    const text = t.heart ? t.name.toUpperCase() : t.name, font = `${t.heart ? '700' : 'italic 700'} ${letters}px Georgia, serif`, tries = [0, 1, -1, 1.5, -1.5, 2, -2, 3, -3, 4, -4].map(n => p.v + n * letters)
     const put = (v: number, must = false) => write(text, p.u, v, font, '#3a2618', css(COLOR_ACCENT[known], 1.55, 0.85), must, t.heart ? 1.5 : 0), clear = tries.find(v => put(v)) ?? (put(p.v, true), p.v)
     const says = board.quiet[t.id] ? 'hunted out' : board.guests[t.id] ? `${SIDES[board.guests[t.id].of]}’s big ones about` : board.shaken[t.id] ? 'no lord' : null
     if (says) write(says, p.u, clear + letters, 'italic 600 13px Georgia, serif', '#7a1f1a', '#f3e4c4d0', true)
   }
+  for (const s of marks) if (s.kind !== 'castle' && s.kind !== 'keep') { const p = at(s.x, s.y); boxes.push([p.u, p.v - 3, 6 * size, 5 * size]) }
   for (const s of marks) {
     const name = placeOf(s).mark?.name, p = at(s.x, s.y)
     if (s.kind === 'landmark') continue

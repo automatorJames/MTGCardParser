@@ -83,7 +83,10 @@ export function links(): Links {
     const p = first ? sim.home : sim.trail.length ? sim.trail[0].by : sim.player, near = [...from].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
     const town = first ? near[0] : pick(sim.random, near.slice(0, 4)), { board } = realm(sim)
     const side = board.campaign && board.campaign.by !== town.region ? board.campaign.by : pick(sim.random, [0, 1, 2, 3, 4].filter(c => c !== town.region))
-    const k = rollMob('roam', side, first ? 1 : Math.min(5, hardnessAt(sim, town.x, town.y) + (me.towns.has(town.id) ? 1 : 0)), sim.random, 0, sim.released)
+    const most = first ? 1 : Math.min(5, hardnessAt(sim, town.x, town.y) + (me.towns.has(town.id) ? 1 : 0)), roll = () => rollMob('roam', side, most, sim.random, 0, sim.released)
+    // Nobody much stronger than that comes, as the town can't choose another day for it.
+    let k = roll()
+    for (let n = 0; n < 40 && k.strength > most; n++) { const o = roll(); if (o.strength < k.strength) k = o }
     me.threat = { key: `attacker/${town.id}/${day}`, town: town.id, due: day + HOLDS, side, name: `${pick(sim.random, NUISANCES)} ${k.name.split(',')[0]}`, deck: k.name, strength: k.strength, life: k.life }
     stand(sim)
     tell(sim, fill(pick(sim.random, THREAT), { town: town.name, foe: me.threat.name, days: `${inWords(HOLDS)} days` }), side)

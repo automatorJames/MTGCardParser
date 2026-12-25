@@ -107,7 +107,7 @@ test('a town in trouble that is helped is a friend, and one that is left to it i
   const sim = game(), l = linksOf(sim)
   sleep(sim)
   const first = l.threat!, town = sim.world.sites.find(s => s.id === first.town)!
-  assert.ok(first && first.due === sim.day + HOLDS)
+  assert.ok(first && first.due === sim.day + HOLDS && first.strength <= 2, 'and the first of them is no dragon')
   assert.ok(landsOpen(sim).has(sim.world.cell![tileAt(sim.world, town.x, town.y)]), 'one can get there')
   const foe = again(sim).mobs.find(a => a.post === first.key)!
   assert.ok(foe && Math.hypot(foe.x - town.ex, foe.y - town.ey) < 5 && foe.traits!.behavior === 'guard')
