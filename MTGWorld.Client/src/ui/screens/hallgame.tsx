@@ -17,7 +17,7 @@ function Asked({ with: w, onClose, game }: ScreenProps) {
       <h2>{it.name}</h2>
       <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
       <p>“{r.asks}”</p>
-      <p>Each of you stakes a card, as on any road, and the winner keeps both.{fared ? ` So far you have won ${fared[0]} and lost ${fared[1]} against such a one.` : ''}</p>
+      <p>One card from each of you lies on the table, as on any road.{fared ? ` So far you have won ${fared[0]} and lost ${fared[1]} against such a one.` : ''}</p>
       <div className="answers"><button className="go" autoFocus onClick={play}>Sit down</button><button onClick={onClose}>Not today</button></div>
     </div>
   )

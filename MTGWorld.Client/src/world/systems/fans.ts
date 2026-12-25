@@ -35,9 +35,8 @@ export function fans(): Fans {
     const face = (x: number, y: number) => { me.facing += turnTo(me.facing, Math.atan2(y - me.y, x - me.x)) * (1 - Math.exp(-7 * dt)) }
     me.timer -= dt
     if (f.left !== null) { f.left -= dt; if (go(p.x, p.y, 3.2, 1.5)) face(p.x, p.y) } else {
-      // Its place is just beside the thing, on the side where one isn't, and never in the way of the hand that picks it up.
-      const way = Math.atan2(f.y - p.y, f.x - p.x), side = d < SEES ? way : f.id
-      if (go(f.x + Math.cos(side) * 0.95, f.y + Math.sin(side) * 0.75, 1.8, 0.2)) { if (d < SEES) face(p.x, p.y); else face(f.x, f.y) }
+      // Its place is just beside the thing, where both are seen, and on the side where one isn't, so that it is never in the way of the hand that picks it up.
+      if (go(f.x + (p.x > f.x ? -1.05 : 1.05), f.y + 0.1, 1.8, 0.2)) { if (d < SEES) face(p.x, p.y); else face(f.x, f.y) }
       if (d < SAYS && !f.said && !sim.speech) { f.said = true; say(sim, me, pick(rng(f.id * 7 + 3), FOND)) }
     }
     if (me.timer < 0 && grounded(sim, me)) { me.timer = (d < SEES ? 0.7 : 2.5) + sim.random() * (d < SEES ? 0.8 : 4); me.vz = 2.6 }
@@ -53,8 +52,9 @@ export function fans(): Fans {
       for (const f of here.filter(f => f.left !== null && f.left < 0 && Math.hypot(f.who.x - p.x, f.who.y - p.y) > 1.4)) { sim.happen('land', f.who); remove(sim, f.who); here = here.filter(o => o !== f) }
       for (const { held, area, site } of lying) {
         if (area !== sim.world || here.some(f => f.id === held.id)) continue
-        const region = area.region[tileAt(area, site.x, site.y)], all = rivalsOut(sim.released)[region], small = all.filter(k => k.life[1] <= 2 && !k.still)
-        const r = rng(seedOf(held.key)), k = pick(r, small.length ? small : all)
+        const region = area.region[tileAt(area, site.x, site.y)], all = rivalsOut(sim.released)[region].filter(k => !k.still)
+        // One of the smallest there are in that land.
+        const r = rng(seedOf(held.key)), k = pick(r, [...all].sort((a, b) => a.strength - b.strength || a.life[1] - b.life[1]).slice(0, 2))
         const f: Fan = { id: held.id, who: Object.assign(actor(sim, k.look, region, k.name, null, site.x + 0.9, site.y - 0.2), { size: 0.62 }), x: site.x, y: site.y, said: false, left: null }
         f.who.mind = (s, _, dt) => live(s, f, dt)
         here.push(f)
