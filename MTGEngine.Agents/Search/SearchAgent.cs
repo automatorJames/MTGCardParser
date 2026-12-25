@@ -83,6 +83,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
 /// <param name="Lurks">A creature it could cast as well once the attackers are declared (one with flash, or one an instant makes) isn't cast earlier in the opponent's turn unless that changes something at once (<see cref="SearchAgent.AsGoodAfterAttackers"/>).</param>
 /// <param name="Lends">What a permanent's static abilities make of the others is part of its worth as a target for removal, and of what the removal is spent on (<see cref="Standing.Lent"/>): the creature that makes two others bigger goes before either.</param>
+/// <param name="Midway">A flash creature that would change nothing in its own attack isn't cast in the middle of it either, but kept for the opponent's turn, as <paramref name="Unhurried"/> has it before combat.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
@@ -168,6 +169,7 @@ public sealed record SearchOptions(
     bool Order = true,
     bool Lurks = true,
     bool Lends = true,
+    bool Midway = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false);
@@ -549,9 +551,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         }
         // Unhurried: nor is what could be done as well later, with the mana free and the opponent guessing till then (Spineseeker Centipede
         // turned up in its first main phase, and then Oblivious Bookworm attacked alone).
-        if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat)
+        // (Midway: a flash creature the same once its attack is under way. Floodpits Drowner stunned a token there that was tapped already, not a creature of the turn to come.)
+        var midway = _options.Midway && state.Step > Step.BeginCombat && state.Step < Step.Main2;
+        if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat || midway)
             && action.Options.FindIndex(x => x is PassPriority) is var toWait and >= 0
-            && plans.RemoveAll(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
+            && plans.RemoveAll(p => p.Attackers is null && (!midway || action.Options[p.Action] is CastSpell) && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
             && !(last && plans.Any(Deploys)))
             plans.Insert(0, new Plan(toWait));
         // Lurks: nor, on the opponent's turn, before the attackers are declared what blocks one of them as well when cast then (Appendage Amalgam, cast in

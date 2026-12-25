@@ -9,8 +9,8 @@ public sealed class RemovalTests
 {
     static readonly PlayerId P0 = new(0), P1 = new(1);
 
-    static SearchAgent Bot(int seed, bool lends = true) =>
-        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 16, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true, Lends: lends));
+    static SearchAgent Bot(int seed, bool lends = true, bool midway = true) =>
+        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 16, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true, Lends: lends, Midway: midway));
 
     static ObjectId Put(Game game, string card, PlayerId owner, Zone zone)
     {
@@ -102,5 +102,32 @@ public sealed class RemovalTests
         Assert.Equal(0, Lent("Goblin King", "Hill Giant"));
         Assert.True(Lent("Goblin King", "Goblin Piker") > 0.49);
         Assert.Equal(0, Lent("Hill Giant", "Grizzly Bears"));
+    }
+
+    // Floodpits Drowner, flash, came in the middle of its own attack and stunned a 1/1 that was tapped already (report 154948), ten lands open and nothing else to do with them:
+    // on the opponent's turn it could have stunned what they cast. Where it takes a blocker out of the way it still comes then.
+    [Fact]
+    public void A_flash_creature_that_adds_nothing_to_its_attack_isnt_cast_in_the_middle_of_it()
+    {
+        int Midway(bool midway, bool blocker) => Enumerable.Range(1, 10).AsParallel().WithDegreeOfParallelism(6).Count(seed =>
+        {
+            var game = Board(Bot(seed, midway: midway), "Island", 4, ["Floodpits Drowner"], "Goblin Piker");
+            Put(game, "Hill Giant", P0, Zone.Battlefield);
+            if (blocker)
+                Put(game, "Craw Wurm", P1, Zone.Battlefield);
+            game.Emit(new SummoningSicknessCleared(P0));
+            game.Emit(new Tapped(game.State.Battlefield.Single(x => x.Card.Name == "Goblin Piker").Id));
+            var watch = game.Log.Count;
+            game.PlayTurn(P0);
+            var step = Step.Untap;
+            foreach (var e in game.Log.Skip(watch))
+                if (e is StepBegan began)
+                    step = began.Step;
+                else if (e is SpellCast { Item.Controller: var who } && who == P0)
+                    return step is > Step.BeginCombat and < Step.Main2;
+            return false;
+        });
+        Assert.Equal(0, Midway(true, blocker: false));
+        Assert.True(Midway(false, blocker: false) > 0);
     }
 }
