@@ -68,7 +68,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         Assert.Equal(first.OrderBy(c => c.Name), Game.Shop(x.Id, 5, 1).Cards.OrderBy(c => c.Name));
         Assert.NotEqual(first.Select(c => c.Name).Order(), Game.Shop(x.Id, 6, 1).Cards.Select(c => c.Name).Order());
         // After its time it has others.
-        var (later, _) = cards.Store.Shop(x.Id, 5, 1, TimeSpan.Zero, () => cards.Market.Stock(new Random(1), 1));
+        var (later, _) = cards.Store.Shop(x.Id, 5, 1, TimeSpan.Zero, () => cards.Market.Stock(new Random(1), 1, 0, cards.Store.Printings));
         Assert.NotEqual(first.Select(c => c.Name).Order(), later.Select(c => c.Name).Order());
     }
 
@@ -87,7 +87,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", -1, cards.Market.Of("Craw Wurm").Price / 2)));
         var now = Game.Open(x.Id);
         Assert.Equal(x.Coins, now.Coins);
-        Assert.Equal(x.Cards.OrderBy(c => c.Name), now.Cards.OrderBy(c => c.Name));
+        Assert.Equal(x.Cards.Select(c => (c.Name, c.Count)).Order(), now.Cards.Select(c => (c.Name, c.Count)).Order());
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         var x = Begin();
         var shop = Game.Shop(x.Id, 9, 2);
         Assert.Equal((Market.Grades[2].Worth, 0), (shop.Needs, shop.Cards.Count));
-        cards.Store.Find(x.Id, null, "Black Lotus", 0);
+        cards.Store.Find(x.Id, null, new NewCopy("Black Lotus", "found"), 0);
         shop = Game.Shop(x.Id, 9, 2);
         Assert.Null(shop.Needs);
         Assert.Equal(21, shop.Cards.Count);
@@ -136,6 +136,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         var found = Game.Find(x.Id, new Found(2, "chest/3/6"));
         Assert.Equal(2, cards.Market.Of(found.Card).Rarity);
         Assert.Equal((x.Coins + found.Coins, 1), (found.Player.Coins, Has(found.Player, found.Card) - Has(x, found.Card)));
+        Assert.Equal("found", cards.Store.Copies(x.Id).Single(c => c.Id == found.Copy).How);
         var again = Game.Find(x.Id, new Found(2, "chest/3/6"));
         Assert.Equal((null, 0, found.Player.Coins), (again.Card, again.Coins, again.Player.Coins));
         // A courier is another matter: there is always another.
