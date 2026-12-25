@@ -16,6 +16,9 @@ const Duel = lazy(() => import('../../cards/Table.tsx'))
 /** A poster read: in which town, and on what day. */
 interface Read { town: string; id: number; day: number }
 
+/** Whether one has played a match here yet: before that the server lets one go with next to nothing. */
+const played = (v: DraftView) => v.rounds[0]?.tables.some(t => (t.a === 0 || t.b === 0) && t.winner !== null) ?? false
+
 /** A draft from its poster to its prizes, wherever in it the player is: all of it is kept by the server, and gone on with from there. */
 export default function Draft({ with: at, onClose, open, say, game }: ScreenProps) {
   const read = at as Read | undefined, { pool, error } = useCards(), [view, setView] = useState<DraftView | null | undefined>(undefined), [trouble, setTrouble] = useState<string | null>(null)
@@ -52,10 +55,10 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
       {trouble && view ? <p className="draft-says" role="alert">{trouble}</p> : null}
       <header>
         <h2>{fresh ? 'The poster by the door' : `Draft at ${view.town}`}</h2>
-        {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : 'What you pick is yours'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
+        {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
         <span className="grow" />
         {!fresh ? <Coins n={view.coins} /> : null}
-        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (view.lent && view.phase === 'picking' ? 'Really? The entry is gone' : view.phase === 'picking' ? 'Really? You keep nothing' : 'Really go? You take last place') : 'Drop out'}</button> : null}
+        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really go? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
         <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>
       </header>
       {view === undefined || !pool ? <p className="trouble">{trouble ?? error ?? 'Pulling up a chair\u2026'}</p>

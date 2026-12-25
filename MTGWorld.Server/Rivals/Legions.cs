@@ -12,7 +12,7 @@ static class LegionsRivals
         // She only has to touch you once, and the dirge sees to it that nobody is in the way.
         new("Phage the Untouchable", "Shake On It", "3 Phage the Untouchable; 1 Scion of Darkness; 2 Silent Specter; 2 Hollow Specter; 3 Skinthinner; 1 Bane of the Living; 2 Faceless Butcher; 2 Withered Wretch; 1 Dirge of Dread; 2 Chainer's Edict; 2 Smother; 2 Charcoal Diamond; 16 Swamp; 1 Barren Moor"),
         // It eats goblins. They keep turning up.
-        new("Clickslither", "Form an Orderly Queue", "4 Clickslither; 2 Goblin Grappler; 1 Warbreak Trumpeter; 2 Skirk Marauder; 2 Skirk Drill Sergeant; 3 Gempalm Incinerator; 2 Goblin Ringleader; 1 Goblin Goon; 1 Goblin Assassin; 1 Unstable Hulk; 1 Goblin Matron; 1 Goblin Dynamo; 1 Goblin Warrens; 2 Goblin Grenade; 14 Mountain; 1 Goblin Burrows; 1 Forgotten Cave"),
+        new("Clickslither", "Form an Orderly Queue", "4 Clickslither; 2 Goblin Grappler; 2 Warbreak Trumpeter; 2 Skirk Marauder; 2 Skirk Drill Sergeant; 3 Gempalm Incinerator; 2 Goblin Ringleader; 1 Goblin Goon; 1 Goblin Assassin; 1 Unstable Hulk; 1 Goblin Matron; 1 Goblin Dynamo; 1 Goblin Warrens; 1 Goblin Grenade; 14 Mountain; 1 Goblin Burrows; 1 Forgotten Cave"),
         new("Krosan Cloudscraper", "Where the Hill Was", "3 Krosan Cloudscraper; 1 Krosan Colossus; 2 Enormous Baloth; 1 Symbiotic Wurm; 1 Feral Throwback; 1 Brontotherium; 1 Needleshot Gourna; 1 Seedborn Muse; 1 Nantuko Vigilante; 2 Timberwatch Elf; 2 Wirewood Channeler; 2 Vine Trellis; 2 Rampant Growth; 2 Explosive Vegetation; 16 Forest; 2 Tranquil Thicket"),
     ];
 }

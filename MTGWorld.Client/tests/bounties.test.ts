@@ -77,7 +77,7 @@ test('what is written fits where it goes', () => {
 test('every bounty pays, and says from which set on it is offered', () => {
   for (const b of all) {
     assert.ok(Number.isInteger(b.from) && b.from >= 0 && b.from <= EXODUS, b.id)
-    assert.ok(b.reward.coins >= 30 && b.reward.coins <= 200 && (b.reward.pack ?? 1) === 1, b.id)
+    assert.ok(b.reward.coins >= (b.kind === 'collect' ? 20 : 30) && b.reward.coins <= 200 && (b.reward.pack ?? 1) === 1, b.id)
   }
   // With Alpha alone there is a board's worth of each kind.
   for (const list of [HUNTS, FETCHES, COLLECTIONS]) assert.ok(list.filter(b => b.from === 0).length >= 9)

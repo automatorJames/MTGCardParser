@@ -67,7 +67,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
             <div className="wares felt">
               {wares.map(c => (
                 <button key={c.id} className={`ware${ware === c ? ' out' : ''}`} onClick={() => setPick({ from: 'case', ware: c.id })} onDoubleClick={() => void deal('buy', { name: c.name, price: c.price, ware: c.id, where: at.name })}>
-                  <PixelCard card={c.card} width={width} copy={c} />
+                  <PixelCard card={c.card} width={width} copy={c} offered={c.set} />
                   <Mark of={c} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   <span className={`price${c.price > coins ? ' dear' : ''}`}><Coins n={c.price} /></span>
@@ -81,7 +81,7 @@ export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: (
             <Regret shop={at.shop} onBack={async word => { setShop(await world.shop(at.shop, at.grade)); setSays(word) }} />
             {ware ? (
               <>
-                <div className="shown small"><PixelCard card={ware.card} width={262} copy={ware} /><Mark of={ware} /></div>
+                <div className="shown small"><PixelCard card={ware.card} width={262} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
                 <p className="quiet">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void deal('buy', { name: ware.name, price: ware.price, ware: ware.id, where: at.name })}>Buy for <Coins n={ware.price} /></button>
               </>

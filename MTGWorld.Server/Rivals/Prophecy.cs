@@ -11,7 +11,7 @@ static class ProphecyRivals
         // She comes cheaply once ten have died, and the deck sees to that on both sides, or digs her up itself.
         new("Avatar of Woe", "There Will Be Crying", "3 Avatar of Woe; 2 Nekrataal; 3 Bone Shredder; 2 Plague Fiend; 2 Abyssal Gatekeeper; 2 Highway Robber; 1 Greel, Mind Raker; 1 Crypt Rats; 2 Sengir Vampire; 1 Exhume; 2 Dark Banishing; 1 Snuff Out; 1 Plague Wind; 15 Swamp; 2 Peat Bog"),
         // It tramples a land at every step, so the rest wins quickly or likes its own lands spent.
-        new("Lesser Gargadon", "That Used to Be Our Field", "4 Lesser Gargadon; 2 Veteran Brawlers; 2 Fault Riders; 2 Keldon Berserker; 2 Keldon Champion; 1 Scoria Cat; 1 Keldon Firebombers; 1 Latulla, Keldon Overseer; 1 Keldon Battlewagon; 1 Avatar of Fury; 1 Citadel of Pain; 2 Seal of Fire; 2 Rhystic Lightning; 1 Fireblast; 15 Mountain; 2 Sandstone Needle"),
+        new("Lesser Gargadon", "That Used to Be Our Field", "4 Lesser Gargadon; 3 Veteran Brawlers; 2 Fault Riders; 2 Keldon Berserker; 2 Keldon Champion; 2 Scoria Cat; 2 Keldon Firebombers; 1 Latulla, Keldon Overseer; 1 Keldon Battlewagon; 1 Avatar of Fury; 1 Citadel of Pain; 1 Seal of Fire; 1 Fireblast; 15 Mountain; 2 Sandstone Needle"),
         new("Spore Frog", "Not Today, Thank You", "4 Spore Frog; 2 Spore Flower; 1 Dawnstrider; 2 Vine Trellis; 2 Vintara Snapper; 2 Rib Cage Spider; 1 Squirrel Wrangler; 2 Vintara Elephant; 1 Thresher Beast; 1 Spitting Spider; 1 Jolrael, Empress of Beasts; 1 Avatar of Might; 1 Saproling Cluster; 1 Wild Might; 1 Revive; 16 Forest; 1 Treetop Village"),
     ];
 }

@@ -22,6 +22,8 @@ export interface Facts {
   /** What only the page knows: how often they fell in, and whether it is their first time in this town. */
   falls: number
   newTown: boolean
+  /** The card they are looking for, if there is one. */
+  wish?: string | null
   /** What a place is called that a deed names by its kind and number, as in den/12, with its article. */
   where(place: string): string | null
   /** The stories told of late, which are not told again. */
@@ -44,6 +46,10 @@ export interface Edition {
   upto: string | null
   told: number[]
 }
+
+/** The player's own small ad, which the paper has made of what it overheard. */
+const SOUGHT = ['One {card}. Good home waiting, with a pocket of its own. Ask for {player}.', '{card}, for {player}, who has looked everywhere, twice. Any condition but eaten.', 'Would whoever has a {card} to spare kindly stand still. {player}.']
+const sought = (card: string, player: string, n: number): Ad => ({ title: 'Wanted', body: SOUGHT[n % SOUGHT.length].replace('{card}', card).replace('{player}', player).replace(/\b([Aa]) (?=[AEIOU])/g, '$1n ') })
 
 /** How much room there is, and how many of the stories told are remembered. */
 const ROOM = 5, REMEMBERED = 40
@@ -126,7 +132,7 @@ export function printed(facts: Facts, issue: number, day: number): Edition {
   return {
     number: FIRST + issue, day, town, stories,
     weather: fill(pick(r, own.length && r() < 0.55 ? own : any).text, says),
-    ads: Array.from({ length: 5 }, (_, i) => ADS[(issue * 5 + i) % ADS.length]),
+    ads: Array.from({ length: 5 }, (_, i) => (i === 1 && facts.wish ? sought(facts.wish, facts.player, issue) : ADS[(issue * 5 + i) % ADS.length])),
     letter: LETTERS[issue % LETTERS.length], correction: fill(CORRECTIONS[(issue * 7 + 3) % CORRECTIONS.length], says), chess: CHESS[issue % CHESS.length], horoscope: stars.text,
     upto: news[0]?.at ?? facts.since, told: [...told, ...facts.told].slice(0, REMEMBERED),
   }

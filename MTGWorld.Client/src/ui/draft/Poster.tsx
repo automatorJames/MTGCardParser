@@ -38,7 +38,7 @@ export function Poster({ town, id, day, onIn }: { town: string; id: number; day:
           <div className="terms">
             <div className="ways" role="radiogroup" aria-label="Whose cards">
               <button role="radio" aria-checked={lent} onClick={() => setLent(true)}><b>The shop lends the cards</b><Coins n={offer.lent.fee} /><small>Draft, play, and take home three cards of your choice. The rest go back in the box.</small></button>
-              <button role="radio" aria-checked={!lent} onClick={() => setLent(false)}><b>Buy the packs</b><Coins n={offer.fee} /><small>All forty-five cards you pick are yours for good.</small></button>
+              <button role="radio" aria-checked={!lent} onClick={() => setLent(false)}><b>Buy the packs</b><Coins n={offer.fee} /><small>All forty-five cards you pick are yours, once you have played your first match.</small></button>
             </div>
             <div className="ways short" role="radiogroup" aria-label="How long the matches are">
               <button role="radio" aria-checked={games === 3} onClick={() => setGames(3)}><b>Best of three</b><small>Change cards between games.</small></button>

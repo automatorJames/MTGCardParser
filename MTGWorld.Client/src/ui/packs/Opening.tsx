@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { useCards, useEscape, useWindow } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
+
 import { hall, type OpenedView } from '../../draft/api.ts'
 import { drawPack, PACK_H, PACK_W, ROOM } from '../../draft/wrapper.ts'
 import { useWrapper } from './PackPicture.tsx'
@@ -75,8 +76,8 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
             const at = place(i), card = pool?.byName.get(c.name)
             return i < turned && card ? (
               <div key={i} className={`turned r${c.rarity}${c.rarity === RARE ? ' fine' : ''}${(values?.get(c.name)?.price ?? 0) >= 400 ? ' dear' : ''}`} style={{ left: at.x, top: at.y, width: at.w, '--dx': `${from.x - at.x}px`, '--dy': `${from.y - at.y}px`, '--k': width / at.w, '--grown': Math.max(1.32, 300 / at.w), '--from': grand && i === count - 1 ? '100% 50%' : `${across > 1 ? ((i % across) / (across - 1)) * 100 : 50}% ${rows > 1 ? (Math.floor(i / across) / (rows - 1)) * 100 : 50}%` } as CSSProperties}>
-                <div className="flipper"><div className="obverse"><PixelCard card={card} width={at.w} />{c.foil ? <span className="foil" /> : null}</div><div className="reverse"><i className="back" /></div></div>
-                {opened.new.includes(c.name) && opened.cards.findIndex(o => o.name === c.name) === i ? <span className="new">New</span> : null}
+                <div className="flipper"><div className="obverse"><PixelCard card={card} width={at.w} offered={opened.cards.findIndex(o => o.name === c.name) === i ? c.set : undefined} had={opened.had} />{c.foil ? <span className="foil" /> : null}</div><div className="reverse"><i className="back" /></div></div>
+
                 {c.foil ? <span className="shines">Foil</span> : null}
               </div>
             ) : <div key={i} className="slot" style={{ left: at.x, top: at.y, width: at.w, height: at.w * 88 / 63 }} />

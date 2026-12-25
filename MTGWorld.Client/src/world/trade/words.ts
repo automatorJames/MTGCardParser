@@ -3,7 +3,7 @@
 
 /** As the server gives them (MTGWorld.Server/Shops/Stores.Trade.cs). */
 export interface Sign { way: 1 | -1; why: 'plenty' | 'scarce' | 'sought' | 'stale' | 'season' | 'house' | 'taste' | 'ours' }
-export interface Talk { season: number; sought: string | null; stale: string | null; rumor: { town: number; name: string } | null }
+export interface Talk { season: number; sought: string | null; stale: string | null; rumor: { town: number; name: string } | null; /** What the player wishes for, if a town nearby has it. */ wish?: { town: number; name: string } | null }
 export interface Missing { name: string; pays: number; copy: number | null }
 
 /** The year has four parts, each with its fashion. */
@@ -45,6 +45,7 @@ const THANKS: Record<number, string> = {
 const SOUGHT = ['Ever since the poster went up, it\u2019s been {set}, {set}, {set}. I\u2019d pay more for it, and charge it, too.', 'They\u2019re mad about {set} here. Last week it was yo-yos.', 'Anything from {set} goes the day it comes in. I\u2019ve stopped putting it in the window.']
 const STALE = ['Nobody here can look at {set} anymore. If you can, it\u2019s cheap.', '{set}? We had a whole crate. We still have a whole crate.']
 const RUMOR = ['I hear that they\u2019re crying out for {card} over in {town}.', 'A peddler came by from {town}. The keeper there would give an arm for {card}. Nobody said whose arm.', 'If you\u2019re going by {town}, and you happen to have {card}: go in.']
+const WISH = ['You\u2019re the one who wishes for {card}? The crier won\u2019t stop. There\u2019s one in the case at {town}, I hear.', 'You\u2019ve got the look of somebody who wants {card}. {town} has one. I\u2019d hurry, but then I always would.']
 const HERE = 'See that {card}? They\u2019d pay well for it in {town}. I only sell things. I don\u2019t carry them.'
 
 /** Of a card in the case, and of one of the player's own. */
@@ -77,7 +78,9 @@ export function signTitle(s: Sign, whose: 'ware' | 'copy'): string {
 /** All there is to hear from a keeper who is asked what sells, the best first. n turns the ones there are several of. */
 export function news(land: number, o: { taste: string; talk: Talk; missing: Missing | null; towns: { id: number; name: string }[]; shelf: string[]; n: number }): string[] {
   const { talk, missing, n } = o, r = talk.rumor, town = r && o.towns.find(t => t.id === r.town), say = (s: string, of: Record<string, string | number> = {}) => fill(inVoice(land, s).replace(/\{\w+\}/g, x => x.toLowerCase()), land === 8 ? Object.fromEntries(Object.entries(of).map(([k, v]) => [k, String(v).toUpperCase()])) : of)
+  const wish = talk.wish, there = wish && o.towns.find(t => t.id === wish.town)
   return [
+    ...(wish && there ? [say(pick(WISH, n), { card: wish.name, town: there.name })] : []),
     ...(missing ? [missingWords(land, missing)] : []),
     say(TASTE[land], { taste: o.taste }),
     ...(r && town ? [say(o.shelf.includes(r.name) ? HERE : pick(RUMOR, n + r.town), { card: r.name, town: town.name })] : []),

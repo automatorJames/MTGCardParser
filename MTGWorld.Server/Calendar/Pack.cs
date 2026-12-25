@@ -25,13 +25,14 @@ public static class Pack
 
     /// <summary>What a shop sells loose out of a pack somebody has torn open: that somebody had the rare, and most of the uncommons.</summary>
     public static readonly Recipe Loose = new(3, 0, 0, Lift: 0.15);
-    public static int LoosePrice(CardSet set, Market market) => (int)Math.Ceiling(Worth([(set, Loose)], market) * 1.12 / 5) * 5;
+    public static int LoosePrice(CardSet set, Market market) => (int)Math.Ceiling(Worth([(set, Loose)], market) * Share / 5) * 5;
 
     /// <summary>One card in so many shines. That began with Urza's Legacy; here every set always had a few.</summary>
     public const int Foils = 40;
 
     static readonly string[] Eights = ["arn", "atq", "drk", "fem"];
-    public static bool IsSmall(CardSet set) => Eights.Contains(set.Code);
+    public static bool IsSmall(string code) => Eights.Contains(code);
+    public static bool IsSmall(CardSet set) => IsSmall(set.Code);
     public static Recipe RecipeOf(CardSet set) => IsSmall(set) ? Small : Usual;
 
     /// <summary>A pack of a set, the commons first and no card twice.</summary>
@@ -76,6 +77,10 @@ public static class Pack
         return x.Recipe.Expect(r) * cards.Sum(c => c.Price * c.Weight) / cards.Sum(c => c.Weight);
     }));
 
-    /// <summary>What a shop asks for a pack: a little more than it is worth on the average, for the fun of opening it.</summary>
-    public static int Price(CardSet set, Market market) => (int)Math.Ceiling(Worth(set, market) * 1.12 / 5) * 5;
+    /// <summary>
+    /// What a shop asks for a pack, as a part of what its cards come to: less, so that packs are what duels are won for. But never as little as those cards
+    /// bring when each of them is carried to the keeper who gives most for it (PackTests), or sold across one's own counter (OwnShopTests), or one could open packs for a living.
+    /// </summary>
+    public const double Share = 0.9;
+    public static int Price(CardSet set, Market market) => (int)Math.Ceiling(Worth(set, market) * Share / 5) * 5;
 }

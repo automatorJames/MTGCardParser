@@ -77,7 +77,7 @@ public sealed class GuardianTests : IDisposable
     public void Which_deck_it_is_goes_by_the_sets_that_are_out()
     {
         Assert.Equal([0, 0, 1, 1, 2, 2], new[] { 0, 3, 4, 8, 9, 29 }.Select(Guardians.Stage));
-        Assert.Equal((60, 150, 150), (GuardianModule.Coins(0), GuardianModule.Coins(13), GuardianModule.Coins(20)));
+        Assert.Equal((150, 400, 400), (GuardianModule.Coins(0), GuardianModule.Coins(13), GuardianModule.Coins(20)));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class GuardianTests : IDisposable
     {
         var x = Begin();
         var before = _module.Meet(x, "quibble");
-        Assert.Equal((0, "Please Take a Number", 60, false), (before.Stage, before.DeckName, before.Coins, before.Beaten));
+        Assert.Equal((0, "Please Take a Number", 150, false), (before.Stage, before.DeckName, before.Coins, before.Beaten));
         var duel = _module.Begin(x, "quibble", "The Upper Pass");
         Assert.Equal(("Ferdinand Quibble", "Please Take a Number", 20, 16, 1), (duel.Foe, duel.DeckName, duel.You.Life, duel.Them.Life, duel.Them.Cards));
         Assert.Equal((before.Them.Life, before.Them.Cards), (duel.Them.Life, duel.Them.Cards));
@@ -112,8 +112,8 @@ public sealed class GuardianTests : IDisposable
         Won(x, "guardian/quibble");
         var part = Part(x);
         var beaten = Assert.Single(part.Beaten);
-        Assert.Equal(("quibble", (int?)1, 60, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
-        Assert.Equal((1, coins + 60), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
+        Assert.Equal(("quibble", (int?)1, 150, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
+        Assert.Equal((1, coins + 150), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
         Assert.Equal(GuardianModule.Packs, _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @x and SetCode = 'arn' and Opened is null", new { x })));
         Assert.Equal(("arabian", 3), (part.News.Key, part.News.Cards.Distinct().Count()));
         Assert.All(part.News.Cards, c => Assert.Equal(1, _cards.Calendar.FirstSet(c).Index));
@@ -141,7 +141,7 @@ public sealed class GuardianTests : IDisposable
             Won(x, Guardians.Prefix + g.Key);
         }
         Assert.Equal((14, "exodus"), (_cards.Store.Released(x), Part(x).News.Key));
-        Assert.Equal((0, 25), (Part(x).Goal.Kinds, Part(x).Goal.Next));
+        Assert.Equal((0, 0, 25), (Part(x).Goal.Kinds, Part(x).Goal.Have, Part(x).Goal.Of));
     }
 
     [Fact]
@@ -167,6 +167,29 @@ public sealed class GuardianTests : IDisposable
         Won(x, kinds[25]);
         Assert.Equal(15, _cards.Store.Released(x));
         Tournament(1);
-        Assert.Equal((16, 26, 50), (_cards.Store.Released(x), Part(x).Goal.Kinds, Part(x).Goal.Next));
+        Assert.Equal((16, 26, 1), (_cards.Store.Released(x), Part(x).Goal.Kinds, Part(x).Goal.Have));
+    }
+
+    [Fact]
+    public void After_Exodus_one_who_only_collects_gets_there_too()
+    {
+        var x = Begin();
+        void Did(string kind, string subject) => _cards.Store.Together(w => { w.Deed(x, kind, subject); return true; });
+        Did("prize", "set/alpha");
+        Release(x, 14);
+        Assert.Equal(0, Part(x).Goal.Have);
+        for (var n = 1; n <= 4; n++)
+            Did("prize", $"page/exodus/{n}");
+        Did("prize", "won/exodus/1");
+        // A clean page is no news, as every one out of packs is.
+        Did("prize", "clean/exodus/1");
+        Did("prize", "commons/exodus");
+        Did("bounty", "Somewhere");
+        Assert.Equal((14, 19), (_cards.Store.Released(x), Part(x).Goal.Have));
+        Did("dungeon", "crypt");
+        Did("bounty", "Somewhere");
+        Assert.Equal((15, 0), (_cards.Store.Released(x), Part(x).Goal.Have));
+        Did("prize", "set/exodus");
+        Assert.Equal(16, _cards.Store.Released(x));
     }
 }

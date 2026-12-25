@@ -2,6 +2,7 @@
 /* The duel's own card, whose art here is pixels. */
 .pixel-card { text-align: left; user-select: none; text-shadow: none; }
 .pixel-card .card { cursor: inherit; }
+.pixel-card .card-name { font-size: calc(7cqw * var(--name, 1)); }
 .pixel-card .card-art img { image-rendering: pixelated; }
 .coins { white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd98a; font-weight: 700; }
 .coins i { display: inline-block; width: .72em; height: .72em; margin-right: .28em; background: linear-gradient(135deg, #ffeaa6 45%, #d49a24 45%); clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%); }
@@ -60,6 +61,7 @@
 .ante .pips i.on { border-color: #1d1426; box-shadow: 0 0 0 1px #f4ead266; } .ante .pips i.s1 { background: #8fd06a; } .ante .pips i.s2 { background: #d6d65a; } .ante .pips i.s3 { background: #f0b040; } .ante .pips i.s4 { background: #f07a3a; } .ante .pips i.s5 { background: #e8403a; }
 .ante .titled { font-size: 22px; color: #ffd98a; margin-top: -4px; } .ante .titled small { font-size: 16px; color: #cfc3b4; }
 .ante .greet { max-width: 34em; padding: 9px 18px; background: #f3e8cc; color: #33241c; border-radius: 4px; }
+.ante .learned { display: flex; align-items: center; gap: 8px; color: #bcd2ff; font-size: 17px; }
 .ante .record { color: #cfc3b4; font-size: 17px; }
 .ante .short { color: #ffd98a; }
 .stakes { display: flex; gap: 46px; margin: 8px 0 4px; }

@@ -9,7 +9,7 @@ import { type Grade, shopGrades } from './shop.ts'
 import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
-import { act, ambusher, sweep, swing, threatened } from './sim/blow.ts'
+import { act, ambusher, pressed, sweep, swing, threatened } from './sim/blow.ts'
 import { stepActor } from './sim/pursuit.ts'
 import { enterTown } from './places/town.ts'
 import type { Plan } from './rooms/plan.ts'
@@ -294,5 +294,7 @@ export class Sim {
   release(released: number) { release(this, released) }
   /** Whether there is a mob within reach of a blow. */
   get threatened(): boolean { return threatened(this) }
+  /** Whether one of them is after the player. */
+  get pressed(): boolean { return pressed(this) }
   grounded(a: Actor): boolean { return grounded(this, a) }
 }

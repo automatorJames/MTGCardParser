@@ -6,6 +6,7 @@ import { rng } from '../rng.ts'
 import { actor } from '../sim/people.ts'
 import { say } from '../sim/places.ts'
 import type { Actor } from '../sim/types.ts'
+import type { Deeps } from '../systems/deep.ts'
 import type { Plan } from './plan.ts'
 
 /** What is kept of it: which doors stand open and which chests, whether the fountain has been drunk from, and the hidden room found, and whatever its kind keeps. */
@@ -30,6 +31,7 @@ export const deep: Plan = {
     d.fountain.site.prompt = () => (d.fountain.drunk ? undefined : 'Drink from the fountain')
     d.fountain.site.act = (_, s) => {
       if (d.fountain.drunk) { say(sim, s, 'There is a drop left in it. It would rather keep that.'); return }
+      if (sim.system<Deeps>('deep').well) { say(sim, s, 'You couldn\u2019t be better. It will be here when you are worse.'); return }
       d.fountain.drunk = true
       sim.happenAt('drink', s)
       say(sim, s, 'It is cold, and tastes of pennies and good luck. You feel a great deal better.')

@@ -138,6 +138,9 @@ public sealed class DungeonTests : IDisposable
         Assert.Equal((20, 9), (first.You.Life, first.Them.Life));
         End(x, first, true);
         Assert.Equal(20, Run(x).Life);
+        // Nobody drinks it for nothing.
+        Assert.Throws<RefusedException>(() => _dungeons.Drink(x));
+        Assert.False(Run(x).Drunk);
         // Somebody hurts them.
         _cards.Store.Together(w => w.Execute("update WorldDungeonRun set Life = 7 where PlayerId = @x", new { x }));
         var second = Meet(x, "1");

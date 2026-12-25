@@ -57,7 +57,7 @@ function Stall({ title, cloth, look: who, name, hello, coins, sections, close, b
 /** How a card is shown: with every flaw it has, for whoever looks closely. */
 function useFace() {
   const { pool } = useCards()
-  const face = (name: string, copy: { id: number; wear: number; flaw?: string | null; foil: boolean; grade: string }, width = 172) => { const card = pool?.byName.get(name); return card ? <><PixelCard card={card} width={width} copy={copy} /><Mark of={{ grade: copy.grade, foil: copy.foil }} /></> : <span>{name}</span> }
+  const face = (name: string, copy: { id: number; set?: string; wear: number; flaw?: string | null; foil: boolean; grade: string }, width = 172) => { const card = pool?.byName.get(name); return card ? <><PixelCard card={card} width={width} copy={copy} offered={copy.set} /><Mark of={{ grade: copy.grade, foil: copy.foil }} /></> : <span>{name}</span> }
   return { pool, face }
 }
 

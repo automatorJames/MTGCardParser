@@ -16,7 +16,7 @@ export const PASSES: Guardian[] = [
         'You\u2019d better go through before someone asks me what I did.'],
       after: ['You again. Go on through. I\u2019ve put you down as weather.', 'I stamped a leaf \u201cyes\u201d this morning. I don\u2019t know what\u2019s happening to me.'] },
     cheat: [
-      'I\u2019ll be holding one card more than you. It\u2019s only a carbon copy.',
+      'I\u2019ll be holding one card extra. It\u2019s only a carbon copy.',
       'One extra card and five extra life. It\u2019s all in the budget. I wrote the budget.',
       'An extra card, a land, and a fee of one mana on every spell. Mine too. I\u2019m not a monster.'] },
 
@@ -35,7 +35,7 @@ export const PASSES: Guardian[] = [
       after: ['Gregory\u2019s been asking after you. He never asks after me.', 'Mind the shadow. No, he\u2019s off duty. He just likes it there.'] },
     cheat: [
       'Gregory\u2019s cousin is already at the table. He came in under the door.',
-      'We\u2019ve brought a specter. It was Gregory\u2019s turn to choose the pet.',
+      'We\u2019ve brought a shade. It was Gregory\u2019s turn to choose the pet.',
       'One marauder out already, and one card extra. Gregory counted them. He has no fingers.'] },
 
   { key: 'brimble', look: 'brimble', name: 'Chef Brimble', title: 'Three Stars, All of Them Falling', colors: [2, 3], home: 'pass',
@@ -143,6 +143,6 @@ export const PASSES: Guardian[] = [
       after: ['You may pass, worm. And while you\u2019re here. The key. Three turns, please.', 'I LET you win! Ask anyone! Ask the beetle!'] },
     cheat: [
       'MY AIR FORCE is already in the sky! BOTH of it!',
-      'I hold LAND! Count it! ONE! And my air force has a NEW ONE! The old one is very proud!',
+      'MY AIR FORCE is out already, and it has a NEW ONE! The old one is very proud!',
       'A JUGGERNAUT is out, and I have an extra card! It\u2019s BIGGER THAN ME! The CARD is!'] },
 ]

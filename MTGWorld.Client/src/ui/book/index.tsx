@@ -54,25 +54,25 @@ export default function Book({ with: with_, onClose, game }: ScreenProps) {
         <button className="close" onClick={onClose}>Close the book</button>
       </nav>
       {error || trouble ? <p className="trouble">{trouble ?? error}</p> : !pool || !values || !album || !guide ? <p className="trouble">Getting it down from the shelf…</p>
-        : part === 'cards' ? <Cards key="cards" {...common} album={album} all={all} pool={pool} values={values} carriers={who} creatures={known} onHanded={give} />
+        : part === 'cards' ? <Cards key="cards" {...common} album={album} all={all} pool={pool} values={values} carriers={who} creatures={known} day={game.sim.day} onHanded={give} />
         : part === 'creatures' ? <Creatures key="creatures" {...common} entries={known} all={all} pool={pool} />
         : part === 'cats' ? <Cats player={player} at={common.at} onAt={keep} />
-        : <Records guide={guide} entries={known} game={game} player={player} onCreature={n => open('creatures', n)} />}
+        : <Records guide={guide} all={all} album={album} entries={known} game={game} player={player} onCreature={n => open('creatures', n)} />}
       {handed ? <Prize handed={handed} card={handed.card ? pool?.byName.get(handed.card) : undefined} onDone={took} /> : null}
     </div>
   )
 }
 
-const WHY: Record<string, string> = { page: 'A full page', commons: 'Every common', uncommons: 'Every uncommon', rares: 'Every rare', set: 'The whole set' }
+const WHY: Record<string, string> = { page: 'A full page', commons: 'Every common', uncommons: 'Every uncommon', rares: 'Every rare', set: 'The whole set', clean: 'All clean: a page', won: 'All won: a page', foil: 'All shining: a page' }
 function Prize({ handed: h, card, onDone }: { handed: Handed; card: Parameters<typeof PixelCard>[0]['card'] | undefined; onDone(): void }) {
-  const what = h.key.split('/')[0]
+  const [what, , n] = h.key.split('/'), whole = what === 'set' || n === 'all'
   return (
     <div className="handed" role="alertdialog" aria-label="A prize" onClick={onDone}>
       <div>
-        <h2>{WHY[what]} of {h.set}</h2>
+        <h2>{n === 'all' ? WHY[what].replace('a page', 'the whole') : WHY[what]} of {h.set}</h2>
         {card ? <div className="shown"><PixelCard card={card} width={284} /><span className="foil" aria-hidden="true" /></div> : null}
-        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs} packs of {h.set}</b> : null, card ? <b key="k">a shining {bare(card.name)}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
-        <button autoFocus onClick={onDone}>{what === 'set' ? 'I did it' : 'Lovely'}</button>
+        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs === 1 ? 'A pack' : `${h.packs} packs`} of {h.set}</b> : null, card ? <b key="k">a shining {bare(card.name)}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
+        <button autoFocus onClick={onDone}>{whole ? 'I did it' : 'Lovely'}</button>
       </div>
     </div>
   )

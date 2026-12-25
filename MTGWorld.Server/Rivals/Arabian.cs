@@ -5,7 +5,7 @@ static class ArabianRivals
     public static readonly Rival[] All =
     [
         // Blue
-        new("Serendib Efreet", "Poured Out", "4 Serendib Efreet; 4 Flying Men; 2 Serendib Djinn; 2 Old Man of the Sea; 2 Giant Tortoise; 1 Sindbad; 1 Dandân; 1 Island Fish Jasconius; 3 Unstable Mutation; 3 Psionic Blast; 1 Library of Alexandria; 16 Island"),
+        new("Serendib Efreet", "Poured Out", "4 Serendib Efreet; 4 Flying Men; 2 Serendib Djinn; 2 Old Man of the Sea; 2 Giant Tortoise; 2 Sindbad; 2 Dandân; 1 Island Fish Jasconius; 3 Unstable Mutation; 1 Psionic Blast; 1 Library of Alexandria; 16 Island"),
         // Black
         new("Juzám Djinn", "Read the Small Print", "4 Juzám Djinn; 3 Erg Raiders; 2 Junún Efreet; 2 Hasran Ogress; 2 Khabál Ghoul; 2 Cuombajj Witches; 1 El-Hajjâj; 1 Sorceress Queen; 1 Guardian Beast; 2 Oubliette; 3 Dark Ritual; 17 Swamp"),
         // Red

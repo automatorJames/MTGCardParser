@@ -10,7 +10,7 @@ export function Next({ sim, onFind }: { sim: Sim; onFind: (at: { x: number; y: n
   return (
     <section className="next">
       {next ? <p>The next set is stuck behind <b>{next.guardian.name}</b>, at <button className="plain" onClick={() => onFind(next.site)}>{next.site.name}</button>. Win that duel, and it comes out.</p>
-        : <p>The next set comes out once you have beaten <b>{goal!.next}</b> sorts of creature. That’s {goal!.next - goal!.kinds} more. Or win a draft.</p>}
+        : <p>The next set comes out once there has been enough of a stir: <b>{goal!.have} of {goal!.of}</b> so far. Something new beaten, a page filled, a bounty brought in: it all counts.</p>}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { GUARD_LIFE } from '../src/world/waylayers.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GUARD_SIZE, type Behavior, rollMob, runningPace, sizeOf, TETHER } from '../src/world/mobs.ts'
@@ -20,7 +21,7 @@ test('more life is a bigger mob, within a range', () => {
   assert.equal(sizeOf(99), 1.9)
   const r = rng(2)
   for (const b of ['roam', 'guard', 'ambush', 'flee'] as Behavior[])
-    for (let i = 0; i < 200; i++) { const m = rollMob(b, i % 5, 3, r); assert.equal(m.size, sizeOf(m.life) * (b === 'guard' ? GUARD_SIZE : 1)) }
+    for (let i = 0; i < 200; i++) { const m = rollMob(b, i % 5, 3, r); assert.equal(m.size, b === 'guard' ? sizeOf(Math.max(m.life, GUARD_LIFE[0])) * GUARD_SIZE : sizeOf(m.life)) }
 })
 
 test('a faster mob gains on the player and a slower one falls behind', () => {

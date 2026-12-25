@@ -21,7 +21,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
         var draft = Draft.Begin(Mix.Of(_calendar.Set(set), _calendar), "Testing", games, seed, cards.Market);
         var chance = new Random(seed);
         while (draft.Phase == "picking")
-            draft.Take(pick?.Invoke(draft) ?? draft.Hands[0][Drafters.Choose(draft.Hands[0], draft.Table[0].Pool, Drafters.Townsfolk[0], Ratings, chance)].Name, Ratings);
+            draft.Take(pick?.Invoke(draft) ?? draft.Hands[0][Drafters.Choose(draft.Hands[0], draft.Table[0].Pool, Drafters.Person("Sister Aldith"), Ratings, chance)].Name, Ratings);
         return draft;
     }
 
@@ -90,7 +90,8 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                     var spells = deck.Except(lands).ToList();
                     Assert.True(spells.All(x => x.Count <= seat.Pool.Count(c => c.Name == x.Name)), what);
                     Assert.True(lands.Sum(x => x.Count) is 17 or 18, what);
-                    Assert.True(Creatures(deck) >= 5, what);
+                    // A dealer has other things on their mind.
+                    Assert.True(Creatures(deck) >= (seat.Name is not null && seat.Who.Temper == "dealer" ? 1 : 5), what);
                     Assert.True(lands.Count <= 3, what);
                 }
                 Assert.True(decks.Average(Creatures) >= 9, $"{set.Name} {seed}: {string.Join(", ", decks.Select(Creatures))} creatures");
@@ -147,38 +148,61 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
             draft.Start([new("Forest", 40)]);
             return draft;
         }
-        var (at, won) = (At(), At());
+        var (at, lost, won) = (At(), At(), At());
         at.Leave();
-        Assert.Equal((8, "over"), (at.Place, at.Phase));
+        // Before the first match there is no place to be had, and only what was picked out of the first pack.
+        Assert.Equal((null, "over", false), (at.Place, at.Phase, at.Played));
+        at.Table[0].Pool = [.. Enumerable.Range(0, 45).Select(x => new PackCard($"{x}", "lea", 0))];
+        Assert.Equal(at.Table[0].Pool.Take(15), at.Earned);
+        foreach (var x in lost.Now.ToList())
+            lost.Settle(x, x.B, 1, 0, "played");
+        lost.Leave();
+        Assert.Equal((8, true), (lost.Place, lost.Played));
         foreach (var x in won.Now.ToList())
             won.Settle(x, x.A, 1, 0, "played");
         won.Leave();
         Assert.Equal(4, won.Place);
     }
 
-    /// <summary>Someone who drafts for the money, loses every match and sells it all again: it mustn't be a living, whether the cards are bought or lent.</summary>
+    /// <summary>
+    /// Someone who drafts for the money: takes the dearest card of every pack, loses every match, and carries each card to whichever of twelve
+    /// towns gives most for it that day. It mustn't be a living, whether the cards are bought or lent, and less so for one who leaves at once.
+    /// Whoever drafts to play and wins as often as not comes out ahead, in cards.
+    /// </summary>
     [Fact]
     public void Nobody_gets_rich_by_drafting_the_dearest_cards()
     {
-        foreach (var set in _calendar.Sets)
+        const int Drafts = 10;
+        var lines = _calendar.Sets.AsParallel().AsOrdered().Select(set =>
         {
             var mix = Mix.Of(set, _calendar);
             var (fee, lent) = (mix.Fee(cards.Market), mix.LentFee(cards.Market));
-            var pools = Enumerable.Range(0, 12).Select(seed => Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(x => Draft.Worth(x, cards.Market)).Name).Table[0].Pool).ToList();
-            var got = pools.Average(p => p.Sum(x => Market.Gives(Draft.Worth(x, cards.Market)))) + Prize.For(8, fee).Coins;
-            Assert.True(got < fee, $"{set.Name}: {fee} for {got:F0}");
-            var most = 0;
-            foreach (var pool in pools)
+            int Worth(PackCard x) => Draft.Worth(x, cards.Market);
+            var (sold, worth, early, honest, most) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for (var seed = 0; seed < Drafts; seed++)
             {
-                var draft = new Draft { Set = set.Code, Lent = true, Fee = lent, Place = 8, Phase = "over", Table = [new() { Pool = pool }] };
-                // Whichever they keep: what the shop gives for a card, less what is to be paid on it.
-                var each = Enumerable.Range(0, pool.Count).Select(x => Market.Gives(Draft.Worth(pool[x], cards.Market)) - draft.Owed([x], cards.Market)).OrderDescending().Take(Draft.Keeps).Sum();
-                most = Math.Max(most, each + draft.PrizeFor(8).Coins);
+                var towns = Enumerable.Range(0, 12).Select(i => i % 6 == 5 ? 8 : i % 6).Select((land, i) => (Place: new Place(seed, 18 + i, land, 3 * seed, set.Index), Terms: Terms.Of(seed, 18 + i, land))).ToList();
+                int Best(PackCard x) => towns.Max(t => Terms.Gives(cards.Market.Here(t.Place, x.Name, x.Set, 0, x.Foil), t.Terms.Taste.Likes(cards.Pool.Card(x.Name))));
+                var pool = Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(Worth).Name).Table[0].Pool;
+                (sold, worth, early) = (sold + pool.Sum(Best), worth + pool.Sum(Worth), early + pool.Take(Mix.Cards).Sum(Best));
+                honest += Drafted(set.Code, seed).Table[0].Pool.Sum(Worth);
+                var last = new Draft { Set = set.Code, Lent = true, Fee = lent, Place = 8, Phase = "over", Table = [new() { Pool = pool }] };
+                // Whichever they keep: what a card brings, less what is to be paid on it.
+                most += Enumerable.Range(0, pool.Count).Select(x => Best(pool[x]) - last.Owed([x], cards.Market)).OrderDescending().Take(Draft.Keeps).Sum() + last.PrizeFor(8).Coins;
             }
-            Assert.True(most < lent, $"{set.Name}, lent: {lent} for {most}");
+            (sold, worth, early, honest, most) = ((sold / Drafts + Prize.For(8, fee).Coins) / fee, worth / Drafts / fee, early / Drafts / fee, honest / Drafts / fee, most / Drafts / lent);
+            var prizes = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee, Pack.IsSmall(set))).Average(x => x.Coins + x.Packs * Pack.Worth(set, cards.Market)) / fee;
+            var line = $"{set.Name,-18} fee {fee,4}; the dearest cards are worth {worth:P0} of it and bring {sold:P0}, those of the first pack {early:P0}; cards to play with are worth {honest:P0}, the prizes {prizes:P0} on the average; lent for {lent}, three bring {most:P0}";
+            Assert.True(sold < 1.02 && early < 0.5 && most < 1, line);
+            Assert.True(honest + prizes > 1 && worth < 1.4, line);
             Assert.InRange(lent, 60, 120);
-            output.WriteLine($"{set.Name}: fee {fee}, sold for {got:F0} on the average; lent for {lent}, sold for {most} at the most");
-        }
+            return (line, sold, worth, honest, prizes);
+        }).ToList();
+        lines.ForEach(x => output.WriteLine(x.line));
+        output.WriteLine($"all: brings {lines.Average(x => x.sold):P0}, worth {lines.Average(x => x.worth):P0}, to play with {lines.Average(x => x.honest):P0} and prizes {lines.Average(x => x.prizes):P0}");
+        Assert.InRange(lines.Average(x => x.sold), 0.6, 0.92);
+        // To an honest player who wins as often as they lose it is worth the money, with the evening on top.
+        Assert.InRange(lines.Average(x => x.honest + x.prizes), 1.1, 1.6);
     }
 
     [Fact]
@@ -206,7 +230,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
         foreach (var set in _calendar.Sets)
         {
             var fee = Mix.Of(set, _calendar).Fee(cards.Market);
-            var worth = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee)).Select(x => x.Packs * Pack.Price(set, cards.Market) + x.Coins).ToList();
+            var worth = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee, Pack.IsSmall(set))).Select(x => x.Packs * Pack.Price(set, cards.Market) + x.Coins).ToList();
             Assert.Equal(worth.OrderDescending(), worth);
             Assert.InRange(worth.Sum(), 1, 8 * fee);
             var lent = Enumerable.Range(1, 8).Select(x => Prize.Lent(x, Mix.Of(set, _calendar).LentFee(cards.Market))).ToList();

@@ -4,6 +4,7 @@ import { hash2 } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import { turnTo } from '../sim/types.ts'
+import { cried, type Wishing } from '../systems/wish.ts'
 import { holders, postOf } from './index.ts'
 
 // The news of the latest set: someone who cries it in every town, and a poster by the card shop.
@@ -49,10 +50,10 @@ const RINGS = 7
 /** What a crier has to say just now: the news twice over, and which way the next of it is to be had. */
 function tidings(sim: Sim): string[] {
   const n = Math.min(sim.released, NEWS.length - 1), more = n + 1 < NEWS.length, p = sim.trail[0]?.by ?? sim.player
-  const lines = [n ? `Hear ye! ${SET_NAMES[n]} is out! ${NEWS[n][0]}` : `Hear ye! ${NEWS[0][0]}`, NEWS[n][1]]
+  const lines = [n ? `Hear ye! ${SET_NAMES[n]} is out! ${NEWS[n][0]}` : `Hear ye! ${NEWS[0][0]}`, NEWS[n][1], ...cried(sim.systems.find(s => s.name === 'wish') as Wishing | undefined, sim.day + (sim.town?.id ?? 0))]
   const next = [...holders(sim.world)].filter(([, g]) => !sim.beaten.has(postOf(g))).sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
   if (more && next) lines.push(`They say the next set is stuck at ${next[0].name}. ${next[1].name} won\u2019t let the cart through.`)
-  else if (more) lines.push('The next set? It comes to those who have beaten all sorts. Or won a tournament. The carter likes a winner.')
+  else if (more) lines.push('The next set? It comes once there has been enough of a stir. A page filled, a cellar cleared, something new beaten: he hears of all of it, the carter. It\u2019s in the front of your album, how far he has got.')
   return lines
 }
 

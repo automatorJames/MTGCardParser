@@ -2,8 +2,8 @@ using MTGDuel.Server.Decks;
 
 namespace MTGWorld.Server;
 
-/// <summary>How someone drafts: how much a leaning to a color weighs with them, how soon they settle, how often they are mistaken, and what they can't pass by.</summary>
-public sealed record Temper(string Name, double Leaning = 1.2, double Commitment = 1, double Noise = 0.5, double Rares = 0, double Big = 0, double Cheap = 0, double Creatures = 0);
+/// <summary>How someone drafts: how much a leaning to a color weighs with them, how soon they settle, how often they are mistaken, and what they can't pass by. An Eye is one for what a card costs.</summary>
+public sealed record Temper(string Name, double Leaning = 1.2, double Commitment = 1, double Noise = 0.5, double Rares = 0, double Big = 0, double Cheap = 0, double Creatures = 0, double Eye = 0);
 
 /// <summary>Someone in town who drafts. <see cref="Color"/> is numbered as everywhere, white to green; <see cref="Skill"/> is how well they play, 2 to 5.</summary>
 public sealed record Townsperson(string Name, int Color, string Temper, int Skill, string Habit);
@@ -13,7 +13,7 @@ public static class Drafters
 {
     public static readonly Temper[] Tempers =
     [
-        new("steady"), new("stubborn", Leaning: 3, Commitment: 1.4), new("fickle", Leaning: 0.4, Commitment: 0.6, Noise: 1.1), new("greedy", Rares: 0.7),
+        new("steady"), new("stubborn", Leaning: 3, Commitment: 1.4), new("fickle", Leaning: 0.4, Commitment: 0.6, Noise: 1.1), new("greedy", Rares: 0.7, Eye: 1.5), new("dealer", Eye: 2.5),
         new("mighty", Big: 0.35), new("hasty", Cheap: 0.35), new("crowded", Creatures: 0.8), new("sharp", Noise: 0.15, Leaning: 0.6),
     ];
 
@@ -21,7 +21,7 @@ public static class Drafters
 
     public static readonly Townsperson[] Townsfolk =
     [
-        new("Marla Quill", 1, "sharp", 5, "Writes down every pick in a very small book."),
+        new("Marla Quill", 1, "dealer", 5, "Writes down every pick in a very small book."),
         new("Old Tobbin", 4, "mighty", 3, "Has never thought a creature too large."),
         new("Pip Underbell", 3, "hasty", 3, "Picks before the pack has landed."),
         new("Sister Aldith", 0, "steady", 4, "Thanks each card for its trouble."),
@@ -29,7 +29,7 @@ public static class Drafters
         new("Wendeline Oat", 4, "crowded", 2, "Feels sorry for creatures left in the pack."),
         new("Dov Kettleby", 3, "greedy", 2, "Can smell a rare through the wrapper."),
         new("Professor Lund", 1, "fickle", 4, "Is testing a theory. It is a new theory each time."),
-        new("Hob Farthing", 2, "greedy", 3, "Would like to know what you\u2019d take for that."),
+        new("Hob Farthing", 2, "dealer", 3, "Would like to know what you\u2019d take for that."),
         new("Isolde Marsh", 2, "sharp", 5, "Hums while she passes you the worse half."),
         new("Bram Cooper", 0, "crowded", 3, "Believes in strength through numbers, chiefly of squires."),
         new("Yolanda Finch", 1, "steady", 3, "Has a cousin who once countered a dragon."),
@@ -38,12 +38,25 @@ public static class Drafters
         new("Aunt Perpetua", 0, "stubborn", 4, "Will not touch a black card without gloves."),
         new("Jory Larkspur", 4, "steady", 4, "Counts everyone\u2019s forests. Out loud."),
         new("Tamsin Wick", 2, "hasty", 3, "Prefers her endings early."),
-        new("The Miller", 3, "mighty", 2, "Won\u2019t say what happened to the last deck."),
-        new("Nell Copperpot", 1, "greedy", 3, "Only here for the shiny ones."),
+        new("The Miller", 3, "dealer", 2, "Won\u2019t say what happened to the last deck."),
+        new("Nell Copperpot", 1, "dealer", 3, "Only here for the shiny ones."),
         new("Brother Fenwick", 0, "fickle", 2, "Took a vow of poverty, and drafts accordingly."),
-        new("Rook", 2, "sharp", 4, "Nobody has seen Rook arrive."),
+        new("Rook", 2, "dealer", 4, "Nobody has seen Rook arrive."),
         new("Agatha Thorne", 4, "sharp", 5, "Won last year. Mentions it."),
     ];
+
+    /// <summary>How many dealers there are among any seven.</summary>
+    public const int Dealers = 2;
+
+    /// <summary>Who sits down with the player: any of them, but always so many dealers.</summary>
+    public static IReadOnlyList<Townsperson> Company(Random chance)
+    {
+        var folk = Townsfolk.ToArray();
+        chance.Shuffle(folk);
+        Townsperson[] seven = [.. folk.Where(x => x.Temper == "dealer").Take(Dealers), .. folk.Where(x => x.Temper != "dealer").Take(Draft.Seats - 1 - Dealers)];
+        chance.Shuffle(seven);
+        return seven;
+    }
 
     public static Townsperson Person(string name) => Townsfolk.FirstOrDefault(x => x.Name == name) ?? Townsfolk[0];
 
@@ -66,8 +79,9 @@ public static class Drafters
         {
             var card = ratings.Of(x.Name);
             var score = card.Score + temper.Noise * Gauss(chance) + (x.Foil ? 0.3 : 0) + temper.Rares * x.Rarity
-                // Nobody here passes a Black Lotus, whatever deck they are making; it would be a living otherwise to pick for the money.
-                + (0.8 + 0.5 * temper.Rares) * Math.Max(0, Math.Log2(Math.Max(1, card.Price) / 75.0));
+                // Nobody here passes a Black Lotus, whatever deck they are making, and dealers don't pass anything they could sell; it would be a living otherwise to pick for the money.
+                + (1.6 + 0.5 * temper.Rares) * Math.Max(0, Math.Log2(Math.Max(1, card.Price) / 25.0))
+                + temper.Eye * Math.Max(0, Math.Log2(Math.Max(1, card.Price * (x.Foil ? 2 : 1)) / 10.0));
             if (card.Land)
                 return score;
             // A color they aren't in counts against a card the more, the further they have gone in others.

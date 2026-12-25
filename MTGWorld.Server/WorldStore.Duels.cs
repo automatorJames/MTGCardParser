@@ -58,7 +58,7 @@ public sealed partial class WorldStore
         if (won && !Starters.IsFree(row.Theirs))
         {
             card = row.Theirs;
-            w.Gain(player, new NewCopy(card, "won", staked.Foe, printings.Of(card, w.Released(player), printings.SetOf(row.Rival)), Condition.IsFoil(Random.Shared), Condition.Worn(Random.Shared, "won")));
+            w.Gain(player, new NewCopy(card, "won", staked.Foe, staked.Set ?? printings.Of(card, w.Released(player), printings.SetOf(row.Rival)), Condition.IsFoil(Random.Shared), Condition.Worn(Random.Shared, "won")));
         }
         // It may have been sold since, by someone who saw it coming: then another of those played goes, or whichever is left. There is no taking what isn't there.
         else if (!won && !Starters.IsFree(row.Yours)

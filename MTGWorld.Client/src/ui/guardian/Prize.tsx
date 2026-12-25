@@ -20,7 +20,7 @@ function Prize({ with: w, onClose, say }: ScreenProps) {
       <div className="spread">
         {(due?.offer ?? []).map((name, i) => {
           const card = pool?.byName.get(name)
-          return <button key={name} className={`pocket${taken && taken !== name ? ' left' : ''}`} style={{ animationDelay: `${i * 110}ms` }} disabled={!!taken} autoFocus={i === 0} onClick={() => take(name)} aria-label={`Take ${name}`}>{card ? <PixelCard card={card} width={250} /> : name}{values?.get(name) ? <Coins n={values.get(name)!.price} /> : null}</button>
+          return <button key={name} className={`pocket${taken && taken !== name ? ' left' : ''}`} style={{ animationDelay: `${i * 110}ms` }} disabled={!!taken} autoFocus={i === 0} onClick={() => take(name)} aria-label={`Take ${name}`}>{card ? <PixelCard card={card} width={250} offered={taken ? undefined : true} /> : name}{values?.get(name) ? <Coins n={values.get(name)!.price} /> : null}</button>
         })}
       </div>
     </div>
