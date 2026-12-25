@@ -14,4 +14,4 @@ export const deal = (night: number, what: 'redeem' | 'pawned' | 'doubtful' | 'un
 export const soup = (night: number) => world.post<{ player: Player; coins: number }>(`/market/${night}/soup`)
 /** The shelf at an inn: the player's own things only, and a little dearer than by night. */
 export const shelf = () => world.ask<Pawned[]>('/night/pawned?kept=true')
-export const fetchBack = (id: number) => world.post<{ player: Player }>(`/night/pawned/${id}?kept=true`)
+export const fetchBack = (id: number) => world.post<{ player: Player }>(`/night/pawned/${id}/buy?kept=true`)
