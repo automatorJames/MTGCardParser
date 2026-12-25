@@ -88,6 +88,12 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
+/// <param name="Hasty">A creature with haste is cast before combat, passing not weighed, also with an instant in hand that the mana open doesn't pay for, or pays for beside it: neither is a reason to wait.</param>
+/// <param name="Worn">Mana isn't paid to put an equipment on a creature it gives nothing now (<see cref="SearchAgent.WornForNothing"/>): before combat never, after it only when no spell in hand is left unpaid by it.</param>
+/// <param name="Landed"><paramref name="Order"/> also looks at a permanent that only the land still to be played pays for, beside the play chosen.</param>
+/// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
+/// <param name="Unused">An untapped land isn't preferred to one that enters tapped for a spell with nothing to do now: a trick with no creature of its own, a sorcery that removes a creature with none across.</param>
+/// <param name="Digs">With two lands or fewer, those in hand counted, and spells in hand waiting for more, a scry or surveil sends every other spell away, whatever the rollouts make of it (<see cref="Heuristics.LibraryTop.Digging"/>).</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -174,7 +180,13 @@ public sealed record SearchOptions(
     bool Blocked = true,
     bool Along = false,
     bool Opening = true,
-    bool Within = false);
+    bool Within = false,
+    bool Hasty = true,
+    bool Worn = true,
+    bool Landed = true,
+    bool Cycled = true,
+    bool Unused = true,
+    bool Digs = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -459,6 +471,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 _modePlan = null;
                 break;
             default:
+                // (Asked of the rollouts, a spell it can cast at its next turn is worth more than the land it doesn't find: 56% against 52%, where good players won 24% and 37%.)
+                if (_options.Digs && decision is ChooseTargets look && Heuristics.LibraryTop.Digging(state, look) is { } dug)
+                    return DecisionResponse.Of(dug);
                 return _options.Within && Within(game, decision) is { } answered ? answered : fallback.Decide(state, decision);
         }
 
@@ -480,7 +495,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // Plain waste, whatever a few rollouts make of it: a trick after which the combat ends as it would have without it, and an attacker
         // tapped for mana that a land still to be played gives.
         if (action.Options.FindIndex(x => x is PassPriority) is var doNothing and >= 0
-            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)) > 0)
+            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)
+                || _options.Worn && WornForNothing(game, action.Player, action.Options, p)) > 0)
         {
             if (plans.Count == 0)
                 plans.Add(new Plan(doNothing));
@@ -739,24 +755,27 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (!game.CanCopy || Play(best) is not (var one, true))
             return best;
         var others = plans.Where(p => Play(p) is (var two, true) && two != one).GroupBy(p => p.Action)
-            .Select(g => g.OrderByDescending(p => _all.Where(x => ReferenceEquals(x.Plan, p)).Select(x => x.Mean).DefaultIfEmpty(-1).First()).First()).DistinctBy(p => Key(state, action.Options[p.Action])).Take(MostOrders).ToList();
+            .Select(g => g.OrderByDescending(p => _all.Where(x => ReferenceEquals(x.Plan, p)).Select(x => x.Mean).DefaultIfEmpty(-1).First()).First()).DistinctBy(p => Key(state, action.Options[p.Action]))
+            .Select(p => (Key: Key(state, action.Options[p.Action]), Plan: p, Told: p.Describe(state, action.Options))).ToList();
+        var land = plans.FirstOrDefault(p => action.Options[p.Action] is PlayLand);
+        if (_options.Landed && land is not null)
+            others.AddRange(PaidByTheLand(game, action, land));
+        others = others.Take(MostOrders).ToList();
         if (others.Count == 0)
             return best;
         Orders = Orders with { Looked = Orders.Looked + 1 };
-        var land = plans.FirstOrDefault(p => action.Options[p.Action] is PlayLand);
-        Plan Line(params Plan[] order)
-        {
-            var all = land is null ? order : [land, .. order];
-            return all[0] with { Then = [.. all.Skip(1).Select(p => (Key(state, action.Options[p.Action]), p))] };
-        }
-        var pairs = others.Select(p => (Other: p, As: Line(best, p), Turned: Line(p, best))).Where(x => Carried(game, me, x.As) is { } a && Carried(game, me, x.Turned) is { } b && Board(a) != Board(b)).Take(2).ToList();
+        var chosen = (Key: Key(state, action.Options[best.Action]), Plan: best, Told: best.Describe(state, action.Options));
+        // (Without a land to play first, the first of them is one it can do now.)
+        Plan Line(params (string Key, Plan Plan, string Told)[] order) =>
+            land is null ? order[0].Plan with { Then = [.. order.Skip(1).Select(x => (x.Key, x.Plan))] } : land with { Then = [.. order.Select(x => (x.Key, x.Plan))] };
+        var pairs = others.Select(p => (Other: p, As: Line(chosen, p), Turned: Line(p, chosen))).Where(x => Carried(game, me, x.As) is { } a && Carried(game, me, x.Turned) is { } b && Board(a) != Board(b)).Take(2).ToList();
         if (pairs.Count == 0)
             return best;
         Orders = Orders with { Differed = Orders.Differed + 1 };
         // (A third of the deals first: where the other way round isn't ahead on those, that is the end of it.)
-        List<Plan> lines = [.. pairs.SelectMany(x => new[] { x.As, x.Turned }), Line(best)];
+        List<Plan> lines = [.. pairs.SelectMany(x => new[] { x.As, x.Turned }), Line(chosen)];
         List<double>[] worth = [.. lines.Select(_ => new List<double>())];
-        List<(Plan Other, double As, double Turned)> told = [];
+        List<((string Key, Plan Plan, string Told) Other, double As, double Turned)> told = [];
         var alone = 0.0;
         foreach (var (from, count) in new[] { (0, OrderRollouts / 3), (OrderRollouts / 3, OrderRollouts - OrderRollouts / 3) })
         {
@@ -770,12 +789,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (told.All(x => x.Turned <= Math.Max(x.As, alone)))
                 break;
         }
-        LastOrder = string.Join(" / ", told.Select(x => $"{best.Describe(state, action.Options)} then {x.Other.Describe(state, action.Options)} {x.As:0.000}, turned round {x.Turned:0.000}")) + $" / alone {alone:0.000}";
+        LastOrder = string.Join(" / ", told.Select(x => $"{chosen.Told} then {x.Other.Told} {x.As:0.000}, turned round {x.Turned:0.000}")) + $" / alone {alone:0.000}";
         var better = told.MaxBy(x => x.Turned - x.As);
         if (better.Turned - better.As < OrderMargin * (_options.Scaled ? Scale(_means) : 1) || better.Turned < Math.Max(alone, told.Max(x => x.As)))
             return best;
         Orders = Orders with { Turned = Orders.Turned + 1 };
-        return land ?? better.Other;
+        return land ?? better.Other.Plan;
     }
 
     /// <summary>The other plays an order is tried with, the deals each order is played out on, and how much better the other way round must be.</summary>
@@ -1462,7 +1481,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>The position once the plan is carried out on a copy and what it put on the stack has resolved; null if it can't be told.</summary>
-    static GameState After(Game game, PlayerId me, Plan plan)
+    static GameState After(Game game, PlayerId me, Plan plan) => Settling(game, me, plan)?.State;
+
+    /// <summary>The same with what the player could do then.</summary>
+    static Settled Settling(Game game, PlayerId me, Plan plan)
     {
         var settled = new Settled();
         try
@@ -1477,7 +1499,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             return null;
         }
-        return settled.State;
+        return settled.State is null ? null : settled;
     }
 
     /// <summary>Whether the plan carried out brings a permanent that an attack of the player's this turn counts (<see cref="CountsForAnAttack"/>).</summary>
@@ -1532,6 +1554,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         readonly HeuristicAgent _meanwhile = new(0);
         public GameState State { get; private set; }
         public bool Offered { get; private set; }
+        /// <summary>What it could do then.</summary>
+        public ImmutableList<LegalAction> Options { get; private set; } = [];
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
@@ -1539,7 +1563,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 return _meanwhile.Decide(state, decision);
             if (!state.StackIsEmpty)
                 return DecisionResponse.Pass;
-            State = state;
+            (State, Options) = (state, choose.Options);
             Offered = wanted is not null && choose.Options.Any(x => Key(state, x) == wanted);
             throw new ProbeDone();
         }
@@ -1732,13 +1756,20 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>Takes out every land that only makes mana (<see cref="Heuristics.LandChoice.Plain"/>) but the best of them (see <see cref="SearchOptions.WiseLands"/>).</summary>
-    static void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
+    void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
     {
         var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
         if (lands.Count < 2)
             return;
-        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true);
-        var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        int Best(bool unused)
+        {
+            var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true, unused: unused);
+            return lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        }
+        var best = Best(false);
+        // (Unused: only for a land that enters tapped. Between two that don't, the one that pays for something now is as good.)
+        if (_options.Unused && Best(true) is var slow && Heuristics.LandChoice.EntersTapped(state, state.Priority, state.Object(((PlayLand)options[slow]).Card).Card))
+            best = slow;
         candidates.RemoveAll(i => i != best && lands.Contains(i));
     }
 
@@ -1993,7 +2024,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>
     /// What the rollouts' player does with a plan, for reading a score: of <paramref name="rollouts"/> on the deals of a search, in how many
-    /// the player of <paramref name="choose"/> did each thing afterwards, by the turn and step ("+1 DeclareAttackers cast Get Out").
+    /// the player of <paramref name="choose"/> did each thing afterwards, by the turn and step ("+1 DeclareAttackers cast Get Out"), and who attacked with what.
     /// </summary>
     public IReadOnlyList<(string Did, int Rollouts)> Trace(Game game, ChooseAction choose, Plan plan, int rollouts)
     {
@@ -2020,6 +2051,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             var response = inner.Decide(state, decision);
             if (decision is ChooseAction { Paying: null } choose && choose.Player == me && response.Index >= 0 && response.Index < choose.Options.Count && choose.Options[response.Index] is not PassPriority)
                 did.Add($"+{state.Turn - from} {state.Step} {new Plan(response.Index).Describe(state, choose.Options)}{(state.StackIsEmpty ? "" : " in answer")}");
+            else if (decision is ChooseAttackers { Candidates.Count: > 0 } attackers)
+            {
+                var sent = string.Join(", ", (response.Objects ?? response.Attacks?.Select(x => x.Attacker) ?? []).Select(x => state.Object(x)?.Card.Name).Order());
+                did.Add($"+{state.Turn - from} {(attackers.Player == me ? "" : "they ")}attack with {(sent == "" ? "nothing" : sent)}");
+            }
             return response;
         }
     }
@@ -2243,13 +2279,18 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 && !Heuristics.Restraint.Pointless(state, state.Priority, plus));
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
+        // (Hasty: an instant is a reason to wait only if it could be cast now and couldn't after the creature. With one mana left, a Scorching Dragonfire in hand is none: Clockwork Percussionist, a 1/1, waited for the second main phase, the attack free: untapped, it
+        // counted for more in the rollouts, whose opponent sent nothing into two blockers.)
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
         // cast triggers and prowess for nothing; let the permanent resolve first unless copying it.
         var ownPermanentOnStack = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell, Spell: { } ownSpell } top
             && top.Controller == state.Priority && state.Object(ownSpell)?.Card.IsPermanentCard == true;
+        var mana = _options.Hasty ? Heuristics.Restraint.ManaAvailable(state, state.Priority) : 0;
+        var held = state.Player(state.Priority).Hand.Select(state.Object).Where(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))).Select(c => c.Card.ManaCost.ManaValue)
+            .Where(x => !_options.Hasty || x <= mana).DefaultIfEmpty(int.MaxValue).Min();
         var hasteInMain1 = state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer
-            && !state.Player(state.Priority).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")))
-            && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste")
+            && (_options.Hasty || held == int.MaxValue)
+            && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste") && (held == int.MaxValue || mana - hasty.ManaCost.ManaValue >= held)
                 && !Heuristics.Restraint.DuplicateLegend(state, state.Priority, cast) && !Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, cast));
         for (var i = 0; i < options.Count; i++)
         {
@@ -2289,6 +2330,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 continue;
             if (holdLand && options[i] is PlayLand)
                 continue;
+            if (_options.Cycled && !discarding && LandForNothing(state, state.Priority, options[i]))
+                continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]) && !lethalMainPump.Contains(i))
                 continue;
             // (An aura with flash that helps its creature is a trick as well, while an attack is still to come.)
@@ -2300,7 +2343,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
+            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } waiting && !Heuristics.Restraint.ManaFilter(waiting)
                 && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, instant))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).

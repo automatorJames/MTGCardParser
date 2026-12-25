@@ -17,10 +17,10 @@ public static class Restraint
     public static bool Threatened(GameState state, PlayerId me, TargetRef target) =>
         state.Stack.Any(x => x.Controller != me && x.Targets.Contains(target));
 
-    /// <summary>The mana the player could make now: what's in its pool and one for each untapped permanent of its with a mana ability.</summary>
+    /// <summary>The mana the player could make now: what's in its pool and one for each untapped permanent of its with a mana ability (a land manifested face down has none).</summary>
     public static int ManaAvailable(GameState state, PlayerId me) =>
         state.Player(me).Pool.Total
-        + state.Battlefield.Count(x => x.Controller == me && !x.Tapped && (x.Card.IsLand || Characteristics.AbilitiesOf(state, x).Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana))));
+        + state.Battlefield.Count(x => x.Controller == me && !x.Tapped && (x.Card.IsLand && !x.FaceDown || Characteristics.AbilitiesOf(state, x).Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana))));
 
     /// <summary>The mana a permanent's ward asks of a spell or ability that targets it; null without a ward paid in mana.</summary>
     public static int? WardCost(GameState state, GameObject obj)
