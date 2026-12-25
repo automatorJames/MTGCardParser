@@ -105,7 +105,7 @@ public static class BotFactory
 
         // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
         var people = Flag("people", false);
-        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false));
+        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false), opens: Flag("opens", false));
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;

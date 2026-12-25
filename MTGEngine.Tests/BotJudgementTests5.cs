@@ -266,8 +266,8 @@ public sealed class BotJudgementTests5
         static bool Makes(MTGRulesIR.Model.ActivatedAbility x) => x.Effect is MTGRulesIR.Model.CreateTokens;
         Assert.True(Pointless("Twitching Doll", Makes, (_, _) => { }));
         Assert.False(Pointless("Twitching Doll", Makes, (game, id) => game.Emit(new CountersChanged(id, "nest", 1))));
-        Assert.True(Pointless("Broodspinner", Makes, (_, _) => { }));
-        Assert.False(Pointless("Broodspinner", Makes, (game, _) => Put(game, "Grizzly Bears", P0, Zone.Graveyard)));
+        // (Given up, it is a card type in the graveyard itself.)
+        Assert.False(Pointless("Broodspinner", Makes, (_, _) => { }));
     }
 
     // Osseous Sticktwister asks each turn for a nonland permanent, a card or 2 life. At 18 life with an empty hand the bot gave it its only
@@ -286,6 +286,23 @@ public sealed class BotJudgementTests5
         game.PlayTurn(P1);
         var given = game.State.Player(P0).Graveyard.Select(x => game.State.Object(x).Card.Name).ToList();
         Assert.Equal(paid == "life" ? (life - 2, "") : (life, paid), (game.State.Player(P0).Life, string.Join(", ", given)));
+    }
+
+    // At 2 life the bot kept one flier back against a 2/3 flier and cast a 3/3 rather than stun the attacker: the player of its rollouts never took
+    // the one flier out of the way, for its removal went to the biggest creature. (Hill Giant, worth more, is in nobody's way.)
+    [Theory]
+    [InlineData("Scorching Dragonfire", "Fear of Isolation", 2, true), InlineData("Get Out", "Fear of Isolation", 2, false), InlineData("Scorching Dragonfire", "Fear of Isolation", 3, false)]
+    [InlineData("Scorching Dragonfire", "Fear of Falling", 2, false)]
+    public void Removal_goes_to_the_blocker_that_stands_between_it_and_the_win(string spell, string flier, int life, bool wins)
+    {
+        var game = Board(new HeuristicAgent(1, opens: true), 2, spell);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        var attacker = Put(game, "Fear of Infinity", P0);
+        var (blocker, _) = (Put(game, flier, P1), Put(game, "Hill Giant", P1));
+        game.Emit(new SummoningSicknessCleared(P0));
+        Assert.Equal(life == 2 ? [blocker] : [], CombatPlans.Openers(game.State, P0));
+        game.PlayTurn(P0);
+        Assert.Equal(wins ? P0 : (PlayerId?)null, game.State.Winner);
     }
 
     // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.
@@ -309,5 +326,18 @@ public sealed class BotJudgementTests5
         foreach (var _ in new[] { 1, 2 })
             Put(game, "Clockwork Percussionist", P1);
         Assert.False(FreeAttackers.Along(game.State, P0, [], [bear]));
+    }
+
+    // Bouncing it, tapping it, damage by a creature of its own, its flying taken or "can't block" serve as well as killing it.
+    [Theory]
+    [InlineData("Murder", true), InlineData("Unsummon", true), InlineData("Stay Hidden, Stay Silent", true), InlineData("Meat Locker // Drowned Diner", true), InlineData("Unable to Scream", true), InlineData("Pacifism", true)]
+    [InlineData("Trapped in the Screen", true), InlineData("Monstrous Emergence", true), InlineData("Shock", false), InlineData("Giant Growth", false), InlineData("Horrid Vigor", false)]
+    public void What_takes_a_blocker_out_of_the_way(string spell, bool opens)
+    {
+        var game = Board(null, 0, spell);
+        var blocker = Put(game, "Fear of Isolation", P1);
+        // (The Wurm has just come: it can fight, not attack.)
+        Put(game, "Craw Wurm", P0);
+        Assert.Equal(opens, Restraint.Opens(game.State, P0, new CastSpell(game.State.Player(P0).Hand.Single()), [blocker]));
     }
 }
