@@ -252,4 +252,41 @@ public sealed class BotJudgementTests5
         Assert.Empty(Tried(true));
         Assert.NotEmpty(Tried(false));
     }
+
+    // An amount that is 0 now is no better than no target: Roaring Furnace deals as much as there are cards in hand.
+    [Fact]
+    public void What_counts_to_nothing_waits()
+    {
+        var game = Board(null, 2);
+        Put(game, "Grizzly Bears", P1);
+        var room = SecondDoorOpen(game, "Roaring Furnace // Steaming Sauna");
+        var held = Put(game, "Roaring Furnace // Steaming Sauna", P0, Zone.Hand);
+        // In hand it counts itself no more once it's cast; the other one opened counts it.
+        Assert.True(Restraint.ArrivesIdle(game.State, P0, new CastSpell(held)));
+        Assert.False(Restraint.ArrivesIdle(game.State, P0, new UnlockDoor(room, false)));
+        Put(game, "Mountain", P0, Zone.Hand);
+        Assert.False(Restraint.ArrivesIdle(game.State, P0, new CastSpell(held)));
+        foreach (var card in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        Assert.True(Restraint.ArrivesIdle(game.State, P0, new UnlockDoor(room, false)));
+    }
+
+    [Fact]
+    public void A_creature_isnt_given_up_for_no_tokens()
+    {
+        bool Pointless(string card, Func<MTGRulesIR.Model.ActivatedAbility, bool> which, Action<Game, ObjectId> then)
+        {
+            var game = Board(null, 6);
+            var id = Put(game, card, P0);
+            then(game, id);
+            var index = Characteristics.AbilitiesOf(game.State, game.State.Object(id)).FindIndex(x => x is MTGRulesIR.Model.ActivatedAbility a && which(a));
+            Assert.True(index >= 0);
+            return Restraint.Pointless(game.State, P0, new ActivateAbility(id, index, ""));
+        }
+        static bool Makes(MTGRulesIR.Model.ActivatedAbility x) => x.Effect is MTGRulesIR.Model.CreateTokens;
+        Assert.True(Pointless("Twitching Doll", Makes, (_, _) => { }));
+        Assert.False(Pointless("Twitching Doll", Makes, (game, id) => game.Emit(new CountersChanged(id, "nest", 1))));
+        Assert.True(Pointless("Broodspinner", Makes, (_, _) => { }));
+        Assert.False(Pointless("Broodspinner", Makes, (game, _) => Put(game, "Grizzly Bears", P0, Zone.Graveyard)));
+    }
 }

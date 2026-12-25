@@ -92,9 +92,49 @@ public static class Restraint
                     : purpose.Saves && Threatened(state, me, TargetRef.Of(x.Id)));
                 if (!state.Battlefield.Any(x => !(spendsItself && x.Id == source) && Filters.Matches(state, slot.Filter, x, me, source) && Worth(x)))
                     return true;
+                // (Nor for an amount that is 0 now: Roaring Furnace's damage, "equal to the number of cards in your hand", with none.)
+                if (NodeWalker.Nodes(root).OfType<Effect>().Any(x => NodeWalker.Nodes(x).Contains(slot, ReferenceEqualityComparer.Instance) && DoesNothing(state, me, source, x)))
+                    return true;
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Whether an effect does nothing now, for all it does is by a count that is 0: damage by the cards in a hand that is empty, a token for
+    /// each counter on Twitching Doll with none, an Insect for each card type in an empty graveyard. False where the count can't be told yet.
+    /// </summary>
+    static bool DoesNothing(GameState state, PlayerId me, ObjectId source, Effect effect)
+    {
+        // (What is cast from a hand has left it by then.)
+        var then = state.Object(source) is { Zone: Zone.Hand } cast ? state.WithPlayer(state.Player(me) with { Hand = state.Player(me).Hand.Remove(source) }) with { Objects = state.Objects.SetItem(source, cast with { Zone = Zone.Stack }) } : state;
+        EffectContext ctx = null;
+        bool Zero(Quantity count)
+        {
+            if (count is null or Fixed or Variable)
+                return count is Fixed { Value: 0 };
+            try
+            {
+                return Quantities.Evaluate(count, ctx ??= EffectContext.Snapshot(then, me, source)) == 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+        return effect switch
+        {
+            Sequence { Steps: { Count: > 0 } steps } => steps.All(x => DoesNothing(state, me, source, x)),
+            DealDamage { Divided: null, Portions: { Count: > 0 } portions } => portions.All(x => Zero(x.Amount)),
+            CreateTokens tokens => Zero(tokens.Count) || Zero(tokens.PerEach),
+            ForEachOf each => Zero(each.Count),
+            Draw draw => Zero(draw.Count),
+            Mill mill => Zero(mill.Count),
+            GainLife gain => Zero(gain.Amount),
+            LoseLife lose => Zero(lose.Amount),
+            PutCounters { Counters.Count: { } count } => Zero(count),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -1009,6 +1049,8 @@ public static class Restraint
         // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll)
         // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
         if (RevealsOwnHandForName(effect) && state.Player(me).Hand.Count == 0)
+            return true;
+        if (DoesNothing(state, me, source.Id, effect))
             return true;
         // Life it hasn't got: a cost of 4 life at 4 or less loses the game (Adanto Vanguard's indestructibility bought at 12,
         // 8 and 4 life).
