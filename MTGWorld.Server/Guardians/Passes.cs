@@ -51,6 +51,6 @@ static class PassesGuardians
         new("gormagog", "Gormagog the Unstoppable",
             new("Avalanche, Pocket Size", "4 Juggernaut; 3 Dragon Engine; 2 Brass Man; 2 Atog; 2 Su-Chi; 1 Clockwork Beast; 1 Triskelion; 4 Lightning Bolt; 1 Fireball; 2 Black Vise; 1 Sol Ring; 3 Mishra's Factory; 14 Mountain", new(Play: ["Ornithopter", "Ornithopter"])),
             new("Wound Too Tight", "3 Juggernaut; 3 Phyrexian War Beast; 2 Ball Lightning; 2 Clockwork Steed; 1 Soldevi Sentry; 1 Atog; 1 Clockwork Swarm; 1 Clockwork Avian; 1 Clockwork Beast; 1 Triskelion; 3 Lightning Bolt; 2 Incinerate; 1 Black Vise; 1 Sol Ring; 4 Mishra's Factory; 13 Mountain", new(Life: -9, Play: ["Ornithopter", "Aesthir Glider"])),
-            new("Nine Inches of Doom", "3 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Phyrexian War Beast; 2 Ball Lightning; 1 Patchwork Gnomes; 1 Su-Chi; 1 Thopter Squadron; 1 Triskelion; 4 Lightning Bolt; 2 Incinerate; 1 Cursed Scroll; 1 Sol Ring; 4 Mishra's Factory; 1 Ancient Tomb; 12 Mountain", new(Cards: 1, Life: -9, Play: ["Juggernaut"]))),
+            new("Nine Inches of Doom", "3 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Phyrexian War Beast; 2 Ball Lightning; 1 Patchwork Gnomes; 1 Su-Chi; 1 Thopter Squadron; 1 Triskelion; 4 Lightning Bolt; 2 Incinerate; 1 Cursed Scroll; 1 Sol Ring; 4 Mishra's Factory; 1 Ancient Tomb; 12 Mountain", new(Cards: 1, Life: -10, Play: ["Juggernaut"]))),
     ];
 }
