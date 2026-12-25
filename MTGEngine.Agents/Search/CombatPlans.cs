@@ -596,17 +596,47 @@ public static class CombatPlans
     /// <param name="more">Also the good blocks one attacker at a time, and two blockers together on an attacker neither kills alone.</param>
     /// <param name="gangs">Also two blockers that may both die, or three, on an attacker worth it, and a chump block when the attack leaves little life.</param>
     /// <param name="clean">Also the blocks that kill an attacker and survive, before the biggest attackers have taken their blockers.</param>
-    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true, bool gangs = true, bool clean = true)
+    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true, bool gangs = true, bool clean = true, bool spare = false)
     {
         if (NamedBlocks(state, me) is not { } named)
             return [];
         var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Saved, named.Chump }.Where(x => x is not null).Concat(clean ? CleanBlocks(state, me, named.Good) : []).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
+        // (No more than make a handful of plans: with many attackers the ones above are enough to weigh.)
+        if (spare)
+            plans = Distinct(plans.Concat(SpareBlocks(state, me, named.Good).Take(Math.Max(1, 5 - plans.Count))));
         // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
         // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
         // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
         var life = state.Player(me).Life;
         var living = plans.Where(x => Through(state, me, x) < life).ToList();
         return living.Count > 0 ? living : plans.OrderByDescending(x => x.Count).ToList();
+    }
+
+    /// <summary>
+    /// Beside the good blocks, those with creatures that are little loss (one that leaves something behind as it dies, Innocuous Rat; a 0/2 with its abilities taken), each on the attacker it keeps the most damage of off;
+    /// and then, one at a time, the cheapest other blocker on each attacker. None of them survives or kills, so no other plan had them, and with nothing else to block there was no search at all.
+    /// </summary>
+    static IEnumerable<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> SpareBlocks(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    {
+        var open = state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id)).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && Game.FewestBlockers(state, x.Object) <= 1).ToList();
+        var blocks = ImmutableList<(ObjectId Blocker, ObjectId Attacker)>.Empty;
+        foreach (var blocker in Blockers(state, x => x == me).Where(x => good.All(g => g.Blocker != x.Object.Id) && (HasDiesTrigger(x.Traits) || Standing.Share(state, x.Object, x.Traits) < 0.5))
+            .OrderBy(x => EvaluationTerms.CreatureValue(x.Object, x.Traits)))
+        {
+            int KeptOff((GameObject Object, Characteristics Traits) a) => Dealt(a.Traits) - Trampled(state, a.Traits, [blocker.Object]);
+            if (open.Where(a => CanBlock(state, blocker, a) && KeptOff(a) > 0).OrderByDescending(KeptOff).ToList() is not { Count: > 0 } able)
+                continue;
+            blocks = blocks.Add((blocker.Object.Id, able[0].Object.Id));
+            open.RemoveAll(a => a.Object.Id == able[0].Object.Id);
+        }
+        if (blocks.Count > 0)
+            yield return good.AddRange(blocks);
+        foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id)).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && Game.FewestBlockers(state, x.Object) <= 1).OrderByDescending(x => Dealt(x.Traits)))
+            if (Blockers(state, x => x == me).Where(b => good.All(g => g.Blocker != b.Object.Id) && CanBlock(state, b, attacker) && Dealt(attacker.Traits) > Trampled(state, attacker.Traits, [b.Object]))
+                .OrderBy(b => EvaluationTerms.CreatureValue(b.Object, b.Traits)).FirstOrDefault() is { Object: { } cheapest })
+                yield return good.Add((cheapest.Id, attacker.Object.Id));
     }
 
     /// <summary>

@@ -61,6 +61,26 @@ public sealed class BotListedPlansTests
         Assert.DoesNotContain(Attacks(Board(["Prodigal Sorcerer", "Hill Giant"], ["Hill Giant"]), tappers: true), x => x.Contains("Prodigal Sorcerer"));
     }
 
+    static List<string> Blocks(Game game, bool spare, params string[] attackers)
+    {
+        game.Emit(new TurnBegan(4, P1));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P1));
+        game.Emit(new AttackersDeclared(P1, [.. attackers.Select(x => The(game, x))]));
+        return CombatPlans.Blocks(game.State, P0, spare: spare).Select(x => string.Join(", ", x.Select(b => $"{game.State.Object(b.Blocker).Card.Name} on {game.State.Object(b.Attacker).Card.Name}"))).ToList();
+    }
+
+    // 073650 T6, 071907 T22: Innocuous Rat, which leaves a card behind, and a 0/2 with nothing left to it took no blow: nothing else could block, so there was no search.
+    [Fact]
+    public void A_block_with_a_creature_that_is_little_loss_is_weighed()
+    {
+        Assert.Equal([""], Blocks(Board(["Innocuous Rat"], ["Hill Giant"]), spare: false, "Hill Giant"));
+        Assert.Equal(["", "Innocuous Rat on Hill Giant"], Blocks(Board(["Innocuous Rat"], ["Hill Giant"]), spare: true, "Hill Giant"));
+        // One at a time, the cheapest on each attacker.
+        var both = Blocks(Board(["Grizzly Bears"], ["Hill Giant", "Serra Angel"]), spare: true, "Hill Giant", "Serra Angel");
+        Assert.Contains("Grizzly Bears on Hill Giant", both);
+        Assert.DoesNotContain(both, x => x.Contains("Serra Angel"));
+    }
+
     // 073508-d7f0806df0 T17: eight lands, Shattered Yard to unlock for five, and an Island kept in hand as the last card.
     [Fact]
     public void The_last_land_is_played_where_the_mana_has_a_use_beside_the_next_draw()

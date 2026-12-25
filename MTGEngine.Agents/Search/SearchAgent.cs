@@ -78,6 +78,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="PutOff">What <paramref name="Later"/> keeps for the second main phase is weighed all the same where another play now would take its mana, and if it is best the mana is kept for it.</param>
 /// <param name="Tappers">A creature that taps for something, kept home for that where blockers could kill it, is among the attacks to weigh, and goes when that is clearly better.</param>
+/// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -154,7 +155,8 @@ public sealed record SearchOptions(
     StrongChoice Strong = null,
     bool Fed = true,
     bool PutOff = true,
-    bool Tappers = true);
+    bool Tappers = true,
+    bool Spare = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -801,7 +803,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> BlockPlans(GameState state, PlayerId me)
     {
-        var plans = CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean);
+        var plans = CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean, _options.Spare);
         // By attacker, with what blocks it: two alike blocking one is not each blocking one of two alike. (A creature blocking two is like no other.)
         string Of(ObjectId id, bool alone) => alone ? Alike(state, TargetRef.Of(id), fighting: true) : id.ToString();
         return !_options.Mirrors ? plans : plans.DistinctBy(plan => string.Join(" | ", plan.GroupBy(x => x.Attacker)
