@@ -21,7 +21,7 @@ export function Records({ guide, entries, player, game, onCreature }: { guide: G
   const times = (kind: string) => guide.counts.find(c => c.kind === kind)?.times ?? 0, came = guide.coins.reduce((n, c) => n + c.came, 0), went = guide.coins.reduce((n, c) => n + c.went, 0)
   const places = guide.drafts.map(d => d.place).filter(Boolean), decided = s.won + s.lost
   const rows = (all: [ReactNode, ReactNode][]) => <dl className="lines">{all.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
-  const pages = (e: Entry) => Math.ceil(entries.length / 40) + e.no - 1, old = most(e => e.met), sore = most(e => e.lost)
+  const pages = (e: Entry) => Math.ceil(entries.length / 40) + e.no - 1, old = most(e => (e.met > 1 ? e.met : 0)), sore = most(e => e.lost)
   const one = (e: Entry | null, what: string, how: string) => e && <button className="proudest" onClick={() => onCreature(pages(e))}><Beast look={e.creature.look} room={[70, 70]} most={2} met /><span><small>{what}</small><b>{e.creature.name}</b><span className="hand">{how}</span></span></button>
   const left = (
     <div className="sheetlet records">
