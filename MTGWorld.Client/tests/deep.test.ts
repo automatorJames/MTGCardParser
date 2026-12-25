@@ -5,7 +5,7 @@ import { type Car, HALF } from '../src/world/dungeons/archive.ts'
 import { footpath } from '../src/world/dungeons/catacomb.ts'
 import type { Sleepers } from '../src/world/dungeons/cellar.ts'
 import type { Bells } from '../src/world/dungeons/crypt.ts'
-import { type Deep, KIND_OF, type KindName } from '../src/world/dungeons/deep.ts'
+import { type Deep, freeLink, KIND_OF, type KindName } from '../src/world/dungeons/deep.ts'
 import { beat, heat, type Forge } from '../src/world/dungeons/foundry.ts'
 import { depthOf, makeDeep, restingPlaces, reveal, wayInto } from '../src/world/dungeons/index.ts'
 import type { Waters } from '../src/world/dungeons/library.ts'
@@ -175,6 +175,15 @@ test('the car takes one along, stops where there are rooms, and goes no further 
   at(sim, c.x, c.y); until(sim, () => false, 0.1)
   assert.ok(footpath(sim.area, tileAt(sim.area, c.x, c.y), tileAt(sim.area, d.boss[0], d.boss[1])).length > 5)
   ride(-1); assert.equal(c.at, c.stops.length - 2)
+})
+
+test('a game taken up again in a dungeon has the doors open that were, to walk through as well as to look at', () => {
+  const sim = below('crypt'), d = sim.area.deep!, link = (d.trick as Bells).cantors[0].link
+  freeLink(sim.area, link)
+  const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) }), on = again.area.deep!.links.find(l => l.id === link.id)!
+  assert.ok(on.open)
+  assert.deepEqual([...again.area.blocked], [...sim.area.blocked])
+  assert.deepEqual([...again.world.blocked], [...sim.world.blocked], 'and the world outside is as it was')
 })
 
 test('to lose is to be put outside, with all of them up again, and doors, chests and what was found as they were', () => {
