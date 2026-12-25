@@ -118,6 +118,44 @@ public sealed class AuditTests : IDisposable
     }
 
     [Fact]
+    public void A_guardian_beaten_brings_everything_or_is_beaten_over_again()
+    {
+        var x = Begin();
+        var guardian = Guardians.All[0].Key;
+        var duel = _cards.Services.GetRequiredService<GuardianModule>().Begin(x, guardian, "keep/3");
+        void Away(Work w, Deed deed)
+        {
+            if (deed.Kind == "guardian")
+                throw new InvalidOperationException("The database is away.");
+            Probe.Trouble = Away;
+        }
+        Probe.Trouble = Away;
+        var coins = _cards.Game.Open(x).Coins;
+        // The match's thread and the page ask for the same.
+        Record.Exception(() => Store.Settle(x, duel.Id, true));
+        Probe.Trouble = null;
+        Store.Settle(x, duel.Id, true);
+        var part = (GuardiansPart)_cards.Services.GetRequiredService<GuardianModule>().View(x);
+        Assert.Equal((guardian, 3), (Assert.Single(part.Beaten).Key, part.Beaten[0].Offer.Count));
+        Assert.True(_cards.Game.Open(x).Coins >= coins + GuardianModule.Coins(0));
+    }
+
+    [Theory]
+    [InlineData(FileShare.None)]
+    [InlineData(FileShare.Delete)]
+    public void A_duel_whose_file_something_else_has_open_for_a_moment_is_still_there(FileShare share)
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x, new Challenge("Juggernaut", null, 1, 20));
+        Asked(duel.Match);
+        _duels.Tidy(DateTime.UtcNow.AddHours(1));
+        var held = new FileStream(Path.Combine(_folder, "matches", $"{duel.Match}.json"), FileMode.Open, FileAccess.Read, share);
+        using var free = new Timer(_ => held.Dispose(), null, 120, Timeout.Infinite);
+        Assert.Equal(duel.Id, _duels.Current(x)?.Id);
+        Asked(duel.Match);
+    }
+
+    [Fact]
     public void A_duel_put_by_and_asked_for_twice_at_once_is_one_duel()
     {
         var x = Begin();
