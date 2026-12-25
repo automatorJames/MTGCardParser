@@ -6,10 +6,15 @@ import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
 import { recalled } from './snapshot.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
+import { voicesOf } from '../systems/voices.ts'
+import { matterOf } from '../talk/matters.ts'
+import { soulOf, soulsIn, SPOTS } from '../talk/who.ts'
 import { setFree, stop } from './walk.ts'
 
 // Going into places and coming out of them, and doing things with what is there.
 
+/** Whether somebody has anything to say. */
+export const talks = (a: Actor): boolean => a.lines.length > 0 || (!!a.soul && !a.serves)
 /** How near one must be to talk to someone. */
 const TALK = 1.3
 
@@ -22,7 +27,11 @@ export function reachOut(sim: Sim, toward?: number, to: Interest | null = sim.ta
   if (!to) return
   if (isActor(to)) {
     to.waits = 0
-    say(sim, to, to.lines[to.said++ % to.lines.length])
+    const soul = soulOf(sim.world, to.soul), matter = soul && matterOf(sim, soul, to)
+    if (matter) { say(sim, to, matter.says); matter.then?.(sim) }
+    // Those who live in a town say what they know; everybody else, what they always say.
+    else if (soul && to.said >= to.lines.length) say(sim, to, voicesOf(sim).speak(sim, soul, to))
+    else say(sim, to, to.lines[to.said++ % to.lines.length])
   } else placeOf(to).enter(sim, to)
 }
 
@@ -81,9 +90,18 @@ export function leave(sim: Sim) {
   if (out) arrive(sim, out.area, out.area === sim.world ? sim.mobs : out.actors, out.by.ex, out.by.ey + (out.area === sim.world ? 0.8 : 0.35), Math.PI / 2)
 }
 
+/** Knows everybody in a town or a house of one for who they are. */
+function know(sim: Sim) {
+  const by = sim.trail.at(-1)?.by, spot = by?.kind === 'town' ? 'street' : by?.kind === 'door' && sim.trail.length === 2 ? SPOTS[by.id] : undefined
+  if (!spot || !sim.town) return
+  const souls = soulsIn(sim.world, sim.town.id, spot)
+  for (const a of sim.actors) a.soul ??= souls.find(s => s.name === a.name && s.look === a.look)?.id
+}
+
 function arrive(sim: Sim, area: Area, actors: Actor[], x?: number, y?: number, facing?: number) {
   move(sim, area, x, y, facing)
   sim.actors = actors
+  know(sim)
   if (!sim.calm) sim.grace = 2
   for (const s of sim.systems) s.entered?.(sim, area)
   // What they have put there may stand where the player does.
@@ -137,7 +155,7 @@ export function look(sim: Sim, aim?: number) {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
       // Whoever serves at something is dealt with there, whatever they have to say.
-      for (const o of [...sim.actors.filter(a => a.lines.length && !a.serves), ...about]) {
+      for (const o of [...sim.actors.filter(a => talks(a) && !a.serves), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue
         if (d + off < least) { found = o; least = d + off }

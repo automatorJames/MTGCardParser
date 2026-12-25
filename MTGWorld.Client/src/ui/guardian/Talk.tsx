@@ -4,6 +4,7 @@ import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { guardianOf } from '../../world/guardians/index.ts'
+import { wordOn } from '../../world/talk/guardians.ts'
 import { guardiansOf } from '../../world/systems/guardians.ts'
 import type { Screen, ScreenProps } from '../screens/screen.ts'
 import { meet, type Side, type Standing } from './cards.ts'
@@ -13,7 +14,7 @@ import './guardian.css'
 /** A guardian, face to face: what they have to say, how they mean to cheat, and what it is all for. */
 function Talk({ with: w, onClose, game }: ScreenProps) {
   const g = guardianOf((w as { key: string }).key)!, player = usePlayer(), { pool } = useCards()
-  const [line] = useState(() => g.lines.greet[Math.floor(Math.random() * g.lines.greet.length)]), [it, setIt] = useState<Standing | null>(null), [trouble, setTrouble] = useState<string | null>(null)
+  const [line] = useState(() => g.lines.greet[Math.floor(Math.random() * g.lines.greet.length)]), [other] = useState(() => wordOn(game.sim, g, Math.floor(Math.random() * 4))), [it, setIt] = useState<Standing | null>(null), [trouble, setTrouble] = useState<string | null>(null)
   useEffect(() => { if (player) meet(g.key).then(setIt, e => setTrouble((e as Error).message)) }, [g, player?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const duel = () => { onClose(); guardiansOf(game.sim).challenge(game.sim, g.key) }
   const shown = it ? [...it.them.inPlay.map(name => ({ name, how: 'In play already' })), ...it.house.map(name => ({ name, how: 'The rule of the house, for you both' }))] : []
@@ -24,6 +25,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
         <h2>{g.name}</h2>
         <p className="styled">{g.title}</p>
         <blockquote>{line}</blockquote>
+        {other && <blockquote>{other}</blockquote>}
         <blockquote className="cheat">{g.cheat[it?.stage ?? 0]}</blockquote>
         {it && (
           <div className="terms">
@@ -45,7 +47,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
           <button onClick={onClose}>Not yet</button>
         </div>
       </div>
-      {shown.length > 0 && pool && <div className="tricks">{shown.map(({ name, how }) => { const card = pool.byName.get(name); return card ? <figure key={how + name}><PixelCard card={card} width={170} /><figcaption>{how}</figcaption></figure> : null })}</div>}
+      {shown.length > 0 && pool && <div className="tricks">{shown.map(({ name, how }, i) => { const card = pool.byName.get(name); return card ? <figure key={i}><PixelCard card={card} width={170} /><figcaption>{how}</figcaption></figure> : null })}</div>}
     </div>
   )
 }

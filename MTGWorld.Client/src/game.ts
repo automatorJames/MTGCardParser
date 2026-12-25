@@ -217,7 +217,7 @@ export class Game {
     }
     const wall = view.over(c.x, c.y)
     const found: Interest[] = [
-      ...sim.actors.filter(a => (a.lines.length || a.serves || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)).map(a => a.serves ?? a),
+      ...sim.actors.filter(a => (a.lines.length || a.soul || a.serves || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)).map(a => a.serves ?? a),
       // Furniture is solid, and found by its own shape.
       ...sim.area.sites.filter(s => s.kind === 'thing' && !s.piece && covers(s.x, s.y, 2, 0.5)),
     ].filter(o => !wall || o.y > wall.y - 0.1)

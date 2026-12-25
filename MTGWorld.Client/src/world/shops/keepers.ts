@@ -6,6 +6,7 @@ export interface Keeper {
   first: string[]
   /** How they look (art/looks/keepers.ts). */
   look: string
+  /** {same} and {cross} are whoever keeps a store of the same sort and of the other in the nearest other town of the land, {sameTown} and {crossTown}, and {hand} whoever helps out here. */
   lines: string[]
 }
 
@@ -13,7 +14,7 @@ const W: Keeper[] = [
   { family: 'Pennant of the Guild', first: ['Dame Clarity', 'Dame Honor', 'Dame Prudence', 'Dame Constance', 'Dame Verity'], look: 'guildmistress', lines: [
     'Welcome, duelist. We buy and sell cards here. Boots off the benches, please.', 'Bring me four copies of a card, and I pay extra for the set. One is a keepsake. Four is a plan.',
     'The tournament board is final. Whoever keeps moving their own name up, please stop.', 'Shuffle, let your opponent cut, shake hands. Then begin. We are strict about it here.',
-    'My sister keeps a guild hall in the next town. Her tables are longer than mine. We don\u2019t discuss it.', 'Every banner here was won. Except that one. That one is a tablecloth.',
+    'My sister {same} keeps the guild hall in {sameTown}. Her tables are longer than mine. We don\u2019t discuss it.', 'Every banner here was won. Except that one. That one is a tablecloth.',
     'You may watch the matches, but quietly. They take it very seriously.', 'A fair price, a fair match, and a fairly good soup at noon.',
     'I have refereed four hundred matches and been thanked twice. Both times by the loser.', 'Buy four copies of a card, and you pay for three. I do like a complete set.',
     'For a tournament, be early. The door shuts when the bell rings, and I ring the bell.', 'A match here once ended with both players dead at the same moment. We still talk about it.'] },
@@ -22,7 +23,7 @@ const W: Keeper[] = [
     'That great cup is for the champion. It is so heavy that no champion has taken it home yet.', 'The ropes are there so that nobody helps the players. People always want to help.',
     'I pay extra for four copies of the same card. More than anyone. I do like them in fours.', 'I keep my helmet on indoors. My hair is not what it was.',
     'I once held a bridge alone for three days. Running a tournament is harder.', 'Judge! Ha. No, nobody\u2019s in trouble. I just like saying it.',
-    'My cousin keeps a guild hall in another town. Plenty of tables, but no golden cup.', 'Keep your deck on the table and your sword under it.',
+    '{cross} keeps the guild hall in {crossTown}. Plenty of tables, but no golden cup.', 'Keep your deck on the table and your sword under it.',
     'I polish the trophies at dawn. Also at noon. It\u2019s mostly polishing, this job.', 'Please don\u2019t sit in the champion\u2019s chair. Win something first.'] },
 ]
 const U: Keeper[] = [
@@ -37,7 +38,7 @@ const U: Keeper[] = [
     'My counter is a boat, and the shop floats. Hold on to something and have a look at the cards.', 'Lean over and point at the card you want. Don\u2019t fall in.',
     'I sing for free. I stop singing for two coins.', 'The big fish in the tank is called Counterspell. Whatever you do, he doesn\u2019t like it.',
     'I had a shop on dry land once. It was cheaper, but nobody ever sang in it.', 'I dropped a rare over the side once. The fish still has it. He won\u2019t sell.',
-    'The auction is over there on the planks. Three cards a day. Raise your hand to bid.', 'My aunt keeps a shop in another town, with a proper pier. Everyone tells me about the pier.',
+    'The auction is over there on the planks. Three cards a day. Raise your hand to bid.', 'My aunt {cross} keeps a shop in {crossTown}, with a proper pier. Everyone tells me about the pier.',
     'Foil cards cost more, but do they shine! Hold one over the water and look.', 'There\u2019s good fishing from the jetty, if you like that. I\u2019ve pulled up cards there. And boots.',
     'You\u2019re drier than my last customer. He was an octopus. He bought sleeves. Eight.', 'Let me row you over to the good cards. There. We\u2019re here.'] },
 ]
@@ -48,21 +49,21 @@ const B: Keeper[] = [
     'No returns, and no receipts. What you buy from me stays bought.', 'I give a fair price. Ask anyone. Ask the raven. He\u2019s on commission.',
     'Where do my cards come from? They fell off a cart. I was standing right behind it.', 'We never shut. Daylight doesn\u2019t get in here, so it\u2019s all the same to me.',
     'The coffin\u2019s not for sale. It\u2019s occupied. By merchandise. Mostly.', 'You\u2019re welcome to hold a card up to the light, to see if it\u2019s real. I\u2019m afraid there is no light.',
-    'I also lend money. I don\u2019t recommend it.', 'My sister keeps a cellar like this in another town. She says she\u2019s the honest one.'] },
+    'I also lend money. I don\u2019t recommend it.', 'My sister-in-law {cross} keeps a cellar like this in {crossTown}. She says she\u2019s the honest one.'] },
   { family: 'Moulder, Widow', first: ['Mrs. Drusilla', 'Mrs. Hester', 'Mrs. Agatha', 'Mrs. Lavinia', 'Mrs. Prunella'], look: 'widow', lines: [
     'Come in, dear, you\u2019re letting the dark out.', 'My late husband collected. So did my other late husband. Between them they had a full set.',
     'Every card on those shelves belonged to somebody who owed me money. You may buy them, dear.', 'Tea? It\u2019s only tea. They always ask.',
     'My cards are a little worn, dear. So am I. We\u2019re both still good for years.', 'I never ask where a card came from. I only ask whether anybody is coming after it.',
     'If you hear the clock strike thirteen, never mind it. Somebody pawned it for being wrong.', 'The cards in the tray may be real or fake. I shan\u2019t say which. Look closely before you buy.',
     'Everything in the tray is a third of the usual price, dear. That\u2019s because some of it is fake.', 'You have a kind face. Do be careful with the tray, dear. People with kind faces buy the fakes.',
-    'I keep some of the cards in my late husband\u2019s coffin. Do shut the lid when you\u2019ve finished looking.', 'My brother keeps a cellar in another town. He\u2019d charge you more, dear.'] },
+    'I keep some of the cards in my late husband\u2019s coffin. Do shut the lid when you\u2019ve finished looking.', 'My brother-in-law {cross} keeps a cellar in {crossTown}. He\u2019d charge you more, dear.'] },
 ]
 const R: Keeper[] = [
   { family: 'Cinderbraid', first: ['Magda', 'Dagna', 'Brenna', 'Ruska', 'Kessa'], look: 'smith', lines: [
     'Table\u2019s hot! Everything\u2019s hot! Hello!', 'Want a pack? Throw dice against me at the anvil! You stake coins, and if you win, you get the pack!',
     'My dice were cast from a dragon\u2019s tooth. Or a cow\u2019s. The man was vague.', 'Keep your deck away from the forge! We lose one a week to the sparks!',
     'Haggling\u2019s fine. Louder, though. I can\u2019t hear you over the bellows.', 'Play fast! That table\u2019s only wood!',
-    'My sister\u2019s shop in another town has lava through the middle of it. Mine\u2019s the safe one.', 'If you smell burning, that\u2019s normal. If I start running, run.',
+    '{cross}\u2019s shop in {crossTown} has lava through the middle of it. Mine\u2019s the safe one.', 'If you smell burning, that\u2019s normal. If I start running, run.',
     'Got cards to sell? Ask me what sells here! For the right ones I pay well!', 'I love a wager! Dice, duels, which log burns first. Try me at the anvil!',
     'Good morning! In these parts we open with a Lightning Bolt!', 'Come in, sit down, have a duel! Nobody\u2019s ever fallen asleep in my shop!'] },
   { family: 'Slagfoot', first: ['Grob', 'Snikket', 'Fizz', 'Rukk', 'Blim'], look: 'goblinsmith', lines: [
@@ -80,7 +81,7 @@ const G: Keeper[] = [
     'This tree is nine hundred years old. It has had a shop in it for sixty, and it\u2019s getting used to us.', 'Be gentle with that card on the scales. Its last owner was a bear, and it\u2019s been through enough.',
     'Small cards count too, dear. Put three or four of them on the scales together.', 'Have you cards you never play? I\u2019ll take them in exchange for something you will.',
     'Don\u2019t mind the swaying. The shop is up a tree, and there\u2019s a bit of wind.', 'The best swap is one where you both walk off thinking you won.',
-    'My cousin keeps a swapping shop in another town. It\u2019s in two trees. I think that\u2019s showing off.', 'If you\u2019re carrying big creatures, stay near the trunk, please. The branch bends.'] },
+    'My cousin {cross} has a shop in {crossTown}, twice as big as mine. I think that\u2019s showing off.', 'If you\u2019re carrying big creatures, stay near the trunk, please. The branch bends.'] },
   { family: 'Oldacorn', first: ['Fennel', 'Linden', 'Cedric', 'Nolan', 'Eamon'], look: 'forester', lines: [
     'Mind the edge. We\u2019re high up, and there\u2019s no rail.', 'I don\u2019t buy and I don\u2019t sell. I swap. Lay your cards on the scales against one of mine.',
     'See one you like? Offer me a card or two for it. The scales will tell us if it\u2019s enough.', 'I pay a little over for the cards I\u2019m fond of. Ask me what sells here, and bring me those.',

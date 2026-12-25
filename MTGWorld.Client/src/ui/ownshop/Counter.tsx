@@ -23,7 +23,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
   useEscape(onClose)
   useEffect(() => () => { closed.current = true }, [])
   if (!c || !shop) return <div className="sheet own-shop own-news" role="dialog"><div className="paper"><p>There is no customer just now. Only Norbert the hat stand.</p><button onClick={onClose}>Nod to him</button></div></div>
-  const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, one = townsfolk(rng(c.seed), c.seed % 5, shop.townName, 'the next town', 1)[0], card = c.name ? pool?.byName.get(c.name) : undefined
+  const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, one = townsfolk(rng(c.seed), c.seed % 5, 1)[0], card = c.name ? pool?.byName.get(c.name) : undefined
   const sells = c.wants === 'sell', grade = LABELS[c.label] ?? 'Mint', at = Math.min(c.yours, c.theirs), span = Math.max(1, Math.abs(c.yours - c.theirs)), coins = player?.coins ?? 0
 
   const say = async (move: Parameters<typeof own.say>[0]) => {

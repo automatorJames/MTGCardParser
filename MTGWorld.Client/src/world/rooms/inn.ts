@@ -7,7 +7,7 @@ import type { Actor } from '../sim/types.ts'
 import { CAT, CHEST, FIRE, stockChest } from './cottage.ts'
 import { furnished } from './plan.ts'
 
-// The inn behind a town's second door: a fire, a bar, guests with something to tell, and two beds, one of them free.
+// The inn behind a town's second door: a fire, a bar, guests, and two beds, one of them free.
 
 /** What a room is, in coins, as the server has it (InnModule.Room). */
 export const ROOM_COSTS = 5
@@ -21,23 +21,10 @@ const NAMES = [
 ]
 const HOSTS = ['Oswin', 'Bettany', 'Garrick', 'Marrow', 'Pomfrey', 'Tilda', 'Hob', 'Agnes']
 const SURNAMES = ['Featherbed', 'Ladle', 'Warmpan', 'Crust', 'Lullaby', 'Barley']
-export const innName = (sim: Sim): string => { const of = NAMES[sim.town?.region ?? 4] ?? NAMES[4]; return of[(sim.town?.id ?? 0) % of.length] }
+export const innOf = (town: { id: number; region: number }): string => { const of = NAMES[town.region] ?? NAMES[4]; return of[town.id % of.length] }
+export const innName = (sim: Sim): string => innOf(sim.town ?? { id: 0, region: 4 })
 function hostOf(sim: Sim) { const id = sim.town?.id ?? 0; return { name: `${HOSTS[id % HOSTS.length]} ${SURNAMES[(id * 5 + 2) % SURNAMES.length]}`, look: id % 2 ? 'hostess' : 'host' } }
 
-/** Said over the bar, one after another. */
-export const HOST_SAYS = [
-  'A bed is five coins, and soup\u2019s included. You sleep till morning, and no robber can get at you.', 'Robbers are about after dark. They take coins, and cards that aren\u2019t in your deck. In here you\u2019re safe.', 'No shuffling after midnight, please. The walls are thin.', 'Boots off the bed and blades off the table, please. Otherwise make yourself at home.',
-  'We had a dragon stay once. Lovely manners. The west wing burned down when it sneezed.', 'Breakfast is at sunrise. You\u2019ll smell it.', 'If you can\u2019t pay for a bed, you can sleep in the hay for nothing. It\u2019s good hay.', 'You look tired. Go to bed now, and it\u2019ll be morning before you know it.',
-  'The cat was here before the inn was.', 'See the shelf by the wall? If a robber sells a card of yours, it turns up there, and you can buy it back.',
-]
-/** What the guests have heard: about the stores, the roads, and each other. */
-const GOSSIP = [
-  'The guild halls in the white lands pay extra for four copies of a card. I had three. Three!', 'In the blue lands they auction three cards a day. Don\u2019t scratch your nose, or you\u2019ve bought one.', 'The cellars in the black lands sell rares very cheap from a tray. About half of them are fakes.',
-  'In the red lands you can throw dice against the keeper for a pack. My brother won one. He never stops telling us.', 'The shops in the green lands don\u2019t take coins. They only swap cards for cards.', 'In the colorless lands there\u2019s a machine that grades your cards. It pays well for a very clean one.',
-  'Every shopkeeper pays extra for some kind of card. Ask them what sells, and bring them that.', 'What costs a fortune in one town is a bargain two towns on. My feet are how I know.', 'The shops have new cards every morning. It\u2019s worth a look before you set out.',
-  'In every town there\u2019s one house with a card in its chest. I\u2019ve looked in so many chests that people hide theirs when I come.', 'A gate only opens when you beat its guardian in a duel. I tried asking nicely. It doesn\u2019t work.', 'If a creature chases you and you don\u2019t want a duel, keep running. I\u2019ve outrun a goblin. They tire quickly.', 'I snore. I\u2019m telling you now, so that it\u2019s not a surprise.',
-  'Walk by day, that\u2019s my advice. After dark there are robbers on the roads. In town you\u2019re safe.', 'I\u2019ve had the same Forest in my first hand for a week. I\u2019ve given it a name.', 'Buy sleeves for your deck. Cards wear out as you play them, and a worn card is worth half as much.',
-]
 
 export const inn = furnished({
   name: 'inn', size: [15, 11], title: innName,
@@ -56,12 +43,12 @@ export const inn = furnished({
   lamps: [{ x: 3.2, y: 3.8, up: 2, strong: 8 }, { x: 12, y: 4.2, up: 2, strong: 6 }, { x: 4, y: 7.6, up: 1.9, strong: 7 }, { x: 10.8, y: 7.2, up: 1.9, strong: 7 }],
   finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); for (const y of [1, 2]) for (let x = 1; x < 6; x++) room.blocked[y * room.w + x] = SOLID; stockChest(sim, room, door) },
   people(sim, room): Actor[] {
-    const { id, region, name } = sim.town!, r = rng(5100 + id * 17), host = hostOf(sim), talk = [...GOSSIP], at: [number, number, number?][] = [[2.7, 7.4, 0], [5.3, 7.4, Math.PI], [12.1, 7, Math.PI], [8.6, 4.3]]
+    const { id, region } = sim.town!, r = rng(5100 + id * 17), host = hostOf(sim), at: [number, number, number?][] = [[2.7, 7.4, 0], [5.3, 7.4, Math.PI], [12.1, 7, Math.PI], [8.6, 4.3]]
     const bar = room.sites.find(s => s.piece === 'inn bar')!, keeper = Object.assign(actor(sim, host.look, region, host.name, null, 3.2, 2.3), { serves: bar, facing: Math.PI / 2, stays: Math.PI / 2 })
-    return [keeper, ...townsfolk(r, (region + 2 + (id % 7)) % 9, name, 'the next town', 14).filter(o => o.size > 0.85).slice(0, at.length).map((one, i) => {
-      const [x, y, facing] = at[i], who = actor(sim, 'villager', region, one.name, null, x, y), lines = [0, 1, 2].map(() => talk.splice(Math.floor(r() * talk.length), 1)[0])
+    return [keeper, ...townsfolk(r, (region + 2 + (id % 7)) % 9, 14).filter(o => o.size > 0.85).slice(0, at.length).map((one, i) => {
+      const [x, y, facing] = at[i], who = actor(sim, 'villager', region, one.name, null, x, y)
       if (facing !== undefined) who.facing = who.stays = facing
-      return Object.assign(who, { variant: one.variant, size: one.size, lines })
+      return Object.assign(who, { variant: one.variant, size: one.size })
     })]
   },
 })
