@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using MTGEngine.Agents.Search;
 using MTGEngine.Core;
+using Told = (int Action, System.Collections.Immutable.ImmutableHashSet<MTGEngine.Core.ObjectId> Attackers, System.Collections.Immutable.ImmutableList<(MTGEngine.Core.ObjectId Blocker, MTGEngine.Core.ObjectId Attacker)> Blocks,
+    System.Collections.Immutable.ImmutableList<MTGEngine.Core.TargetRef> Targets, int? Mode, string ModeText, (int At, string Prompt, MTGEngine.Core.DecisionResponse Response)? Answer);
 
 namespace ConsoleUtility;
 
@@ -24,6 +27,10 @@ sealed class OtherBuild : AssemblyLoadContext
     /// <summary>What an agent of its counted: searched decisions, seconds, rollouts, failed ones; null for one that doesn't search.</summary>
     readonly Func<IDecisionMaker, (int Searched, double Seconds, int Rollouts, int Failed)?> _counted;
 
+    /// <summary>For the choice-by-choice comparison: see <see cref="ArenaCommands.Counting"/> and <see cref="ArenaCommands.LastPlan"/>.</summary>
+    readonly Func<IDecisionMaker, Action<int>> _counting;
+    readonly Func<IDecisionMaker, Told?> _lastPlan;
+
     /// <summary>Which build it is: the version its agents were made with, and the file's own id.</summary>
     public string Version { get; }
 
@@ -35,6 +42,8 @@ sealed class OtherBuild : AssemblyLoadContext
         var arena = LoadFromAssemblyPath(typeof(OtherBuild).Assembly.Location).GetType(typeof(ArenaCommands).FullName, true);
         _maker = arena.GetMethod(nameof(ArenaCommands.Maker));
         _counted = arena.GetMethod(nameof(ArenaCommands.Counted)).CreateDelegate<Func<IDecisionMaker, (int, double, int, int)?>>();
+        _counting = arena.GetMethod(nameof(ArenaCommands.Counting)).CreateDelegate<Func<IDecisionMaker, Action<int>>>();
+        _lastPlan = arena.GetMethod(nameof(ArenaCommands.LastPlan)).CreateDelegate<Func<IDecisionMaker, Told?>>();
     }
 
     protected override Assembly Load(AssemblyName name) => name.Name == Path.GetFileNameWithoutExtension(File) ? LoadFromAssemblyPath(_agents) : null;
@@ -58,4 +67,11 @@ sealed class OtherBuild : AssemblyLoadContext
 
     /// <summary>What an agent of another build counted; null for one of this build, or that doesn't search.</summary>
     public static (int Searched, double Seconds, int Rollouts, int Failed)? Counted(IDecisionMaker agent) => GetLoadContext(agent.GetType().Assembly) is OtherBuild other ? other._counted(agent) : null;
+
+    /// <summary>A searching agent of another build as the comparison asks it; null for another agent.</summary>
+    public static ComparedChoices.Bot Asked(IDecisionMaker agent) =>
+        agent is IGameDecisionMaker bot && GetLoadContext(agent.GetType().Assembly) is OtherBuild other && other._counting(agent) is { } count
+            ? new(bot, count, () => other._lastPlan(agent) is { } x
+                ? new Plan(x.Action, x.Attackers, x.Blocks, x.Targets, x.Mode, x.ModeText, x.Answer is { } y ? new PlanAnswer(y.At, y.Prompt, y.Response) : null) : null)
+            : null;
 }
