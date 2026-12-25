@@ -88,7 +88,11 @@ export class Game {
     this.watch.observe(host)
     this.resize()
     this.raf = requestAnimationFrame(this.loop)
+    addEventListener('pagehide', this.gone)
   }
+
+  /** The page is left for good. What it had on the graphics card is given back at once, and not whenever the browser next tidies up, by when it may have been loaded several times over. */
+  private readonly gone = (e: PageTransitionEvent) => { if (!e.persisted) this.dispose() }
 
   private apply() {
     const s = settings.get()
@@ -271,7 +275,8 @@ export class Game {
     this.raf = requestAnimationFrame(this.loop)
     if (this.covered) { this.last = now; return }
     if (!this.pacer.ready(now)) return
-    const dt = Math.min(0.05, (now - this.last) / 1000)
+    // A frame's time can lie a moment before the one the game began at, and nothing here is ready for a clock below nought.
+    const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000))
     this.last = now
     this.advance(dt)
     this.frames++
@@ -338,6 +343,7 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf)
+    removeEventListener('pagehide', this.gone)
     this.watch.disconnect()
     this.unheard()
     this.unmapped.abort()

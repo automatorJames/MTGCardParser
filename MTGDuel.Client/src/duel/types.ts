@@ -178,7 +178,7 @@ export interface PromptView {
   defenders?: TargetView[] | null
   blocks?: BlockOption[] | null
   choices?: string[] | null
-  /** Targets for a spell being cast or an ability being activated: the player may back out. */
+  /** Targets or the X for a spell being cast or an ability being activated: the player may back out. */
   cancelable?: boolean
   /** "Name a nonland card": any card's name may be typed (answer.text); the choices are only the names seen. */
   anyName?: string | null
@@ -191,6 +191,8 @@ export interface PromptView {
   /** "blockers", asked again: why the blocks declared aren't allowed, and which they were. */
   warning?: string | null
   declared?: BlockOption[] | null
+  /** "blockers": why the blocks not among blocks can't be (with no attacker: why that creature can block nothing). */
+  refusals?: { blocker: number; attacker?: number | null; why: string }[] | null
 }
 
 export interface PromptAnswer {
@@ -201,7 +203,7 @@ export interface PromptAnswer {
   blocks?: BlockOption[]
   yes?: boolean
   number?: number
-  /** Back out of a cancelable targets prompt. */
+  /** Back out of a cancelable targets or number prompt. */
   cancel?: boolean
   /** A card name typed for a prompt that takes any (anyName). */
   text?: string

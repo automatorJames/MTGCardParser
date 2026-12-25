@@ -150,6 +150,10 @@
 .card-slot > .card { transition: transform 0.15s ease-out, box-shadow 0.12s, outline-color 0.12s, filter 0.12s; }
 .card-slot.tapped > .card { transform: translate(calc(var(--w) * 0.1984), calc(var(--w) * -0.1984)) rotate(90deg); }
 
+/* The numbers a fight is reckoned with stand upright on it all the same. */
+.card-slot.tapped .card-pt, .card-slot.tapped .card-loyalty { transform: translateY(-5cqw) rotate(-90deg); }
+.card-slot.tapped .card-damage { transform: rotate(-90deg); }
+
 .card-counters { position: absolute; left: 4cqw; bottom: 22%; display: flex; flex-direction: column; gap: 1cqw; }
 .counter { background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 7cqw; font-weight: 700; border-radius: 2cqw; padding: 0.4cqw 2cqw; border: 1px solid #999; }
 .counter-P1P1 { border-color: var(--good); } .counter-M1M1 { border-color: var(--bad); }
@@ -179,6 +183,8 @@
 .card.hl-candidate { outline-color: #4aa3ff; box-shadow: 0 0 10px #4aa3ff; }
 .card.hl-selected { outline-color: #ffd54a; box-shadow: 0 0 14px #ffd54a; }
 .card.hl-attacker, .card.attacking { outline-color: #ff5a3c; box-shadow: 0 0 12px #ff5a3c; }
+/* An attacker that can be used besides (firebreathing) wears both rings: the red one, and the green one round it. */
+.card.hl-playable.attacking, .card.hl-playable.blocking { box-shadow: 0 0 0 5px #3fd06a, 0 0 12px 5px #3fd06a; }
 .card.hl-blocker, .card.blocking { outline-color: #a05cff; box-shadow: 0 0 12px #a05cff; }
 .card.hl-pending { outline-color: #ffd54a; box-shadow: 0 0 16px #ffd54a; }
 .card.hl-dim { filter: brightness(0.42) saturate(0.55); }

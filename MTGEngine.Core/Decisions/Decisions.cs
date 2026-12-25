@@ -97,6 +97,9 @@ public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int M
 {
     /// <summary>What an agent with no opinion answers, where that isn't the most: an even share of what is divided.</summary>
     public int? Suggested { get; init; }
+
+    /// <summary>X of a spell being cast or an ability being activated: nothing is paid yet, and the player may still back out, as of its targets (<see cref="ChooseTargets"/>).</summary>
+    public bool Cancelable { get; init; }
 }
 
 /// <summary>
@@ -120,7 +123,7 @@ public sealed record DivideDamage(PlayerId Player, string Prompt, ObjectId From,
 /// <summary>A creature that may be dealt some of the damage of a <see cref="DivideDamage"/>, the least that is lethal to it, and what is suggested for it.</summary>
 public sealed record DamageShare(ObjectId Creature, int Lethal, int Suggested);
 
-/// <remarks><see cref="Amounts"/>: a <see cref="DivideDamage"/>'s division. <see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
+/// <remarks><see cref="Amounts"/>: a <see cref="DivideDamage"/>'s division. <see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> or <see cref="ChooseNumber"/> that is cancelable (ignored for any other).</remarks>
 public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,
     ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false, string Text = null, ImmutableList<int> Amounts = null)
 {

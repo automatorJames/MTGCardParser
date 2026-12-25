@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { COLOR_ACCENT } from '../../art/palette.ts'
-import { Coins } from '../../cards/PixelCard.tsx'
+import { Coins } from '../../cards/Coins.tsx'
 import { SET_NAMES } from '../../world/mobs.ts'
 import type { Saved } from './api.ts'
-import { LONGEST, played } from './names.ts'
-import { COLORS } from './Title.tsx'
+import { COLORS, LONGEST, played } from './names.ts'
 
 export const called = (g: Saved) => g.name ?? `The ${COLORS[g.color].toLowerCase()} mage`
 const setsOut = (n: number) => (n > 1 ? `${n} sets, up to ${SET_NAMES[n - 1] ?? 'the latest'}` : `Only ${SET_NAMES[0]} is out`)

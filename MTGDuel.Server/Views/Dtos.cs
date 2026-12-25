@@ -130,7 +130,7 @@ public sealed record BlockOption(int Blocker, int Attacker);
 /// <summary>
 /// A decision put to a seat. <see cref="Kind"/>: action, targets, mulligan, bottom, attackers, blockers, yesno, choose,
 /// number. Only the fields for its kind are set. <see cref="Seq"/> must come back with the answer. <see cref="Cancelable"/>
-/// (targets): the targets of a spell being cast or an ability being activated, which the player may back out of.
+/// (targets, number): the targets or the X of a spell being cast or an ability being activated, which the player may back out of.
 /// </summary>
 public sealed record PromptView(
     long Seq,
@@ -158,7 +158,12 @@ public sealed record PromptView(
     IReadOnlyList<ShareView> Shares = null,
     // "blockers", asked again: why the blocks declared aren't allowed, and which they were, to be changed.
     string Warning = null,
-    IReadOnlyList<BlockOption> Declared = null);
+    IReadOnlyList<BlockOption> Declared = null,
+    // "blockers": why the blocks that aren't among Blocks can't be, for whoever tries one.
+    IReadOnlyList<BlockRefusal> Refusals = null);
+
+/// <summary>Why a creature can't block an attacker, or with no attacker, why it can block none.</summary>
+public sealed record BlockRefusal(int Blocker, int? Attacker, string Why);
 
 /// <summary>A creature damage may be assigned to: the least that is lethal to it, and what is suggested for it.</summary>
 public sealed record ShareView(int Object, int Lethal, int Suggested);

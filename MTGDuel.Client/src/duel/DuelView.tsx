@@ -27,13 +27,15 @@ export interface DuelViewProps {
   staked?: boolean
   /** Something of the larger game's own beside the table, which may look on (useDuel) but takes no part. */
   beside?: ReactNode
+  /** What a finished match says, in place of this screen's own panel; look: puts it away, to look at the board. */
+  ending?: (look: () => void) => ReactNode
 }
 
 /**
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside, ending }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -47,13 +49,13 @@ export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, b
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} ending={ending} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit, onSave, exitLabel, staked, beside }: Omit<DuelViewProps, 'transport'>) {
+function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending }: Omit<DuelViewProps, 'transport'>) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
@@ -106,7 +108,7 @@ function Table({ seat, onExit, onSave, exitLabel, staked, beside }: Omit<DuelVie
       <ActionMenu />
       <ZoneViewer />
       <BigPreview />
-      <MatchOverlay seat={seat} onExit={onExit} exitLabel={exitLabel} />
+      <MatchOverlay seat={seat} onExit={onExit} exitLabel={exitLabel} ending={ending} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
       {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
       {reported ? <div className="toast note" onClick={() => setReported(null)}>Bug report saved: {reported}</div> : null}

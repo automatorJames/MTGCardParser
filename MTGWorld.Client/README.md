@@ -124,6 +124,16 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 - `tools/world/scales -- --think` runs at normal priority, tells the longest turns and how often the creature beats a simple player; `--quick 0` is without the limit, `--quick 1` with another. `--waylayers 0` weighs those by the way with the decks of that many sets past Alpha, and `--real --each 4` gives each bot four threads.
 - Measured (a simple player, 8 threads, one game at a time), without the limit and then with 1.5 s: strength 3 wins 62% and 62%, 4 wins 74% and 73%, 5 wins 76% and 75%. Its own turns over two seconds: 70 of 2572, the longest 26 s; then none of 4206, the longest 1.8 s.
 
+### The duel's screen in the game
+
+- **What the duel client says** (both for the ordinary service and the game): `Prompts.PriorityText`/`Moment` say where the turn has got to in plain words, never a step's name. An X that is paid in mana begins at the most there is mana for (`Prompts.MostMana`) and has a Cancel (`ChooseNumber.Cancelable`, `PromptView.Cancelable`); Enter and the right button take the number shown. "No attack" and "No blocks" aren't lit.
+- **Refused blocks**: `PromptView.Refusals` (`BlockRefusal(Blocker, Attacker?, Why)`, made by `BlockWording`) says for each block that isn't offered why it can't be. The client shows it when such a creature is clicked (`ui.refused`). A new rule about blocking needs a line in `BlockWording.Why`; without one the card that says so is named.
+- **The end of a duel in the game**: `DuelView` has a prop `ending?: (look) => ReactNode` in place of its own panel; the game gives `cards/Ending.tsx` (words in `cards/ending.ts`). It settles the duel as it opens (`POST duels/{id}/leave`, which answers the same when asked again), and the rest of the game hears of it only when the player gets up, so that widgets don't tell their news behind the table. `Table`'s `onOver(told)` says whether the ante has been told of; what a sore one did is told there and then not again (`told` in ui/widgets/things.tsx). Drafts keep the duel client's own panel. A guardian who wins says one of `lines.win` there.
+- **The table is of wood** in the game (`cards.css`, `.at-table .duel .battlefield`), under the same brightness setting as everything on it; mats (`pictures.dress`) lie on it.
+- **Cards**: the text ends short of the power and toughness (`.over-pt`); on a tapped card those and the damage stand upright (`.card-slot.tapped`). The mark of a copy's condition lies at the foot of its picture, by the card's width, so nothing needs to place it any more. `wear.ts` rubs the edges softly from the corners inwards.
+- **Bots**: `Restraint` judges any filter that names permanents (subtypes, lists of kinds, enchant anything) before a harmful spell is cast, and doesn't count what has protection from it.
+- **Engine** (`MTGEngine.Core`), all of it additive: `ChooseNumber.Cancelable` and `Game.AskForX` (backing out of an X, by the way there already was for targets), and `Game.AffordableCount` (a spell that costs more for each target beyond the first, alone with its one kind of target, offers no more of them than can be paid for).
+
 ## Mobs
 
 What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it and acts. Every mob has a strength (its deck and how well it plays it), a life total, a size that follows from its life (`sizeOf`), a pace, a poise and a behavior:
@@ -412,6 +422,25 @@ The Settings button, on the menu and in play, sets how loud the music and the ot
 - **Comeback.** One that roamed and was beaten is followed by another after 300 seconds, in the same land and at least 32 tiles from the player.
 - **Sets.** `sim.released` is the place in `SET_NAMES` of the latest set that is out (0 is Alpha), and only its and earlier creatures roam. Where the player says nothing it is 6, Ice Age.
 - `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, as is the duel client's `DuelView`.
+
+### What it costs to draw
+
+- **Standing things in the open** (`src/render/still.ts`): the ground, what is built and what grows are kept by squares (`stage.ground`, `stage.buildings`, `stage.greenery`), and a square neither in view nor where the sun looks for shadows isn't looked at at all. Nothing in them is moved again by three: after moving something there, call `settle(it)`. Put a new kind of standing thing in with `add(square, mesh)`.
+- **The ground is made as one goes** (`src/render/terrain.ts`, `GROUND` in `diorama.ts`): squares of 48 tiles, a few milliseconds of work a frame, well before they are in view, and let go of when they are far off. `sudden` makes all that is in sight at once, for when the player is put somewhere.
+- **Shaders** are the hitch one feels: the first of a kind takes 15 to 100 ms. `rehearse` in `diorama.ts` draws one of each kind, unseen, in the second picture of the open. A new kind of material in the open (another mix of map, alphaTest, transparent, side, blending, instanced or not) wants a line there; without one it works and is felt once. **Never add or remove a light in a place that is there already**, nor hide it: every shader is made anew. Set its `intensity` to 0. How much something shines is a uniform (`shining`), so any amount is one shader.
+- **What the graphics card has, the page lets go of** (`fleeting` in `src/render/three.ts`, `Kit.add` does it): a geometry's normals, colors and so on are gone after the first drawing. Give `fleeting(g, true)`, or `Kit.add` a site, to what is pointed at, and don't read or change the arrays of others afterwards. If the card is lost, `anew` makes all of it again.
+- **Pictures of people** not seen for a minute go once there are 1,500 (`SPRITES`).
+- **The first load** is the menu alone (268 KB, before 2,660 KB): the game (`Play`) and the packs are fetched as soon as the menu stands. Keep `src/ui/App.tsx` and `src/ui/menu` from importing the world, `three` or the cards' pictures. If a file of an older build is gone (`vite:preloadError`), the page loads again.
+- **From one address**: `MTGWorld.Server` serves the built page from its `wwwroot` (`--webroot` says otherwise; what is under `/app` is kept for good by the browser, the page itself is asked for each time). `MTGWorld.Server/Service/publish.ps1 -Root C:\MTGWorld -Port 5395 -Start` builds page and server, puts them in `<Root>\app` and starts them. It installs no service and refuses the ports 5380, 5385, 5391 and 5392; matches and logs go to `%LOCALAPPDATA%\MTGDuel\world-published`.
+- **Measuring**: frame gaps in a shared Chrome say little, as a tab in the background gets one frame a second; time `game.advance` with a `readPixels` after it instead.
+- **Open**: every return to the menu and into a game again leaves about 110 nodes behind (before: about 2,300), small canvases that something still holds; the heap grows by about 0.4 MB a time.
+
+### Screens and what stands at the edge
+
+- **Styles.** Every stylesheet is on the page once it has been loaded, so each begins its selectors with a root of its own screens (`.store .slip`, not `.slip`). Shared on purpose: `index.css`, `cards/cards.css`, `cards/copies.css`, `cards/copies/worn.css`. `tests/styles.test.ts` lists each sheet's roots and fails on a selector without one, a root styled in two sheets, keyframes with one name, and an animation that isn't there.
+- **The edge of the screen** is one box (`.edge` in `index.css`) with a bar, a column left and right, news at the top, and the prompt below. Widgets put themselves into it with `<Edge side="...">` (`src/ui/Edge.tsx`) and share one look. Of the news in a column only the latest is up. It is laid out for 1280 by 720 and more, and is hidden while a screen is open.
+- **Under a screen the world stands still** (`Game.shade`): it is drawn once, and again only after a change of size or place. Screens open at once and whole, without fading in.
+- **Names** over people and places are written nearest first (`Overlay.spell`): one that would lie over another goes up, clear of it, or is left out.
 
 ## The server's parts
 
