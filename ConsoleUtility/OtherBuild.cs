@@ -9,19 +9,22 @@ namespace ConsoleUtility;
 
 /// <summary>
 /// The bots of another build, to play against this one's (the arena's <c>build=PATH</c>): what a change made that no setting turns off is worth. Its
-/// <c>MTGEngine.Agents.dll</c> is loaded beside this build's, with static caches of its own, and a second copy of this program's own code makes its agents, by the same
-/// settings. All else is shared, the engine above all: both bots see the same game, and play by this build's rules and what this build's engine tells them. So it
+/// <c>MTGEngine.Agents.dll</c> is loaded beside this build's, with static caches of its own, and the program that lies in the folder with it makes its agents, by the same
+/// settings (it knows their switches, and calls nothing they haven't got); where there is none, a second copy of this program's own code does. All else is shared, the engine above all: both bots see the same game, and play by this build's rules and what this build's engine tells them. So it
 /// works only while the engine and what this program calls have kept every member the other build uses; one that's gone is an error where it's first called.
 /// </summary>
 sealed class OtherBuild : AssemblyLoadContext
 {
     public const string File = "MTGEngine.Agents.dll";
 
+    /// <summary>The program built with them.</summary>
+    public const string Program = "ConsoleUtility.dll";
+
     static readonly Dictionary<string, OtherBuild> Loaded = [];
 
     readonly string _agents;
 
-    /// <summary>What makes its agents: this program's <see cref="ArenaCommands.Maker"/>, in its own copy.</summary>
+    /// <summary>What makes its agents: its own program's <see cref="ArenaCommands.Maker"/>, or a copy of this one's.</summary>
     readonly MethodInfo _maker;
 
     /// <summary>What an agent of its counted: searched decisions, seconds, rollouts, failed ones; null for one that doesn't search.</summary>
@@ -39,7 +42,10 @@ sealed class OtherBuild : AssemblyLoadContext
         _agents = agents;
         var assembly = LoadFromAssemblyPath(agents);
         Version = $"{assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion} {assembly.ManifestModule.ModuleVersionId:N}";
-        var arena = LoadFromAssemblyPath(typeof(OtherBuild).Assembly.Location).GetType(typeof(ArenaCommands).FullName, true);
+        var program = Path.Combine(Path.GetDirectoryName(agents), Program);
+        var arena = LoadFromAssemblyPath(System.IO.File.Exists(program) ? program : typeof(OtherBuild).Assembly.Location).GetType(typeof(ArenaCommands).FullName, true);
+        if (arena.GetMethod(nameof(ArenaCommands.LastPlan)) is null)
+            throw new ArgumentException($"{program} is from before build=. Without it there, this program makes that build's agents.");
         _maker = arena.GetMethod(nameof(ArenaCommands.Maker));
         _counted = arena.GetMethod(nameof(ArenaCommands.Counted)).CreateDelegate<Func<IDecisionMaker, (int, double, int, int)?>>();
         _counting = arena.GetMethod(nameof(ArenaCommands.Counting)).CreateDelegate<Func<IDecisionMaker, Action<int>>>();
@@ -59,7 +65,7 @@ sealed class OtherBuild : AssemblyLoadContext
     }
 
     /// <summary>Where a bundle for another box has it (<see cref="ArenaWorkers"/>).</summary>
-    public static string Bundled(string folder) => $"builds/{string.Concat(folder.Select(x => char.IsLetterOrDigit(x) ? x : '_'))}/{File}";
+    public static string Bundled(string folder, string file = File) => $"builds/{string.Concat(folder.Select(x => char.IsLetterOrDigit(x) ? x : '_'))}/{file}";
 
     /// <summary>See <see cref="ArenaCommands.Maker"/>.</summary>
     public Func<string, (Func<int, IDecisionMaker> Create, Dictionary<string, object> Shown, Func<List<string>> Unasked)> Maker(string rulesPath, List<string> settings) =>

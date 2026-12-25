@@ -31,7 +31,7 @@ namespace ConsoleUtility;
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
 /// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
-/// agent discards), <c>picks</c> (which card it puts into its hand), <c>equips</c> (off unless set to 1: it equips its best attacker with mana left over; in a search, the rollouts' player only), <c>held</c>, <c>exiled</c>, <c>reveals</c>, <c>partial</c>, <c>arriving</c> (off unless set to 1), <c>dwindling</c> (off unless set to 1), <c>hidden</c>, <c>doubled</c>, <c>unhurried</c>, <c>valued</c>, <c>through</c> (off unless set to 1), <c>dear</c>, <c>ganged</c> (off unless set to 1: the rollouts' opponent blocks with two), <c>twins</c>, <c>level</c>, <c>mirrors</c>, <c>spared</c> (which permanent is given up for a cost: see <see cref="GivingUp.Cost"/>), <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>people</c> (off unless set to 1: the rollouts' player alone does, and takes even trades, as people do), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better), <c>safer</c> (which may be weighed
+/// agent discards), <c>picks</c> (which card it puts into its hand), <c>equips</c> (off unless set to 1: it equips its best attacker with mana left over; in a search, the rollouts' player only), <c>held</c>, <c>exiled</c>, <c>reveals</c>, <c>partial</c>, <c>arriving</c> (off unless set to 1), <c>opens</c> (off unless set to 1; the rollouts' player only), <c>dwindling</c> (off unless set to 1), <c>hidden</c>, <c>doubled</c>, <c>unhurried</c>, <c>valued</c>, <c>through</c> (off unless set to 1), <c>dear</c>, <c>ganged</c> (off unless set to 1: the rollouts' opponent blocks with two), <c>twins</c>, <c>level</c>, <c>mirrors</c>, <c>spared</c> (which permanent is given up for a cost: see <see cref="GivingUp.Cost"/>), <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>people</c> (off unless set to 1: the rollouts' player alone does, and takes even trades, as people do), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better), <c>safer</c> (which may be weighed
 /// against an attack dropped early), <c>second</c> (off unless set to 1: a plan dropped early that stands above the winner is played on), <c>wiselands</c> (which land to play or
 /// find: see <see cref="LandChoice"/>) <c>wisecosts</c> (what to give up for a cost, and whether to: see <see cref="GivingUp"/>)
 /// and <c>pinned</c> (a creature Unable to Scream is on doesn't get another), <c>returns</c> (Cadaver Lab waits for a creature card in the graveyard), <c>gives</c> (no equip, aura or spell for what its target has already), <c>open</c> (a door is unlocked after combat), <c>used</c> (mana held for an instant the rollouts do cast is believed).
@@ -185,8 +185,8 @@ static class ArenaCommands
             var (names, discard, scaling, mullColors) = (Whole("names", 1) != 0, Whole("discard", 1) != 0, Whole("scaling", 1) != 0, Whole("mullcolors", 0) != 0);
             var curve = Whole("curve", 0) != 0;
             // (Read here, not as a rollout's player is made, so that a bot given them isn't refused as not having them.)
-            var (modes, flow) = (Whole("modes", 1) != 0, Whole("flow", 0) != 0);
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0, pairs: Whole("pairs", 0) != 0 || Whole("people", 0) != 0, trades: Whole("people", 0) != 0, cardWards: Whole("wards", 1) != 0, picks: Whole("picks", 1) != 0, wiseLands: Whole("wiselands", 1) != 0, wiseCosts: Whole("wisecosts", 1) != 0, spared: Whole("spared", 1) != 0, equips: Whole("equips", 0) != 0, modes: modes, flow: flow);
+            var (modes, flow, opens) = (Whole("modes", 1) != 0, Whole("flow", 0) != 0, Whole("opens", 0) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0, pairs: Whole("pairs", 0) != 0 || Whole("people", 0) != 0, trades: Whole("people", 0) != 0, cardWards: Whole("wards", 1) != 0, picks: Whole("picks", 1) != 0, wiseLands: Whole("wiselands", 1) != 0, wiseCosts: Whole("wisecosts", 1) != 0, spared: Whole("spared", 1) != 0, equips: Whole("equips", 0) != 0, modes: modes, flow: flow, opens: opens);
             // The agent's own decisions, held back from what a sensible player wouldn't do (restrain=1, as the duel service's bot), not its rollouts'.
             HeuristicAgent Own(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, restrain: Whole("restrain", 0) != 0, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0, pairs: Whole("pairs", 0) != 0, cardWards: Whole("wards", 1) != 0, picks: Whole("picks", 1) != 0, wiseLands: Whole("wiselands", 1) != 0, wiseCosts: Whole("wisecosts", 1) != 0, spared: Whole("spared", 1) != 0);
             var searching = kind is "search" or "search-random" or "tree";
@@ -223,7 +223,7 @@ static class ArenaCommands
                 Already = Whole("already", 1) != 0,
                 Later = Whole("later", 1) != 0, Trades = Whole("trades", 1) != 0,
                 WiseLands = Whole("wiselands", 1) != 0, Second = Whole("second", 0) != 0, Safer = Whole("safer", 1) != 0, Pinned = Whole("pinned", 1) != 0, Returns = Whole("returns", 1) != 0, Gives = Whole("gives", 1) != 0, Open = Whole("open", 1) != 0, Used = Whole("used", 1) != 0,
-                Held = Whole("held", 1) != 0, Exiled = Whole("exiled", 1) != 0, Reveals = Whole("reveals", 1) != 0, Partial = Whole("partial", 0) != 0, Arriving = Whole("arriving", 0) != 0, Hidden = Whole("hidden", 1) != 0, Doubled = Whole("doubled", 1) != 0, Unhurried = Whole("unhurried", 1) != 0, Valued = Whole("valued", 1) != 0, Through = Whole("through", 0) != 0, Dwindling = Whole("dwindling", 0) != 0, Dear = Whole("dear", 1) != 0, Ganged = Whole("ganged", 0) != 0, Twins = Whole("twins", 1) != 0, Level = Whole("level", 1) != 0, Mirrors = Whole("mirrors", 1) != 0, Fed = Whole("fed", 1) != 0, PutOff = Whole("putoff", 1) != 0, Tappers = Whole("tappers", 1) != 0, Spare = Whole("spare", 1) != 0, Order = Whole("order", 1) != 0,
+                Held = Whole("held", 1) != 0, Exiled = Whole("exiled", 1) != 0, Reveals = Whole("reveals", 1) != 0, Partial = Whole("partial", 0) != 0, Arriving = Whole("arriving", 0) != 0, Hidden = Whole("hidden", 1) != 0, Doubled = Whole("doubled", 1) != 0, Unhurried = Whole("unhurried", 1) != 0, Valued = Whole("valued", 1) != 0, Through = Whole("through", 0) != 0, Dwindling = Whole("dwindling", 0) != 0, Dear = Whole("dear", 1) != 0, Ganged = Whole("ganged", 0) != 0, Twins = Whole("twins", 1) != 0, Level = Whole("level", 1) != 0, Mirrors = Whole("mirrors", 1) != 0, Fed = Whole("fed", 1) != 0, PutOff = Whole("putoff", 1) != 0, Tappers = Whole("tappers", 1) != 0, Spare = Whole("spare", 1) != 0, Order = Whole("order", 1) != 0, Along = Whole("along", 0) != 0, Opening = Whole("opening", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Explore = Real("explore", arenaExplore),
@@ -272,7 +272,7 @@ static class ArenaCommands
                 {
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["clean"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Clean, options.Fuller);
-                    (shown["fed"], shown["putoff"], shown["tappers"], shown["spare"], shown["order"]) = (options.Fed, options.PutOff, options.Tappers, options.Spare, options.Order);
+                    (shown["fed"], shown["putoff"], shown["tappers"], shown["spare"], shown["order"], shown["along"], shown["opening"], shown["arriving"], shown["opens"]) = (options.Fed, options.PutOff, options.Tappers, options.Spare, options.Order, options.Along, options.Opening, options.Arriving, opens);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["valued"], shown["through"], shown["dwindling"], shown["dear"], shown["ganged"], shown["twins"], shown["level"], shown["mirrors"], shown["spared"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, options.Valued, options.Through, options.Dwindling, options.Dear, options.Ganged, options.Twins, options.Level, options.Mirrors, Whole("spared", 1) != 0, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
                     shown["close"] = options.Strong is { } played ? $"{played.Deals} deals, within {played.Within}, {played.Plans} plans, {played.Turns} turns, weight {played.Weight}, {strongRolls} rollouts, {played.Seconds} s, {own.GetValueOrDefault("closejudge") ?? "no second judge"}" : "off";
@@ -370,8 +370,6 @@ static class ArenaCommands
         // (What records or compares a bot's choices reads this build's types.)
         if ((recording || Number("parted", 0) > 0) && $",{a},{b}".Contains(",build=") || comparing && a.Contains(",build="))
             throw new ArgumentException("record, parted and compare's a know only this build's bots: not with build=");
-        // (The longest one decision took; not known of another build's bot.)
-        static double Slowest(IDecisionMaker agent) => agent is SearchAgent { Stats.Slowest: var longest } ? Math.Round(longest, 2) : 0;
         static SearchStats Of(IDecisionMaker agent) => (Counted(agent) ?? OtherBuild.Counted(agent)) is { } x ? new SearchStats { Searched = x.Searched, Seconds = x.Seconds, Rollouts = x.Rollouts, FailedRollouts = x.Failed } : null;
         var (searchedByA, secondsOfA) = (0, 0.0);
         GameResult Play(int g)
@@ -399,7 +397,9 @@ static class ArenaCommands
             if (recording)
                 foreach (var agent in agents.OfType<SearchAgent>())
                     agent.OnSearched = searchedDecisions.Add;
-            var game = Game.Start(deckPairs[g / 2], agents, pairSeed, mulligans: Number("mulligans", 1) != 0);
+            // (The longest one answer of each took, timed from outside so that another build's bot is measured the same way.)
+            var timed = agents.Select(x => new Timed(x)).ToList();
+            var game = Game.Start(deckPairs[g / 2], [.. timed], pairSeed, mulligans: Number("mulligans", 1) != 0);
             var wall = Stopwatch.StartNew();
             string outcome, error = null;
             try
@@ -433,7 +433,7 @@ static class ArenaCommands
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
                     game.State.Winner is not { } winner ? 0.5 : winner == x.Player ? 1 : 0, game.State.Turn, Teacher(x.Player == seatA ? a : b)) + "\n")), packed: true);
             return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0, Moves: moves, Parted: parting?.Found, Asked: parting?.Asked, Made: parting?.Made, Compared: comparing ? [.. thread.Lines] : null,
-                SlowestOfA: Slowest(agentA), SlowestOfB: Slowest(agentB));
+                SlowestOfA: Math.Round(timed[seatA.Value].Longest.TotalSeconds, 2), SlowestOfB: Math.Round(timed[1 - seatA.Value].Longest.TotalSeconds, 2));
         }
         var parted = new List<(int Pair, PartedChoice Choice)>();
 
@@ -745,6 +745,25 @@ static class ArenaCommands
         var centre = (p + Z * Z / (2 * trials)) / denominator;
         var half = Z * Math.Sqrt(p * (1 - p) / trials + Z * Z / (4.0 * trials * trials)) / denominator;
         return (centre - half, centre + half);
+    }
+}
+
+/// <summary>A player whose longest answer is timed.</summary>
+sealed class Timed(IDecisionMaker inner) : IGameDecisionMaker
+{
+    public TimeSpan Longest { get; private set; }
+
+    public DecisionResponse Decide(GameState state, Decision decision) => Time(() => inner.Decide(state, decision));
+
+    public DecisionResponse Decide(Game game, Decision decision) => Time(() => inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision));
+
+    DecisionResponse Time(Func<DecisionResponse> answer)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var response = answer();
+        var took = Stopwatch.GetElapsedTime(started);
+        Longest = took > Longest ? took : Longest;
+        return response;
     }
 }
 
