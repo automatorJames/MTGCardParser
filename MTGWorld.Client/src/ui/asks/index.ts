@@ -3,6 +3,7 @@ import { WILD } from './wild.ts'
 import { pickedUp } from '../bounties/api.ts'
 import { proclaim, spoils } from '../guardian/Herald.tsx'
 import { NIGHT } from './night.ts'
+import { OWN_SHOP } from './ownshop.ts'
 import { SMALL_ASKS } from './small.ts'
 import { deep } from './deep.ts'
 import { marketAsk } from './market.ts'
@@ -29,6 +30,7 @@ export const ASKS: Record<string, Ask> = {
   ...NIGHT,
   ...SMALL_ASKS,
   ...deep,
+  ...OWN_SHOP,
   soup: marketAsk,
   beard,
 }
