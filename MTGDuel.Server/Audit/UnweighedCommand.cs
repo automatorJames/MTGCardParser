@@ -81,7 +81,7 @@ public static class UnweighedCommand
                 if (options["listed"] == "2")
                 {
                     weigher.Decide(game, choose);
-                    Console.WriteLine($"searched\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{weigher.LastSearch.Count}\t{weigher.LastSearch.Sum(x => x.Rollouts)}\t{weigher.LastTaken}\t{string.Join(" / ", weigher.LastSearch.Select(x => $"{x.Plan} {x.WinChance:0.000} of {x.Rollouts}"))}");
+                    Console.WriteLine($"searched\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{weigher.LastSearch.Count}\t{weigher.LastSearch.Sum(x => x.Rollouts)}\t{weigher.LastTaken}\t{string.Join(" / ", weigher.LastSearch.Select(x => $"{x.Plan} {x.WinChance:0.000} of {x.Rollouts}"))}\t{weigher.LastOrder}");
                     return;
                 }
                 Console.WriteLine($"listed\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{plans.Count}\t{string.Join(" / ", plans.Select(x => x.Describe(state, choose.Options)))}");

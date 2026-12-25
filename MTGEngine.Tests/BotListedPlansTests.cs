@@ -157,4 +157,44 @@ public sealed class BotListedPlansTests
         Assert.True(weighed == watched.Weighed.Any(x => x.Contains("Shattered Yard")), string.Join(" / ", watched.Weighed));
         Assert.DoesNotContain("Unlock", watched.First);
     }
+
+    // 072604-65c3e76be6 T10: Final Vengeance manifested a creature, and Enduring Courage, which gives each creature that enters haste and +2/+0, was cast after it: four damage less
+    // for the same cards. The search weighs one play at a time, and what the rollouts' player does next was seldom the other.
+    [Theory]
+    [InlineData("Final Vengeance", "Enduring Courage", "Enduring Courage")]
+    [InlineData("Enduring Courage", "Final Vengeance", "Enduring Courage")]
+    // Nothing on the board tells these two apart by their order: the one chosen stays.
+    [InlineData("Grizzly Bears", "Hill Giant", "Grizzly Bears")]
+    [InlineData("Hill Giant", "Grizzly Bears", "Hill Giant")]
+    public void Of_two_plays_the_one_the_other_profits_from_goes_first(string chosen, string other, string first)
+    {
+        var bot = Bot();
+        var ordering = new Ordering(bot, chosen);
+        var game = Board(ordering, ["Mountain", "Mountain", "Mountain", "Forest", "Swamp", "Mountain", "Disturbing Mirth"], ["Bashful Beastie"], chosen, other);
+        game.PlayTurn(P0);
+        Assert.True(ordering.First.StartsWith($"cast {first}", StringComparison.Ordinal), $"{ordering.First}: {bot.Orders} {bot.LastOrder}");
+        Assert.Equal(first != chosen, bot.LastOrder is not null && ordering.First != ordering.Chosen);
+    }
+
+    /// <summary>At its first choice of a play, which of its plays the bot begins with where it has chosen one; the rest is passed.</summary>
+    sealed class Ordering(SearchAgent bot, string chosen) : IGameDecisionMaker
+    {
+        readonly HeuristicAgent _otherwise = new(0);
+        public string First { get; private set; }
+        public string Chosen { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAction { Paying: null } ? DecisionResponse.Pass : _otherwise.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (First is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
+            {
+                // (Without the land it drew, which would go first either way.)
+                var plans = bot.Plans(game, choose).Where(x => choose.Options[x.Action] is not PlayLand).ToList();
+                var plan = plans.First(x => x.Describe(game.State, choose.Options).StartsWith($"cast {chosen}", StringComparison.Ordinal));
+                (Chosen, First) = (plan.Describe(game.State, choose.Options), bot.FirstOfTwo(game, choose, plan, plans).Describe(game.State, choose.Options));
+            }
+            return Decide(game.State, decision);
+        }
+    }
 }
