@@ -152,6 +152,10 @@ public sealed class BotWastedPlaysTests
         List<string> At(bool hasty, params string[] lands) => Weighed(Board(null, lands, [], "Raging Goblin", "Murder"), Step.Main1, x => x with { Hasty = hasty });
         Assert.Contains(At(false, "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(["cast Raging Goblin"], At(true, "Mountain"));
+        // (A Forest manifested face down is no second mana, as it was there.)
+        var manifested = Board(null, ["Mountain", "Forest"], [], "Raging Goblin", "Lightning Helix");
+        manifested.Emit(new TurnedFace(The(manifested, "Forest"), FaceDown: true));
+        Assert.Equal(["cast Raging Goblin"], Weighed(manifested, Step.Main1, x => x));
         // Three lands pay for Murder, and not for both: there is something to weigh.
         Assert.Contains(At(true, "Swamp", "Swamp", "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
         // Four pay for both.
