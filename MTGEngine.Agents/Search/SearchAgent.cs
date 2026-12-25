@@ -75,6 +75,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="PolicyCut">Plans the policy puts this far below its best get no rollouts; 0 for all of them.</param>
 /// <param name="ValueWeight">The share of the policy's value of the position where a rollout ends, 0 to 1.</param>
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
+/// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -148,7 +149,8 @@ public sealed record SearchOptions(
     double ValueWeight = 0,
     int LeafAt = 0,
     bool Lines = false,
-    StrongChoice Strong = null);
+    StrongChoice Strong = null,
+    bool Fed = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -494,10 +496,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             best = keeping;
         // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
-        if ((_options.Trades || _options.Doubled) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
-            && sent.Where(x => _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
+        // Fed: nor into one that kills it and lives, and there a point is the least that is clearly better, however the game stands: all but
+        // lost, 2.4% against 2.0% sent Bashful Beastie into a 7/6.
+        if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+            && (_options.Fed ? CombatPlans.Fed(state, action.Player, sent) : []) is var fed
+            && sent.Where(x => fed.Contains(x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
-            && without.Mean >= _means.Max(x => x.Mean) - TradeMargin * scale)
+            && without.Mean >= _means.Max(x => x.Mean) - Math.Max(TradeMargin * scale, fed.Count > 0 ? 0.01 : 0))
             best = safer;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.

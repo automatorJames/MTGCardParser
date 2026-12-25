@@ -580,6 +580,45 @@ public sealed class BotJudgementTests3
         }));
     }
 
+    // The user's report: Bashful Beastie, a 5/4 that manifests dread as it dies, attacked alone into an untapped Slavering Branchsnapper, a 7/6, without a trick,
+    // in a game all but lost (2.4% against 2.0% for staying home).
+    // (The judge here says how the game stands, and how much it likes the Beastie dead.)
+    [Theory]
+    [InlineData(0, 0.08, true), InlineData(-3.9, 0.2, true), InlineData(0, 0.8, false)]
+    public void A_creature_isnt_fed_to_a_blocker_for_what_it_does_as_it_dies(double stands, double liking, bool home)
+    {
+        var judge = new BoardEvaluator([new("Beastie", 1, (view, player) => player != P0 ? 0 : stands + (view.State.Player(P0).Graveyard.Any(x => view.State.Object(x)?.Card.Name == "Bashful Beastie") ? liking : 0), "")], scale: 1);
+        int Attacks(bool fed) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Fed = fed, Evaluator = judge }), new HeuristicAgent(seed), "Forest", 5, ("Bashful Beastie", P0, Zone.Battlefield), ("Slavering Branchsnapper", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
+        });
+        Assert.Equal((home ? 0 : 12, 12), (Attacks(true), Attacks(false)));
+    }
+
+    [Fact]
+    public void What_counts_as_fed_to_a_blocker()
+    {
+        int Fed(string[] mine, string[] theirs, params string[] hand)
+        {
+            var game = Board(null, null, "Mountain", 3, [.. mine.Select(x => (x, P0, Zone.Battlefield)), .. theirs.Select(x => (x, P1, Zone.Battlefield)), .. hand.Select(x => (x, P0, Zone.Hand))]);
+            return CombatPlans.Fed(game.State, P0, game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id)).Count;
+        }
+        Assert.Equal(1, Fed(["Bashful Beastie"], ["Slavering Branchsnapper"]));
+        // It lives, or takes the blocker with it.
+        Assert.Equal(0, Fed(["Bashful Beastie"], ["Raging Goblin"]));
+        Assert.Equal(0, Fed(["Hill Giant"], ["Hill Giant"]));
+        // Two of them and one such blocker: one gets through.
+        Assert.Equal(0, Fed(["Bashful Beastie", "Hill Giant"], ["Slavering Branchsnapper"]));
+        Assert.Equal(2, Fed(["Bashful Beastie", "Hill Giant"], ["Slavering Branchsnapper", "Slavering Branchsnapper"]));
+        // It can't be blocked by them.
+        Assert.Equal(0, Fed(["Wind Drake"], ["Slavering Branchsnapper"]));
+        // With a trick to cast the blocker has something to fear.
+        Assert.Equal(0, Fed(["Bashful Beastie"], ["Slavering Branchsnapper"], "Scorching Dragonfire"));
+    }
+
     static void On(Game game, string aura, string creature) => game.Emit(new Attached(The(game, aura), The(game, creature)));
 
     // Final Vengeance ("sacrifice a creature or enchantment") at Overlord of the Mistmoors, under Unable to Scream, took the Unable to Scream

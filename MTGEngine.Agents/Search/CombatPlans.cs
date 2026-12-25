@@ -57,13 +57,7 @@ public static class CombatPlans
             // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
             // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless we have an
             // instant-speed trick/removal in hand or the attack is lethal.
-            // (A trick it can cast now: a pump or removal spell at instant speed its untapped mana pays for. Not any instant in
-            // hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it
-            // never cast.)
-            var mana = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
-            var hasTrick = state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
-                && c.Card.ManaCost.ManaValue <= mana && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal);
-            if (!hasTrick && blockers.Count > 0)
+            if (blockers.Count > 0 && !HasTrick(state, me))
                 attackers = attackers.Where(x => Evasive(x) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
                     || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x))).ToList();
         }
@@ -185,6 +179,44 @@ public static class CombatPlans
         return LeftToBlock(state, me, obj, traits, state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(b => b.Traits.IsCreature && MayBlock(state, b.Object, b.Traits) && CanBlock(state, b, (obj, traits)) && Kills(state, b, (obj, traits))
                 && EvaluationTerms.CreatureValue(b.Object, b.Traits) < worth - 0.05)).Any();
+    }
+
+    /// <summary>
+    /// Whether the player has a trick to cast now: a pump or removal spell at instant speed its untapped mana pays for. Not any instant in
+    /// hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it never cast.
+    /// </summary>
+    static bool HasTrick(GameState state, PlayerId me)
+    {
+        var mana = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
+        return state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
+            && c.Card.ManaCost.ManaValue <= mana && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal);
+    }
+
+    /// <summary>
+    /// The attackers that untapped blockers kill and survive, with no trick in hand to make them fear it: <see cref="Attacks"/> keeps such a creature
+    /// home, except one that does something as it dies (Bashful Beastie, a 5/4, went into Slavering Branchsnapper, a 7/6, for a 2/2). None when there
+    /// are more of them than such blockers, for then some get through, nor one whose attack does something by itself.
+    /// </summary>
+    public static IReadOnlyList<ObjectId> Fed(GameState state, PlayerId me, IEnumerable<ObjectId> attack)
+    {
+        if (HasTrick(state, me))
+            return [];
+        var blockers = state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(b => b.Traits.IsCreature && MayBlock(state, b.Object, b.Traits)).ToList();
+        var (fed, eaters) = (new List<ObjectId>(), new HashSet<ObjectId>());
+        foreach (var obj in attack.Select(state.Object).Where(x => x is not null))
+        {
+            var attacker = (Object: obj, Traits: Characteristics.Of(state, obj));
+            if (AttacksForEffect(attacker.Traits, riskingCreature: true) || Game.FewestBlockers(state, obj) > 1)
+                continue;
+            var eating = LeftToBlock(state, me, obj, attacker.Traits, blockers.Where(b => CanBlock(state, b, attacker)).OrderByDescending(b => Kills(state, b, attacker) && Survives(state, b, attacker)))
+                .Where(b => Kills(state, b, attacker) && Survives(state, b, attacker)).Select(b => b.Object.Id).ToList();
+            if (eating.Count == 0)
+                continue;
+            fed.Add(obj.Id);
+            eaters.UnionWith(eating);
+        }
+        return fed.Count <= eaters.Count ? fed : [];
     }
 
     /// <summary>What a creature is worth in a fight: as <see cref="EvaluationTerms.CreatureValue"/>, less the abilities that did their work as it came in.</summary>
