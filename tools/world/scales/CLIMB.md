@@ -32,7 +32,7 @@ Twenty players, four with each starter deck, each play until they have won 200 d
 
 These games were played with one card more from the towns. The second card (from three towns on) and less life for Marshal Reveille and Gormagog came after them. Played again with those (10,272 games), no number moved by more than its error: the guardian column read 24, 29, 33, 33, 31, 18.
 
-The guardians by the time of the game, all of them that the players could walk up to, with everything as it is now (2,455 games):
+The guardians by the time of the game, all of them that the players could walk up to (2,455 games). The early and middle ones are as they are now; the late ones have been mended since, and are weighed again below:
 
 | | early (under 4 sets) | middle (4 to 8) | late (9 and more) |
 |---|---|---|---|
@@ -40,11 +40,21 @@ The guardians by the time of the game, all of them that the players could walk u
 | hardest | Quorum 12 ±9, Nana 19 ±10 | Ottoline 24 ±17, Quercus 27 ±15 | Rex Tacet 2 ±6, Gormagog 2 ±7, Reveille 11 ±10 |
 | easiest | Lintel 49 ±12, Ottoline 46 ±10 | Lintel 50 ±19, Brimble 46 ±13 | Quercus 70 ±26, Nana 50 ±32 |
 
+The late guardians as they are now, every one of them against twelve decks of players with nine sets or more out (2,926 games, all of them 39 ±8). Four of the decks are as the players above build them, eight have fewer dear cards (two of those put together by hand out of what a player had by then); the guardians were set for the two kinds together, and the first kind does worse than these numbers.
+
+| Quibble | Percival | Brimble | Nana | Oswin | Lintel | Ottoline |
+|---|---|---|---|---|---|---|
+| 37 ±9 | 44 ±9 | 44 ±14 | 40 ±15 | 31 ±12 | 48 ±10 | 33 ±10 |
+
+| Gormagog | Reveille | Quorum | Ossric | Simmer | Quercus | Rex Tacet |
+|---|---|---|---|---|---|---|
+| 46 ±18 | 43 ±13 | 31 ±11 | 39 ±9 | 40 ±14 | 42 ±11 | 33 ±13 |
+
 ## What it says
 
 - **The start** is a little easier than was wanted: 72 of a hundred near home, not sixty. The levers (eight life, a creature's life) are settled, so it was left.
-- **The guardian that is next** falls to a deck of its stage about one time in three through the first nine sets, where four in ten was wanted; that is near enough that a person makes up the rest. **The late ones are still too hard**, Rex Tacet and Gormagog above all: their life is as low as it goes (`Balance.Sides` takes off ten at most), so what is left to change is what they begin with or their decks.
-- **No walk-over, but the decks hardly get better by themselves.** The yardstick stays where it is from the first duel to the two hundredth. What carries a player is the towns' life and cards. Either the bots can't use better cards, or the rule by which the players build is too simple; the two can't be told apart here. A person who builds with care should climb faster.
+- **The guardian that is next** falls to a deck of its stage about one time in three through the first nine sets, where four in ten was wanted; that is near enough that a person makes up the rest. The late ones, of whom Rex Tacet and Gormagog had been all but unbeatable and Quercus easy, now lie between 31 and 48, by what they begin with and by some cards of their decks.
+- **No walk-over, but the decks hardly get better by themselves.** The yardstick stays where it is from the first duel to the two hundredth. What carries a player here is the towns' life and cards. Whether decks get better in the bots' hands was looked into no further and nothing was changed for it: the user has decided that the game relies on Magic's own growth in power from set to set.
 - **Coins pile up** after some fifty wins; packs, one's own shop and the tables are there to take them, but these players only buy cards and packs.
 - **Nobody is burned out at once.** Against the starters no creature tried wins by the second turn of each side more than two times in a hundred. By the third it is one duel in a hundred in Alpha (761 games). Fast decks of later sets do it more often: Phyrexian Negator 18 of 86, Selenia 16, Serendib Efreet, Grim Lavamancer and Maraxus 12 each. That is starters against creatures met much later.
 - **Second decks** (`Rivals/Learned.cs`) are more than one strength harder: starters beat them 58, 41, 37 and 23 of a hundred at strengths 2 to 5, and first decks of those strengths 81, 70, 54 and 25. That was before the burn was cut.
@@ -62,5 +72,6 @@ From the repository's root, after `dotnet build -c Release tools/world/scales`:
     dotnet run -c Release --project tools/world/scales -- --threads 12 --seconds 480 --grow climb.json
     dotnet run -c Release --project tools/world/scales -- --threads 12 --seconds 280 --climb climb.json
     dotnet run -c Release --project tools/world/scales -- --threads 12 --seconds 260 --climb climb.json guardians
+    dotnet run -c Release --project tools/world/scales -- --threads 12 --seconds 280 --climb climb.json guardians gormagog rexTacet
 
-Some six, five and five minutes on a machine that is half free; a busy one plays a tenth as many games, and the errors say so. Setting `DOTNET_GCgen0size=0x8000000` helps. Waylayers are weighed with `--waylayers 0`, second decks with `--learned`, and `--write games.csv` gives every game's length.
+The last weighs only the guardians named, against every deck that has nine sets or more out. Some five minutes each on a machine that is half free; a busy one plays a tenth as many games, and the errors say so. Setting `DOTNET_GCgen0size=0x8000000` helps. Waylayers are weighed with `--waylayers 0`, second decks with `--learned`, and `--write games.csv` gives every game's length.
