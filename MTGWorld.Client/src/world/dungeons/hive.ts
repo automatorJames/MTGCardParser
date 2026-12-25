@@ -36,7 +36,7 @@ const was = new WeakMap<Actor, { stun: number; mood: string }>()
 export const hive: Kind = {
   name: 'hive', land: Colorless, brood: 'Muscle Sliver', title: 'a hive, with a queen in it', rumor: 'What is done to one of them is done to all of them. That goes for the furniture.',
   boss: {
-    name: 'Her Majesty the Sliver Queen', look: 'sliverQueen', life: 40, size: 1.7, girth: [1.35, 1.2, 2.4],
+    name: 'Her Majesty the Sliver Queen', look: 'sliverQueen', life: 40, size: 1.2, girth: [1.35, 1.2, 2.4],
     about: 'Her Majesty the Sliver Queen, who has never had a thought to herself, and would like to share this one: go away.',
     hail: 'We are pleased. We are hungry. We are eleven hundred, and one of us has your boot. Do sit.', beaten: 'Ow. Ow. Ow. Ow. No, let us finish, there are a great many of us. Ow.',
   },
@@ -60,7 +60,7 @@ export const hive: Kind = {
         c.shells.push({ x0: x, y0: y, x1: x + 1, y1: y + 1, make, room: o.id })
       }
       for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) pit(area, y * area.w + x)
-      settle(area, c)
+      // For now all of it is a hole, so that nobody is stood on a shell.
       t.chasms.push(c)
       if (c.how === 'sleep') for (const y of [o.y1, o.y0]) for (const [i, make] of [[o.x0, makes[0]], [o.x1, makes[1]]]) t.buds.push({ site: put(area, 'Bud', i + 0.5, y + 0.5, { piece: 'bud', tall: 1.3, reach: 1.5, ex: i + (i < o.x ? 1.5 : -0.5), ey: y + 0.5 }), make, room: o.id, struck: -99 })
     })
@@ -73,12 +73,11 @@ export const hive: Kind = {
   step(d, sim, dt) {
     const t = of(d), p = sim.player, c = t.chasms.find(o => within(o, p.x, p.y)), on = c && grounded(sim, p) && p.mood !== 'fallen' ? shellAt(c, p.x, p.y) : undefined
     for (const o of t.chasms) {
-      const before = o.under.map((_, m) => gone(o, m))
       for (let m = 0; m < MAKES; m++) {
         if (o.how === 'sink') { const heavy = o === c && on?.make === m; if (heavy && o.under[m] === 0) sim.happenAt('settle', { x: p.x, y: p.y, region: d.land }); o.under[m] = Math.max(0, Math.min(1, o.under[m] + (heavy ? dt / BEARS : -dt / RISES))); o.down[m] = o.under[m] >= 1 || (o.down[m] && o.under[m] > 0.35) }
         else { const up = sim.time - o.woken[m] < AWAKE; o.under[m] = Math.max(0, Math.min(1, o.under[m] + (up ? -dt / 0.45 : dt / 0.9))); if (o === c && up && AWAKE - (sim.time - o.woken[m]) < 1.6 && every(sim, dt, 0.4)) sim.happenAt('yawn', { x: p.x, y: p.y, region: d.land }) }
       }
-      if (o.under.some((_, m) => gone(o, m) !== before[m])) settle(sim.area, o)
+      settle(sim.area, o)
     }
     // Whoever goes down comes up on the last bank they stood on, and not on a shell.
     if (!c && grounded(sim, p) && p.mood !== 'fallen') t.safe = { x: p.x, y: p.y }

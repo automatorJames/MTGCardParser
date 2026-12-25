@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import { Model } from '../../../art/models.ts'
 import { hex, lit, mix, type RGB } from '../../../art/pixels.ts'
 import { AWAKE, type Hive } from '../../../world/dungeons/hive.ts'
@@ -17,7 +18,7 @@ function mark(m: Model, make: number, y: number, k = 1) {
   const c = lit(TINT[make], 1.25)
   const p = (list: [number, number][]) => list.map(([u, v]) => [u * k, v * k] as [number, number])
   if (make === 0) for (const x of [-0.3, 0, 0.3]) flat(m, p([[x - 0.09, -0.42], [x + 0.09, -0.42], [x + 0.15, 0.1], [x + 0.02, 0.44], [x - 0.03, 0.1]]), y, c)
-  if (make === 1) for (const s of [-1, 1]) flat(m, p([[s * 0.05, 0.25], [s * 0.16, -0.22], [s * 0.55, -0.44], [s * 0.6, 0], [s * 0.32, 0.12], [s * 0.3, 0.32]]), y, c)
+  if (make === 1) for (const s of [-1, 1]) { const w = p([[s * 0.05, 0.25], [s * 0.16, -0.22], [s * 0.55, -0.44], [s * 0.6, 0], [s * 0.32, 0.12], [s * 0.3, 0.32]]); flat(m, s < 0 ? w.reverse() : w, y, c) }
   if (make === 2) { flat(m, p([[-0.56, 0], [-0.25, -0.3], [0.25, -0.3], [0.56, 0], [0.25, 0.3], [-0.25, 0.3]]), y, c); flat(m, p([[-0.15, 0], [-0.1, -0.2], [0.1, -0.2], [0.15, 0], [0.1, 0.2], [-0.1, 0.2]]), y + 0.012, DEEP) }
 }
 function shell(make: number): Model {
@@ -27,9 +28,9 @@ function shell(make: number): Model {
   const at = eight(0.97), up = eight(0.86)
   at.forEach((a, i) => { const b = at[(i + 1) % 8], u = up[i], v = up[(i + 1) % 8]; m.quad([b[0], -0.22, b[1]], [a[0], -0.22, a[1]], [a[0], -0.02, a[1]], [b[0], -0.02, b[1]], lit(c, 0.6)); m.quad([b[0], -0.02, b[1]], [a[0], -0.02, a[1]], [u[0], 0.03, u[1]], [v[0], 0.03, v[1]], lit(BONE, 0.9)); m.tri([0, 0.03, 0], [v[0], 0.03, v[1]], [u[0], 0.03, u[1]], lit(c, i % 2 ? 1 : 1.08)) })
   m.tube([0, -3.4, 0], [0, -0.2, 0], 0.2, 0.42, 8, lit(FLESH, 0.8))
-  mark(m, make, 0.045, 1.25)
   return m
 }
+const signed = (make: number): Model => { const m = new Model(); mark(m, make, 0.045, 1.25); return m }
 function bud(make: number): Model {
   const m = new Model(), r = rng(make + 2), c = TINT[make]
   m.tube([0, 0, 0], [0, 0.5, 0], 0.2, 0.11, 8, FLESH); m.soft(0, 0.78, 0, 0.3, 0.34, 0.3, c, r); m.soft(0, 0.86, 0.13, 0.17, 0.2, 0.17, lit(c, 1.35), r)
@@ -67,15 +68,18 @@ export const hive: Style = {
   holes(d, area) { const all = new Set<number>(); for (const c of (d.trick as Hive).chasms) for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) all.add(y * area.w + x); return all },
   fountain: { stone: hex('#a8746a'), water: '#ffc870' },
   fit(s) {
-    const t = s.d.trick as Hive, shells = t.chasms.flatMap(c => c.shells.map(o => ({ c, o, g: s.put(shell(o.make), (o.x0 + o.x1 + 1) / 2, (o.y0 + o.y1 + 1) / 2), at: c.how === 'sink' ? 0 : -2.4 })))
+    const t = s.d.trick as Hive, shells = t.chasms.flatMap(c => c.shells.map(o => ({ c, o, g: s.put(shell(o.make), (o.x0 + o.x1 + 1) / 2, (o.y0 + o.y1 + 1) / 2), sign: signed(o.make), at: c.how === 'sink' ? 0 : -2.9 })))
+    for (const q of shells) { const m = new THREE.Group(); s.kit.add(q.sign, m); q.g.add(m) }
     const buds = t.buds.map(b => { const g = s.put(bud(b.make), b.site.x, b.site.y, b.site); s.light(b.site.x, 1, b.site.y + 0.4, 6, `rgb(${TINT[b.make].join()})`, sim => (sim.time - b.struck < AWAKE ? 1.6 : 0.5)); return { b, g } })
     for (const c of t.chasms) for (const x of [c.x0 + 2, c.x1 - 1]) s.light(x, -0.4, (c.y0 + c.y1) / 2, 9, '#b05ad8')
     const eggs = ((s as Nest).eggs ?? []).map(([x, z, v]) => { const m = new Model(), r = rng(9); m.soft(0, 0.42, 0, 0.27, 0.38, 0.27, hex('#f0c080'), r); m.soft(0, 0.42, 0.13, 0.17, 0.2, 0.17, HONEY, r); m.box(-0.04, 0.4, 0.28, 0.08, 0.1, 0.03, DEEP); return { g: s.put(m, x, z), x, z, v } })
     return {
       frame(sim, clock, dt) {
         for (const q of shells) {
-          const under = q.c.under[q.o.make], give = q.c.how === 'sink' ? (q.c.down[q.o.make] ? -2.6 : -under * 0.34 + (under > 0.55 ? Math.sin(clock * 46) * 0.025 : 0)) : -under * 2.4
+          const under = q.c.under[q.o.make], give = q.c.how === 'sink' ? (q.c.down[q.o.make] ? -2.6 : -under * 0.34 + (under > 0.55 ? Math.sin(clock * 46) * 0.025 : 0)) : -under * 2.9
           q.at += (give - q.at) * (1 - Math.exp(-dt * (q.c.how === 'sink' && q.c.down[q.o.make] ? 7 : 16)))
+          // Asleep they show no mark.
+          q.g.children[q.g.children.length - 1].visible = q.at > -1.5
           q.g.position.y = q.at + (q.c.how === 'sleep' && under > 0.9 ? Math.sin(clock * 1.3 + q.o.make) * 0.08 : 0)
         }
         for (const { b, g } of buds) { const since = sim.time - b.struck, k = since < 1.2 ? Math.sin(since * 22) * 0.16 * (1 - since / 1.2) : 0, big = 1 + (since < AWAKE ? 0.14 : 0) + Math.sin(clock * 2 + b.make) * 0.025; g.rotation.z = k; g.scale.set(big, big, big) }
