@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Against } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
@@ -25,7 +26,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   ) : null
 }
 
-export interface Foe { strength: number; life: number }
+export interface Foe { strength: number; life: number; deck?: string }
 
 /** What the duel is for, laid on the table before it begins. */
 export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
@@ -33,8 +34,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
   return (
     <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
       <h2>{duel.foe}</h2>
-      <p className="pips" aria-label={`Strength ${foe.strength} of 5`}>{'\u25c6'.repeat(foe.strength)}{'\u25c7'.repeat(5 - foe.strength)}</p>
-      <p>{foe.life} life, and plays “{duel.deckName}”</p>
+      <Against duel={duel} foe={foe} />
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)

@@ -104,6 +104,8 @@ test('a lost thing lies where it is said to, is picked up with the right button,
       if (site.kind === 'town') sim.enterTown(site); else sim.enterHouse(site)
       step(sim)
     }
+    // Whoever lives there would be struck at first.
+    sim.actors.length = 0
     if (!s.inside) { sim.teleport(s.x, s.y + 0.8); step(sim) }
     const [l] = all.lying
     assert.ok(l, where)
