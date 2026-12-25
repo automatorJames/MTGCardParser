@@ -38,11 +38,24 @@ const NEWS: Record<string, readonly string[]> = {
   others: ['And {n} more came and went. Norbert remembers every one of them, and will not say.', '{n} others looked in. Norbert has the names, somewhere in the hats.'],
 }
 const robber = (key: string | null) => ROBBERS_CAST.find(r => r.key === key)?.name ?? 'somebody'
-export function newsLine(n: OwnNews): string {
-  const line = pick(NEWS[n.kind] ?? NEWS.bare, n.seed)
+/** way is which of the ways to tell it, if not the one it comes to by itself. */
+export function newsLine(n: OwnNews, way = n.seed): string {
+  const line = pick(NEWS[n.kind] ?? NEWS.bare, way)
   const said = line.replaceAll('{who}', whoCame(n)).replaceAll('{card}', n.card ?? 'something').replaceAll('{coins}', coins(n.coins)).replaceAll('{robber}', robber(n.with)).replaceAll('{n}', String(n.count))
   // Every sentence of it begins with a capital, whoever it begins with.
   return cap(said.replace(/([.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase())) + (n.kind === 'others' && n.coins ? ` Between them they left ${coins(n.coins)}.` : '')
+}
+/** All of it, no two told in the same way while there is another. */
+export function newsLines(news: readonly OwnNews[]): string[] {
+  const used = new Map<string, Set<number>>()
+  return news.map(n => {
+    const ways = (NEWS[n.kind] ?? NEWS.bare).length, had = used.get(n.kind) ?? new Set<number>()
+    if (had.size === ways) had.clear()
+    let way = n.seed % ways
+    while (had.has(way)) way = (way + 1) % ways
+    used.set(n.kind, had.add(way))
+    return newsLine(n, way)
+  })
 }
 export const newsTone = (kind: string): 'good' | 'bad' | 'plain' => (['sold', 'above', 'rush'].includes(kind) || kind.startsWith('foiled') ? 'good' : /fake|worn|burgled/.test(kind) ? 'bad' : 'plain')
 

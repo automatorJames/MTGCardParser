@@ -242,7 +242,7 @@ public static class Custom
 
     /// <summary>The robbers who can climb through a window (NightModule knows them all).</summary>
     static readonly string[] Burglars = ["underwoods", "hush", "fingers", "lapel", "dimity"];
-    public const int MostNews = 14;
+    public const int MostNews = 10;
     static int Telling(OwnNews n) => n.Kind switch { "sold" or "rush" or "above" => 1000 + n.Coins, "bare" => 10, "poor" or "dear" => 20 + Math.Min(200, n.Coins), "others" => -1, _ => 100_000 };
 
     /// <summary>

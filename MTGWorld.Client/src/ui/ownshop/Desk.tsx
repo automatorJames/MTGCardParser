@@ -79,7 +79,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
             const card = pool.byName.get(x.name), c = mine.find(m => m.name === x.name)?.copies.find(o => o.id === x.copy)
             return card ? (
               <button key={x.copy} className={`ware${pick?.copy === x.copy ? ' out' : ''}${x.days >= 4 ? ' dusty' : ''}`} title={x.days >= 4 ? `Here for ${x.days} days. People have stopped seeing it.` : undefined} onClick={() => { setPick({ name: x.name, copy: x.copy }); setAsks(null) }}>
-                <PixelCard card={card} width={width} /><Mark of={{ grade: LABELS[x.label], foil: !!c?.foil }} />
+                <PixelCard card={card} width={width} copy={c} /><Mark of={{ grade: LABELS[x.label], foil: !!c?.foil }} />
                 <span className="tag">{x.price}</span>
               </button>
             ) : null
@@ -90,7 +90,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
       <section className="talk" style={{ width: middle }}>
         {held && copy && own_ ? (
           <>
-            <div className="shown small"><PixelCard card={held.card} width={210} /><Mark of={{ grade: LABELS[own_.label], foil: copy.foil }} /></div>
+            <div className="shown small"><PixelCard card={held.card} width={210} copy={copy} /><Mark of={{ grade: LABELS[own_.label], foil: copy.foil }} /></div>
             {!there ? <Chooser copies={atHand(held)} chosen={copy.id} onChoose={id => { setPick({ name: held.name, copy: id }); setAsks(null) }} /> : null}
             <div className="pricing">
               <output>{own_.price}</output>
@@ -125,7 +125,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
             const x = atHand(c)[0]
             return (
               <button key={c.name} className={`ware${held === c && !there ? ' out' : ''}`} onClick={() => { setPick({ name: c.name, copy: x.id }); setAsks(null) }}>
-                <PixelCard card={c.card} width={width} /><Mark of={x} />
+                <PixelCard card={c.card} width={width} copy={x} /><Mark of={x} />
                 {atHand(c).length - c.carried > 1 ? <span className="times">{'\u00d7'}{atHand(c).length - c.carried}</span> : null}
                 <span className="price"><Coins n={goes(x)} /></span>
               </button>

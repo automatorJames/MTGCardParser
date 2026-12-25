@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useEscape } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
-import { newsLine, newsTone } from '../../world/ownshop/words.ts'
+import { newsLines, newsTone } from '../../world/ownshop/words.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { own, useOwn } from './api.ts'
 import './ownshop.css'
@@ -13,10 +13,10 @@ export default function News({ onClose, open }: ScreenProps) {
   useEscape(close)
   const empty = async () => { try { await own.read(); await own.till() } finally { onClose() } }
   return (
-    <div className="sheet own news" role="dialog" aria-label="While you were out">
+    <div className="sheet own own-news" role="dialog" aria-label="While you were out">
       <div className="paper">
         <h2>While you were out</h2>
-        <ul>{news.map((n, i) => <li key={i} className={newsTone(n.kind)} style={{ animationDelay: `${i * 90}ms` }}>{newsLine(n)}</li>)}</ul>
+        <ul>{newsLines(news).map((line, i) => <li key={i} className={newsTone(news[i].kind)} style={{ animationDelay: `${i * 90}ms` }}>{line}</li>)}</ul>
         <p className="box">In the honesty box: <Coins n={till} /></p>
         <div className="row">
           {till ? <button className="go" onClick={() => void empty()}>Empty the box</button> : null}
