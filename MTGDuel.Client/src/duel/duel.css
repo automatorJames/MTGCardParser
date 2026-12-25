@@ -334,6 +334,9 @@
 .modal-title { font-size: 18px; font-weight: 600; }
 .modal-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .zone-cards { display: flex; flex-wrap: wrap; gap: 8px; max-width: 80vw; }
+.next-cards { max-height: 60vh; overflow: auto; margin-top: 8px; }
+.goes-first { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.goes-first.mine { color: var(--accent); }
 .sideboard-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 520px; }
 .deck-column { max-height: 60vh; overflow: auto; }
 .deck-column .deck-line { cursor: pointer; }

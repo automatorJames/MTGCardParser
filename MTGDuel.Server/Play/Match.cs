@@ -976,6 +976,9 @@ public sealed class Match
             return _botDecisions.ToList();
     }
 
+    /// <summary>What the seat's player would have drawn next, the top card first, once the game is over (as MTGO shows it), a concession included; nothing before.</summary>
+    public IReadOnlyList<ObjectView> NextCards(int seat) => _game?.State is { } state && (state.Over || _games.Count >= _gameNumber) ? ViewProjector.Library(state, PlayerOf(seat), Context()) : [];
+
     /// <summary>The game as it is now with nothing hidden, from the seat's side; null between games.</summary>
     /// <summary>What the seat's player may see: their hand, not the opponent's (a playtester plays from this).</summary>
     public SeatView PlayerView(int seat) => _game?.State is { } state ? ViewProjector.Project(state, PlayerOf(seat), Context()) : null;

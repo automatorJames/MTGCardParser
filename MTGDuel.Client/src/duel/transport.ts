@@ -1,5 +1,5 @@
 import * as signalR from '@microsoft/signalr'
-import type { AssistantState, BugReportInput, BugReportSaved, DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
+import type { AssistantState, BugReportInput, BugReportSaved, DeckEntry, LogLine, MatchStatus, ObjectView, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
 
 /** What the duel screen hears from a game. */
 export interface DuelEvents {
@@ -35,6 +35,8 @@ export interface DuelTransport {
   leave(): Promise<void>
   /** Leaves with the match kept to go on with later; false when it's over. Missing where there's none to keep. */
   saveAndLeave?(): Promise<boolean>
+  /** The game over: the seat's library from the top, for looking at what would have been drawn. Missing in a replay. */
+  nextCards?(): Promise<ObjectView[]>
   /** Saves a bug report bound to the game's state as it is now (debug matches). */
   reportBug(input: BugReportInput): Promise<BugReportSaved>
   /** Debug: asks the assistant, with what the screen attached; false while it's still answering. Missing where there's no live server. */
@@ -81,6 +83,7 @@ export class SignalRTransport implements DuelTransport {
   reorder() { return this.connection.invoke<boolean>('Reorder', this.matchId, this.seat) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
+  nextCards() { return this.connection.invoke<ObjectView[]>('NextCards', this.matchId, this.seat) }
   saveAndLeave() { return this.connection.invoke<boolean>('SaveAndLeave', this.matchId) }
   reportBug(input: BugReportInput) { return this.connection.invoke<BugReportSaved>('ReportBug', this.matchId, this.seat, input) }
   assistantSend(text: string, context: string[]) { return this.connection.invoke<boolean>('AssistantSend', this.matchId, this.seat, text, context) }

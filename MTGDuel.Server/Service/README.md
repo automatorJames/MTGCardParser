@@ -9,7 +9,7 @@ change, so a browser window left open on it picks each change up by itself.
 | Service | `MTGDuel`, running as you, starting with Windows |
 | Data | `%LOCALAPPDATA%\MTGDuel\`: games, decks, reports, art, the assistant's folders, the same as a debugging session's; and the matches in progress, in `matches-service` (a debugging session's are in `matches`) |
 | Settings | `appsettings.json` as in the project, plus `appsettings.Production.json`, which `publish.ps1` writes: the repository's `decks` folder, the source root the assistant reads, and the commit published (game logs record it). Only `--urls` is on the service's command line |
-| Network | localhost only: the debug assistant drives Claude as you |
+| Network | localhost, and the local network once `open-to-network.ps1` has run: firewall rule *MTG Duel (local network)*, TCP 5385, from the local subnet only. The debug assistant, playtest runs and `/mcp` drive agents as you, so they answer this computer only (`HereOnly.cs`) |
 | Log | the Application event log, source `MTGDuel.Server` |
 
 It runs as your account rather than a service account: it reads the rules from your forge-study folder, keeps its
@@ -26,6 +26,17 @@ expires, run `claude auth login`; the service picks it up on its next request.
 The install gives your account the right to log on as a service and lets it start and stop `MTGDuel` without
 elevation (so an agent can publish). A change of your Windows password needs the service's changed too (Services,
 MTGDuel, Log On; or uninstall and install again).
+
+## Open it to the local network (once)
+
+```powershell
+.\MTGDuel.Server\Service\open-to-network.ps1 -AllowOnPublicNetwork    # elevated; -Close undoes it
+```
+
+Then every machine on the local network can play, build decks and watch replays at **http://&lt;this computer&gt;:5385**,
+with the same decks and saved games. There is no sign-in: anyone on the network can change or delete them. Without
+`-AllowOnPublicNetwork` the rule applies only where Windows calls the network Private (or Domain), and the script
+says so if yours is Public. A publish keeps it open.
 
 ## Publish a change
 

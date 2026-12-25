@@ -161,6 +161,17 @@ registry.Dropped += app.Services.GetRequiredService<MTGDuel.Server.Assistant.Ass
 using var sweep = new Timer(_ => registry.Sweep(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 
 app.UseResponseCompression();
+// Open to the local network, but what runs agents as this computer's user is for this computer.
+app.Use(async (http, next) =>
+{
+    if (HereOnly.Guards(http.Request.Method, http.Request.Path) && !HereOnly.IsHere(http))
+    {
+        http.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await http.Response.WriteAsync(HereOnly.Refusal);
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 if (Directory.Exists(settings.AssetsRoot))
@@ -175,7 +186,7 @@ if (Directory.Exists(settings.AssetsRoot))
 app.MapHub<DuelHub>("/hubs/duel");
 app.MapMcp("/mcp");
 // Whether the debug assistant can run here: null when it can, otherwise why not.
-app.MapGet("/api/assistant", async (MTGDuel.Server.Assistant.AssistantRegistry assistants) => new { unavailable = await assistants.Unavailable() });
+app.MapGet("/api/assistant", async (HttpContext http, MTGDuel.Server.Assistant.AssistantRegistry assistants) => new { unavailable = HereOnly.IsHere(http) ? await assistants.Unavailable() : HereOnly.Refusal });
 
 app.MapGet("/api/decks", (DeckCatalog decks) => decks.NetDecks
     .Select(x => new { x.Id, x.Format, x.Archetype, x.Source, x.MainCount, x.Playable, Missing = x.Missing.Count })

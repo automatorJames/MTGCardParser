@@ -274,22 +274,25 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
         return true;
     }
 
+    /// <summary>The assistants, which answer with this computer's sign-in: only for a page open on it.</summary>
+    MTGDuel.Server.Assistant.AssistantRegistry Assistants => Context.GetHttpContext() is { } http && HereOnly.IsHere(http) ? assistants : throw new HubException(HereOnly.Refusal);
+
     /// <summary>Debug: asks the assistant, with what the screen attached (log lines, cards); false while it's still answering.</summary>
-    public bool AssistantSend(string matchId, int seat, string text, List<string> context) => assistants.For(matchId, seat).Send(text, context);
+    public bool AssistantSend(string matchId, int seat, string text, List<string> context) => Assistants.For(matchId, seat).Send(text, context);
 
     /// <summary>Debug: stops the assistant's answer.</summary>
-    public void AssistantStop(string matchId, int seat) => assistants.Existing(matchId, seat)?.Stop();
+    public void AssistantStop(string matchId, int seat) => Assistants.Existing(matchId, seat)?.Stop();
 
     /// <summary>Debug: starts a new conversation with the assistant.</summary>
-    public void AssistantReset(string matchId, int seat) => assistants.Existing(matchId, seat)?.Reset();
+    public void AssistantReset(string matchId, int seat) => Assistants.Existing(matchId, seat)?.Reset();
 
     /// <summary>Debug: the assistant plays the seat ("play"), stops at its next move ("pause"), or ends the playtest ("stop").</summary>
-    public void AssistantPlaytest(string matchId, int seat, string mode) => assistants.For(matchId, seat).Playtest(mode);
+    public void AssistantPlaytest(string matchId, int seat, string mode) => Assistants.For(matchId, seat).Playtest(mode);
 
     /// <summary>Debug: the model the assistant goes on with.</summary>
-    public void AssistantModel(string matchId, int seat, string model) => assistants.For(matchId, seat).SetModel(model);
+    public void AssistantModel(string matchId, int seat, string model) => Assistants.For(matchId, seat).SetModel(model);
 
-    public void AssistantCheckIns(string matchId, int seat, bool on) => assistants.For(matchId, seat).SetCheckIns(on);
+    public void AssistantCheckIns(string matchId, int seat, bool on) => Assistants.For(matchId, seat).SetCheckIns(on);
 
     public void Answer(string matchId, int seat, PromptAnswer answer) => Human(matchId, seat).Answer(answer);
 
@@ -317,6 +320,9 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
         assistants.Forget(matchId);
         matches.Remove(matchId);
     }
+
+    /// <summary>The game over: the next cards of the seat's own library, in the order they'd have been drawn; none while it's played.</summary>
+    public IReadOnlyList<ObjectView> NextCards(string matchId, int seat) => matches.Get(matchId).NextCards(seat);
 
     /// <summary>A bug report from a seat, saved with the game's state as it is now; returns the report's file name.</summary>
     public Logs.BugReportSaved ReportBug(string matchId, int seat, Logs.BugReportInput input)

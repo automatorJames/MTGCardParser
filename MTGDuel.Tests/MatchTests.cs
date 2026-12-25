@@ -247,6 +247,40 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.DoesNotContain(store.All(), x => x.Id == match.Id);
     }
 
+    // The user's reports: who goes first was told nowhere, and after the game one likes to see what would have been drawn.
+    [Fact]
+    public void Who_goes_first_is_told_and_the_next_cards_are_shown_once_the_game_is_over()
+    {
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 23);
+        var sink = new ScriptedHuman(5, stopAfter: 10);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        Assert.True(sink.Paused.Wait(TimeSpan.FromMinutes(2)));
+        // Nothing while it's played: it would be looking at one's library.
+        Assert.Empty(match.NextCards(0));
+        var (view, _, lines) = match.Snapshot(0);
+        Assert.Equal(view.Viewer == 0 ? "You play first" : "Bot plays first", lines[0].Text);
+        Assert.Equal(view.Viewer == 0, lines.First(x => x.Text.StartsWith("Turn 1:")).Text == "Turn 1: Human");
+        match.Concede(0);
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        var next = match.NextCards(0);
+        Assert.Equal(match.PlayerView(0).Players.Single(x => x.Id == match.PlayerView(0).Viewer).LibraryCount, next.Count);
+        Assert.All(next, x => Assert.False(x.Hidden || string.IsNullOrEmpty(x.Name)));
+    }
+
+    // Open to the local network: the assistant, the playtest runs and the tools run agents as this computer's user, and answer no other machine.
+    [Theory]
+    [InlineData("POST", "/mcp", true), InlineData("GET", "/mcp", true), InlineData("POST", "/MCP/", true)]
+    [InlineData("POST", "/api/playtest/runs", true), InlineData("GET", "/api/playtest/runs", false), InlineData("POST", "/api/matches/abc/playtest/0", true), InlineData("DELETE", "/api/playtest/orchestrator/x", true)]
+    [InlineData("POST", "/api/matches", false), InlineData("GET", "/", false), InlineData("POST", "/hubs/duel/negotiate", false), InlineData("PUT", "/api/mydecks/abc", false)]
+    public void What_runs_agents_is_for_this_computer_only(string method, string path, bool guarded) => Assert.Equal(guarded, HereOnly.Guards(method, path));
+
+    [Theory]
+    [InlineData("127.0.0.1", "127.0.0.1", true), InlineData("::1", "::1", true), InlineData("::ffff:127.0.0.1", "::ffff:127.0.0.1", true)]
+    [InlineData("::ffff:192.168.1.20", "192.168.1.20", true), InlineData("::ffff:192.168.1.31", "::ffff:192.168.1.20", false), InlineData("fe80::1", "fe80::2", false)]
+    public void A_connection_is_from_here_or_not(string remote, string local, bool here) =>
+        Assert.Equal(here, HereOnly.IsHere(System.Net.IPAddress.Parse(remote), System.Net.IPAddress.Parse(local)));
+
     // The user's report: a new game hung on "Waiting for Search". The bot kept its hand while the screen was being sent where the game was.
     [Fact]
     public async Task A_prompt_that_comes_while_a_screen_joins_isnt_lost()

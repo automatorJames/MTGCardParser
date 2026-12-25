@@ -75,9 +75,15 @@ function PromptBody() {
         </div>
       )
     }
-    case 'mulligan':
+    case 'mulligan': {
+      // The engine's first player goes first: game one by a coin flip, then whoever lost the last one.
+      const first = prompt.player === 0
+      const other = view?.players.find((x) => x.id !== prompt.player)?.name ?? 'Your opponent'
+      const lastWon = status?.games[status.games.length - 1]?.winnerSeat
+      const why = !status || status.gameNumber <= 1 ? 'coin flip' : lastWon == null ? null : first ? 'you lost the last game' : 'they lost the last game'
       return (
         <div className="prompt-box">
+          <div className={`goes-first ${first ? 'mine' : ''}`}>{first ? 'You play first' : `${other} plays first, you draw first`}{why ? <span className="hint"> ({why})</span> : null}</div>
           <div className="prompt-text">{prompt.text}</div>
           <div className="prompt-buttons">
             <button className="primary" onClick={() => actions.yes(true)}>Keep</button>
@@ -85,6 +91,7 @@ function PromptBody() {
           </div>
         </div>
       )
+    }
     case 'bottom':
     case 'targets': {
       const count = ui.selected.length

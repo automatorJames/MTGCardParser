@@ -138,6 +138,10 @@ public static class ViewProjector
         return [both || one && !obj.Transformed, both || one && obj.Transformed];
     }
 
+    /// <summary>A player's library from the top, every card shown: for after the game.</summary>
+    public static IReadOnlyList<ObjectView> Library(GameState state, PlayerId player, Context context) =>
+        state.Player(player).Library.Select(state.Object).Where(x => x is not null).Select(x => View(state, x, player, context, revealAll: true)).ToList();
+
     static ObjectView View(GameState state, GameObject obj, PlayerId viewer, Context context, bool revealAll)
     {
         if (!revealAll && !Visible(state, obj, viewer))

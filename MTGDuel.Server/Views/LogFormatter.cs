@@ -143,6 +143,8 @@ public static class LogFormatter
 
         (string Kind, string Text, List<int> Objects) line = e switch
         {
+            // (The first player of the engine's is the one who goes first.)
+            GameStarted => ("turn", state.Players[0].Id == viewer ? "You play first" : $"{state.Players[0].Name} plays first", null),
             TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
             DesignationGained { Designation: "CitysBlessing" } blessing => ("designation", $"{P(blessing.Player)} got the city's blessing", null),
             BecameMonarch crowned => ("designation", $"{P(crowned.Player)} became the monarch", null),

@@ -245,6 +245,8 @@ export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => vo
   const status = useDuel((s) => s.status)
   const view = useDuel((s) => s.view)
   const [dismissed, setDismissed] = useState<number | null>(null)
+  const [next, setNext] = useState<{ game: number; cards: ObjectView[]; shown: number } | null>(null)
+  const actions = useDuelActions()
   if (!status) return null
   const last = status.games[status.games.length - 1]
   const name = (s: number | null) => (s == null ? 'nobody' : status.seats[s]?.name)
@@ -260,13 +262,31 @@ export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => vo
   }
   const gameOver = view?.over || status.phase === 'over'
   if (!gameOver || !last || dismissed === status.games.length) return null
+  // As on MTGO: what would have been drawn next, one card a click.
+  const drawn = next?.game === last.gameNumber ? next : null
+  const drawNext = async () => {
+    if (drawn) return setNext({ ...drawn, shown: drawn.shown + 1 })
+    const cards = await actions.transport.nextCards!().catch(() => [])
+    setNext({ game: last.gameNumber, cards, shown: 1 })
+  }
+  const left = drawn ? drawn.cards.length - drawn.shown : null
   return (
     <div className="modal-backdrop"><div className="modal match-over">
       <div className="modal-title">{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Draw' : 'You lost'} game {last.gameNumber}</div>
       <div>{name(last.winnerSeat)} won: {last.reason} (turn {last.turns})</div>
       {status.bestOf > 1 ? <div className="score">Match score: {status.seats.map((s) => `${s.name} ${status.score[s.index]}`).join(' – ')}</div> : null}
       {last.winnerSeat != null && status.games.some((g) => g.reason.startsWith('engine error')) ? <pre className="error-text">{status.error}</pre> : null}
+      {drawn && drawn.cards.length > 0 ? (
+        <div className="zone-cards next-cards">
+          {drawn.cards.slice(0, drawn.shown).map((x) => <Card key={x.id} object={x} width={130} />)}
+        </div>
+      ) : drawn ? <div className="hint">No cards were left in your library.</div> : null}
       <div className="modal-buttons">
+        {actions.transport.nextCards ? (
+          <button onClick={() => void drawNext()} disabled={left !== null && left <= 0} title="What you would have drawn, one card at a time">
+            Draw next card{left !== null && left > 0 ? ` (${left} left)` : ''}
+          </button>
+        ) : null}
         <button onClick={() => setDismissed(status.games.length)}>Look at the board</button>
         {status.phase === 'over' && onExit ? <button className="primary" onClick={onExit}>New match</button> : null}
       </div>
