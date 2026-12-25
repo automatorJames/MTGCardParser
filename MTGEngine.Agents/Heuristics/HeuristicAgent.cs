@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false, bool ambush = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -468,6 +468,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 Role.Counter => modes && CardRoles.CountersOrElse(x.Card),
                 _ => false,
             });
+
+        // With ambush, a creature to block with now that the attackers are declared; else the end step casts it, as it does without.
+        if (ambush && !myTurn && state.Step == Step.DeclareAttackers
+            && spells.Select(x => (x.Index, x.Card, Worth: Ambush.Worth(state, me, ((CastSpell)options[x.Index]).Card, x.Card, trades))).Where(x => x.Worth > 0)
+                .OrderByDescending(x => x.Worth).ThenBy(x => x.Card.ManaCost.ManaValue).ToList() is [var lurking, ..])
+            return lurking.Index;
 
         if (!myTurn && state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking))
             return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card), CardRoles.Burns(x.Card)))

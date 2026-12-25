@@ -4,7 +4,7 @@ using MTGEngine.Agents.Search;
 
 namespace MTGEngine.Tests;
 
-/// <summary>A creature that can be cast at instant speed waits, on the opponent's turn, till the attackers are declared: for the bot's own choice (<see cref="SearchOptions.Lurks"/>).</summary>
+/// <summary>A creature that can be cast at instant speed waits, on the opponent's turn, till the attackers are declared: for the bot's own choice (<see cref="SearchOptions.Lurks"/>) and for its rollouts' player (<see cref="Ambush"/>).</summary>
 public sealed class AmbushTests
 {
     static readonly PlayerId P0 = new(0), P1 = new(1);
@@ -22,8 +22,22 @@ public sealed class AmbushTests
         };
     }
 
-    static SearchAgent Bot(int seed, bool lurks = true) =>
-        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 16, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true, Lurks: lurks));
+    /// <summary>Does nothing, and keeps the position after the attackers are declared.</summary>
+    sealed class Watching : IDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+        public GameState Attack { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (state.Step == Step.DeclareAttackers && decision is ChooseAction)
+                Attack ??= state;
+            return _rest.Decide(state, decision);
+        }
+    }
+
+    static SearchAgent Bot(int seed, bool lurks = true, bool ambush = false) =>
+        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 16, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s, ambush: ambush), HoldTricks: true, HoldInstants: true, Lurks: lurks));
 
     static CardDefinition Named(string name) => name is "Forest" or "Plains" or "Island" or "Swamp" or "Mountain" ? Cards.Basic(name) : Cards.Named(name);
 
@@ -99,5 +113,27 @@ public sealed class AmbushTests
         var bot = Bot(1);
         CastAt(Board(bot, held, land, 3, 12, held == "Floodpits Drowner" ? ["Hill Giant"] : [], cast, cast == "Goblin Piker" ? "Mountain" : "Swamp", "Craw Wurm"));
         Assert.Equal(0, bot.Stats.Lurked);
+    }
+
+    // The rollouts' player: a block that kills, one that lives, one that keeps it alive (without, it is dead by the end of the turn); else at the end of the turn, as without.
+    [Theory]
+    [InlineData("Appendage Amalgam", "Swamp", 20, "Raging Goblin", Step.DeclareAttackers), InlineData("Appendage Amalgam", "Swamp", 20, "Craw Wurm", Step.End), InlineData("Appendage Amalgam", "Swamp", 6, "Craw Wurm", Step.DeclareAttackers)]
+    [InlineData("Appendage Amalgam", "Swamp", 20, "Storm Crow", Step.End), InlineData("Twist Reality", "Island", 20, "Raging Goblin", Step.DeclareAttackers), InlineData("Growing Dread", "Forest+Island", 20, "Raging Goblin", Step.DeclareAttackers)]
+    public void The_rollouts_player_casts_a_blocker_once_the_attack_is_made(string held, string land, int life, string attacker, Step at)
+    {
+        Assert.Equal(10, Count(10, seed => CastAt(Board(new HeuristicAgent(seed, instantChance: 0, ambush: true), held, land, 3, life, [attacker])) == at));
+        Assert.Equal(10, Count(10, seed => CastAt(Board(new HeuristicAgent(seed, instantChance: 0), held, land, 3, life, [attacker])) == (life == 6 ? null : Step.End)));
+    }
+
+    // "When it dies this turn, manifest dread" (Turn Inside Out) brings no blocker now.
+    [Fact]
+    public void Only_what_is_there_to_block_is_an_ambush()
+    {
+        var watching = new Watching();
+        var game = Board(watching, "Turn Inside Out", "Mountain", 3, 20, ["Raging Goblin"]);
+        var cards = new[] { "Appendage Amalgam", "Twist Reality", "Growing Dread", "Lightning Bolt" }.Select(x => (Name: x, Id: Put(game, x, P1, Zone.Hand))).Prepend(("Turn Inside Out", game.State.Player(P1).Hand[0])).ToList();
+        game.PlayTurn(P0);
+        Assert.Contains(watching.Attack.Battlefield, x => x.Attacking);
+        Assert.Equal([0, 2, 2, 2, 0], cards.Select(x => Ambush.Worth(watching.Attack, P1, x.Item2, Named(x.Item1))));
     }
 }
