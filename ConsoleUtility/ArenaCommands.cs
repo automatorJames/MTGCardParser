@@ -368,6 +368,8 @@ static class ArenaCommands
         // (What records or compares a bot's choices reads this build's types.)
         if ((recording || Number("parted", 0) > 0) && $",{a},{b}".Contains(",build=") || comparing && a.Contains(",build="))
             throw new ArgumentException("record, parted and compare's a know only this build's bots: not with build=");
+        // (The longest one decision took; not known of another build's bot.)
+        static double Slowest(IDecisionMaker agent) => agent is SearchAgent { Stats.Slowest: var longest } ? Math.Round(longest, 2) : 0;
         static SearchStats Of(IDecisionMaker agent) => (Counted(agent) ?? OtherBuild.Counted(agent)) is { } x ? new SearchStats { Searched = x.Searched, Seconds = x.Seconds, Rollouts = x.Rollouts, FailedRollouts = x.Failed } : null;
         var (searchedByA, secondsOfA) = (0, 0.0);
         GameResult Play(int g)
@@ -428,7 +430,8 @@ static class ArenaCommands
             if (searchedDecisions.Count > 0 && error is null)
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
                     game.State.Winner is not { } winner ? 0.5 : winner == x.Player ? 1 : 0, game.State.Turn, Teacher(x.Player == seatA ? a : b)) + "\n")), packed: true);
-            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0, Moves: moves, Parted: parting?.Found, Asked: parting?.Asked, Made: parting?.Made, Compared: comparing ? [.. thread.Lines] : null);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0, Moves: moves, Parted: parting?.Found, Asked: parting?.Asked, Made: parting?.Made, Compared: comparing ? [.. thread.Lines] : null,
+                SlowestOfA: Slowest(agentA), SlowestOfB: Slowest(agentB));
         }
         var parted = new List<(int Pair, PartedChoice Choice)>();
 
@@ -461,7 +464,7 @@ static class ArenaCommands
                 RunLog.Current?.Event("attacks", new { game = g, asked = result.Asked, made = result.Made });
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}) on {machine}: {result.Outcome} on turn {result.Turn}");
-            RunLog.Current?.Event("game", new { result.Game, result.Outcome, result.Turn, result.Searched, result.Seconds, result.Rollouts, result.FailedRollouts, result.Error, result.Wall, result.Moves, machine, deck = deckPairs[g / 2][g % 2].PlayerName, opponentDeck = deckPairs[g / 2][1 - g % 2].PlayerName, first = g % 2 == 0 });
+            RunLog.Current?.Event("game", new { result.Game, result.Outcome, result.Turn, result.Searched, result.Seconds, result.Rollouts, result.FailedRollouts, result.Error, result.Wall, result.Moves, result.SearchedByA, result.SecondsOfA, result.SlowestOfA, result.SlowestOfB, machine, deck = deckPairs[g / 2][g % 2].PlayerName, opponentDeck = deckPairs[g / 2][1 - g % 2].PlayerName, first = g % 2 == 0 });
             if (stopEarly && control is not null)
                 lock (played)
                 {
@@ -746,4 +749,4 @@ static class ArenaCommands
 /// <summary>One arena game's result, as a worker reports it.</summary>
 /// <param name="Lines">With <c>record</c>, the game's searched decisions (<see cref="DecisionRecord"/>), packed.</param>
 /// <param name="Moves">What its log comes to in sixteen letters: the same for two games only when they went alike to the last event.</param>
-sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0, int SearchedByA = 0, double SecondsOfA = 0, IReadOnlyList<PartedChoice> Parted = null, IReadOnlyList<AskedAttack> Asked = null, IReadOnlyList<MadeAttack> Made = null, string[] Compared = null, string Moves = null);
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0, int SearchedByA = 0, double SecondsOfA = 0, IReadOnlyList<PartedChoice> Parted = null, IReadOnlyList<AskedAttack> Asked = null, IReadOnlyList<MadeAttack> Made = null, string[] Compared = null, string Moves = null, double SlowestOfA = 0, double SlowestOfB = 0);

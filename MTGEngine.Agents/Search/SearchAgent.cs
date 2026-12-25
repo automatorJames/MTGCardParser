@@ -213,6 +213,9 @@ public sealed class SearchStats
 {
     public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices, Deferred;
     public double Seconds;
+
+    /// <summary>The longest it took over one decision.</summary>
+    public double Slowest;
 }
 
 /// <summary>
@@ -573,6 +576,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
+        Stats.Slowest = Math.Max(Stats.Slowest, clock.Elapsed.TotalSeconds);
         if (best.Attackers is not null)
         {
             _attackPlan = (state.Turn, best.Attackers);
