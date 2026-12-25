@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -187,6 +187,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return DecisionResponse.Choose(opening);
         if (equips && mainPhase && Equipping.Best(state, me, options, x => _activated.ContainsKey((state.Turn, x.Source, x.Index))) is { } equip)
             return Activate(state, options, equip);
+        // Instant card drawing waits for the opponent's end step, but a look ahead that ends with its own turn never gets there: held, the
+        // card was never cast and its mana went unused, so drawing at once looked better than holding it for a spell to counter.
+        if (flow && myTurn && state.Step == Step.Main2 && state.StackIsEmpty && options.FindIndex(x => x is CastSpell && CardOf(state, x) is { IsInstant: true } drawing && CardRoles.Of(drawing) == Role.CardFlow) is var draws and >= 0)
+            return DecisionResponse.Choose(FreeWay(options, draws));
         if (!castByRole)
         {
             // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
