@@ -36,7 +36,7 @@ test('one click on anyone in any town goes to them, and they stop, turn and spea
   for (let n = 0; n < 5; n++) {
     const sim = inTown(n)
     assert.equal(sim.actors.filter(a => a.look === 'villager').length, 12)
-    for (const who of sim.actors) {
+    for (const who of sim.actors.filter(a => a.lines.length)) {
       sim.visit(who)
       assert.ok(until(sim, () => sim.speech?.of === who, 25) < 25, `${sim.area.name}: ${who.name}`)
       assert.ok(gap(sim, who) < 1.4)

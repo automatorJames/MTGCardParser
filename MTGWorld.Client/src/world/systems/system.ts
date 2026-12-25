@@ -32,6 +32,8 @@ export interface System {
   act?(sim: Sim, toward?: number): boolean
   /** What the right button would do, if act has a use for it now. */
   prompt?(sim: Sim): string | null
+  /** Whether there is something to listen to, and the music is turned right down. */
+  hush?(sim: Sim): boolean
   /** The sun has come up on another day. */
   dawn?(sim: Sim, day: number): void
   /** What of it is to be seen on the maps. */

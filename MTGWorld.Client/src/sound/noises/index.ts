@@ -1,6 +1,7 @@
 import { fetched } from './bounties.ts'
 import type { Happening } from '../../world/sim.ts'
 import type { Synth } from '../synth.ts'
+import { WILD } from './wild.ts'
 import { living } from './living.ts'
 import { PACKS } from './packs.ts'
 import { GUARDIANS } from './guardians.ts'
@@ -12,6 +13,7 @@ import { NIGHT } from './night.ts'
 export type Noises = Record<string, (s: Synth, h: Happening) => void>
 
 export const NOISES: Noises = {
+  ...WILD,
   fetched,
   ...living,
   ...PACKS,

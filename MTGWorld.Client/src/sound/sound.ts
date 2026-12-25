@@ -56,6 +56,7 @@ export class Sound {
   /** How loud and how clear the music is where the player is, and whether they sit at a duel, where there is none. */
   private where: [number, number] = [1, 16000]
   private atTable = false
+  private hushed = false
   private was = ''
 
   constructor() {
@@ -215,6 +216,8 @@ export class Sound {
       const near = Math.max(0, Math.min(1, (sim.player.y - den.threshold + 1) / 5))
       this.far.gain.setTargetAtTime(den.dragon.tame ? 0.4 : 0.05 + near * 0.45, t, 0.4)
     }
+    const hush = sim.systems.some(s => s.hush?.(sim))
+    if (hush !== this.hushed) { this.hushed = hush; if (hush) this.far.gain.setTargetAtTime(0.06, t, 0.4); else this.settle() }
     if (sim.encounter !== this.met) {
       this.met = sim.encounter
       if (this.met) this.play(this.met.how === 'loot' ? 'loot' : this.met.how === 'challenge' ? 'duel' : 'caught')

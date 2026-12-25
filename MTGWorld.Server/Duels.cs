@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using MTGDuel.Server.Bots;
 using MTGDuel.Server.Decks;
@@ -13,15 +14,20 @@ namespace MTGWorld.Server;
 /// <param name="House">Rules of the house, by the names of the cards that say them.</param>
 /// <param name="Place">Where it was.</param>
 /// <param name="Key">By what a module knows them (<see cref="IWorldModule.Meet"/>), to be written down with how it went.</param>
-public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Kind = Balance.Road, int More = 0, SeatAhead Ahead = null, IReadOnlyList<string> House = null, string Place = null, string Key = null);
+public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Kind = Balance.Road, int More = 0, SeatAhead Ahead = null, IReadOnlyList<string> House = null, string Place = null, string Key = null)
+{
+    /// <summary>The card of theirs that is staked, where chance has no say in it; and the copy the player stakes. Only a module says so (<see cref="IWorldModule.Meet"/>), never the page.</summary>
+    [JsonIgnore] public string Stake { get; init; }
+    [JsonIgnore] public Copy Risk { get; init; }
+}
 
 /// <summary>
 /// A duel for a card out of each deck. The screen joins <see cref="Match"/> on the duel hub, as seat 0. <see cref="Lands"/>
 /// is how many of <see cref="Land"/> the player's deck had to be made up with, and <see cref="Worn"/> the cards that stayed out of it
 /// because they are too ragged to play without sleeves. <see cref="Copy"/> is the player's own copy that is staked. <see cref="You"/> and
-/// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards.
+/// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -87,6 +93,9 @@ public sealed class Duels
             var (yours, theirs) = _game.Stakes(deck.Main, rival);
             // Of several copies in the deck it is any of them.
             var staked = deck.Copies.Where(x => x.Name == yours).ToList() is { Count: > 0 } those ? those[Random.Shared.Next(those.Count)].Id : (int?)null;
+            theirs = with.Stake ?? theirs;
+            if (with.Risk is { } risk)
+                (yours, staked) = (risk.Name, risk.Id);
             var (you, them) = Balance.Sides(with, Links(player));
             var house = with.House ?? [];
             Match match;
@@ -105,7 +114,7 @@ public sealed class Duels
             {
                 var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
                 var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked);
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key);
             }
             catch
             {

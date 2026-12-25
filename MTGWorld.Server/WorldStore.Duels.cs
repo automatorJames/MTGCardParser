@@ -71,6 +71,8 @@ public sealed partial class WorldStore
         {
             card = lost.Name;
             w.Take(player, lost.Id, "lost");
+            // It isn't gone: somebody has it now, just as it was.
+            w.Deed(player, "lost", card, 1, new { creature = row.Rival, foe = staked.Foe, strength = staked.Strength, kind = staked.Kind, key = staked.Key, copy = lost });
         }
         w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card, kind = staked.Kind, key = staked.Key });
         return true;

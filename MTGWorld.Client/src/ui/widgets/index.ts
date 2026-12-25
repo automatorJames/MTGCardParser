@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { Player } from '../../cards/world.ts'
 import type { Game, Hud } from '../../game.ts'
 import { grudge, swagWon } from './things.tsx'
+import { wild } from './wild.tsx'
 import { Tracker } from '../bounties/Tracker.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
@@ -17,6 +18,7 @@ export interface Widget { name: string; component: ComponentType<WidgetProps> }
 export const WIDGETS: Widget[] = [
   swagWon,
   grudge,
+  wild,
   { name: 'bounties', component: Tracker },
   tidings,
   herald,

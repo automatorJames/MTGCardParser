@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Lot } from '../ui/wild/Lot.tsx'
 import { Against } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
@@ -45,6 +46,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
         })}
       </div>
       <p>The winner keeps both.</p>
+      <Lot duel={duel} />
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
       <button className="go" autoFocus onClick={onBegin}>Duel</button>

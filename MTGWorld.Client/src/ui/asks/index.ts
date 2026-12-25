@@ -1,4 +1,5 @@
 import type { Game } from '../../game.ts'
+import { WILD } from './wild.ts'
 import { pickedUp } from '../bounties/api.ts'
 import { proclaim, spoils } from '../guardian/Herald.tsx'
 import { NIGHT } from './night.ts'
@@ -18,6 +19,7 @@ export interface Answering {
 export type Ask = (with_: unknown, page: Answering) => void | Promise<void>
 
 export const ASKS: Record<string, Ask> = {
+  ...WILD,
   'bounty-found': pickedUp,
   proclaim, spoils,
   ...NIGHT,

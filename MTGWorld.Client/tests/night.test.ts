@@ -161,8 +161,9 @@ test('the creatures of the day sleep at night, whatever goes on, and are up agai
   until(sim, () => false, 6, () => ({ x: 0.01, y: 0 }))
   assert.ok(Math.abs(a.x - at) < 0.8 && !sim.encounter, 'it didn’t mind')
   sim.act(0)
-  until(sim, () => false, 2)
-  assert.ok(n.sleeps(a) && !sim.encounter && n.robbers.length < 2)
+  // Pushed far enough, it goes back to where it lay.
+  assert.ok(until(sim, () => sim.sinceSwing > 1 && n.sleeps(a), 6) < 6)
+  assert.ok(!sim.encounter && n.robbers.length < 2)
   sim.time = DAY * 2.35
   until(sim, () => false, 3)
   assert.ok(!n.sleeps(a))

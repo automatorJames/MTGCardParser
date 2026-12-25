@@ -1,8 +1,13 @@
+import { away } from './away.ts'
+import { cats } from './cats.ts'
+import { maps } from './maps.ts'
+import { shiny } from './shiny.ts'
 import { bounties } from './bounties.ts'
 import { draftPoster } from './draftposter.ts'
 import { guardians } from './guardians.ts'
 import { night } from './night.ts'
 import type { Show } from './show.ts'
+import { stones } from './stones.ts'
 import { tempers } from './tempers.ts'
 import { territories } from './territories.ts'
 
@@ -11,6 +16,11 @@ import { territories } from './territories.ts'
 
 export const makeShows = (): Show[] => [
   tempers(),
+  shiny(),
+  away(),
+  maps(),
+  stones(),
+  cats(),
   bounties(),
   territories(),
   draftPoster(),
