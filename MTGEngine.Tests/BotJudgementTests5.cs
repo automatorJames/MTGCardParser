@@ -287,4 +287,27 @@ public sealed class BotJudgementTests5
         var given = game.State.Player(P0).Graveyard.Select(x => game.State.Object(x).Card.Name).ToList();
         Assert.Equal(paid == "life" ? (life - 2, "") : (life, paid), (game.State.Player(P0).Life, string.Join(", ", given)));
     }
+
+    // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.
+    [Fact]
+    public void What_cant_be_lost_and_isnt_needed_at_home_can_go_along()
+    {
+        var game = Board(null, 0);
+        var (giant, bear, seeker) = (Put(game, "Hill Giant", P0), Put(game, "Grizzly Bears", P0), Put(game, "Glimmer Seeker", P1));
+        game.Emit(new Attached(Put(game, "Unable to Scream", P0), seeker));
+        game.Emit(new SummoningSicknessCleared(P0));
+        bool Along() => FreeAttackers.Along(game.State, P0, [giant], [giant, bear]);
+        Assert.True(Along());
+        Assert.True(FreeAttackers.Along(game.State, P0, [], [giant, bear]));
+        // One of theirs that attacks next turn, and the bear could have blocked: not for nothing.
+        var seen = Put(game, "Grizzly Bears", P1);
+        game.Emit(new Tapped(seen));
+        Assert.False(Along());
+        game.MoveToZone(seen, Zone.Graveyard);
+        Assert.True(Along());
+        // Nor into two 1/1s that together kill it.
+        foreach (var _ in new[] { 1, 2 })
+            Put(game, "Clockwork Percussionist", P1);
+        Assert.False(FreeAttackers.Along(game.State, P0, [], [bear]));
+    }
 }

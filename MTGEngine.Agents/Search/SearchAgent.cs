@@ -76,6 +76,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="ValueWeight">The share of the policy's value of the position where a rollout ends, 0 to 1.</param>
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
+/// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -150,7 +151,8 @@ public sealed record SearchOptions(
     int LeafAt = 0,
     bool Lines = false,
     StrongChoice Strong = null,
-    bool Fed = true);
+    bool Fed = true,
+    bool Along = false);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -517,6 +519,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - Math.Max(TradeMargin * scale, fed.Count > 0 ? 0.01 : 0))
             best = safer;
+        // Along: and what can't be lost by any block and isn't needed at home goes along when that scores as well (57.0% against 56.8% kept a Glimmer
+        // home from a lone 0/2).
+        if (_options.Along && best.Attackers is { } few && state.ActivePlayer == action.Player && _means.FirstOrDefault(x => x.Plan == best) is { Plan: not null } so
+            && _all.Where(x => x.Plan.Action == best.Action && x.Plan.Attackers is { } more && FreeAttackers.Along(state, action.Player, few, more) && x.Mean >= so.Mean - TradeMargin * scale)
+                .OrderByDescending(x => x.Plan.Attackers.Count).ThenByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } larger })
+            best = larger;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
         if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
