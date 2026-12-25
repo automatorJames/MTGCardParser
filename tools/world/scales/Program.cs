@@ -20,19 +20,25 @@ using MTGWorld.Server;
 //   --threads 8           games at a time
 //   --seconds 60          no game is begun after so long (the decks come in a mixed order, so a part of them is a fair sample)
 //   --sets Alpha,Arabian  only creatures of these files of MTGWorld.Server/Rivals and the client's src/world/rivals
+//   --waylayers 0         instead of the creatures, the guards, ambushers and couriers (MTGWorld.Server/Waylayers.cs) with the decks they have when that many sets past Alpha are out
 //   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
 //   --all games.csv       instead: every creature against a spread of the others, evenly; writes who won, for tools/world/ratings.py to rate them by
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
+//   --each 4              with --real: the threads each game's bots think on; fewer games at a time then
+//   --quick 1.6           how long the bots may think in a turn, in seconds, instead of what the game gives them; 0: as long as their rollouts take
 //   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it; only those named, if any are
-Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
+// (How long someone thinks is measured as they think in the game, not behind everything else that goes on.)
+if (!args.Contains("--think"))
+    Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 List<string> names = [], files = [], sets = [];
 List<Rules> ways = [];
-var (threads, seconds, real, think) = (8, 60.0, false, false);
-string all = null;
+var (threads, seconds, real, think, apiece) = (8, 60.0, false, false, 1);
+string all = null, quick = null;
+int? waylayers = null;
 for (var i = 0; i < args.Length; i++)
     switch (args[i])
     {
@@ -43,7 +49,10 @@ for (var i = 0; i < args.Length; i++)
         case "--try": ways.Add(Rules.Read(args[++i])); break;
         case "--all": all = args[++i]; break;
         case "--real": real = true; break;
+        case "--each": apiece = int.Parse(args[++i]); break;
         case "--think": think = true; break;
+        case "--waylayers": waylayers = int.Parse(args[++i]); break;
+        case "--quick": quick = args[++i]; break;
         default:
             if (args[i].StartsWith("--"))
                 throw new ArgumentException($"No option {args[i]}: the head of tools/world/scales/Program.cs has them.");
@@ -69,7 +78,10 @@ foreach (var file in Directory.GetFiles(Path.Combine(root, "MTGWorld.Client/src/
     foreach (Match x in Regex.Matches(File.ReadAllText(file), @"name: (?:'((?:[^'\\]|\\.)*)'|""([^""]*)""),.*?strength: (\d).*?life: \[(\d+), (\d+)\]"))
         traits[(x.Groups[1].Success ? x.Groups[1].Value : x.Groups[2].Value).Replace("\\'", "'")] = (Path.GetFileNameWithoutExtension(file), int.Parse(x.Groups[3].Value), int.Parse(x.Groups[4].Value), int.Parse(x.Groups[5].Value));
 List<Side> foes = [];
-foreach (var x in Rivals.All)
+// (Guards are as strong as four and more, ambushers and couriers as the land they are met in.)
+if (waylayers is { } released)
+    foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? 4 : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? 30 : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? 40 : Waylayers.Couriers.Contains(x) ? 12 : 24)));
+else foreach (var x in Rivals.All)
 {
     if (!traits.TryGetValue(x.Name, out var t))
         Console.WriteLine($"{x.Name} isn't among the client's creatures: left out");
@@ -157,7 +169,7 @@ else
 // The cards of these decks alone: reading all there are takes most of a minute.
 DeckCatalog Read()
 {
-    var wanted = Duels.Decks.SelectMany(x => x.Main).Select(x => x.Name).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
+    var wanted = Duels.Decks.SelectMany(x => x.Main).Concat(waylayers is { } late ? Waylayers.All.SelectMany(x => x.At(late).Deck) : []).Select(x => x.Name).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
     var folder = Directory.CreateTempSubdirectory("scales").FullName;
     try
     {
@@ -183,7 +195,7 @@ List<Result> Play(IReadOnlyList<Job> jobs)
             return;
         try
         {
-            if (Table(job, real ? 1 : 0, null) is { State: { Winner: { } winner } state })
+            if (Table(job, real ? apiece : 0, null) is { State: { Winner: { } winner } state })
                 played.Add(new Result(job, state.Player(winner).Name == "You" ? 1 : 0, state.Turn));
             else
                 Interlocked.Increment(ref undecided);
@@ -202,7 +214,7 @@ List<Result> Play(IReadOnlyList<Job> jobs)
 Game Table(Job job, int think, Func<IDecisionMaker, IDecisionMaker> watch)
 {
     var body = job.Theirs.Least + new Random(job.Seed).Next(job.Theirs.Most - job.Theirs.Least + 1);
-    BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString() }) : bot;
+    BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString(), ["seconds"] = quick ?? bot.Settings.GetValueOrDefault("seconds", "0") }) : bot;
     IDecisionMaker you = BotFactory.Create(think > 0 && watch is null ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), job.Seed, likely);
     IDecisionMaker foe = BotFactory.Create(think > 0 ? Threaded(Duels.Player(job.Theirs.Strength)) : new BotSpec("heuristic"), job.Seed + 7919, likely);
     if (watch is not null)
@@ -220,6 +232,7 @@ void Think()
 {
     foreach (var strength in new[] { 3, 4, 5 })
     {
+        List<Result> played = [];
         var (watch, own, began, games) = (new Watch(), foes.Where(x => x.Strength == strength && (names.Count == 0 || names.Contains(x.Name))).ToList(), clock.Elapsed.TotalSeconds, 0);
         foreach (var job in Mixed(from r in Enumerable.Range(0, 5) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, own.Count) select (r, a, b)).Select(x => new Job(players[x.a], own[x.b], ways[0], x.r * 100003 + x.a * 311 + x.b)))
         {
@@ -227,11 +240,13 @@ void Think()
                 break;
             watch.NewGame();
             watch.Of = $"{job.Theirs.Name} against {job.Yours.Name}";
-            Table(job, threads, watch.Over);
+            if (Table(job, threads, watch.Over).State is { Winner: { } winner } state)
+                played.Add(new Result(job, state.Player(winner).Name == "You" ? 0 : 1, state.Turn));
             games++;
         }
         watch.NewGame();
-        Console.WriteLine($"strength {strength}, {games} games on {threads} threads: in its own turn {Times(watch.Own)}; in the player's {Times(watch.Other)}; the longest single decision {watch.Longest}");
+        Console.WriteLine($"strength {strength}, {games} games on {threads} threads: in its own turn {Times(watch.Own)}; in the player's {Times(watch.Other)}; the longest single decision {watch.Longest}; the creature beats a simple player in {Share(played)}");
+        Console.WriteLine($"  longest turns: {string.Join("; ", watch.Turns.OrderByDescending(x => x.Spent).Take(5).Select(x => $"{x.Spent:F1}s ({x.Work:F1}s of a processor's) in {x.Decisions} decisions ({x.Of})"))}");
     }
 
     static string Times(List<double> x)
@@ -239,7 +254,7 @@ void Think()
         if (x.Count == 0)
             return "nothing";
         x.Sort();
-        return $"{x.Average():F1}s (half under {x[x.Count / 2]:F1}, nine in ten under {x[x.Count * 9 / 10]:F1}, longest {x[^1]:F1}; over 3s in {x.Count(y => y > 3)} of {x.Count})";
+        return $"{x.Average():F1}s (half under {x[x.Count / 2]:F1}, nine in ten under {x[x.Count * 9 / 10]:F1}, longest {x[^1]:F1}; over 2s in {x.Count(y => y > 2)}, over 3s in {x.Count(y => y > 3)} of {x.Count})";
     }
 }
 
@@ -299,6 +314,7 @@ sealed record Rules(string Name, int You, int Lands, Func<int, int, int> Foe)
 sealed class Watch
 {
     public readonly List<double> Own = [], Other = [];
+    public readonly List<(double Spent, double Work, int Decisions, string Of)> Turns = [];
     public string Of;
     double _longest;
     string _which;
@@ -307,7 +323,8 @@ sealed class Watch
     public string Longest => $"{_longest:F1}s ({_which})";
     int _turn = -1;
     bool _own;
-    double _spent;
+    double _spent, _work;
+    int _decisions;
 
     public IDecisionMaker Over(IDecisionMaker player) => new Watched(this, player);
 
@@ -315,8 +332,11 @@ sealed class Watch
     public void NewGame()
     {
         if (_turn > 0)
+        {
             (_own ? Own : Other).Add(_spent);
-        (_turn, _spent) = (-1, 0);
+            Turns.Add((_spent, _work, _decisions, $"{Of}, turn {_turn}{(_own ? "" : ", the player's")}"));
+        }
+        (_turn, _spent, _work, _decisions) = (-1, 0, 0, 0);
     }
 
     T Time<T>(GameState state, PlayerId player, Decision decision, Func<T> decide)
@@ -326,10 +346,14 @@ sealed class Watch
             NewGame();
             (_turn, _own) = (state.Turn, state.ActivePlayer == player);
         }
+        var worked = Environment.CpuUsage.TotalTime;
         var clock = Stopwatch.StartNew();
         var answer = decide();
         var took = clock.Elapsed.TotalSeconds;
+        _work += (Environment.CpuUsage.TotalTime - worked).TotalSeconds;
         _spent += took;
+        if (took > 0.02)
+            _decisions++;
         if (took > _longest)
             (_longest, _which) = (took, $"{Of}, turn {state.Turn}, {state.Step}, {decision.GetType().Name}, {state.Battlefield.Count()} permanents in play");
         return answer;
