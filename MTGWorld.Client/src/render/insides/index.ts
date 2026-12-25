@@ -10,6 +10,7 @@ import { hall } from './hall.ts'
 import type { InsideKind } from './inside.ts'
 import { smithy } from './smithy.ts'
 import { STORES } from './stores.ts'
+import { ownShopInside } from './ownshop.ts'
 import { gallery } from './gallery.ts'
 import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 
@@ -29,6 +30,7 @@ const INSIDES: InsideKind[] = [
   paintedStasis,
   paintedOrb,
   deep,
+  ownShopInside,
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */

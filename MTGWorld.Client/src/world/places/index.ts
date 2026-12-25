@@ -9,6 +9,7 @@ import { keep } from './keep.ts'
 import { landmark } from './landmark.ts'
 import { pass } from './pass.ts'
 import type { Place } from './place.ts'
+import { shopfront } from './shopfront.ts'
 import { shrine } from './shrine.ts'
 import { sign } from './sign.ts'
 import { thing } from './thing.ts'
@@ -31,6 +32,7 @@ const PLACES = (): Place[] => [
   thing,
   cat,
   toy,
+  shopfront,
 ]
 
 let known: Map<SiteKind, Place> | null = null

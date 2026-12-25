@@ -10,6 +10,7 @@ import { prize } from '../guardian/Prize.tsx'
 import { guardian } from '../guardian/Talk.tsx'
 import { morning } from './morning.tsx'
 import { deepDoor } from './deep.tsx'
+import { ownShopScreens } from './ownshop.tsx'
 import type { Screen } from './screen.ts'
 import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
@@ -53,6 +54,7 @@ const SCREENS: Screen[] = [
   scarecrow,
   well,
   deepDoor,
+  ...ownShopScreens,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

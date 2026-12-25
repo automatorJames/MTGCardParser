@@ -3,8 +3,8 @@ using MTGDuel.Server.Cards;
 
 namespace MTGWorld.Server;
 
-/// <summary>A card on the player's own shelves: its copy, what is written on it, for how many days it has stood there, and whether everybody has seen it in a store.</summary>
-public sealed record OwnWareView(int Copy, int Price, int Label, int Days, bool Known);
+/// <summary>A card on the player's own shelves: its copy, its color (0 to 4, 5 for none and 6 for several), what is written on it, for how many days it has stood there, and whether everybody has seen it in a store.</summary>
+public sealed record OwnWareView(int Copy, string Name, int Color, int Price, int Label, int Days, bool Known);
 
 /// <summary>Whoever is at the counter, as much of them as may be told.</summary>
 public sealed record CallerView(int Seed, string Creature, string Wants, int Copy, string Name, string Set, bool Foil, int Wear, int Label, int Worth, int Yours, int Theirs, bool Taste, bool Restless);
@@ -14,8 +14,8 @@ public sealed record OwnRushView(string Set, int Minutes);
 public sealed record OwnShopView(int Town, string TownName, int Land, string Name, int Emblem, int Paint, int Paper, string Mat, IReadOnlyList<string> Trophies, int Cases, int Spots, IReadOnlyList<string> Guards,
     int Till, int Standing, int Charm, IReadOnlyList<OwnWareView> Shelf, OwnRushView Rush, IReadOnlyList<OwnNews> News, CallerView Caller, int Sales, long Earned);
 
-/// <summary>The part of the player's view called ownshop: the shop, or null while they have none, what one costs, and the trophies they have to put up.</summary>
-public sealed record OwnPart(OwnShopView Shop, int Price, int? Shelving, IReadOnlyDictionary<string, int> Guarding, IReadOnlyList<string> Won);
+/// <summary>The part of the player's view called ownshop: the shop, or null while they have none, what one costs, how much of a hundred anybody gives there for a card they have seen in a store, and the trophies the player has to put up.</summary>
+public sealed record OwnPart(OwnShopView Shop, int Price, int Resale, int? Shelving, IReadOnlyDictionary<string, int> Guarding, IReadOnlyList<string> Won);
 
 public sealed record OpenShop(int Town, string TownName, int Land, string Name);
 public sealed record LayOut(IReadOnlyList<LaidOut> Cards);
@@ -104,16 +104,18 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
     {
         var won = w.Query<string>("select distinct concat(Kind, '/', Subject) from WorldDeed where PlayerId = @player and Kind in ('guardian', 'dungeon')", new { player });
         var shop = Find(w, player);
-        return new OwnPart(shop is null ? null : View(shop), Custom.Price, shop?.Books.Cases < Custom.Shelving.Length ? Custom.Shelving[shop.Books.Cases] : null, Custom.Guarding, won);
+        return new OwnPart(shop is null ? null : View(shop), Custom.Price, Terms.Gives(100, true), shop?.Books.Cases < Custom.Shelving.Length ? Custom.Shelving[shop.Books.Cases] : null, Custom.Guarding, won);
     });
 
     static OwnShopView View(Shop shop)
     {
         var (row, b, now) = (shop.Row, shop.Books, DateTime.UtcNow);
         return new(row.Town, row.TownName, row.Land, row.Name, b.Emblem, b.Paint, b.Paper, b.Mat, b.Trophies, b.Cases, b.Cases * Custom.Spots, b.Guards, b.Till, (int)Math.Round(b.Standing), (int)Math.Round(b.Charm * 100),
-            [.. shop.Shelf.Select(x => new OwnWareView(x.Copy, x.Price, x.Label, Math.Max(0, (int)((now - x.Since) / Custom.Day)), x.Known))], b.Rushed(now) ? new(b.Rush.Set, (int)Math.Ceiling((b.Rush.Until - now).TotalMinutes)) : null, b.News,
+            [.. shop.Shelf.Select(x => new OwnWareView(x.Copy, x.Name, ColorOf(x.Card), x.Price, x.Label, Math.Max(0, (int)((now - x.Since) / Custom.Day)), x.Known))], b.Rushed(now) ? new(b.Rush.Set, (int)Math.Ceiling((b.Rush.Until - now).TotalMinutes)) : null, b.News,
             b.Caller is { } c ? new(c.Seed, c.Creature, c.Wants, c.Copy, c.Name, c.Set, c.Foil, c.Wear, c.Label, c.Worth, c.Yours, c.Theirs, c.Taste, c.Patience <= 0) : null, b.Sales, b.Earned);
     }
+
+    static int ColorOf(PoolCard card) => card?.Colors.Count switch { 1 => "WUBRG".IndexOf(card.Colors[0][0]) is >= 0 and var i ? i : 5, > 1 => 6, _ => 5 };
 
     static string Named(string name)
     {

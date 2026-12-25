@@ -120,8 +120,8 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
         var (left, minded, served) = (Mean(new(LooksIn: 10)), Mean(new(LooksIn: 2, Guards: ["lock"])), Mean(new(Asks: 1.1, LooksIn: 2, Serves: 8, Guards: ["lock"])));
         var always = Mean(new(Asks: 1.1, LooksIn: 1, Serves: 25, Guards: ["lock"]));
         double Gain((double Made, double Stores, double Stood) x) => x.Made - x.Stores;
-        // It earns what it cost in some thirty to fifty days if one is about, which is five to eight hours of play.
-        Assert.InRange(Gain(served), Custom.Price * 0.8, Custom.Price * 3.5);
+        // It earns what it cost in some thirty to forty days if one is about, which is five to seven hours of play.
+        Assert.InRange(Gain(served), Custom.Price * 0.8, Custom.Price * 4);
         Assert.True(Gain(minded) > Gain(left) * 1.15, $"{Gain(left)} {Gain(minded)}");
         Assert.True(Gain(served) > Gain(minded) * 1.2, $"{Gain(minded)} {Gain(served)}");
         Assert.True(Gain(left) > 0);

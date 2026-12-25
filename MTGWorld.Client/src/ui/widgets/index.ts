@@ -6,6 +6,7 @@ import { timekeeper } from '../menu/Timekeeper.tsx'
 import { grudge, swagWon } from './things.tsx'
 import { wild } from './wild.tsx'
 import { Tracker } from '../bounties/Tracker.tsx'
+import { ownShopKeeper } from './ownshop.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
@@ -34,4 +35,5 @@ export const WIDGETS: Widget[] = [
   newHat,
   catchWidget,
   { name: 'deep-life', component: Life },
+  ownShopKeeper,
 ]

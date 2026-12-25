@@ -7,6 +7,7 @@ import { living } from './living.ts'
 import { PACKS } from './packs.ts'
 import { GUARDIANS } from './guardians.ts'
 import { NIGHT } from './night.ts'
+import { ownshop } from './ownshop.ts'
 import { SMALL } from './small.ts'
 import { deep } from './deep.ts'
 
@@ -25,4 +26,5 @@ export const NOISES: Noises = {
   snip,
   ...SMALL,
   ...deep,
+  ...ownshop,
 }

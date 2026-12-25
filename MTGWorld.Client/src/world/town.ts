@@ -42,6 +42,11 @@ export function makeTown(site: Site): Area {
     area.sites.push({ id: n, kind: 'door', name: DOORS[n], region: site.region, x: dx, y: dy - 0.2, ex: dx, ey: dy + 0.5, v: r() })
     for (let j = dy; j < h && ground[at(Math.floor(dx), j)] !== Ground.Road && j < dy + 4; j++) ground[at(Math.floor(dx), j)] = Ground.Road
   })
+  // At the end of the street, the shop that is for sale, or the player's own (systems/ownshop.ts).
+  area.houses.push({ x: 33, y: 10, w: 3, d: 3, v: 0.4, region: site.region, floors: 1 })
+  for (let y = 10; y < 13; y++) for (let x = 33; x < 36; x++) blocked[at(x, y)] = 1
+  pave(33, 13, 35, 15)
+  area.sites.push({ id: 8, kind: 'shopfront', name: 'Shop for Sale', region: site.region, x: 34.5, y: 12.8, ex: 34.5, ey: 13.5, v: 0.5 })
   area.sites.push({ id: 99, kind: 'exit', name: 'the overworld', region: site.region, x: 20, y: h - 0.5, ex: 20, ey: h - 0.8, v: 0 })
 
   const put = (type: Area['props'][number]['type'], x: number, y: number, block: boolean) => {
