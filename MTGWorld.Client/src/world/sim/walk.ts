@@ -156,12 +156,21 @@ export function setFree(sim: Sim) {
   p.x = x; p.y = y
 }
 
+/** Sets free whoever has stood wedged in one spot for a while. What carries a player about (a car, a balloon) may take them through things. */
+function pull(sim: Sim, dt: number) {
+  const p = sim.player, w = sim.wedge
+  if (!wedged(sim) || Math.hypot(p.x - w.x, p.y - w.y) > 0.15) { w.x = p.x; w.y = p.y; w.for = 0; return }
+  if ((w.for += dt) < 0.8) return
+  w.for = 0
+  setFree(sim)
+}
+
 export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   const p = sim.player
   if (sim.blown) { fly(sim, dt); return }
-  if (p.mood !== 'fallen' && grounded(sim, p)) setFree(sim)
   if (p.mood === 'fallen') { sim.oof = null; climbOut(sim, p, dt); return }
   if (sim.oof !== null) { recover(sim, dt); return }
+  pull(sim, dt)
   let { x, y } = steer
   const push = Math.hypot(x, y)
   if (push > 1) { x /= push; y /= push }
