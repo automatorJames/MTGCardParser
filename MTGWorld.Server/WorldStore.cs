@@ -132,7 +132,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     sealed class UndoneException(Exception inner) : Exception("The work was undone.", inner);
 
     /// <summary>Two players' work may get in each other's way in the database, which then undoes one of the two: that one is simply done again.</summary>
-    static T Again<T>(Func<T> work)
+    static T Again<T>(Func<T> work, int most = 8)
     {
         for (var tries = 1; ; tries++)
         {
@@ -140,19 +140,19 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             {
                 return work();
             }
-            catch (Exception x) when (tries < 8 && (x is SqlException { Number: 1205 } or UndoneException))
+            catch (Exception x) when (tries < most && (x is SqlException { Number: 1205 } or UndoneException))
             {
-                Thread.Sleep(Random.Shared.Next(20, 60) * tries);
+                Thread.Sleep(Random.Shared.Next(20, 60) * Math.Min(tries, 8));
             }
         }
     }
 
     /// <summary>One thing asked or written by itself, over again like any other work if the database undid it.</summary>
-    T Look<T>(Func<SqlConnection, T> look) => Again(() =>
+    T Look<T>(Func<SqlConnection, T> look, int most = 8) => Again(() =>
     {
         using var db = Open();
         return look(db);
-    });
+    }, most);
 
     T Once<T>(Func<Work, T> work)
     {
@@ -236,7 +236,18 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         Look(db => db.Execute("update WorldPlayer set Played = sysutcdatetime() where PlayerId = @id", new { id }));
     }
 
-    public bool End(int id) => Look(db => db.Execute("delete WorldPlayer where PlayerId = @id", new { id }) > 0);
+    /// <remarks>To take a player's rows out of every table the database locks those beside them as well, which are other players'. So games are
+    /// ended one at a time, and whenever that gets in the way of somebody who is playing it is this that gives way and is done again.</remarks>
+    public bool End(int id) => Look(db => db.ExecuteScalar<int>("""
+        set xact_abort on; set deadlock_priority low;
+        begin tran;
+        exec sp_getapplock @Resource = 'WorldPlayer.End', @LockMode = 'Exclusive', @LockTimeout = 30000;
+        delete WorldPlayer where PlayerId = @id;
+        declare @gone int = @@rowcount;
+        commit;
+        set deadlock_priority normal; set xact_abort off;
+        select @gone;
+        """, new { id }), most: 40) > 0;
 
     /// <summary>Coins from nowhere: for whoever is working on the game.</summary>
     public void Grant(int player, int coins) => Together(w =>
