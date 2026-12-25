@@ -22,7 +22,8 @@ const painted = (shade: boolean) => {
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = iRect.xy + uv * iRect.zw;\n  vTint = iTint;')
       // Lit as people are, whichever way they are turned.
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = (viewMatrix * vec4(0.0, 0.86, 0.5, 0.0)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;')
+    // Nor does one that looks to the left, and so is seen from behind, turn its face from the light.
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\n  vec3 nonPerturbedNormal = normal;')
     s.fragmentShader = shade
       ? s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor = vec4(diffuse, step(0.5, diffuseColor.a) * vTint.a);')
       // What shines keeps its own color in any light, and the bloom takes it up (shining, three.ts).

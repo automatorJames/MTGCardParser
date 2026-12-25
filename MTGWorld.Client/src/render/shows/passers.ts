@@ -9,7 +9,7 @@ import type { Show } from './show.ts'
 
 const FLAME: RGB = [255, 214, 120], CYAN: RGB = [150, 255, 236], GOLD: RGB = [255, 215, 106], WHITE: RGB = [255, 255, 255]
 /** How many beads there are to each of the bird's five feathers, and how far each is from the last. */
-const BEADS = 15, APART = 0.115
+const BEADS = 16, APART = 0.14
 interface Bead { x: number; y: number; z: number }
 
 /** Those who pass by. */
@@ -29,8 +29,8 @@ export function passers(): Show {
         const u = i / BEADS, before = chain[i - 1]
         if (sits) {
           // Down over the edge of what it sits on, or up and out, the outermost lowest.
-          const a = Math.PI / 2 + side * -0.42 + Math.sin(clock * 1.6 + n + u * 3) * 0.05 * u, long = u * BEADS * APART
-          const fan = { x: at.x + Math.cos(a) * long * 1.02, y: at.y - 0.06 - u * 0.05, z: at.z + Math.sin(a) * long * 0.98 - u * u * Math.abs(side) * 0.16 }
+          const a = Math.PI / 2 + side * -(0.34 + u * 0.24) + Math.sin(clock * 1.6 + n + u * 3) * 0.06 * u, long = u * BEADS * APART
+          const fan = { x: o.x + Math.cos(a) * long * 0.95, y: at.y - 0.12, z: at.z + 0.05 + Math.sin(a) * long * 0.95 }
           const hang = { x: at.x + (left ? 1 : -1) * long * (0.6 + side * 0.06), y: at.y + side * 0.05 * u * 4, z: Math.max(floor + 0.04 + i * 0.002, at.z - long * 0.75 + Math.sin(clock * 1.2 + n) * 0.03 * u) }
           const k = Math.min(1, dt * (5 - u * 2))
           b.x += (hang.x + (fan.x - hang.x) * spread - b.x) * k; b.y += (hang.y + (fan.y - hang.y) * spread - b.y) * k; b.z += (hang.z + (fan.z - hang.z) * spread - b.z) * k
@@ -38,7 +38,7 @@ export function passers(): Show {
         }
         // Each bead is held at its distance from the one before, and waves the more the further out it is.
         const wave = Math.sin(clock * 5.5 - i * 0.55 + n * 0.9) * 0.55 * u, fast = Math.hypot(o.vx, o.vy) || 1
-        b.x += (-o.vy / fast) * (wave + side * 0.22) * dt; b.y += (o.vx / fast) * (wave + side * 0.22) * dt; b.z += (Math.cos(clock * 4.2 - i * 0.5 + n) * 0.45 * u - 0.25) * dt
+        b.x += (-o.vy / fast) * (wave + side * 0.5 * u) * dt; b.y += (o.vx / fast) * (wave + side * 0.5 * u) * dt; b.z += (Math.cos(clock * 4.2 - i * 0.5 + n) * 0.45 * u - 0.25) * dt
         const u1 = b.x - before.x, v1 = b.y - before.y, w1 = b.z - before.z, d = Math.hypot(u1, v1, w1) || 1
         b.x = before.x + (u1 / d) * APART; b.y = before.y + (v1 / d) * APART; b.z = before.z + (w1 / d) * APART
       })
@@ -54,7 +54,7 @@ export function passers(): Show {
         const beat = o.doing === 'off' ? 15 : o.vy > -3.5 ? 11 : 7, wing = Math.floor(clock * beat) % 4, body = sits ? `bird/sit${o.doing === 'fan' ? (o.since < 4.6 && Math.floor(o.since * 2.4) % 2 === 0 ? 2 : 1) : Math.sin(clock * 0.9) > 0.3 ? 1 : 0}` : across ? `bird/side${wing}` : `bird/back${wing}`
         tail.forEach((chain, n) => chain.forEach((b, i) => {
           const end = i === BEADS - 1, c = PLUMES[n]
-          f.put(end ? 'eye' : 'bead', b.x, b.z, b.y - (sits ? 0.05 : 0) + n * 0.002, { tint: c, size: end ? 1.05 : 0.95 - (i / BEADS) * 0.35, middle: true, glow: end ? 0.35 : 0.12 })
+          f.put(end ? 'eye' : 'bead', b.x, b.z, b.y - (sits ? 0.05 : 0) + n * 0.002, { tint: c, size: end ? 1.25 : 0.7 + (i / BEADS) * 0.35, middle: true, glow: end ? 0.16 : 0.03 })
           if (i % 2 === 0) { const low = landAt(sim.world, b.x, b.y); f.shade('disc', b.x, low, b.y, 0.26, { size: end ? 0.32 : 0.2 }) }
         }))
         f.put(body, o.x, o.z, o.y + (sits ? 0.02 : 0.03), { left: facing, middle: !sits })
@@ -116,8 +116,8 @@ export function passers(): Show {
       }
       case 'wisp': {
         const out = o.doing === 'out', bob = Math.sin(clock * 2.1) * 0.09, big = out ? 1 + o.since * 0.5 : small
-        for (let i = 0; i < 6; i++) { const t = (clock * 0.7 + i / 6) % 1; f.put('bead', o.x - o.vx * t * 0.5 + Math.sin(i * 5 + clock) * 0.12, o.z + 0.75 + bob + t * 0.7, o.y - o.vy * t * 0.5 - 0.02, { tint: CYAN, glow: 0.8, size: 0.9 * (1 - t), middle: true }) }
-        if (!out || Math.floor(o.since * 16) % 2) f.put(`wisp/${out ? 2 : Math.floor(clock * 6) % 2}`, o.x, o.z + 0.42 + bob, o.y, { glow: 0.85, size: big, left })
+        for (let i = 0; i < 6; i++) { const t = (clock * 0.7 + i / 6) % 1; f.put('bead', o.x - o.vx * t * 0.5 + Math.sin(i * 5 + clock) * 0.12, o.z + 0.75 + bob + t * 0.7, o.y - o.vy * t * 0.5 - 0.02, { tint: CYAN, glow: 0.4, size: 0.9 * (1 - t), middle: true }) }
+        if (!out || Math.floor(o.since * 16) % 2) f.put(`wisp/${out ? 2 : Math.floor(clock * 6) % 2}`, o.x, o.z + 0.42 + bob, o.y, { glow: 0.42, size: big, left })
         break
       }
       case 'balloon': {
@@ -149,7 +149,7 @@ export function passers(): Show {
     },
     lamps(sim) {
       const o = sim.area === sim.world ? passersOn(sim).now : null
-      return o && ((o.key === 'stag' && o.doing !== 'bolt') || o.key === 'wisp') ? [{ x: o.x, y: o.y + 0.2 }] : []
+      return o && ((o.key === 'stag' && o.doing !== 'bolt') || o.key === 'wisp') ? [{ x: o.x, y: o.y + 0.9 }] : []
     },
     happened(h, over) {
       const cry = (text: string, up: number, size = 18, color = '#fff1c9') => over.cry(text, h.x, h.y, { up, size, color })
