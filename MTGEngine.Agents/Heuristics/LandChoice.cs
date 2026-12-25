@@ -92,7 +92,7 @@ static class LandChoice
         && land.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } }) && a.Effect is SearchLibrary);
 
     /// <summary>Whether it would enter tapped as things stand ("unless a player has 13 or less life").</summary>
-    static bool EntersTapped(GameState state, PlayerId me, CardDefinition land) => land.Abilities.OfType<ReplacementAbility>().Any(a =>
+    public static bool EntersTapped(GameState state, PlayerId me, CardDefinition land) => land.Abilities.OfType<ReplacementAbility>().Any(a =>
         a.Effect is EntersBattlefield { Objects: Self, NextTime: false } enters && enters.States?.Contains("Tapped") == true
         && (enters.If is null || Conditions.Evaluate(enters.If, EffectContext.Snapshot(state, me, null)) != false));
 

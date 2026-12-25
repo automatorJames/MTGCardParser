@@ -152,6 +152,8 @@ public sealed class BotWastedPlaysTests
         string Land(bool unused, string[] mine, params string[] hand) => Weighed(Board(null, mine, [], [.. hand, "Raucous Carnival", "Plains", "Mountain"]), Step.Main1, x => x with { Unused = unused }).Single(x => x.StartsWith("play", StringComparison.Ordinal));
         Assert.Equal("play Plains", Land(false, [], "Jump Scare", "Glimmer Seeker"));
         Assert.Equal("play Raucous Carnival", Land(true, [], "Jump Scare", "Glimmer Seeker"));
+        // With no such land the choice is as it was: the one that pays for the trick.
+        Assert.Contains("play Plains", Weighed(Board(null, [], [], "Jump Scare", "Hand That Feeds", "Mountain", "Plains"), Step.Main1, x => x));
         // With a creature to cast, or one there for the trick, the mana has a use.
         Assert.Equal("play Plains", Land(true, [], "Savannah Lions", "Jump Scare"));
         Assert.Equal("play Plains", Land(true, ["Grizzly Bears"], "Jump Scare"));

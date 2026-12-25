@@ -1673,8 +1673,15 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
         if (lands.Count < 2)
             return;
-        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true, unused: _options.Unused);
-        var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        int Best(bool unused)
+        {
+            var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true, unused: unused);
+            return lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        }
+        var best = Best(false);
+        // (Unused: only for a land that enters tapped. Between two that don't, the one that pays for something now is as good.)
+        if (_options.Unused && Best(true) is var slow && Heuristics.LandChoice.EntersTapped(state, state.Priority, state.Object(((PlayLand)options[slow]).Card).Card))
+            best = slow;
         candidates.RemoveAll(i => i != best && lands.Contains(i));
     }
 
