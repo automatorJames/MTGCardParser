@@ -29,7 +29,7 @@ import { inWords, realm } from '../systems/territories.ts'
 import { travelsOf } from '../systems/travels.ts'
 import { wishingOf } from '../systems/wish.ts'
 import { SIGHTS } from '../toys/sights.ts'
-import { collectorOf } from '../trade/collectors.ts'
+import { type Collector, collectorOf } from '../trade/collectors.ts'
 import { nameOf } from '../company/who.ts'
 import { roadCat, townCats } from '../wild/cats.ts'
 import { NOTHING, wayTo } from '../wild/told.ts'
@@ -80,6 +80,14 @@ const shopOf = (sim: Sim, town: Site): string => (hasStore(town.region) ? storeO
 const FAR = [[18, 'just'], [48, 'a short walk'], [110, 'a good walk']] as const
 /** As in "a short walk north of here". */
 export const wayFrom = (from: At, to: At): string => { const d = Math.hypot(to.x - from.x, to.y - from.y); return `${FAR.find(([most]) => d < most)?.[1] ?? 'a long way'} ${wayTo(from, to)} of here` }
+/** Who collects in each town, which stays the same for a game. */
+const known = new WeakMap<Sim, Map<number, Collector | null>>()
+function collectorIn(sim: Sim, town: Site): Collector | null {
+  const of = known.get(sim) ?? new Map<number, Collector | null>()
+  known.set(sim, of)
+  if (!of.has(town.id)) of.set(town.id, collectorOf(sim.world, sim.home, town))
+  return of.get(town.id)!
+}
 const SEEN_NEAR = 60, HEARD_OF = 130
 
 const TRADES: Record<string, string> = { Watch: 'guard', 'Card Trader': 'card trader', 'Keeper of Candles': 'candle keeper' }
@@ -246,7 +254,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
     const s = some(nearTowns, salt), o = s && soulsIn(world, s.id, spot)[0]
     if (s && o) add(`soul/${o.id}`, topic, me.spot === spot ? 48 : 40, { keeper: o.name.split(',')[0], town: s.name, way: way(s), shop: shopOf(sim, s), inn: innOf(s) })
   }
-  const collects = others.slice(0, 8).flatMap(s => { const c = collectorOf(world, sim.home, s); return c ? [{ c, s }] : [] })[0]
+  const collects = others.slice(0, 8).flatMap(s => { const c = collectorIn(sim, s); return c ? [{ c, s }] : [] })[0]
   if (collects) add(`collector/${collects.c.key}`, 'collector', 46, { name: collects.c.name, what: collects.c.collects, town: collects.s.name })
   const strayTown = some(nearTowns, 31)
   if (strayTown) add(`cat/${townCats(strayTown)[0].key}`, 'otherCat', 34, { cat: puss(townCats(strayTown)[0].name), town: strayTown.name })

@@ -81,7 +81,15 @@ const ALONE: ((me: Soul) => Told)[] = [
 ]
 
 const seeded = (a: Area, h: Hide): (() => number) => { let n = a.seed * 31 + 7; for (const c of h.id) n = (n * 33 + c.charCodeAt(0)) | 0; return rng(n) }
+/** The nearest town to each spot that was asked for: it stays the same, and is asked for whenever somebody in a town speaks. */
+const nearest = new WeakMap<Area, Map<string, Site | null>>()
 export const townBy = (a: Area, at: { x: number; y: number }): Site | null => {
+  const known = nearest.get(a) ?? new Map<string, Site | null>(), key = `${at.x},${at.y}`
+  nearest.set(a, known)
+  if (!known.has(key)) known.set(key, findTown(a, at))
+  return known.get(key)!
+}
+const findTown = (a: Area, at: { x: number; y: number }): Site | null => {
   const cell = a.cell?.[Math.floor(at.y) * a.w + Math.floor(at.x)], far = (s: Site) => Math.hypot(s.x - at.x, s.y - at.y) + (a.cell && a.cell[Math.floor(s.y) * a.w + Math.floor(s.x)] !== cell ? 1000 : 0)
   return a.sites.filter(s => s.kind === 'town').sort((p, q) => far(p) - far(q))[0] ?? null
 }
