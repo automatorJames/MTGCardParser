@@ -84,7 +84,7 @@ export function drawChart(g: CanvasRenderingContext2D, sim: Sim, l: Look, w: num
   for (const s of friends) {
     const to = joined.reduce((p, q) => (Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(p.x - s.x, p.y - s.y) ? q : p)), a = at(s.x, s.y), b = at(to.x, to.y), sag = Math.min(40, Math.hypot(a.u - b.u, a.v - b.v) * 0.14)
     joined.push(s)
-    for (const [ink, thick] of [['#4a3527aa', 5], ['#f4c955', 2.5]] as const) { g.beginPath(); g.moveTo(a.u, a.v); g.quadraticCurveTo((a.u + b.u) / 2, (a.v + b.v) / 2 + sag, b.u, b.v); g.strokeStyle = ink; g.lineWidth = thick; g.setLineDash([1, 7]); g.lineDashOffset = -clock * 6; g.stroke() }
+    for (const [ink, thick] of [['#3a2618', 6], ['#ffd257', 3.5]] as const) { g.beginPath(); g.moveTo(a.u, a.v); g.quadraticCurveTo((a.u + b.u) / 2, (a.v + b.v) / 2 + sag, b.u, b.v); g.strokeStyle = ink; g.lineWidth = thick; g.setLineDash([0.5, 8]); g.lineDashOffset = -clock * 6; g.stroke() }
   }
   g.setLineDash([])
 
@@ -123,6 +123,7 @@ export function drawChart(g: CanvasRenderingContext2D, sim: Sim, l: Look, w: num
   const ring = (x: number, y: number, r: number, color: string) => { const p = at(x, y); g.beginPath(); g.arc(p.u, p.v, r, 0, 7); g.lineWidth = 3; g.strokeStyle = color; g.stroke(); return p }
   if (threat) {
     const s = world.sites.find(o => o.id === threat.town)!, days = threat.due - sim.day, p = ring(s.x, s.y, 17 + beat * 6, '#e8402c')
+    boxes.push([p.u, p.v, 24, 24])
     write(`${days} ${days === 1 ? 'day' : 'days'} left`, p.u, p.v + 31, '700 14px Georgia, serif', '#ffe3d8', '#8a1f14', true)
     if (!chartOf(sim).has(s.x, s.y)) stamp(iconOf(s, list)!, p.u, p.v, size)
     write(s.name, p.u, p.v - 31 - (towns.has(s.id) ? 6 : 0), '600 15px Georgia, serif', '#fff6dc', '#3a2430', true)
@@ -143,7 +144,7 @@ export function drawChart(g: CanvasRenderingContext2D, sim: Sim, l: Look, w: num
     const p = at(t.x, t.y), known = holder(board, t)
     const letters = t.heart ? Math.round(Math.min(26, 13 + l.zoom * 2.6)) : Math.round(Math.min(19, 10 + l.zoom * 1.7))
     // In its middle, or where there is room nearest to that.
-    const text = t.heart ? t.name.toUpperCase() : t.name, font = `${t.heart ? '700' : 'italic 700'} ${letters}px Georgia, serif`, tries = [0, 1, -1, 1.5, -1.5, 2, -2, 3, -3, 4, -4].map(n => p.v + n * letters)
+    const text = t.heart ? t.name.toUpperCase() : t.name, font = `${t.heart ? '700' : 'italic 700'} ${letters}px Georgia, serif`, tries = [0, 1, -1, 1.5, -1.5, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(n => p.v + n * letters)
     const put = (v: number, must = false) => write(text, p.u, v, font, '#3a2618', css(COLOR_ACCENT[known], 1.55, 0.85), must, t.heart ? 1.5 : 0), clear = tries.find(v => put(v)) ?? (put(p.v, true), p.v)
     const says = board.quiet[t.id] ? 'hunted out' : board.guests[t.id] ? `${SIDES[board.guests[t.id].of]}’s big ones about` : board.shaken[t.id] ? 'no lord' : null
     if (says) write(says, p.u, clear + letters, 'italic 600 13px Georgia, serif', '#7a1f1a', '#f3e4c4d0', true)

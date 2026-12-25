@@ -129,15 +129,16 @@ export function links(): Links {
       folk.filter((_, i) => i % 2 === 0).forEach((a, i) => { if (lines[i]) a.lines = [lines[i], ...a.lines] })
     },
     agree(sim, { towns, threat }) {
-      const theirs = new Set(towns.map(t => t.town))
+      // Who is just being beaten makes the link as they go (end), so that it is told once.
+      const theirs = new Set(towns.map(t => t.town)), going = me.threat && threat?.done && threat.key === me.threat.key ? me.threat : null
       for (const id of [...me.lost]) if (!theirs.has(id)) me.lost.delete(id)
-      for (const { town, how } of towns) { won.delete(town); if (!me.lost.has(town)) linkTown(sim, town, how) }
+      for (const { town, how } of towns) { won.delete(town); if (!me.lost.has(town) && town !== going?.town) linkTown(sim, town, how) }
       for (const id of [...me.towns.keys()]) if (!theirs.has(id) && !won.has(id)) me.towns.delete(id)
       // Beaten in a duel that was over only after the page had been closed on it.
-      if (me.threat && threat?.done && threat.key === me.threat.key && !sim.encounter && sim.against !== threat.key) {
-        const foe = sim.mobs.find(a => a.post === threat.key)
+      if (going && !sim.encounter && sim.against !== going.key) {
+        const foe = sim.mobs.find(a => a.post === going.key)
         if (foe) remove(sim, foe)
-        sim.beaten.add(threat.key)
+        sim.beaten.add(going.key)
       }
     },
     marks: sim => { const s = me.threat && townOf(sim, me.threat.town); return s ? [{ x: s.x, y: s.y, color: '#ff5a3c', ring: 5 }] : [] },
