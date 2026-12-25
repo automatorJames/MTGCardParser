@@ -1,7 +1,6 @@
 import { GRIT, PERSON } from '../mobs.ts'
 import { type Actor, SLASH, slashFrame, sweptTo, turnTo } from './types.ts'
 import { lift } from './body.ts'
-import { strikeThings } from './den.ts'
 import { enter, reachOut } from './places.ts'
 import { stir, stop } from './walk.ts'
 import type { Sim } from '../sim.ts'
@@ -51,7 +50,11 @@ export function swing(sim: Sim, toward?: number) {
 export function sweep(sim: Sim) {
   const frame = slashFrame(sim.sinceSwing), to = sweptTo(frame), p = sim.player
   if (!frame) return
-  if (sim.area.den) strikeThings(sim, sim.area.den, to)
+  const touched = (x: number, y: number) => {
+    const off = turnTo(sim.swungAt, Math.atan2(y - p.y, x - p.x)) * sim.sweepWay
+    return Math.hypot(x - p.x, y - p.y) < SLASH.reach + 0.3 && off > -SLASH.half - 0.25 && off < to + 0.25
+  }
+  for (const s of sim.systems) s.struck?.(sim, touched)
   for (const a of sim.actors) {
     if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || sim.hitBy.get(a.id) === sim.blows || sim.time < (sim.struck.get(a.id) ?? 0) || !slashed(sim, a, to)) continue
     // Once to a blow; and by a run of them, no sooner again than so.
@@ -95,8 +98,9 @@ export function slashed(sim: Sim, a: Actor, to: number): boolean {
   return false
 }
 
-/** Ends a mob for good. */
+/** Ends a mob for good, and if it had a post, it is remembered. */
 export function kill(sim: Sim, a: Actor) {
+  if (a.post) sim.beaten.add(a.post)
   sim.happen('die', a)
   remove(sim, a)
 }
@@ -112,9 +116,14 @@ export function remove(sim: Sim, a: Actor) {
 
 /** The one button for doing things: it strikes at a mob within reach, or else enters or challenges what is near, or else strikes. */
 export function act(sim: Sim, toward?: number) {
-  const p = sim.player
+  if (!sim.encounter) for (const s of sim.systems) if (s.act?.(sim, toward)) return
   if (sim.calm) { reachOut(sim, toward); return }
-  const threatened = sim.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < SLASH.reach + a.size * 0.3)
-  if (!threatened && !ambusher(sim) && (sim.guard || sim.near)) enter(sim)
+  if (!threatened(sim) && !ambusher(sim) && (sim.guard || sim.near)) enter(sim)
   else swing(sim, toward)
+}
+
+/** Whether there is a mob within reach of a blow, which goes before anything else the button might do. */
+export function threatened(sim: Sim): boolean {
+  const p = sim.player
+  return sim.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < SLASH.reach + a.size * 0.3)
 }

@@ -1,3 +1,4 @@
+import { NOISES } from './noises/index.ts'
 import { Arpeggio } from './slash.ts'
 import { Ground, landsAround, tileAt } from '../world/area.ts'
 import { type Feet, nudge, type Pulse } from '../feet.ts'
@@ -47,7 +48,7 @@ export class Sound {
   private clock = 0
   private readonly timer: number
   private readonly stop = new AbortController()
-  private readonly last = new Map<Effect, number>()
+  private readonly last = new Map<string, number>()
   private playing = true
   private speech: Speech | null = null
   private met: Encounter | null = null
@@ -157,7 +158,7 @@ export class Sound {
     for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
   }
 
-  private play(name: Effect, vol = 1, pan = 0, later = 0, how: (s: Synth) => void = EFFECTS[name]) {
+  private play(name: Effect | (string & {}), vol = 1, pan = 0, later = 0, how: (s: Synth) => void = EFFECTS[name as Effect]) {
     if (this.ctx.state !== 'running' || vol < 0.03) return
     // The same thing twice at once is only louder.
     const now = this.ctx.currentTime
@@ -200,6 +201,7 @@ export class Sound {
       if (mine && h.kind === 'swing') { this.play('swing', 1, 0, later, this.blow(later)); continue }
       if (mine && h.kind === 'jump') { this.play('jump', 1, 0, later, s => hop(s, h.force)); continue }
       if (name && name in EFFECTS) this.play(name as Effect, near, pan, later)
+      else if (name && name in NOISES) this.play(name, near, pan, later, s => NOISES[name](s, h))
     }
   }
 

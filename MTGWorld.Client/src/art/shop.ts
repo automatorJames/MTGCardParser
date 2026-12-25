@@ -1,10 +1,11 @@
 import { rng } from '../world/rng.ts'
-import type { Piece } from '../world/room.ts'
 import { Model } from './models.ts'
 import { COLOR_ACCENT } from './palette.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
 
-// What stands in a card shop, which has the walls of a cottage. Where each piece belongs is in world/shop.ts.
+// What stands in a card shop, which has the walls of a cottage. Where each piece belongs is in world/rooms/cardshop.ts.
+
+type Piece = 'boxes' | 'counter' | 'landbox' | 'cabinet' | 'duel1' | 'duel2' | 'fern'
 
 const WOOD = hex('#9a6a42'), DARK = hex('#5d3d28'), PALE = hex('#c99a63'), CREAM = hex('#f3e8cd'), GOLD = hex('#f0c040'), GLASS = hex('#bfe3ea'), BACK = hex('#5a3424'), VELVET = hex('#5a2a4a')
 /** The five colors and the artifacts, as card frames have them. */

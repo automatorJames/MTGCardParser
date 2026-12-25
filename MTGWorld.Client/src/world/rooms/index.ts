@@ -1,0 +1,35 @@
+import type { Site } from '../area.ts'
+import type { Sim } from '../sim.ts'
+import { cardShop } from './cardshop.ts'
+import { cottage } from './cottage.ts'
+import { den } from './den.ts'
+import type { Plan } from './plan.ts'
+
+// Every inside there is, one to a line, and which door leads to which. A new one is a file beside this one, its line in
+// PLANS, a line in LEADS that sends some doors to it, and its looks in render/insides.
+
+const PLANS = (): Plan[] => [
+  cottage,
+  cardShop,
+  den,
+]
+
+/** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
+type Lead = (door: Site, sim: Sim) => string | false
+const LEADS: Lead[] = [
+  door => door.kind === 'dungeon' && 'den',
+  door => door.kind === 'door' && door.id === 0 && 'card shop',
+  () => 'cottage',
+]
+
+let known: Map<string, Plan> | null = null
+export function planOf(name: string): Plan {
+  known ??= new Map(PLANS().map(p => [p.name, p]))
+  const plan = known.get(name)
+  if (!plan) throw new Error(`There is no plan called ${name}.`)
+  return plan
+}
+export function leadsTo(sim: Sim, door: Site): Plan {
+  for (const lead of LEADS) { const name = lead(door, sim); if (name) return planOf(name) }
+  return planOf('cottage')
+}

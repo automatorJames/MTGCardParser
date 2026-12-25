@@ -1,0 +1,36 @@
+import type { Site, SiteKind } from '../area.ts'
+import type { Sim } from '../sim.ts'
+import { door } from './door.ts'
+import { dungeon } from './dungeon.ts'
+import { exit } from './exit.ts'
+import { keep } from './keep.ts'
+import type { Place } from './place.ts'
+import { shrine } from './shrine.ts'
+import { thing } from './thing.ts'
+import { town } from './town.ts'
+
+// Every kind of place there is, one to a line. A new kind is a file beside this one, and its line here.
+
+const PLACES = (): Place[] => [
+  town,
+  keep,
+  dungeon,
+  shrine,
+  door,
+  exit,
+  thing,
+]
+
+let known: Map<SiteKind, Place> | null = null
+/** What to do with a site: one of a kind no one has seen to yet is shut. */
+export function placeOf(site: Site): Place {
+  known ??= new Map(PLACES().map(p => [p.kind, p]))
+  return known.get(site.kind) ?? { kind: site.kind, enter: closed }
+}
+export function closed(sim: Sim, site: Site) { sim.notice = `${site.name}: closed for now.` }
+
+/** What the right button would do at a site. */
+export function promptOf(sim: Sim, site: Site): string {
+  const own = typeof site.prompt === 'function' ? site.prompt(sim, site) : site.prompt
+  return own ?? placeOf(site).prompt?.(sim, site) ?? `Enter ${site.name}`
+}

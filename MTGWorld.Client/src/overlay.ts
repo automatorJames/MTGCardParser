@@ -4,6 +4,7 @@ import { MOODS } from './art/palette.ts'
 import type { Diorama } from './render/diorama.ts'
 import { hash2 } from './world/rng.ts'
 import type { Feet } from './feet.ts'
+import { placeOf } from './world/places/index.ts'
 import { type Actor, type Happening, type Interest, isActor, type Sim, SURFACE } from './world/sim.ts'
 
 // Marks drawn flat over the world: names, warnings, where one is headed, and dust, leaves and sparks.
@@ -18,12 +19,13 @@ const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 
 /** How high over the ground a name is written so as to clear what it names. */
 function topOf(o: Interest): number {
   if (isActor(o)) return heightOf(o.look) * o.size + 0.1 + o.z
-  return o.tall ?? (o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 3.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8)
+  return o.tall ?? placeOf(o).tall ?? 2.3
 }
 
 export class Overlay {
   readonly canvas = document.createElement('canvas')
-  private readonly g = this.canvas.getContext('2d')!
+  /** What to draw with, in pixels of the screen (Diorama.project says where a spot of the world is on it). */
+  readonly g = this.canvas.getContext('2d')!
   private bits: Bit[] = []
   /** Whether dust, leaves and sparks are shown. */
   particles = true
@@ -38,13 +40,20 @@ export class Overlay {
     host.appendChild(this.canvas)
   }
 
-  private burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5, up = 0.15) {
+  /** Throws up so many bits of a color from a spot, so fast to the sides and upwards, each so many pixels across, from so high. */
+  burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5, up = 0.15) {
     if (!this.particles) return
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, s = speed * (0.4 + Math.random() * 0.6)
       this.bits.push({ x, y, up, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vup: lift * (0.4 + Math.random() * 0.8), age: 0, life: 0.35 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color })
     }
   }
+
+  /** A word that rises from a spot, from so high, and is gone within a second. */
+  cry(text: string, x: number, y: number, how: { up?: number; size?: number; color?: string } = {}) { this.cries.push({ text, x, y, age: 0, ...how }) }
+
+  /** A ring spreading over water. */
+  ripple(x: number, y: number, far: number) { this.ripples.push({ x, y, age: 0, far }) }
 
   react(happenings: readonly Happening[], sim: Sim) {
     for (const h of happenings) {
@@ -148,11 +157,11 @@ export class Overlay {
     g.textAlign = 'center'
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
-      if (s === hover || s === of || s.kind === 'thing') continue
-      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' || sim.area.kind === 'dungeon' ? 2.6 : 6) : 11
+      if (s === hover || s === of) continue
+      const { near = 11, letters = 15 } = placeOf(s), d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'exit' && (sim.area.kind === 'room' || sim.area.kind === 'dungeon') ? 2.6 : near
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
-      if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
+      if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, letters, Math.min(1, (reach - d) / 2))
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {
@@ -287,7 +296,8 @@ export class Overlay {
     }
   }
 
-  private text(s: string, x: number, y: number, size: number, alpha: number, fill = '#fff6dc') {
+  /** Writes something at a point of the screen, in light letters with a dark edge. */
+  text(s: string, x: number, y: number, size: number, alpha: number, fill = '#fff6dc') {
     const { g } = this
     g.globalAlpha = Math.max(0, alpha)
     g.font = `700 ${size}px Georgia, serif`

@@ -1,0 +1,60 @@
+import { placeOf } from '../places/index.ts'
+import type { Sim } from '../sim.ts'
+import { teleport } from './walk.ts'
+
+// What is remembered of a game between one visit and the next, as json. Who roams the world is not: they are others each time.
+
+export interface Snapshot {
+  time: number
+  /** Where the player is (Sim.where), and at what spot of it. */
+  where: string
+  at: [number, number]
+  /** The names of the beaten, and of the insides whose chests stand open and whose are empty. */
+  beaten: string[]
+  opened: string[]
+  emptied: string[]
+  /** Whoever is one of a kind whom the player is just now up against. */
+  against?: string
+  /** What each inside and each system has to remember, by its name. */
+  insides: Record<string, unknown>
+  systems: Record<string, unknown>
+}
+
+export function snapshot(sim: Sim): Snapshot {
+  const insides: Record<string, unknown> = { ...sim.past }, systems: Record<string, unknown> = {}, p = sim.player
+  for (const [key, { plan, area, actors }] of sim.insides) { const kept = plan.save?.(area, actors ?? []); if (kept !== undefined) insides[key] = kept }
+  for (const s of sim.systems) { const kept = s.save?.(sim); if (kept !== undefined) systems[s.name] = kept }
+  // In the air over a hole is no place to be found in.
+  const [x, y] = p.z !== 0 || p.mood === 'fallen' ? [p.safeX, p.safeY] : [p.x, p.y]
+  return { time: round(sim.time), where: sim.where, at: [round(x), round(y)], beaten: [...sim.beaten], opened: [...sim.opened], emptied: [...sim.emptied], against: sim.encounter?.foe.post ?? sim.against ?? undefined, insides, systems }
+}
+const round = (n: number) => Math.round(n * 100) / 100
+
+/** The first half of taking up a game again, before there is anyone in the world. */
+export function recall(sim: Sim, from: Snapshot) {
+  sim.time = from.time
+  for (const [to, names] of [[sim.beaten, from.beaten], [sim.opened, from.opened], [sim.emptied, from.emptied]] as const) for (const n of names ?? []) to.add(n)
+  sim.against = from.against ?? null
+  sim.past = { ...from.insides }
+}
+
+/** The second: goes in by the same doors as before, for as far as they are still there, and stands where the player stood. */
+export function resume(sim: Sim, from: Snapshot) {
+  const p = sim.player, steps = from.where ? from.where.split('/') : []
+  for (let i = 0; i < steps.length; i += 2) {
+    const site = sim.area.sites.find(s => s.kind === steps[i] && String(s.id) === steps[i + 1]), deep = sim.trail.length
+    if (!site) break
+    placeOf(site).enter(sim, site)
+    if (sim.trail.length === deep) break
+  }
+  if (sim.where === from.where) teleport(sim, ...from.at)
+  else if (!sim.trail.length && steps.length) {
+    const first = sim.world.sites.find(s => s.kind === steps[0] && String(s.id) === steps[1])
+    if (first) teleport(sim, first.ex, first.ey + 0.8)
+  }
+  // Nobody stands over them as they come back.
+  sim.mobs = sim.mobs.filter(a => a.post || Math.hypot(a.x - p.x, a.y - p.y) > 9)
+  if (!sim.trail.length) sim.actors = sim.mobs
+  sim.wants = []; sim.happenings = []; sim.notice = null
+  p.stride = 0
+}

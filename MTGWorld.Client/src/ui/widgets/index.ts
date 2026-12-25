@@ -1,0 +1,13 @@
+import type { ComponentType } from 'react'
+import type { Player } from '../../cards/world.ts'
+import type { Game, Hud } from '../../game.ts'
+
+// Whatever stands at the edge of the screen while the player walks, past the bar, the map and the prompt: one to a line. A
+// new one is a file beside this one, and its line here. They are drawn anew some ten times a second, with the hud; where
+// they stand is for their own style (position: absolute).
+
+export interface WidgetProps { game: Game; hud: Hud; player: Player | null }
+export interface Widget { name: string; component: ComponentType<WidgetProps> }
+
+export const WIDGETS: Widget[] = [
+]

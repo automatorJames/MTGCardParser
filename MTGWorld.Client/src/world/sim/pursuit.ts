@@ -24,6 +24,7 @@ const BOLT = 2.4
 export function stepActor(sim: Sim, a: Actor, dt: number) {
   const t = a.traits, p = sim.player
   if (a.mood === 'fallen') { climbOut(sim, a, dt); return }
+  if (a.mind) { a.mind(sim, a, dt); return }
   a.timer -= dt
   a.numb -= dt
   if (sim.area.region[tileAt(sim.area, a.x, a.y)] === a.region) { a.bx = a.x; a.by = a.y }

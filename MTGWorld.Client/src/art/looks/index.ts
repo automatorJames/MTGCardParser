@@ -1,0 +1,19 @@
+import type { Beast } from '../beasts/tools.ts'
+import type { Build } from '../characters.ts'
+
+// The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
+// (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
+
+export interface LookArt {
+  look: string
+  /** Someone with two legs, told by what they wear (dress in characters.ts): seen from every side, and jumps and swims like the rest. */
+  dressed?(): Build
+  /** Or anything else, painted from three sides in four steps, as the creatures are (beasts/tools.ts). */
+  beast?: Beast
+}
+
+const LOOKS = (): LookArt[] => [
+]
+
+let known: Map<string, LookArt> | null = null
+export const lookArt = (look: string): LookArt | undefined => (known ??= new Map(LOOKS().map(l => [l.look, l]))).get(look)

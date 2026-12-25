@@ -9,7 +9,8 @@ import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
 import { gloom, HELD } from './world/day.ts'
-import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Steer, type Want } from './world/sim.ts'
+import { promptOf } from './world/places/index.ts'
+import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Snapshot, type Steer, type Want } from './world/sim.ts'
 
 export interface Hud {
   place: string
@@ -32,6 +33,10 @@ export class Game {
   onKey: (code: string) => void = () => {}
   /** A card found, or a shop to trade in, which is for the game's cards to see to. */
   onWant: (w: Want) => void = () => {}
+  /** It is time to keep how things stand (sim.snapshot): at once, as when a place is entered or left, or when it suits. */
+  onKeep: (atOnce: boolean) => void = () => {}
+  private sinceKept = 0
+  private keptIn: number
   private map: HTMLCanvasElement | null = null
   private readonly unmapped = new AbortController()
   /** How many tiles across the small map shows, out in the world and in a town. */
@@ -61,8 +66,10 @@ export class Game {
   private fps = 0
   private covered = false
 
-  constructor(host: HTMLElement, color: number, seed: number) {
-    this.sim = new Sim(seed, color)
+  /** from is a game to go on with, and released how many sets are out (Sim.released). */
+  constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number } = {}) {
+    this.sim = new Sim(seed, color, undefined, how)
+    this.keptIn = this.sim.version
     this.stage = document.createElement('div')
     this.stage.className = 'stage'
     host.appendChild(this.stage)
@@ -135,6 +142,7 @@ export class Game {
   /** The duel is over, or came to nothing. */
   dueled(won: boolean | null) {
     this.sim.dismiss(won === true)
+    this.onKeep(true)
     if (won !== null) this.sound.outcome(won)
   }
 
@@ -211,25 +219,12 @@ export class Game {
   leave() { this.sim.leave() }
 
   private prompt(): string | null {
-    const { near: n, guard, target: t, ambusher, speech, calm } = this.sim
+    const { sim } = this, { near: n, guard, target: t, ambusher, speech, calm } = sim
     // An ambush is for the player to answer unprompted.
     if (ambusher || speech) return null
-    if (calm) {
-      if (!t) return null
-      if (isActor(t)) return `Talk to ${t.name}`
-      if (t.kind === 'exit') return 'Go outside'
-      if (t.kind === 'door') return `Enter ${theName(t.name)}`
-      if (t.piece === 'counter') return `Trade with ${t.name}`
-      return `${t.piece === 'chest' ? (this.sim.chestOpen ? 'Close' : 'Open') : (t.verb ?? 'Look at')} the ${t.name.toLowerCase()}`
-    }
-    if (n && this.sim.area.kind === 'dungeon') {
-      const den = this.sim.area.den!
-      if (n.kind === 'exit') return 'Go outside'
-      if (n.piece === 'chest') return `${this.sim.chestOpen ? 'Close' : 'Open'} the chest`
-      if (n.piece === 'fire' && den.fires.some(f => f.site === n && !f.lit)) return 'Strike the brazier'
-      return `${n.verb ?? 'Look at'} the ${n.name.toLowerCase()}`
-    }
-    return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
+    for (const s of sim.systems) { const use = s.prompt?.(sim); if (use) return use }
+    if (calm) return !t ? null : isActor(t) ? `Talk to ${t.name}` : promptOf(sim, t)
+    return guard ? `Challenge the ${guard.name}` : n ? promptOf(sim, n) : null
   }
 
   /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
@@ -286,12 +281,14 @@ export class Game {
     sim.horizon = 15 * Math.max(1, view.distance)
     if (!this.held) sim.step(dt, { ...this.steer(dt), aim: this.aim() })
     this.show()
+    if (sim.version !== this.keptIn || (this.sinceKept += dt) > 5) { this.onKeep(sim.version !== this.keptIn); this.keptIn = sim.version; this.sinceKept = 0 }
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     for (const w of sim.wants.splice(0)) this.onWant(w)
     if (sim.happenings.length) {
       view.react(sim.happenings)
       this.overlay.react(sim.happenings, sim)
       this.sound.react(sim.happenings, sim, pulse)
+      for (const s of view.shows) if (s.happened) for (const h of sim.happenings) s.happened(h, this.overlay, sim)
       sim.happenings = []
     }
     const hover = this.hovered()
@@ -302,6 +299,7 @@ export class Game {
     view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
     view.frame(sim, dt, this.feet.pose, hour)
     this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
+    for (const s of view.shows) s.overlay?.(sim, this.overlay, view, dt)
     if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
     this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.

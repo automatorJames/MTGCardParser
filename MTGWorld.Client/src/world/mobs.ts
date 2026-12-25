@@ -127,15 +127,21 @@ const SETS = {
   'Torment': TORMENT, 'Judgment': JUDGMENT, 'Onslaught': ONSLAUGHT, 'Legions': LEGIONS, 'Scourge': SCOURGE,
 }
 export type SetName = keyof typeof SETS
+/** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */
+export const SET_NAMES = Object.keys(SETS) as SetName[]
 export const ROSTER: (Rival & { set: SetName })[] = Object.entries(SETS).flatMap(([set, all]) => all.map(k => ({ ...k, set: set as SetName })))
 /** Who roams each land: a creature of several colors is at home in each of them. The three lands between have no one of their own (homeOf). */
 export const RIVALS = Array.from({ length: Colorless + 1 }, (_, region) => ROSTER.filter(k => k.home.includes(region)))
+const out: (typeof RIVALS)[] = []
+/** The same, of the sets that are out, up to the one at that place in their order. */
+export const rivalsOut = (released: number): typeof RIVALS =>
+  (out[Math.max(0, Math.min(SET_NAMES.length - 1, released))] ??= RIVALS.map(land => land.filter(k => SET_NAMES.indexOf(k.set) <= released)))
 
 /** The land whose creatures roam here: its own, or on ground of no one's any color's, and at the works mostly those of no color. */
 const homeOf = (region: number, r: Rng): number => (!isNeutral(region) ? region : r() < (region === Works ? 0.65 : 0.12) ? Colorless : Math.floor(r() * COLORS))
 /** Picks one of a land's own, the likelier the nearer it comes to the strength asked for: a dragon may be met near home, but seldom. */
-function rival(region: number, strength: number, r: Rng) {
-  const all = RIVALS[homeOf(region, r)], odds = all.map(k => 0.4 ** Math.abs(k.strength - strength) + 0.015)
+function rival(region: number, strength: number, r: Rng, released: number) {
+  const all = rivalsOut(released)[homeOf(region, r)], odds = all.map(k => 0.4 ** Math.abs(k.strength - strength) + 0.015)
   let t = r() * odds.reduce((a, b) => a + b)
   return all.find((_, i) => (t -= odds[i]) < 0) ?? all[0]
 }
@@ -170,20 +176,20 @@ export type Rolled = Traits & { look: Look; name: string }
 
 const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 
-/** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
-export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0): Rolled {
+/** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. */
+export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
     ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
   switch (behavior) {
     case 'roam': {
-      const k = rival(region, strength, r)
+      const k = rival(region, strength, r, released)
       // The strong ones tend to the top of their kind's range of life.
       const lean = Math.min(1, Math.max(0, r() * 0.7 + (strength - 1) * 0.1))
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
       return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
-    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: rival(region, Math.max(4, strength), r).name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
-    case 'ambush': return mob({ ...AMBUSHERS[region], deck: rival(region, strength, r).name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
+    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: rival(region, Math.max(4, strength), r, released).name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
+    case 'ambush': return mob({ ...AMBUSHERS[region], deck: rival(region, strength, r, released).name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
       const carries = loot || rollLoot(r), l = LOOT[carries]
       return mob({ look: 'courier', name: l.courier, life: Math.round(between(r, [8, 12])), pace: l.pace + between(r, [-0.01, 0.01]), poise: 0, sight: 7, wind: between(r, [11, 15]), loot: carries })

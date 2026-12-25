@@ -1,12 +1,15 @@
 import type { BeastLook } from '../../art/bestiary.ts'
 import type { Site } from '../area.ts'
 import type { Gait, Traits } from '../mobs.ts'
+import type { Sim } from '../sim.ts'
 import type { Point } from '../path.ts'
 import type { Grade } from '../shop.ts'
 
 // What the simulation deals in: who and what there is, what happens, and the numbers that others go by too.
 
 export type Look = BeastLook | 'knight' | 'merfolk' | 'wizard' | 'skeleton' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'construct' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
+  /** Any other, which is seen to in art/looks. */
+  | (string & {})
 
 /** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
 export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt' | 'fume' | 'squeeze'
@@ -85,10 +88,18 @@ export interface Actor {
   /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
   stays?: number
   serves?: Site
+  /** What it is remembered by, if it is one of a kind and not one of many: once beaten, it is never there again (Sim.beaten). A site's guard goes by its kind and number, as in keep/12. */
+  post?: string
+  /** Does its thinking and moving, at every step, in place of what the simulation would have it do (sim/pursuit.ts). */
+  mind?: (sim: Sim, me: Actor, dt: number) => void
 }
 
 /** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
 export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+  /** To open one of the screens (ui/screens), by its name, with whatever that screen wants to know. The world waits until it is closed. */
+  | { kind: 'open'; screen: string; with?: unknown }
+  /** To do something else that is for the page or the game's server, by its name (ui/asks). */
+  | { kind: 'ask'; ask: string; with?: unknown }
 
 /** Something the player can go up to and do something with. */
 export type Interest = Site | Actor
@@ -101,8 +112,8 @@ export interface Speech { of: Interest; text: string; left: number }
 export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number; dueling?: boolean }
 export const MEETING = 0.5
 
-/** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+/** Something that happened in a moment, for whoever draws the world to make a show of. A new kind needs only be used: see render/shows and sound/noises for what is seen and heard of it. */
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof' | (string & {}); x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
 
 export const WALK = 4.4
 export const GRAVITY = 21.7

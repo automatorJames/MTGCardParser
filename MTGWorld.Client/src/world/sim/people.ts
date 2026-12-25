@@ -1,6 +1,8 @@
 import { Ground, tileAt } from '../area.ts'
-import { type Behavior, rollMob, type Traits } from '../mobs.ts'
+import { type Behavior, rollMob, type Rolled, type Traits } from '../mobs.ts'
+import { placeOf } from '../places/index.ts'
 import type { Actor, Look } from './types.ts'
+import { within } from './places.ts'
 import type { Sim } from '../sim.ts'
 
 // Who there is in the world.
@@ -13,9 +15,9 @@ export function actor(sim: Sim, look: Look, region: number, name: string, traits
   }
 }
 
-/** Puts one mob into the overworld. */
-export function spawn(sim: Sim, behavior: Behavior, x: number, y: number, strength: number, region = sim.world.region[tileAt(sim.world, x, y)]): Actor {
-  const t = rollMob(behavior, region, strength, sim.random)
+/** Puts one mob into the overworld. as is what makes it unlike others of its sort. */
+export function spawn(sim: Sim, behavior: Behavior, x: number, y: number, strength: number, region = sim.world.region[tileAt(sim.world, x, y)], as?: Partial<Rolled>): Actor {
+  const t = { ...rollMob(behavior, region, strength, sim.random, 0, sim.released), ...as }
   const a = actor(sim, t.look, region, t.name, t, x, y)
   if (behavior === 'ambush') { a.mood = 'hidden'; a.timer = 0 }
   if (behavior === 'guard') a.facing = Math.PI / 2
@@ -23,31 +25,47 @@ export function spawn(sim: Sim, behavior: Behavior, x: number, y: number, streng
   return a
 }
 
+/** How strong things are at a spot, from 1 to 5, give or take: the further from where the player began, the harder. */
+export function hardnessAt(sim: Sim, x: number, y: number): number {
+  const far = Math.hypot(x - sim.home.x, y - sim.home.y) / (sim.world.w * 0.6)
+  return Math.max(1, Math.min(5, 1 + Math.floor(far * 3.2 + sim.random() * 1.6)))
+}
+
+/** Puts so many mobs of a behavior into the overworld by chance, so far apart from others and from where the player began, wherever fits says they may be, and as hard as it is there. */
+export function scatter(sim: Sim, behavior: Behavior, count: number, apart: number, away: number, fits: (x: number, y: number) => boolean = () => true) {
+  const { w, h, blocked, hurdle, sites } = sim.world
+  for (let tries = 0, n = 0; tries < 30000 && n < count; tries++) {
+    const x = Math.floor(sim.random() * w), y = Math.floor(sim.random() * h), k = y * w + x
+    if (blocked[k] || hurdle[k] || !sim.reached[k] || !fits(x, y)) continue
+    if (Math.hypot(x - sim.home.x, y - sim.home.y) < away) continue
+    if (sites.some(s => Math.hypot(s.x - x, s.y - y) < 5)) continue
+    if (sim.mobs.some(f => Math.hypot(f.x - x, f.y - y) < apart)) continue
+    spawn(sim, behavior, x + 0.5, y + 0.5, hardnessAt(sim, x, y))
+    n++
+  }
+}
+
+/** Another set is out: from now on its creatures are met too, and out of the player's sight they have taken the place of some of the others already. */
+export function release(sim: Sim, released: number) {
+  if (released <= sim.released) return
+  sim.released = released
+  for (const a of [...sim.mobs]) {
+    if (a.traits?.behavior !== 'roam' || a.post || a.mind || sim.random() < 0.5 || (sim.area === sim.world && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < 40)) continue
+    sim.mobs.splice(sim.mobs.indexOf(a), 1)
+    spawn(sim, 'roam', a.hx, a.hy, hardnessAt(sim, a.hx, a.hy), a.region)
+  }
+}
+
 export function populate(sim: Sim) {
-  const { w, h, blocked, hurdle, sites, ground } = sim.world
+  const { w, h, sites, ground } = sim.world
   sim.reached = flood(sim)
-  // The further from where the player starts, the harder.
-  const hardness = (x: number, y: number) => {
-    const far = Math.hypot(x - sim.player.x, y - sim.player.y) / (w * 0.6)
-    return Math.max(1, Math.min(5, 1 + Math.floor(far * 3.2 + sim.random() * 1.6)))
-  }
-  const scatter = (behavior: Behavior, count: number, apart: number, away: number, fits: (x: number, y: number) => boolean = () => true) => {
-    for (let tries = 0, n = 0; tries < 30000 && n < count; tries++) {
-      const x = Math.floor(sim.random() * w), y = Math.floor(sim.random() * h), k = y * w + x
-      if (blocked[k] || hurdle[k] || !sim.reached[k] || !fits(x, y)) continue
-      if (Math.hypot(x - sim.player.x, y - sim.player.y) < away) continue
-      if (sites.some(s => Math.hypot(s.x - x, s.y - y) < 5)) continue
-      if (sim.mobs.some(f => Math.hypot(f.x - x, f.y - y) < apart)) continue
-      spawn(sim, behavior, x + 0.5, y + 0.5, hardness(x, y))
-      n++
-    }
-  }
   // Every place that matters has someone standing before it.
   for (const s of sites) {
-    if (s.kind === 'keep') spawn(sim, 'guard', s.ex + 1.1, s.ey + 0.2, 5, s.region)
-    else if (s.kind === 'dungeon') spawn(sim, 'guard', s.ex + 1, s.ey, hardness(s.x, s.y), s.region)
-    else if (s.kind === 'shrine') spawn(sim, 'guard', s.x, s.y, hardness(s.x, s.y), s.region)
+    const g = placeOf(s).guard?.(sim, s, (x, y) => hardnessAt(sim, x, y))
+    if (g) Object.assign(spawn(sim, 'guard', g.x, g.y, g.strength, s.region, g.as), { post: within('', s) })
   }
+  // The beaten ones have been given their turn at the dice all the same, so that everyone else is where they would be.
+  sim.mobs = sim.mobs.filter(a => !a.post || !sim.beaten.has(a.post))
   // Ambushers lie beside the roads, where people pass.
   const byRoad = (x: number, y: number) => {
     if (ground[y * w + x] !== Ground.Natural) return false
@@ -55,9 +73,9 @@ export function populate(sim: Sim) {
     return false
   }
   const many = (w * h) / 42000
-  scatter('ambush', Math.round(16 * many), 9, 14, byRoad)
-  scatter('flee', Math.round(5 * many), 12, 18)
-  scatter('roam', Math.round(85 * many), 6, 9)
+  scatter(sim, 'ambush', Math.round(16 * many), 9, 14, byRoad)
+  scatter(sim, 'flee', Math.round(5 * many), 12, 18)
+  scatter(sim, 'roam', Math.round(85 * many), 6, 9)
 }
 
 export function flood(sim: Sim): Uint8Array {

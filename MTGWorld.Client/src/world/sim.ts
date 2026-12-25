@@ -1,5 +1,5 @@
 import { type Area, REGIONS, type Site, tileAt } from './area.ts'
-import { hourAt } from './day.ts'
+import { dawnsBy, hourAt } from './day.ts'
 import type { Behavior } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import type { Point } from './path.ts'
@@ -8,13 +8,18 @@ import { type Grade, shopGrades } from './shop.ts'
 import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, REACH_TIME, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
-import { act, ambusher, sweep, swing } from './sim/blow.ts'
+import { act, ambusher, sweep, swing, threatened } from './sim/blow.ts'
 import { stepActor } from './sim/pursuit.ts'
-import { stepDen } from './sim/den.ts'
-import { enter, enterHouse, enterTown, leave, look } from './sim/places.ts'
+import { enterTown } from './places/town.ts'
+import type { Plan } from './rooms/plan.ts'
+import { enter, goInside, leave, look, within } from './sim/places.ts'
+import { makeSystems } from './systems/index.ts'
+import type { System } from './systems/system.ts'
 import { dismiss } from './sim/meeting.ts'
-import { actor, populate, spawn } from './sim/people.ts'
+import { actor, populate, release, spawn } from './sim/people.ts'
+import { recall, resume, type Snapshot, snapshot } from './sim/snapshot.ts'
 
+export type { Snapshot }
 export * from './sim/types.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
@@ -55,19 +60,29 @@ export class Sim {
   /** In a town, what is in front of the player and within reach. */
   target: Interest | null = null
   speech: Speech | null = null
-  /** The town outside, while the player is in one of its houses; the rooms they have been in; and those whose chests they left open. */
-  street: { area: Area; actors: Actor[]; door: Site } | null = null
-  readonly rooms = new Map<string, Area>()
-  readonly opened = new Set<Area>()
-  readonly emptied = new Set<Area>()
-  /** The dungeon the player is down, by its door, and those they have been down, as they left them. */
-  delve: Site | null = null
-  readonly dungeons = new Map<Site, { area: Area; actors: Actor[] }>()
+  /** The way in to where the player is, from the overworld on: each area left behind, who is in it, and by which of its sites they left it. */
+  readonly trail: { area: Area; actors: Actor[]; by: Site }[] = []
+  /** The insides they have been in, by where those are (where), as they left them; and those whose chests stand open, and whose have given up what was in them. */
+  readonly insides = new Map<string, { plan: Plan; area: Area; actors: Actor[] | null }>()
+  readonly opened = new Set<string>()
+  readonly emptied = new Set<string>()
+  /** Whom they have beaten of those who are one of a kind (Actor.post). */
+  readonly beaten = new Set<string>()
+  /** The one of a kind they were up against when the game was last left, if they were. */
+  against: string | null = null
+  /** What is remembered of insides they haven't been back to since. */
+  past: Record<string, unknown> = {}
+  /** The latest set that is out, by its place in the order of them all (SET_NAMES in mobs.ts). */
+  released: number
+  /** Where the player began. */
+  readonly home: { x: number; y: number }
+  /** How many times the sun has come up. */
+  day = 0
   /** A flight through the air that isn't the player's idea, and seconds left of being black with soot after it. */
-  blown: { x: number; y: number; t: number } | null = null
+  blown: { x: number; y: number; t: number; to: { x: number; y: number } } | null = null
   soot = 0
-  jingled = 0
-  readonly seen = new Map<Site, number>()
+  /** How many of its lines each thing has had read. */
+  readonly told = new Map<Site, number>()
   /** The way the player was going as they jumped off a path, until they land. */
   coast: { x: number; y: number } | null = null
   /** Which way the blow went, and whom it has already struck. */
@@ -90,7 +105,6 @@ export class Sim {
   /** How steeply the world is seen, as rise over run, so that what looks struck is struck. */
   slope = 0.84
   mobs: Actor[] = []
-  town: Site | null = null
   /** How good a shop each town has. */
   readonly shops: Map<number, Grade>
   grace = 2
@@ -119,7 +133,8 @@ export class Sim {
   nextId = 0
   readonly random = rng(99)
 
-  constructor(seed: number, color: number, world = makeOverworld(seed)) {
+  /** Without from it is a new game, and with it one gone on with. */
+  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from }: { released?: number; from?: Snapshot | null } = {}) {
     this.color = color
     this.world = world
     this.area = this.world
@@ -130,8 +145,15 @@ export class Sim {
     this.player = actor(this, 'hero', color, 'You', null, home.ex, home.ey + 0.9)
     this.player.facing = Math.PI / 2
     this.shops = shopGrades(world, home)
+    this.home = { x: this.player.x, y: this.player.y }
+    this.released = released
+    if (from) recall(this, from)
+    this.day = dawnsBy(this.time)
     populate(this)
     this.actors = this.mobs
+    for (const s of this.systems) if (from?.systems?.[s.name] !== undefined) s.load?.(this, from.systems[s.name])
+    if (from) resume(this, from)
+    for (const s of this.systems) s.begin?.(this)
   }
 
   /** Sends every mob in the overworld away, or has them back where they were. */
@@ -148,12 +170,18 @@ export class Sim {
   /** Whether the player is among friends, where no blade is drawn. */
   get calm(): boolean { return this.area.kind === 'town' || this.area.kind === 'room' }
 
+  /** The town the player is in, or in a house of, or null. */
+  get town(): Site | null { return this.trail.findLast(t => t.by.kind === 'town')?.by ?? null }
+
+  /** Where the player is, as it is remembered: the kinds and numbers of the sites that lead there, as in town/12/door/3, or nothing in the overworld. */
+  get where(): string { return this.trail.reduce((way, t) => within(way, t.by), '') }
+
   get placeName(): string {
     return this.area.kind !== 'world' ? this.area.name : REGIONS[this.regionHere]
   }
 
   /** Whether the chest in the room the player is in stands open. It stays as it was left. */
-  get chestOpen(): boolean { return this.opened.has(this.area) }
+  get chestOpen(): boolean { return this.opened.has(this.where) }
 
   get tumbling(): number { return this.blown ? Math.max(0.001, this.blown.t) : 0 }
 
@@ -161,12 +189,21 @@ export class Sim {
   duel() { if (this.encounter) this.encounter.dueling = true }
 
   happen(kind: Happening['kind'], actor: Actor, force = 0) {
-    this.happenings.push({ kind, x: actor.x, y: actor.y, region: actor.region, actor, force })
-    if (this.happenings.length > 60) this.happenings.shift()
+    this.note({ kind, x: actor.x, y: actor.y, region: actor.region, actor, force })
   }
 
   /** As much, but of a thing and not of anyone. */
-  happenAt(kind: Happening['kind'], s: { x: number; y: number; region: number }) { this.happenings.push({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
+  happenAt(kind: Happening['kind'], s: { x: number; y: number; region: number }) { this.note({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
+
+  private note(h: Happening) {
+    this.happenings.push(h)
+    if (this.happenings.length > 60) this.happenings.shift()
+    for (const s of this.systems) s.happened?.(this, h)
+  }
+
+  /** What goes on in the world by itself (systems/), and one of them by its name. */
+  readonly systems = makeSystems()
+  system<T extends System = System>(name: string): T { return this.systems.find(s => s.name === name) as T }
 
   step(dt: number, steer: Steer) {
     if (this.encounter) {
@@ -200,7 +237,8 @@ export class Sim {
       this.player.facing = this.swungAt
     } else if (reaching) this.player.facing = this.reachedTo
     sweep(this)
-    if (this.area.den) stepDen(this, this.area.den, dt)
+    if (dawnsBy(this.time) > this.day) { this.day = dawnsBy(this.time); for (const s of this.systems) s.dawn?.(this, this.day) }
+    for (const s of this.systems) s.step?.(this, dt)
     if (this.speech && ((this.speech.left -= dt) <= 0 || Math.hypot(this.speech.of.x - this.player.x, this.speech.of.y - this.player.y) > ((!isActor(this.speech.of) && this.speech.of.reach) || 0) + 4.5)) this.speech = null
     for (const a of [...this.actors]) {
       // Far out of sight, whoever is only passing the time can do without.
@@ -232,7 +270,7 @@ export class Sim {
   /** Challenges the guard, or enters the site, that the player stands before. */
   enter() { enter(this) }
   enterTown(site: Site) { enterTown(this, site) }
-  enterHouse(door: Site) { enterHouse(this, door) }
+  enterHouse(door: Site) { goInside(this, door) }
   /** Goes out of the house, the town or the dungeon the player is in, from wherever in it they are. */
   leave() { leave(this) }
   /** Ends a meeting, won or not. */
@@ -241,5 +279,11 @@ export class Sim {
   teleport(x: number, y: number): boolean { return teleport(this, x, y) }
   /** The ambusher now springing at the player, which can be parried, if there is one. */
   get ambusher(): Actor | null { return ambusher(this) }
+  /** What there is to remember of the game as it stands, to go on from with another Sim. */
+  snapshot(): Snapshot { return snapshot(this) }
+  /** Another set is out, and its creatures with it. */
+  release(released: number) { release(this, released) }
+  /** Whether there is a mob within reach of a blow. */
+  get threatened(): boolean { return threatened(this) }
   grounded(a: Actor): boolean { return grounded(this, a) }
 }

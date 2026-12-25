@@ -1,20 +1,19 @@
-import { type PropType, tileAt, WATER } from '../area.ts'
+import { tileAt, WATER } from '../area.ts'
+import { placeOf } from '../places/index.ts'
 import { findPath } from '../path.ts'
 import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WADE, WALK } from './types.ts'
 import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place } from './body.ts'
-import { fly } from './den.ts'
+import { TOO_BIG } from '../props.ts'
 import type { Sim } from '../sim.ts'
 
 // The player on foot: walking, jumping and coming to grief.
 
 /** How fast a jump over something carries, beside a walk: a little further than it might, so that what looks as if it can be cleared is. */
 const HOP = 1.18
-/** What looks as though it might be jumped, and can't be. Nobody would try it with a tree. */
-const TOO_BIG = new Set<PropType>(['rock', 'peak', 'bones', 'cog', 'pillar', 'crystal', 'husk', 'well', 'stall'])
 
 /** Sends the player walking to a point; to a place's entrance, and in, if the point is on that place. */
 export function walkTo(sim: Sim, x: number, y: number) {
-  const site = sim.area.sites.find(s => Math.hypot(s.x - x, s.y - y) < (s.kind === 'keep' ? 1.9 : s.kind === 'town' ? 1.8 : s.kind === 'door' ? 1.1 : s.kind === 'thing' ? 0.8 : 1.3))
+  const site = sim.area.sites.find(s => Math.hypot(s.x - x, s.y - y) < (placeOf(s).click ?? 1.3))
   send(sim, site?.ex ?? x, site?.ey ?? y, site ?? null)
 }
 
@@ -206,4 +205,19 @@ export function alongPath(sim: Sim, dt: number): [number, number] {
   if (hurdleAhead(sim, p, dx / d, dy / d) || ledgeAhead(sim, p, dx / d, dy / d) || sim.stuck > 0.15) leap(sim)
   const pace = last && grounded(sim, p) ? Math.min(1, d * 3 + 0.2) : 1
   return [(dx / d) * pace, (dy / d) * pace]
+}
+
+/** Tumbles through the air to wherever it was blown. */
+export function fly(sim: Sim, dt: number) {
+  const p = sim.player, b = sim.blown!, { x, y } = b.to
+  b.t = Math.min(1, b.t + dt / 0.85)
+  p.x = p.safeX = b.x + (x - b.x) * b.t
+  p.y = p.safeY = b.y + (y - b.y) * b.t
+  p.z = Math.sin(b.t * Math.PI) * 2.4
+  p.vx = p.vy = p.vz = p.kx = p.ky = 0
+  p.facing = -Math.PI / 2
+  if (b.t < 1) return
+  p.z = 0
+  sim.blown = null
+  sim.happen('land', p)
 }
