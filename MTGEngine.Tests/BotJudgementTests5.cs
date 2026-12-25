@@ -388,4 +388,15 @@ public sealed class BotJudgementTests5
             return Decide(game.State, decision);
         }
     }
+
+    // Fear of Immobility tapped and stunned Patchwork Beastie, which without delirium neither attacks nor blocks, and the 4/3 beside it attacked.
+    [Fact]
+    public void Tapping_goes_to_a_creature_that_could_attack()
+    {
+        var game = Board(null, 5, "Fear of Immobility");
+        var targets = new[] { "Patchwork Beastie", "Goblin Piker" }.Select(x => TargetRef.Of(Put(game, x, P1))).ToImmutableList();
+        var slot = Named("Fear of Immobility").Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ObjectSelector>().First(x => x.Quantifier == MTGRulesIR.Model.Quantifier.Target);
+        var chosen = new HeuristicAgent(1).Decide(game.State, new ChooseTargets(P0, "Choose a target", targets, 0, 1, game.State.Player(P0).Hand.Single(), slot)).Targets;
+        Assert.Equal([targets[1]], chosen);
+    }
 }

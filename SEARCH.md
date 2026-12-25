@@ -64,6 +64,11 @@ When there are more than 10, the search keeps:
 cost taps for mana anyway, and passing while a land could be played, since a land's value only shows beyond the
 horizon. It measured slightly worse twice (47% alongside the prior, 48.0% on its own), so it stays off.
 
+**What can wait for the attack** (`Lurks`, on by default; the arena's and the service's `lurks`): on the opponent's turn,
+before attackers are declared, a creature that could be cast as well afterwards isn't a candidate (one with flash, or one an
+instant makes). It is only left out when casting it and passing come to the same position but for the creature. An answer to
+the stack, a creature given up for an edict, one tapped as it arrives or a card about to be discarded is weighed as before.
+
 ### 3. Split targeting spells by target, and modal spells by mode
 
 A spell or ability that targets becomes several candidates, one for each of its three likeliest targets, as ranked by
@@ -193,7 +198,7 @@ rollout, and it makes the choices the search leaves to it.
 |---|---|
 | **Mulligans** | Keeps a seven-card hand with two to five lands and an early spell. When it mulligans, it puts extra lands on the bottom first, then its most expensive spells (`Mulligans.cs`). Mulligans are on in the arena (`Game.Start(mulligans: true)`). |
 | **Lands** | On its own main phase, plays the land that adds the most colors its hand needs. A fetch land counts the colors it can find, and fetches one that adds a needed color. From three lands in play on, it prefers a creature land to a basic of the same colors. |
-| **Casting spells** | Casts each card according to its role (`CardRoles.cs`): permanents and sorcery-speed spells in its own main phase; removal there when the opponent has a creature, or during the opponent's attack; sweepers only when behind on creatures; counterspells when the opponent casts a spell; combat tricks once blocks are known; and instant-speed card draw at the end of the opponent's turn. |
+| **Casting spells** | Casts each card according to its role (`CardRoles.cs`): permanents and sorcery-speed spells in its own main phase; removal there when the opponent has a creature, or during the opponent's attack; sweepers only when behind on creatures; counterspells when the opponent casts a spell; combat tricks once blocks are known; and instant-speed card draw and permanents with flash at the end of the opponent's turn. With `ambush=1` (off by default, for the rollouts only) a creature is cast once the opponent's attackers are declared, when it kills one, survives its block or saves the game (`Ambush.cs`). |
 | **Creature lands** | Turns them into creatures at the start of its own combat when none of the opponent's untapped creatures could block one and kill it. During the opponent's attack, it does so when one could block an attacker and survive or kill it. |
 | **Extra mana** | Some mana sources aren't tapped by paying a cost automatically: those that sacrifice themselves (Lotus Petal), and those that make mana "for each" of something (Gaea's Cradle, Priest of Titania). In its own main phase, when a spell in hand could be cast only with their mana, it activates one, tap-only sources first. Pain lands are tapped by paying a cost like any land, and deal their damage then. |
 | **Graveyard spells** | Doesn't cast a spell that returns cards from graveyards without targeting them (Exhume) when its own graveyard has nothing of the right kind. A trace showed rollouts casting Lotus Petal and Exhume for nothing, which made playing a land look two cards worse than passing. |
