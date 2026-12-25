@@ -231,6 +231,10 @@ public sealed class BotJudgementTests5
         Assert.True(Nothing(Step.Main2, P1, false));
         Assert.False(Nothing(Step.Main1, P0, false));
         Assert.True(Nothing(Step.Main1, P0, true));
+        // (Made to sacrifice one, its player gets a face-down card for it.)
+        var edict = Put(game, "Diabolic Edict", P1, Zone.Stack);
+        game.Emit(new SpellCast(new StackItem(game.State.NextStackId, P1, edict, StackKind.Spell, [.. game.State.Object(edict).Card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().Select(x => x.Effect)], [TargetRef.Of(P0)], Spell: edict)));
+        Assert.False(Nothing(Step.Main1, P1, true));
     }
 
     // An amount that is 0 now is no better than no target: Roaring Furnace deals as much as there are cards in hand.

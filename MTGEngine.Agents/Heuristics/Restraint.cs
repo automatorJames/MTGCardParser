@@ -658,9 +658,11 @@ public static class Restraint
     {
         if (state.Step is Step.DeclareBlockers || card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Pump>().Any(x => x.Toughness is not (null or Fixed { Value: 0 }) || x.Keywords is { Count: > 0 }))
             return false;
-        var leaves = card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
-        return !leaves || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
+        return !LeavesSomething(card) || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
     }
+
+    /// <summary>Whether the trick gives its player something as the creature it went to dies: "when that creature dies this turn, manifest dread".</summary>
+    static bool LeavesSomething(CardDefinition card) => card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
 
     /// <summary>
     /// Whether a trick for the turn goes to a creature with no fight left to be in (Turn Inside Out, +3/+0, on its own tapped 0/2 in the
@@ -674,7 +676,9 @@ public static class Restraint
             return false;
         var fights = held.Attacking || held.Blocking is not null || !held.Tapped
             && (state.ActivePlayer == me ? state.Step < Step.DeclareAttackers && !traits.Cant("Attack") : state.Step < Step.DeclareBlockers && !traits.Cant("Block"));
-        return !fights && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))) && !AnswersCasts(state, me);
+        // (Nor one the opponent has it sacrifice a creature by, where the trick leaves something behind: Vile Mutilator's trigger on the stack.)
+        return !fights && !AnswersCasts(state, me) && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held])
+            || LeavesSomething(card) && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Sacrifice)));
     }
 
     static bool AnswersCasts(GameState state, PlayerId me) =>
