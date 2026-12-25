@@ -234,7 +234,7 @@ export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Loo
       break
     }
     case 'porch': {
-      const q = { x0: L, z0: B, x1: R, z1: DEEP - 0.8 }, h = look.way === 1 ? 2.75 : 2
+      const q = { x0: L, z0: B, x1: R, z1: DEEP - 0.8 }, h = look.way === 1 ? 3 : 2
       walls(q, 0, h); if (look.way === 2 || flatland) top(q, h, 1.2, 'point'); else top(q, h, 1.35)
       door(q.z1); windows(L, R, q.z1, 0.5); if (h > 2) windows(L, R, q.z1, 2.02, look.window, 3)
       // The boards, the roof over them and a rail on either side of the way in.
