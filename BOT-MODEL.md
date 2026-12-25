@@ -299,4 +299,5 @@ The folder holds the program, the rules file and the decks. A part of the games:
 - **Worse:** wholly below 50%. Horizon 1 stays, and the two misplays are mended by `arriving` and `flow`, each by its own match.
 - **Otherwise open,** also when 50% is inside and the lower end is above 48%: horizon 1 stays, being the faster. It is told as it is, not made up for with more pairs of the same match.
 - **Time:** twice the time a decision is bearable; a single wait beyond ten seconds, at 64 rollouts on two threads, isn't. That is judged on games of their own on one machine, not on the workers, which play many games at once.
+- **Time, measured before the match:** 24 games of seed 978,000,000 (not in the match) on an i9-13900K half busy with other work: 650 ms a searched decision with horizon 2 (655 decisions), 405 ms with horizon 1 (692), so 1.6 times; the longest single one 2.05 seconds against 1.31. Both are within the bounds there; a slower machine has not been timed.
 - A look through the bot's own next turn only (two turns on its own turn, one on the opponent's) is another bot and wants a match of its own. This one says nothing sure about it.
