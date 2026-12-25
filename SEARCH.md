@@ -64,6 +64,11 @@ When there are more than 10, the search keeps:
 cost taps for mana anyway, and passing while a land could be played, since a land's value only shows beyond the
 horizon. It measured slightly worse twice (47% alongside the prior, 48.0% on its own), so it stays off.
 
+**What can wait for the attack** (`Lurks`, on by default; the arena's and the service's `lurks`): on the opponent's turn,
+before attackers are declared, a creature that could be cast as well afterwards isn't a candidate (one with flash, or one an
+instant makes). It is only left out when casting it and passing come to the same position but for the creature. An answer to
+the stack, a creature given up for an edict, one tapped as it arrives or a card about to be discarded is weighed as before.
+
 ### 3. Split targeting spells by target, and modal spells by mode
 
 A spell or ability that targets becomes several candidates, one for each of its three likeliest targets, as ranked by

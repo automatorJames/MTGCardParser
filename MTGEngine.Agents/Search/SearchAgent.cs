@@ -81,6 +81,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Tappers">A creature that taps for something, kept home for that where blockers could kill it, is among the attacks to weigh, and goes when that is clearly better.</param>
 /// <param name="Order">Of two plays it can pay for in one turn, the one it chose and another, both orders are carried out, and where the board differs both are played out (<see cref="SearchAgent.FirstOfTwo"/>).</param>
 /// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
+/// <param name="Lurks">A creature it could cast as well once the attackers are declared (one with flash, or one an instant makes) isn't cast earlier in the opponent's turn unless that changes something at once (<see cref="SearchAgent.AsGoodAfterAttackers"/>).</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
@@ -164,6 +165,7 @@ public sealed record SearchOptions(
     bool Tappers = true,
     bool Spare = true,
     bool Order = true,
+    bool Lurks = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false);
@@ -249,6 +251,8 @@ public sealed class SearchStats
     /// <summary>Of choices on the way (<see cref="SearchOptions.Within"/>): how many were weighed, answered otherwise than by the fallback, given up because no deal came to the same question, their rollouts, those thrown away, and the time.</summary>
     public int Within, WithinOtherwise, WithinGivenUp, WithinRollouts, WithinThrown;
     public double WithinSeconds;
+    /// <summary>Plans left out because they are as good once the attackers are declared (<see cref="SearchOptions.Lurks"/>).</summary>
+    public int Lurked;
 }
 
 /// <summary>
@@ -547,6 +551,16 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && plans.RemoveAll(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
             && !(last && plans.Any(Deploys)))
             plans.Insert(0, new Plan(toWait));
+        // Lurks: nor, on the opponent's turn, before the attackers are declared what blocks one of them as well when cast then (Appendage Amalgam, cast in
+        // answer to a creature spell in the first main phase: the attack was made around it). The declaring and the end step are searched again.
+        if (_options.Lurks && state.ActivePlayer != action.Player && state.Step < Step.DeclareAttackers && action.Options.FindIndex(x => x is PassPriority) is var toLurk and >= 0
+            && plans.Any(p => CastsInstantly(state, action.Options[p.Action])) && (state.StackIsEmpty ? state : After(game, action.Player, new Plan(toLurk))) is { } passed
+            && plans.RemoveAll(p => AsGoodAfterAttackers(game, action.Player, action.Options, p, passed)) is > 0 and var lurking)
+        {
+            Stats.Lurked += lurking;
+            if (plans.All(p => action.Options[p.Action] is not PassPriority))
+                plans.Insert(0, new Plan(toLurk));
+        }
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
@@ -1317,6 +1331,30 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && (CanJoin(x) || CountsForAnAttack(after, me, x)));
     }
 
+    static bool CastsInstantly(GameState state, LegalAction action) =>
+        action is CastSpell { Card: var id } && state.Object(id) is { Zone: Zone.Hand, Card: var card } && (card.IsInstant || card.Keywords.Contains("Flash"));
+
+    /// <summary>
+    /// Whether the plan is a card castable at instant speed that brings a creature and does nothing else that shows now, on the opponent's turn: carried out, and the stack resolved,
+    /// the position is what passing leaves (<paramref name="without"/>) and the creature, one card fewer in hand. What answers the stack differs from that (a counterspell, a creature
+    /// for "each player sacrifices a creature"), and so does what waiting would lose (a card discarded, its lands tapped); that is for the rollouts to weigh.
+    /// </summary>
+    static bool AsGoodAfterAttackers(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan, GameState without)
+    {
+        var state = game.State;
+        if (actions[plan.Action] is not CastSpell { Card: var id } || !CastsInstantly(state, actions[plan.Action]))
+            return false;
+        int Untapped(GameState s) => s.Battlefield.Count(x => x.Controller == me && !x.Tapped && x.Card.IsLand);
+        if (without.Turn != state.Turn || without.Player(me).Hand.Count != state.Player(me).Hand.Count || Untapped(without) != Untapped(state) || After(game, me, plan) is not { } after || after.Turn != state.Turn)
+            return false;
+        bool Came(GameObject x) => without.Object(x.Id) is not { Zone: Zone.Battlefield };
+        return state.Players.All(p => after.Player(p.Id).Life == without.Player(p.Id).Life && after.Player(p.Id).Hand.Count == without.Player(p.Id).Hand.Count - (p.Id == me ? 1 : 0)
+                && (p.Id == me || after.Player(p.Id).Library.Count == without.Player(p.Id).Library.Count))
+            && without.Battlefield.All(x => after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(without, x) == Seen(after, now))
+            && after.Battlefield.Where(Came).ToList() is var came && came.All(x => x.Controller == me && state.Object(x.Id) is not { Zone: Zone.Battlefield } && (x.Id == id || Characteristics.Of(after, x).IsCreature))
+            && came.Any(x => Characteristics.Of(after, x).IsCreature);
+    }
+
     /// <summary>
     /// Whether an attack of the player's this turn sets off something that counts the permanent, asks for it or could give it up: Arabella,
     /// Abandoned Doll, whose X is the creatures with power 2 or less (she attacked first, and Fear of Surveillance was cast after combat).
@@ -1410,14 +1448,16 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             : now is { Zone: Zone.Battlefield } && Better(Characteristics.Of(state, x), Characteristics.Of(after, now))));
     }
 
+    /// <summary>What a permanent looks like to whoever weighs a plan by what it leaves behind.</summary>
+    static string Seen(GameState s, GameObject x)
+    {
+        var traits = Characteristics.Of(s, x);
+        return $"{x.Controller.Value} {x.FaceDown} {traits.IsCreature} {(traits.IsCreature ? $"{x.Tapped} {traits.Power}/{traits.Toughness} {x.Damage} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.Cant("BeBlocked")} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))}" : "")} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}{c.Value}"))}";
+    }
+
     /// <summary>Whether all but one permanent is as it was: no life or card came or went, and nothing new but creatures that can't attack this turn.</summary>
     static bool LeavesTheRest(GameState state, GameState after, PlayerId me, ObjectId but)
     {
-        static string Seen(GameState s, GameObject x)
-        {
-            var traits = Characteristics.Of(s, x);
-            return $"{x.Controller.Value} {x.FaceDown} {traits.IsCreature} {(traits.IsCreature ? $"{x.Tapped} {traits.Power}/{traits.Toughness} {x.Damage} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.Cant("BeBlocked")} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))}" : "")} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}{c.Value}"))}";
-        }
         return state.Players.All(p => after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count)
             && state.Battlefield.All(x => x.Id == but || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
             && after.Battlefield.All(x => state.Object(x.Id) is { Zone: Zone.Battlefield } || x.Controller == me && Characteristics.Of(after, x) is { IsCreature: true } traits && !traits.HasKeyword("Haste"));
