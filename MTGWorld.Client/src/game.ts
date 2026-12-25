@@ -6,8 +6,8 @@ import { drawMinimap, framed, SPAN, wordAt } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
-import { settings } from './settings.ts'
-import { Sound } from './sound/sound.ts'
+import { hasMusic, settings } from './settings.ts'
+import { type Opponent, Sound } from './sound/sound.ts'
 import { leaving } from './world/leaving.ts'
 import { gloom, HELD } from './world/day.ts'
 import { promptOf } from './world/places/index.ts'
@@ -100,7 +100,7 @@ export class Game {
     this.view.apply(s)
     this.overlay.particles = s.particles
     this.pacer.cap = s.cap
-    this.sound.apply(s)
+    this.sound.apply({ music: hasMusic(s) ? s.music : 0, sounds: s.sounds })
     this.sim.peace(!s.mobs)
     this.sim.held = s.day === 'passes' ? null : HELD[s.day]
   }
@@ -154,6 +154,9 @@ export class Game {
     this.stale = true
   }
 
+  /** The player sits down to something they may be a while over, which has the quiet music, or gets up from it. */
+  sit(on: boolean) { this.sound.sit(on) }
+
   /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
   noise(name: string, force = 1) { this.sound.noise(name, force) }
   /** A few notes going up, out of the chord the land's music is on: for a card that comes, and more of them for a rarer one. */
@@ -161,12 +164,17 @@ export class Game {
   /** Where a spot of the world is on the screen, so high above the ground. */
   spot(x: number, y: number, up: number) { return this.view.project(x, y, up) }
 
-  /** The two who have met are to have a duel, and the world waits for it. */
-  duel() { this.sim.duel() }
+  /** The two who have met are to have a duel, and the world waits for it. Until it begins there is music to look each other in the eye by. */
+  duel(who: Opponent) {
+    const foe = this.sim.encounter?.foe
+    this.sim.duel()
+    this.sound.face({ ...who, look: foe?.look, name: foe?.name }, this.sim)
+  }
 
   /** The duel is over, or came to nothing. */
   dueled(won: boolean | null) {
     this.sim.dismiss(won === true)
+    this.sound.part()
     this.onKeep(true)
     if (won !== null) this.sound.outcome(won)
   }
@@ -298,6 +306,7 @@ export class Game {
   /** Sees that the area drawn is the one the player is in, which everything to do with the screen relies on. */
   private show() {
     if (this.sim.version === this.version) return
+    this.sound.arrive(this.sim)
     this.view.load(this.sim.area)
     this.version = this.sim.version
     this.stale = true

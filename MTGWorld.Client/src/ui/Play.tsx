@@ -13,10 +13,11 @@ import { settings } from '../settings.ts'
 import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
 import { since } from './bounties/api.ts'
-import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
+import { buttons, isQuiet, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import { Silent } from './Silent.tsx'
+import { MusicToggle } from './Toggles.tsx'
 import { WIDGETS } from './widgets/index.ts'
 
 // The duel is large, and is fetched while the ante is looked at.
@@ -72,7 +73,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (w.kind === 'ante') {
         if (!current()) return
         // They are made to sit down together at once, but the player sees for a moment who it is.
-        g.duel()
+        g.duel({ deck: w.deck, strength: w.strength, place: w.place, by: w.by })
         void table()
         setFacing(null)
         Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: duel.older ? null : w }), e => { g.onSay((e as Error).message); g.dueled(null) })
@@ -109,6 +110,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   useEffect(() => { game.current?.hold(tuning || !!panel || !!dueling) }, [tuning, panel, dueling])
   const shaded = !!panel || !!dueling
   useEffect(() => { game.current?.shade(shaded) }, [shaded])
+  const quiet = !!panel && isQuiet(panel.screen)
+  useEffect(() => { game.current?.sit(quiet) }, [quiet])
   const playing = !!dueling && !dueling.foe
   useEffect(() => { game.current?.table(playing) }, [playing])
   /** Gets up from the table. Told: the player has seen there what became of the ante. */
@@ -141,6 +144,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         <nav className="bar">
           <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
           <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
+          <MusicToggle />
           {buttons.filter(s => (s.show ? s.show(player) : player)).map(s => <button key={s.name} onClick={() => setPanel({ screen: s })}>{s.button!.label}</button>)}
           {player && <Coins n={player.coins} />}
           <span className="fps">{hud?.fps ?? 0} fps</span>

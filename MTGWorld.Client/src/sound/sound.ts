@@ -7,13 +7,17 @@ import { type Encounter, type Happening, isActor, type Sim, type Speech } from '
 import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS, hop, slash } from './effects.ts'
 import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
-import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
+import { kindOf } from './kinds.ts'
+import { type PieceName, pieceOf } from './pieces.ts'
+import { LANDS, TOWN, type TrackName } from './score.ts'
 import { loudness, Seams } from './seams.ts'
+import { type Grade, homeOf } from './showdown.ts'
+import { cadence, EVEN, sting } from './stings.ts'
 import { room, Synth } from './synth.ts'
 import { keepTime } from '../beat.ts'
 
 // Listens to the world and makes its noises: what happened, who is speaking, how the player walks, and the music, which
-// changes with the land and sounds as though from outside when one is within doors.
+// changes with the land, is another within doors and over whatever one sits down to, and stops for a duel.
 
 /** What there is to hear of a happening, where that isn't an effect of the same name. */
 const HEARD: Partial<Record<Happening['kind'], Effect | null>> = { splash: null }
@@ -22,6 +26,17 @@ const CARRIES = new Set<Happening['kind']>(['snore', 'whistle', 'ah', 'sneeze', 
 
 /** How long a key takes to be felt as down and to reach the game, in seconds. */
 const ANSWER = 0.02
+/** How fast the music changes where it does so at once: the last piece is all but gone in three times the first, and the new one is there before its first note, which falls after the third. In seconds. */
+const CUT = { fall: 0.1, rise: 0.02, first: 0.1 }
+/** How much of the way to the next piece's tempo the clock goes each time it is seen to, some sixteen times a second: it is there as the last piece is gone. */
+const GLIDE = 0.2
+/** How many beats somebody's own flourish lasts, before the showdown's tune comes in. */
+const STING = 2
+
+/** Who sits down with the player: whose deck they play, how strong they are, what they look like if that is known, and which of a kind they are, or where on the server the duel is begun, if it is somebody in particular. */
+export interface Opponent { deck: string; strength: number; look?: string; name?: string; place?: string; by?: string }
+/** Whether they hold a pass, a keep or the end of a dungeon. */
+const holds = (o: Opponent) => !!o.by?.startsWith('/guardians/') || !!o.place?.endsWith('/boss')
 
 export class Sound {
   private readonly ctx = new AudioContext()
@@ -36,7 +51,7 @@ export class Sound {
   private readonly synth: Synth
   private readonly tune: Synth
   /** Each track that has been heard, with a volume of its own so that one can fade under another. */
-  private readonly players = new Map<TrackName, { player: Player; hands: [Synth, Synth]; gain: GainNode }>()
+  private readonly players = new Map<PieceName, { player: Player; hands: [Synth, Synth]; gain: GainNode }>()
   private readonly beat = new Clock()
   /** Up to when the music has been written down; and whether it is night. */
   private written = 0
@@ -52,12 +67,18 @@ export class Sound {
   private readonly stop = new AbortController()
   private readonly last = new Map<string, number>()
   private playing = true
+  /** Whoever has sat down with the player, until the duel begins or comes to nothing: in which key, and how strong. */
+  private showdown: { land: TrackName; grade: Grade; who: Opponent } | null = null
+  /** Whether the player sits over something that wants thought. */
+  private sitting = false
   private speech: Speech | null = null
   private met: Encounter | null = null
   private version = -1
   /** How loud and how clear the music is where the player is, and whether they sit at a duel, where there is none. */
   private where: [number, number] = [1, 16000]
   private atTable = false
+  /** The land about the player, whatever is played there. */
+  private land: TrackName = 'glade'
   private hushed = false
   private was = ''
 
@@ -105,14 +126,17 @@ export class Sound {
     this.playing = music > 0
   }
 
-  private keepPlaying() {
+  /** Writes the music down for so many seconds ahead. */
+  private keepPlaying(ahead = 0.25) {
     if (this.ctx.state !== 'running') return
+    // Nothing is played to a table that wouldn't hear it.
+    if (this.atTable) { for (const p of this.players.values()) p.player.rest(); return }
     for (const [name, p] of this.players) if (!this.playing || !this.seams.levels.has(name)) p.player.rest()
-    const until = this.ctx.currentTime + 0.25
+    const until = Math.max(this.written, this.ctx.currentTime + ahead)
     // The clock leans to whatever is loudest, a little at a time; what has been written down already stays as it is.
     let tempo = 0, sum = 0
     for (const [name, level] of this.seams.levels) { tempo += this.voice(name).player.version.tempo * level; sum += level }
-    if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * 0.05 : tempo / sum)
+    if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * GLIDE : tempo / sum)
     this.written = until
     if (this.playing) for (const name of this.seams.levels.keys()) { const { player, hands } = this.voice(name); player.upTo(hands, this.beat, until, this.dark) }
   }
@@ -129,37 +153,83 @@ export class Sound {
   get pulse(): Pulse | null {
     if (this.ctx.state !== 'running' || !this.written) return null
     this.smooth()
-    let lead: TrackName | null = null, most = 0
-    for (const [name, level] of this.seams.levels) if (level > most) { most = level; lead = name }
+    const { lead } = this.seams
     if (!lead) return null
-    const { player } = this.voice(lead), { swing: late, meter } = TRACKS[lead] as Track, { beat, even } = this, { began } = player
+    const { player } = this.voice(lead), { swing: late, meter } = pieceOf(lead), { beat, even } = this, { began } = player
     return {
       at: halves(beat.beatAt(even) - began, late), until: half => beat.when(began + swing(half / 2, late)) - even,
-      rate: beat.tempo / 30, meter, dark: player.dark, walk: WALKS[lead] ?? null,
+      rate: beat.tempo / 30, meter, dark: player.dark, walk: WALKS[lead as TrackName] ?? null,
       late: Math.min(0.25, (this.ctx.outputLatency || 0) + ANSWER),
     }
   }
 
-  private voice(name: TrackName) {
+  private voice(name: PieceName) {
     let p = this.players.get(name)
     if (!p) {
       const gain = this.ctx.createGain()
       gain.gain.value = 0
       gain.connect(this.tune.out)
-      const track: Track = TRACKS[name], hand = (vol: number) => { const g = this.ctx.createGain(); g.gain.value = vol; g.connect(gain); return this.tune.at(g) }
+      const track = pieceOf(name), hand = (vol: number) => { const g = this.ctx.createGain(); g.gain.value = vol; g.connect(gain); return this.tune.at(g) }
       this.players.set(name, (p = { player: new Player(track), hands: [hand(track.vol), hand(track.night.vol)], gain }))
     }
     return p
   }
 
-  /** Fades each track up or down by where the player is. */
+  /** What there is to hear where the player is, if it isn't the land's. */
+  private own(sim: Sim): PieceName | undefined {
+    if (this.showdown) return `showdown/${this.showdown.land}/${this.showdown.grade}`
+    if (this.sitting) return 'lamplight'
+    return ({ world: undefined, town: TOWN, room: 'lamplight', dungeon: 'below' } as const)[sim.area.kind]
+  }
+
+  /** Fades each piece up or down by where the player is, and has a new one come in at once where it should. */
   private mix(sim: Sim) {
-    const t = this.ctx.currentTime, dt = Math.min(0.5, t - this.clock), { kind } = sim.area
+    const t = this.ctx.currentTime, dt = Math.min(0.5, t - this.clock), { seams } = this, was = seams.piece
     this.clock = t
     if (dt <= 0) return
-    this.seams.step(dt, landsAround(sim.area, sim.player.x, sim.player.y), kind === 'town' || kind === 'room' ? TOWN : undefined)
-    for (const [name, level] of this.seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level), t, 0.05)
-    for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
+    seams.step(dt, landsAround(sim.area, sim.player.x, sim.player.y), this.own(sim))
+    for (const [name, level] of seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level), t, seams.cut ? CUT.rise : 0.05)
+    for (const [name, p] of this.players) if (!seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, seams.cut ? CUT.fall : 0.05)
+    if (seams.piece !== was && seams.cut) this.strike(seams.piece!)
+    seams.follow(this.beat.beatAt(t))
+  }
+
+  /** Has a piece begin now, on a beat of its own: whoever goes in at a door doesn't wait for the last one's. */
+  private strike(name: PieceName) {
+    if (this.ctx.state !== 'running') return
+    const { player } = this.voice(name), { tempo } = this.dark ? pieceOf(name).night : pieceOf(name), first = this.ctx.currentTime + CUT.first, { showdown } = this
+    const beat = this.beat.strike(first, tempo)
+    this.written = first
+    player.rest()
+    player.startAt(beat + (showdown ? STING : 0), this.dark)
+    const kind = showdown && kindOf(showdown.who.deck, showdown.who.look, showdown.who.name)
+    if (kind) sting(this.from(EVEN[kind], 0, CUT.first), this.from(1, 0, CUT.first), kind, homeOf(showdown.land), showdown.grade, 60 / tempo)
+    this.keepPlaying()
+  }
+
+  /** What is being played, or was to be: for whoever looks into it. */
+  get piece(): PieceName | null { return this.atTable ? null : this.seams.piece }
+
+  /** Somebody and the player have been made to sit down together. */
+  face(who: Opponent, sim: Sim) {
+    const { kind } = sim.area, lands = landsAround(sim.area, sim.player.x, sim.player.y)
+    const land = kind === 'town' || kind === 'room' ? TOWN : LANDS[lands.indexOf(Math.max(...lands))]
+    this.showdown = { who, land, grade: holds(who) ? 6 : (Math.max(1, Math.min(5, Math.round(who.strength))) as Grade) }
+    this.settle()
+  }
+
+  /** They have parted again, or never sat down after all. */
+  part() { this.showdown = null; this.settle() }
+
+  /** The player sits down to something that wants thought, a deck or a book, or gets up from it. */
+  sit(on: boolean) { this.sitting = on; this.settle() }
+
+  /** The player is about to be somewhere else. It takes a moment to draw the place, in which nobody can see to the music, so that is seen to first. */
+  arrive(sim: Sim) {
+    if (this.version === sim.version) return
+    this.enter(sim)
+    this.mix(sim)
+    this.keepPlaying(2.5)
   }
 
   private play(name: Effect | (string & {}), vol = 1, pan = 0, later = 0, how: (s: Synth) => void = EFFECTS[name as Effect]) {
@@ -185,9 +255,9 @@ export class Sound {
 
   /** What a blow of the player's sounds, in the manner of the land and over whatever the music is on by then. */
   private blow(later: number): (s: Synth) => void {
-    const t = this.ctx.currentTime + later + 0.01, { land, chord } = this.under(t)
+    const t = this.ctx.currentTime + later + 0.01, { chord } = this.under(t)
     const [f, ...over] = this.arpeggio.next(chord ?? 'C', t).map(n => 440 * 2 ** ((n - 69) / 12))
-    return s => slash(s, land, f, over)
+    return s => slash(s, this.land, f, over)
   }
 
   /** pulse is what the player's jumps are to keep to, if anything. */
@@ -208,19 +278,22 @@ export class Sound {
 
   frame(sim: Sim, feet: Feet, dark: boolean) {
     this.dark = dark
+    const around = landsAround(sim.area, sim.player.x, sim.player.y)
+    this.land = LANDS[around.indexOf(Math.max(...around))]
     if (this.version !== sim.version) this.enter(sim)
     this.mix(sim)
     const den = sim.area.den, t = this.ctx.currentTime
-    if (den) {
+    if (den && !this.showdown && !this.sitting) {
       // Her snoring is what one has to listen to, so the music leaves off at her door.
       const near = Math.max(0, Math.min(1, (sim.player.y - den.threshold + 1) / 5))
       this.far.gain.setTargetAtTime(den.dragon.tame ? 0.4 : 0.05 + near * 0.45, t, 0.4)
     }
-    const hush = sim.systems.some(s => s.hush?.(sim))
+    const hush = !this.showdown && !this.sitting && sim.systems.some(s => s.hush?.(sim))
     if (hush !== this.hushed) { this.hushed = hush; if (hush) this.far.gain.setTargetAtTime(0.06, t, 0.4); else this.settle() }
     if (sim.encounter !== this.met) {
       this.met = sim.encounter
-      if (this.met) this.play(this.met.how === 'loot' ? 'loot' : this.met.how === 'challenge' ? 'duel' : 'caught')
+      // Whoever sits down with the player has a flourish instead (stings.ts).
+      if (this.met && !this.showdown) this.play(this.met.how === 'loot' ? 'loot' : this.met.how === 'challenge' ? 'duel' : 'caught')
     }
     if (sim.speech !== this.speech) {
       this.speech = sim.speech
@@ -252,21 +325,23 @@ export class Sound {
   }
 
   private settle() {
-    const t = this.ctx.currentTime, [loud, clear] = this.where
-    this.far.gain.setTargetAtTime(loud, t, 0.25)
-    this.wall.frequency.setTargetAtTime(clear, t, 0.25)
+    const t = this.ctx.currentTime, [loud, clear] = this.showdown || this.sitting ? [1, 16000] : this.where
+    this.far.gain.setTargetAtTime(loud, t, 0.06)
+    this.wall.frequency.setTargetAtTime(clear, t, 0.06)
   }
 
-  /** The player sits down to a duel, which has no music, or gets up from one, and it comes back where it would have got to. */
+  /** The player sits down to a duel, which has no music, so the showdown ends on its last chord; or gets up from one, and the music comes back. */
   table(on: boolean) {
     if (this.atTable === on) return
     this.atTable = on
-    this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.12 : 0.6)
+    if (on && this.showdown && this.playing && this.ctx.state === 'running') cadence(this.tune.at(this.music, 0.06), homeOf(this.showdown.land), this.showdown.grade)
+    if (on) this.part()
+    this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.06 : 0.6)
   }
 
   /** The land whose music is the loudest, and the chord it is on at that time. */
-  private under(t: number): { land: TrackName; chord: string | null } {
-    let land: TrackName = 'glade', most = 0
+  private under(t: number): { land: PieceName; chord: string | null } {
+    let land: PieceName = 'glade', most = 0
     for (const [name, level] of this.seams.levels) if (level > most) { most = level; land = name }
     return { land, chord: this.playing && most ? this.voice(land).player.chordAt(this.beat.beatAt(t)) : null }
   }
@@ -286,7 +361,7 @@ export class Sound {
 
   private enter(sim: Sim) {
     const { kind } = sim.area, t = this.ctx.currentTime
-    const [loud, clear, echo] = { world: [1, 16000, 0], town: [1, 16000, 0], room: [0.6, 1500, 0.05], dungeon: [0.5, 750, 0.4] }[kind]
+    const [loud, clear, echo] = { world: [1, 16000, 0], town: [1, 16000, 0], room: [1, 16000, 0.05], dungeon: [1, 16000, 0.4] }[kind]
     this.where = [loud, clear]
     this.settle()
     this.echo.gain.setTargetAtTime(echo, t, 0.1)
