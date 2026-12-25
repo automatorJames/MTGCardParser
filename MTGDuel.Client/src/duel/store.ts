@@ -19,6 +19,10 @@ export interface UiState {
   /** Blocks declared so far, and the blocker picked waiting for its attacker. */
   blocks: BlockOption[]
   blocker: number | null
+  /** Why the block just tried can't be. */
+  refused: string | null
+  /** The number picked for a "number" prompt (null: the one it began with). */
+  number: number | null
   /** A card's actions to choose from, when it has more than one. */
   menu: { object: number; x: number; y: number } | null
   /** The card under the pointer (an object), or a card by name (from the log, a decklist); face: which half of it to show. */
@@ -80,7 +84,7 @@ export const shown = (s: DuelState) => s.snap?.view ?? s.view
 const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
-  selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, menu: null, focus: null,
+  selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, refused: null, number: null, menu: null, focus: null,
   hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null, remember: false, division: null,
 })
 
@@ -317,6 +321,7 @@ export function createDuelStore(transport: DuelTransport) {
         }
         case 'blockers': {
           const legal = prompt.blocks ?? []
+          if (current.refused) ui({ refused: null })
           if (legal.some((x) => x.blocker === object.id)) {
             // A blocker already assigned is taken back; otherwise it waits for an attacker.
             const assigned = current.blocks.filter((x) => x.blocker === object.id)
@@ -324,6 +329,9 @@ export function createDuelStore(transport: DuelTransport) {
             else ui({ blocker: current.blocker === object.id ? null : object.id })
           } else if (current.blocker !== null && legal.some((x) => x.blocker === current.blocker && x.attacker === object.id)) {
             ui({ blocks: [...current.blocks, { blocker: current.blocker, attacker: object.id }], blocker: null })
+          } else {
+            const why = prompt.refusals?.find((x) => (x.blocker === object.id && (x.attacker == null || current.blocker === null)) || (x.blocker === current.blocker && x.attacker === object.id))?.why
+            if (why) ui({ refused: why })
           }
           break
         }
@@ -381,6 +389,9 @@ export function createDuelStore(transport: DuelTransport) {
         case 'mulligan':
           answer({ yes: true })
           break
+        case 'number':
+          answer({ number: current.number ?? prompt.suggested ?? prompt.min })
+          break
         case 'yesno':
           actions.yes(true, current.remember)
           break
@@ -408,11 +419,12 @@ export function createDuelStore(transport: DuelTransport) {
       set({ prefs })
       localStorage.setItem(PREFS, JSON.stringify(prefs))
     },
-    /** Back out of the spell or ability whose targets are being chosen (where the game allows it). */
+    /** Back out of the spell or ability whose targets or X are being chosen (where the game allows it). */
     cancel: () => {
       const prompt = get().prompt
-      if (prompt?.kind === 'targets' && prompt.cancelable) answer({ cancel: true })
+      if ((prompt?.kind === 'targets' || prompt?.kind === 'number') && prompt.cancelable) answer({ cancel: true })
     },
+    setNumber: (number: number) => ui({ number }),
     setRemember: (remember: boolean) => ui({ remember }),
     setDivision: (division: Division) => ui({ division }),
     yes: (yes: boolean, remember = get().ui.remember) => {
@@ -433,7 +445,6 @@ export function createDuelStore(transport: DuelTransport) {
     },
     chooseIndex: (index: number) => answer({ index }),
     chooseName: (text: string) => answer({ index: 0, text }),
-    chooseNumber: (number: number) => answer({ number }),
 
     toggleStop: (step: Step, mine: boolean) => {
       const stops = get().stops

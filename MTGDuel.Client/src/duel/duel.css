@@ -179,6 +179,8 @@
 .card.hl-candidate { outline-color: #4aa3ff; box-shadow: 0 0 10px #4aa3ff; }
 .card.hl-selected { outline-color: #ffd54a; box-shadow: 0 0 14px #ffd54a; }
 .card.hl-attacker, .card.attacking { outline-color: #ff5a3c; box-shadow: 0 0 12px #ff5a3c; }
+/* An attacker that can be used besides (firebreathing) wears both rings: the red one, and the green one round it. */
+.card.hl-playable.attacking, .card.hl-playable.blocking { box-shadow: 0 0 0 5px #3fd06a, 0 0 12px 5px #3fd06a; }
 .card.hl-blocker, .card.blocking { outline-color: #a05cff; box-shadow: 0 0 12px #a05cff; }
 .card.hl-pending { outline-color: #ffd54a; box-shadow: 0 0 16px #ffd54a; }
 .card.hl-dim { filter: brightness(0.42) saturate(0.55); }
