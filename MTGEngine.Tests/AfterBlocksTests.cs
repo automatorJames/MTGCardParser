@@ -27,8 +27,8 @@ public sealed class AfterBlocksTests
         }
     }
 
-    static SearchAgent Bot(int seed, bool blocked, bool holdTricks = true) =>
-        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 8, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: holdTricks, HoldInstants: true, SaveTricks: holdTricks, Blocked: blocked));
+    static SearchAgent Bot(int seed, bool blocked, bool holdTricks = true, bool heldAuras = false) =>
+        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 8, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: holdTricks, HoldInstants: true, SaveTricks: holdTricks, Blocked: blocked, HeldAuras: heldAuras));
 
     static ObjectId Put(Game game, string card, PlayerId owner, Zone zone)
     {
@@ -86,15 +86,24 @@ public sealed class AfterBlocksTests
     [Fact]
     public void An_aura_with_flash_waits_for_the_blocks()
     {
-        bool Early(Step step) => step <= Step.DeclareAttackers;
-        Assert.DoesNotContain(Ten(seed => Play(Bot(seed, true), "Shardmage's Rescue", "Plains", 12, ["Hill Giant", "Craw Wurm"], "Grizzly Bears", "Hill Giant")), x => x.Cast.Any(Early) || x.Weighed.Any(w => w.Contains("Rescue")));
-        Assert.Contains(Ten(seed => Play(Bot(seed, false), "Shardmage's Rescue", "Plains", 12, ["Hill Giant", "Craw Wurm"], "Grizzly Bears", "Hill Giant")), x => x.Cast.Any(Early));
+        int Early(bool blocked) => Ten(seed => Play(Bot(seed, blocked), new PassiveAgent(), true, "Shardmage's Rescue", "Plains", 12, ["Hill Giant", "Craw Wurm"], "Grizzly Bears", "Hill Giant")).Count(x => x.Cast.Contains(Step.DeclareAttackers) || x.Weighed.Any(w => w.Contains("Rescue")));
+        Assert.Equal(0, Early(true));
+        Assert.True(Early(false) > 0);
+    }
+
+    // Before the attack it's a choice as before, and is held as an instant is only with the switch for it.
+    [Fact]
+    public void Before_the_attack_an_aura_with_flash_is_held_only_when_asked()
+    {
+        int Before(bool held) => Ten(seed => Play(Bot(seed, true, heldAuras: held), "Shardmage's Rescue", "Plains", 12, ["Hill Giant", "Craw Wurm"], "Grizzly Bears", "Hill Giant")).Count(x => x.Cast.Any(step => step < Step.DeclareAttackers));
+        Assert.Equal(0, Before(true));
+        Assert.True(Before(false) > 0);
     }
 
     // It's still cast for the last points where nothing blocks: there is a choice after the blocks even when there are none.
     [Fact]
     public void What_waits_is_still_cast_for_the_win_when_nothing_blocks() =>
-        Assert.All(Ten(seed => Play(Bot(seed, true), "Shardmage's Rescue", "Plains", 4, ["Hill Giant"])), x => Assert.True(x.Game.State.Player(P1).Lost && x.Cast is [Step.DeclareBlockers]));
+        Assert.All(Ten(seed => Play(Bot(seed, true), new PassiveAgent(), true, "Shardmage's Rescue", "Plains", 4, ["Hill Giant"])), x => Assert.True(x.Game.State.Player(P1).Lost && x.Cast is [Step.DeclareBlockers]));
 
     // Before the blocks a pump that would win if nothing blocked was taken for the win, whatever stood untapped across the table.
     [Fact]

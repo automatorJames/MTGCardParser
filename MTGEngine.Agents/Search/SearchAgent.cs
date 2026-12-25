@@ -84,7 +84,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Lurks">A creature it could cast as well once the attackers are declared (one with flash, or one an instant makes) isn't cast earlier in the opponent's turn unless that changes something at once (<see cref="SearchAgent.AsGoodAfterAttackers"/>).</param>
 /// <param name="Lends">What a permanent's static abilities make of the others is part of its worth as a target for removal, and of what the removal is spent on (<see cref="Standing.Lent"/>): the creature that makes two others bigger goes before either.</param>
 /// <param name="Midway">A flash creature that would change nothing in its own attack isn't cast in the middle of it either, but kept for the opponent's turn, as <paramref name="Unhurried"/> has it before combat.</param>
-/// <param name="Blocked">Once it has attacked, what it could do as well when the blocks are made waits for them (<see cref="SearchAgent.AsGoodAfterBlocks"/>): a pump, an aura or creature with flash, an ability, a creature turned up. An aura with flash that helps is held before the attack, too, as <paramref name="HoldTricks"/> holds an instant that does.</param>
+/// <param name="Blocked">Once it has attacked, what it could do as well when the blocks are made waits for them (<see cref="SearchAgent.AsGoodAfterBlocks"/>): a pump, an aura or creature with flash, an ability, a creature turned up.</param>
+/// <param name="HeldAuras">An aura with flash that helps its creature is held before the attack, too, as <paramref name="HoldTricks"/> holds an instant that does (off: nothing speaks for it yet).</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
@@ -172,6 +173,7 @@ public sealed record SearchOptions(
     bool Lends = true,
     bool Midway = true,
     bool Blocked = true,
+    bool HeldAuras = false,
     bool Along = false,
     bool Opening = true,
     bool Within = false);
@@ -2291,8 +2293,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]) && !lethalMainPump.Contains(i))
                 continue;
-            // (An aura with flash that helps its creature is a trick as well, while an attack is still to come.)
-            if (_options.Blocked && holdTricks && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Step < Step.DeclareAttackers && !lethalMainPump.Contains(i)
+            // (HeldAuras: an aura with flash that helps its creature is a trick as well, while an attack is still to come.)
+            if (_options.HeldAuras && holdTricks && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Step < Step.DeclareAttackers && !lethalMainPump.Contains(i)
                 && options[i] is CastSpell { Card: var enchanting } && state.Object(enchanting) is { Card: { IsAura: true } flashing } enchantment && flashing.Keywords.Contains("Flash")
                 && Heuristics.TargetIntent.AuraPurpose(state, enchantment, state.Priority).Intent == Heuristics.Intent.Help && AttackPlans(state, state.Priority).Any(x => x.Count > 0))
                 continue;
