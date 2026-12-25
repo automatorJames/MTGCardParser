@@ -9,7 +9,7 @@ import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
 import { MEETING, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
-import { buttons, screenOf } from './screens/index.tsx'
+import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import { WIDGETS } from './widgets/index.ts'
@@ -35,7 +35,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
-  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 

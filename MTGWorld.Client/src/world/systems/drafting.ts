@@ -10,8 +10,6 @@ export const packRack = (sim: Sim) => { sim.wants.push({ kind: 'open', screen: '
 
 export const drafting = (): System => ({
   name: 'drafting',
-  // Whoever was in the middle of a draft is back at its table. The page knows whether they were.
-  begin(sim) { sim.wants.push({ kind: 'ask', ask: 'draftWaiting' }) },
   entered(_, area) {
     const door = area.kind === 'town' && !area.sites.some(s => s.piece === POSTER) && area.sites.find(s => s.kind === 'door' && s.id === 0)
     if (!door) return
