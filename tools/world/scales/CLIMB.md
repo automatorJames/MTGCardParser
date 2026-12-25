@@ -40,7 +40,7 @@ The guardians by the time of the game, all of them that the players could walk u
 | hardest | Quorum 12 ±9, Nana 19 ±10 | Ottoline 24 ±17, Quercus 27 ±15 | Rex Tacet 2 ±6, Gormagog 2 ±7, Reveille 11 ±10 |
 | easiest | Lintel 49 ±12, Ottoline 46 ±10 | Lintel 50 ±19, Brimble 46 ±13 | Quercus 70 ±26, Nana 50 ±32 |
 
-The late guardians as they are now, every one of them against twelve decks of players with nine sets or more out (2,926 games, all of them 39 ±8). Four of the decks are as the players above build them, eight have fewer dear cards (two of those put together by hand out of what a player had by then); the guardians were set for the two kinds together. In the runs before, with the guardians nearly as they are, the first kind won some 32 of a hundred and the second some 48. The tool builds only the first kind, so weighing again with it will give lower numbers than these.
+The late guardians as they are now, every one of them against twelve decks of players with nine sets or more out (2,926 games, all of them 39 ±8; Rex Tacet again by himself, 403 games, after a last card). Four of the decks are as the players above build them, eight have fewer dear cards (two of those put together by hand out of what a player had by then); the guardians were set for the two kinds together. In the runs before, with the guardians nearly as they are, the first kind won some 32 of a hundred and the second some 48. The tool builds only the first kind, so weighing again with it will give lower numbers than these.
 
 | Quibble | Percival | Brimble | Nana | Oswin | Lintel | Ottoline |
 |---|---|---|---|---|---|---|
@@ -48,12 +48,12 @@ The late guardians as they are now, every one of them against twelve decks of pl
 
 | Gormagog | Reveille | Quorum | Ossric | Simmer | Quercus | Rex Tacet |
 |---|---|---|---|---|---|---|
-| 46 ±18 | 43 ±13 | 31 ±11 | 39 ±9 | 40 ±14 | 42 ±11 | 33 ±13 |
+| 46 ±18 | 43 ±13 | 31 ±11 | 39 ±9 | 40 ±14 | 42 ±11 | 29 ±12 |
 
 ## What it says
 
 - **The start** is a little easier than was wanted: 72 of a hundred near home, not sixty. The levers (eight life, a creature's life) are settled, so it was left.
-- **The guardian that is next** falls to a deck of its stage about one time in three through the first nine sets, where four in ten was wanted; that is near enough that a person makes up the rest. The late ones, of whom Rex Tacet and Gormagog had been all but unbeatable and Quercus easy, now lie between 31 and 48, by what they begin with and by some cards of their decks.
+- **The guardian that is next** falls to a deck of its stage about one time in three through the first nine sets, where four in ten was wanted; that is near enough that a person makes up the rest. The late ones, of whom Rex Tacet and Gormagog had been all but unbeatable and Quercus easy, now lie between 29 and 48, by what they begin with and by some cards of their decks.
 - **No walk-over, but the decks hardly get better by themselves.** The yardstick stays where it is from the first duel to the two hundredth. What carries a player here is the towns' life and cards. Whether decks get better in the bots' hands was looked into no further and nothing was changed for it: the user has decided that the game relies on Magic's own growth in power from set to set.
 - **Coins pile up** after some fifty wins; packs, one's own shop and the tables are there to take them, but these players only buy cards and packs.
 - **Nobody is burned out at once.** Against the starters no creature tried wins by the second turn of each side more than two times in a hundred. By the third it is one duel in a hundred in Alpha (761 games). Fast decks of later sets do it more often: Phyrexian Negator 18 of 86, Selenia 16, Serendib Efreet, Grim Lavamancer and Maraxus 12 each. That is starters against creatures met much later.
