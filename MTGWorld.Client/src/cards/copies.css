@@ -1,7 +1,7 @@
 /* What sets one copy of a card apart from the next. The mark lies in the corner of the picture, where there is nothing to read: how far down that is goes by the card's width, as a margin does. */
 .pocket, .ware, .shown, .stakes figure > div, .spread > div { position: relative; }
 .grade { position: absolute; z-index: 2; left: 9%; top: 0; margin-top: calc(80% - 25px); padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
-.grade.g-M, .grade.g-NM { color: #a8dcae; }
+.grade.g-MT, .grade.g-NM { color: #a8dcae; }
 .grade.g-LP { color: #e3d58c; }
 .grade.g-MP { color: #e9ab6b; }
 .grade.g-HP, .grade.g-D { color: #f0806c; }

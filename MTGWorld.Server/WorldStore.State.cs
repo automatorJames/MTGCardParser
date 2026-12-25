@@ -9,8 +9,8 @@ public sealed partial class WorldStore
     /// <summary>The most that can be kept under one key, in characters.</summary>
     public const int Largest = 200_000;
 
-    /// <summary>Keys only the server writes: which set is out isn't for the page to say.</summary>
-    static readonly HashSet<string> Kept = [ReleasedKey];
+    /// <summary>Keys only the server writes: which set is out isn't for the page to say, nor which cards it has sold.</summary>
+    static readonly HashSet<string> Kept = [ReleasedKey, RegretModule.At];
 
     [GeneratedRegex("^[a-z-]{1,32}$")]
     private static partial Regex Key();

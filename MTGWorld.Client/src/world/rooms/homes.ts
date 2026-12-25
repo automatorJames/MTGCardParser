@@ -1,10 +1,13 @@
 import { townsfolk } from '../people.ts'
 import { rng } from '../rng.ts'
+import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
 import { CHEST, FIRE, stockChest } from './cottage.ts'
 import { type Furnished, type Furniture, furnished, type Lamp } from './plan.ts'
+import { seatThem } from './regulars.ts'
+import { nextGoal } from '../guardians/next.ts'
 
 // The houses of a town that have a trade or a purpose: the elder's study, the chapel and the duelists' hall. Each has somebody in.
 
@@ -12,18 +15,19 @@ const thing = (piece: string, at: [number, number], on: Furniture['on'], name: s
 type Someone = { x: number; y: number; facing?: number; as?: string; lines: string[][] }
 
 /** A home of a kind: the first of those in it is whoever it belongs to, whose lines are one of several sets, by the town. */
-function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[]): Furnished {
+function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void): Furnished {
   return furnished({
     name, size, furniture, lamps,
     finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); stockChest(sim, room, door) },
     people(sim: Sim, room): Actor[] {
       const { id, region, name: town } = sim.town!, r = rng(3300 + id * 19 + name.length * 101), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, town, 'the next town', 14).filter(o => o.size > 0.85)
-      void room
-      return who.map((w, i) => {
+      const all = who.map((w, i) => {
         const one = folk[i], a = actor(sim, 'villager', region, w.as ? `${one.name.split(' ')[0]} the ${w.as}` : one.name, null, w.x, w.y)
         if (w.facing !== undefined) a.facing = a.stays = w.facing
         return Object.assign(a, { variant: one.variant, size: one.size, lines: w.lines[id % w.lines.length] })
       })
+      then?.(sim, room, all)
+      return all
     },
   })
 }
@@ -63,7 +67,10 @@ export const duelhall = home('duelists hall', [15, 10], [
   thing('hall rack', [12.8, 1.5], [12, 1, 13, 1], 'Deck Library', [12.7, 2.6], 1.7, 2.3, ['Decks lent out by the hour. Every one is missing a Mountain.', '\u201cReturn them shuffled. Return them AT ALL.\u201d']),
   CHEST(2.1, 1.7, [3.4, 2.6]), { piece: 'plant', at: [13.5, 8.4], on: [13, 8, 13, 8] },
 ], [{ x: 4, y: 4.8, up: 2.2, strong: 8 }, { x: 11, y: 4.8, up: 2.2, strong: 8 }, { x: 7.5, y: 3, up: 2.3, strong: 6 }], [
-  { x: 7.5, y: 4.1, facing: S, as: 'Marshal', lines: [['Swords by the door, decks on the table, excuses in the bin.', 'You want practice? Hit the straw one. It can\u2019t concede.', 'I\u2019ve seen every way to lose. New ones come in on Fridays.'], ['Rules are on the wall. Exceptions are on the other wall.', 'No blood on the felt, please. It never shuffles out.', 'Stand up straight when you mulligan.']] },
-  { x: 2.5, y: 4.8, facing: E, lines: [['I\u2019m winning. Don\u2019t look at the board.', 'One more turn. It\u2019s always one more turn.']] }, { x: 5.5, y: 4.8, facing: W, lines: [['They\u2019ve been thinking so long that I\u2019ve grown as a person.', 'I have it. Do I have it? I have it.']] },
-  { x: 9.5, y: 4.8, facing: E, lines: [['Attack? Attack. Attack!', 'I only came in to get out of the rain.']] }, { x: 12.5, y: 4.8, facing: W, lines: [['No blocks. Wait. No, no blocks. Wait.', 'My deck is a gift from my aunt. So is my temper.']] },
-])
+  { x: 7.5, y: 4.1, facing: S, as: 'Marshal', lines: [['Swords by the door, decks on the table, excuses in the bin.', 'You want practice with nothing at stake? There\u2019s the straw one. Or a draft: ask at the poster by the card shop.', 'I\u2019ve seen every way to lose. New ones come in on Fridays.'], ['Rules are on the wall. Exceptions are on the other wall.', 'No blood on the felt, please. It never shuffles out.', 'Stand up straight when you mulligan.']] },
+  { x: 2.5, y: 4.8, facing: E, lines: [[]] }, { x: 5.5, y: 4.8, facing: W, lines: [[]] }, { x: 9.5, y: 4.8, facing: E, lines: [[]] }, { x: 12.5, y: 4.8, facing: W, lines: [[]] },
+], (sim, room, [marshal, ...players]) => {
+  seatThem(room, players)
+  const next = nextGoal(sim)
+  marshal.lines = ['Pull up a chair with any of them. A card each on the table, the winner keeps both, and once a day is plenty.', ...(next ? [`Win a few, build a better deck, and then go and see ${next.guardian.name} at ${next.site.name}. That\u2019s who the next set is stuck behind.`] : []), ...marshal.lines]
+})

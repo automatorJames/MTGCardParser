@@ -30,10 +30,10 @@ export const SAYS = {
   street: 'Up to the square, then left! You can smell the cardboard.',
   door: 'This one! Wipe your feet.',
   deck: ['Let\u2019s see your cards! One goes in, one comes out.', 'He sells them, he buys them. I only look.'],
-  done: 'Ooh. Now it\u2019s a better deck than mine. Go and show everybody!',
+  done: 'Ooh. Better than mine! You could beat things for their cards, and then beat one of the big ones who sit at the gates. They\u2019re sitting on the NEXT SET.',
   wave: 'Suit yourself! I\u2019ll be in the shop.',
   /** Whenever they meet again. */
-  again: ['One in, one out. That\u2019s how mine got good.', 'I\u2019m not allowed at the land box anymore.', 'I beat a wolf once. It was a small wolf. It was a dog.', 'The brambles say hello.'],
+  again: ['Have you beaten a big one yet? At the gates, or in a keep! Every time one\u2019s beaten, a new set comes out. I\u2019ve saved up four coins.', 'One in, one out. That\u2019s how mine got good.', 'I\u2019m not allowed at the land box anymore.', 'I beat a wolf once. It was a small wolf. It was a dog.', 'The brambles say hello.'],
 } as const
 
 /** What a game that has only just begun goes on from: nothing, but for the first minutes being still to come. The place is nowhere, so the player stays where new players stand. */

@@ -75,7 +75,7 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
           {cards.map((c, i) => {
             const at = place(i), card = pool?.byName.get(c.name)
             return i < turned && card ? (
-              <div key={i} className={`turned r${c.rarity}${c.rarity === RARE ? ' fine' : ''}${(values?.get(c.name)?.price ?? 0) >= 400 ? ' dear' : ''}`} style={{ left: at.x, top: at.y, width: at.w, '--dx': `${from.x - at.x}px`, '--dy': `${from.y - at.y}px`, '--k': width / at.w } as CSSProperties}>
+              <div key={i} className={`turned r${c.rarity}${c.rarity === RARE ? ' fine' : ''}${(values?.get(c.name)?.price ?? 0) >= 400 ? ' dear' : ''}`} style={{ left: at.x, top: at.y, width: at.w, '--dx': `${from.x - at.x}px`, '--dy': `${from.y - at.y}px`, '--k': width / at.w, '--grown': Math.max(1.32, 300 / at.w), '--from': grand && i === count - 1 ? '100% 50%' : `${across > 1 ? ((i % across) / (across - 1)) * 100 : 50}% ${rows > 1 ? (Math.floor(i / across) / (rows - 1)) * 100 : 50}%` } as CSSProperties}>
                 <div className="flipper"><div className="obverse"><PixelCard card={card} width={at.w} offered={opened.cards.findIndex(o => o.name === c.name) === i ? c.set : undefined} had={opened.had} />{c.foil ? <span className="foil" /> : null}</div><div className="reverse"><i className="back" /></div></div>
 
                 {c.foil ? <span className="shines">Foil</span> : null}
@@ -94,6 +94,7 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
               <div className="tally">
                 <p className="word">{says[(opened.worth + cards.length) % says.length]}</p>
                 <p>Worth <Coins n={opened.worth} /> in all{opened.new.length ? `, and ${opened.new.length === 1 ? 'one is' : `${opened.new.length} are`} new to you` : ''}.</p>
+                <p className="where">They go into your binder. To play with them, put them in your deck, under Decks.</p>
                 <p className="buttons">{left > 0 ? <button className="go" onClick={onNext}>Another one ({left})</button> : null}<button className={left > 0 ? '' : 'go'} autoFocus onClick={onDone}>Into the binder with them</button></p>
               </div>
             )}

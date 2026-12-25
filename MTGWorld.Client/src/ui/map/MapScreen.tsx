@@ -10,6 +10,7 @@ import { linksOf, MOST_LINKS } from '../../world/systems/links.ts'
 import { inWords, realm } from '../../world/systems/territories.ts'
 import { tidingsOf } from '../../world/systems/tidings.ts'
 import type { ScreenProps } from '../screens/screen.ts'
+import { Next } from './Next.tsx'
 import { drawChart, type Look, type Pointed, pointedAt, whereabouts } from './chart.ts'
 import './map.css'
 
@@ -17,7 +18,7 @@ const MOST = 9
 const WHAT: Record<string, string> = { town: 'A town', keep: 'A keep', castle: 'A castle', dungeon: 'A dungeon', shrine: 'A ring of stones', landmark: 'A sight', pass: 'A gate' }
 
 /** The big map: whose land is whose, where one is, and what is afoot. */
-export default function MapScreen({ game, onClose }: ScreenProps) {
+export default function MapScreen({ with: w, game, onClose }: ScreenProps) {
   const { sim } = game, list = sim.world.territories!, canvas = useRef<HTMLCanvasElement>(null), look = useRef<Look>({ x: sim.world.w / 2, y: sim.world.h / 2, zoom: 0 }), drag = useRef<{ x: number; y: number; far: number } | null>(null)
   const point = useRef<Pointed>(null), [tip, setTip] = useState<{ of: NonNullable<Pointed>; x: number; y: number } | null>(null)
   const { board } = realm(sim), { towns, threat } = linksOf(sim), news = tidingsOf(sim).all
@@ -33,6 +34,8 @@ export default function MapScreen({ game, onClose }: ScreenProps) {
   useEffect(() => {
     const c = canvas.current!, g = c.getContext('2d')!, fit = () => { c.width = c.clientWidth; c.height = c.clientHeight; look.current = bound(look.current) }, watch = new ResizeObserver(fit), began = performance.now()
     fit()
+    // Opened to show where something is.
+    if ((w as { at?: { x: number; y: number } } | undefined)?.at) find((w as { at: { x: number; y: number } }).at)
     watch.observe(c)
     let raf = 0
     const loop = (now: number) => { raf = requestAnimationFrame(loop); drawChart(g, sim, look.current, c.width, c.height, (now - began) / 1000, point.current) }
@@ -77,6 +80,7 @@ export default function MapScreen({ game, onClose }: ScreenProps) {
       </div>
       <aside>
         <header><h2>Day {sim.day + 1}</h2><small>{seen}% of the world seen</small><button className="close" onClick={onClose}>Close</button></header>
+        <Next sim={sim} onFind={find} />
         <section>
           <h3>Who has what</h3>
           <ul className="sides">{LANDS.map(side => {
@@ -84,7 +88,7 @@ export default function MapScreen({ game, onClose }: ScreenProps) {
             return (
               <li key={side} style={{ '--c': COLOR_ACCENT[side] } as React.CSSProperties}>
                 <b>{fill('{by}', { by: SIDES[side] })}</b>
-                <span className="flags" role="img" aria-label={`${n} patches besides its own heart`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>
+                <span className="flags" role="img" aria-label={`${n} patches besides its own heart`} title={`${n === 1 ? 'A flag' : 'Flags'} for each stretch of land it holds beside its own. They change hands at dawn.`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>
                 <span className="push" role="meter" aria-label="How hard it is pushing" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pushOf(board, side) * 100)} title="How hard it is pushing. Beating its creatures wears it down"><i style={{ width: `${pushOf(board, side) * 100}%` }} /></span>
                 {at && c && <button className="march" onClick={() => find(at)}>On its way to {midway(at.name)}. {fill('{n} more of its creatures beaten turns it back.', { n: inWords(c.left) })}</button>}
               </li>

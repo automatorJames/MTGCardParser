@@ -2,7 +2,7 @@ import { heightOf } from './art/bestiary.ts'
 import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { Lead } from './lead.ts'
-import { drawMinimap, framed, SPAN } from './minimap.ts'
+import { drawMinimap, framed, SPAN, wordAt } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
@@ -118,6 +118,7 @@ export class Game {
       this.spans[area.kind === 'town' ? 'town' : 'world'] = Math.max(SPAN.least, Math.min(whole, Math.min(whole, this.span) * (e.deltaY < 0 ? 0.8 : 1.25)))
       drawMinimap(c, this.sim, this.span)
     }, { signal, passive: false })
+    c.addEventListener('pointermove', e => { const k = c.width / c.clientWidth; c.title = wordAt(this.sim, c.width, this.span, e.offsetX * k, e.offsetY * k) }, { signal })
     c.addEventListener('click', e => {
       if (!settings.get().teleport || this.held) return
       const { area, player } = this.sim, { ox, oy, s } = framed(area, player.x, player.y, c.width, this.span), k = c.width / c.clientWidth

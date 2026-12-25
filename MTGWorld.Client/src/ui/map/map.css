@@ -17,6 +17,9 @@
 /* (As strong as the rule for every sheet's buttons, which has four exceptions.) */
 .sheet.chart li button.plain.plain.plain { border: 0; background: none; padding: 3px 0; text-align: left; font-size: 15px; line-height: 1.35; }
 .sheet.chart li button:hover { text-decoration: underline; }
+.chart .next p { margin: 0 0 4px; padding: 8px 11px; background: #17131f; border-left: 3px solid #ffd98a; color: #e9dcc4; }
+.chart .next b { font-weight: 400; color: #ffe08a; }
+.sheet.chart .next button.plain.plain.plain { display: inline; border: 0; background: none; padding: 0; font-size: inherit; color: #ffe08a; text-decoration: underline; }
 .chart .life { margin: 0 0 4px; font-size: 21px; line-height: 1; color: #55465f; display: flex; gap: 3px; align-items: center; }
 .chart .life .on { color: #ff7d92; }
 .chart .life small { font-size: 14px; color: #cfc3b4; margin-left: 8px; line-height: 1.3; }

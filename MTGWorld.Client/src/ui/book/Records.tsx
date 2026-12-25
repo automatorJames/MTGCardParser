@@ -69,7 +69,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
       {s.best ? (
         <button className="proudest" disabled={!best} onClick={() => best && onCreature(pages(best))}>
           {best ? <Beast look={best.creature.look} room={[96, 84]} most={3} met /> : null}
-          <span><small>The best win</small><b>{s.best.foe ?? s.best.creature}</b>{s.best.turns ? <span className="hand">in {s.best.turns} turns{s.best.deck ? `, with ${s.best.deck}` : ''}</span> : null}</span>
+          <span><small>The best win</small><b>{(s.best.foe ?? s.best.creature).replace(/^the /, 'The ')}</b>{s.best.turns ? <span className="hand">in {s.best.turns} turns{s.best.deck ? `, with ${s.best.deck}` : ''}</span> : null}</span>
         </button>
       ) : <p className="hand">The best win goes here. No hurry.</p>}
       <h3>On the road</h3>

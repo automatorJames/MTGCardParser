@@ -142,7 +142,7 @@ export function links(): Links {
         sim.beaten.add(going.key)
       }
     },
-    marks: sim => { const s = me.threat && townOf(sim, me.threat.town); return s ? [{ x: s.x, y: s.y, color: '#ff5a3c', ring: 5 }] : [] },
+    marks: sim => { const s = me.threat && townOf(sim, me.threat.town); return s ? [{ x: s.x, y: s.y, color: '#ff5a3c', ring: 5, label: `The ${me.threat!.name}` }] : [] },
     save: () => ({ towns: [...me.towns], threat: me.threat, rested, lost: [...me.lost] }),
     load(sim, saved) {
       const s = saved as { towns: [number, { since: number; how: string }][]; threat: Threat | null; rested: number; lost: number[] }
