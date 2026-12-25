@@ -172,7 +172,7 @@ const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 /** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
+    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: behavior === 'guard' ? sizeOf(Math.max(t.life, GUARD_LIFE[0])) * GUARD_SIZE : sizeOf(t.life) })
   switch (behavior) {
     case 'roam': {
       const k = rival(region, strength, r, released)

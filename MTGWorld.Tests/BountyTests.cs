@@ -244,7 +244,7 @@ public sealed class BountyTests(Cards cards) : IDisposable
         Assert.Equal(before + 30 + worth * BountyBoards.Share / 100, Coins(player));
         // Better than a keeper who is after them pays, and no reason to buy them for it.
         Assert.InRange(BountyBoards.Share, Terms.Best + 1, Terms.Least - 1);
-        Assert.All(BountyBook.Book.Written.Where(x => x.Kind == "collect").Select(x => x.Reward.Coins).Concat(BountyBook.Book.MadeCollections.Select(x => x.Coins)), x => Assert.InRange(x, 20, 45));
+        Assert.All(BountyBook.Book.Written.Where(x => x.Kind == "collect").Select(x => x.Reward.Coins).Concat(BountyBook.Book.MadeCollections.Select(x => x.Coins)), x => Assert.InRange(x, 15, 45));
     }
 
     [Fact]

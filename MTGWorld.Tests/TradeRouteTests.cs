@@ -174,7 +174,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                 return;
             foreach (var h in fit)
                 if (h.Ware is null) _held.Remove(h.Held); else t.Shelf.Remove(h.Ware);
-            Earn("bounties", pays + prize - spent);
+            Earn(x.Key.StartsWith("made-") ? "bounties" : "written bounties", pays + prize - spent);
             _taken.Remove(x);
             _done.Add(x.Bounty.Id);
         }
