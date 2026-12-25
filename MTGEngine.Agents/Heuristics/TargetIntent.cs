@@ -182,6 +182,10 @@ public static class TargetIntent
             ? target.Object is { } id && state.Object(id) is { } obj && obj.ManaValue == 0
             : null;
 
+    /// <summary>Whether the choice is what an equipment goes on (its equip ability, or what it does as it enters).</summary>
+    public static bool AttachesItself(GameState state, ChooseTargets decision) =>
+        decision.Prompt == "Choose a target" && decision.Source is { } source && state.Object(source) is { Card: { } card } && card.Subtypes.Contains("Equipment") && EffectOf(state, decision) is Attach { Attachment: Self };
+
     /// <summary>Whether the target is what the equipment or aura attaching itself is attached to already ("equip": attaching it there again does nothing).</summary>
     public static bool AlreadyAttachedTo(GameState state, ChooseTargets decision, TargetRef target) =>
         decision.Source is { } source && state.Object(source) is { AttachedTo: { } host } && target.Object == host

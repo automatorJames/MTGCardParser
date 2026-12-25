@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -182,6 +182,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (doors && mainPhase && Enumerable.Range(0, options.Count).Where(i => options[i] is UnlockDoor && !Restraint.ArrivesIdle(state, me, options[i]))
                 .OrderByDescending(i => options[i] is UnlockDoor door && state.Object(door.Room) is { } room ? Game.LockedDoors(room).Where(x => x.Back == door.Back).Sum(x => x.Face.ManaCost.ManaValue) : 0).ToList() is [var opening, ..])
             return DecisionResponse.Choose(opening);
+        if (equips && mainPhase && Equipping.Best(state, me, options, x => _activated.ContainsKey((state.Turn, x.Source, x.Index))) is { } equip)
+            return Activate(state, options, equip);
         if (!castByRole)
         {
             // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
@@ -191,7 +193,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
 
         var abilities = Enumerable.Range(0, options.Count)
-            .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn && !Wasted(state, me, a))
+            .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn && !Wasted(state, me, a) && !(equips && Restraint.MovesEquipment(state, me, a)))
             .ToList();
         if (abilitiesByRole && abilities.Count > 0)
         {
@@ -704,6 +706,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (picks && targets.Prompt.Contains("into your hand", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: not (Core.Zone.Battlefield or Core.Zone.Hand) } found && found.Owner == targets.Player))
             score = x => Picked(state, targets.Player, state.Object(x.Object.Value).Card);
+        if (equips && TargetIntent.AttachesItself(state, targets))
+        {
+            var bearers = Equipping.Bearers(state, targets.Player);
+            score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : TargetIntent.GivesNothing(state, targets, x) ? 0.5 : bearers(x);
+        }
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
@@ -799,6 +806,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             var attaching = score;
             score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : attaching(x);
+        }
+        // Before combat, equipment goes first to a creature that can attack this turn and gains by it: by worth alone, Conductive
+        // Machete was tried only on three creatures just come, with three others able to attack.
+        if (state.ActivePlayer == me && state.Step <= Step.Main1 && TargetIntent.AttachesItself(state, targets) && Equipping.Able(state, me) is { Count: > 0 } able)
+        {
+            var anywhere = score;
+            score = x => anywhere(x) + (x.Object is { } id && able.Contains(id) && !TargetIntent.AlreadyAttachedTo(state, targets, x) && !TargetIntent.GivesNothing(state, targets, x) ? 100 : 0);
         }
         // Karn's "becomes an artifact creature with power and toughness each equal to its mana value": a mana value 0 artifact
         // dies as a 0/0, a loss of its own (Search animated its Mox Sapphire and Lotus Petal) and a kill of the opponent's.

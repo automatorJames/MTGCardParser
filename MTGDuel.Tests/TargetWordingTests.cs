@@ -234,6 +234,14 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal([true, false], Doors());
         game.Emit(new ChoiceRecorded(room, Game.DoorsChoice, "Both"));
         Assert.Equal([true, true], Doors());
+        // Manifested it's a 2/2 creature like any other, to the player who may look at it too (Unsettling Twins's Derelict Attic lay sideways with two locks).
+        game.Emit(new TurnedFace(room, true));
+        foreach (var viewer in new[] { P0, P1 })
+        {
+            var hidden = ViewProjector.Project(game.State, viewer, context).Objects.Single(x => x.Id == room.Value);
+            Assert.True(hidden.FaceDown);
+            Assert.Null(hidden.Doors);
+        }
         // Anything else has no doors.
         Assert.Null(ViewProjector.Project(game.State, P1, context).Objects.First(x => x.Name == "Plains").Doors);
     }
