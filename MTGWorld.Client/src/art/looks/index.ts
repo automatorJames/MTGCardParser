@@ -3,6 +3,7 @@ import type { Build } from '../characters.ts'
 import { catLook } from './cats.ts'
 import { shiny } from './shiny.ts'
 import { markedLook } from './bounties.ts'
+import { KEEPERS } from './keepers.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
 // (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
@@ -16,6 +17,7 @@ export interface LookArt {
 }
 
 const LOOKS = (): LookArt[] => [
+  ...KEEPERS,
 ]
 
 /** Looks that are made of what is asked for, by the word before the slash: any creature's look has a shiny one, shiny/<look>. */

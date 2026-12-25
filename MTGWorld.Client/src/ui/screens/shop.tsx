@@ -1,6 +1,10 @@
 import type { ComponentProps } from 'react'
 import { ShopScreen } from '../../cards/ShopScreen.tsx'
+import { StallScreen } from '../shop/StallScreen.tsx'
+import { type AtStore, StoreScreen } from '../shop/StoreScreen.tsx'
 import type { Screen } from './screen.ts'
 
-/** Across the counter of a card shop. */
-export const shop: Screen = { name: 'shop', component: ({ with: at, onClose }) => <ShopScreen with={at as ComponentProps<typeof ShopScreen>['with']} onClose={onClose} /> }
+/** Across the counter of a card shop, or of one of the lands' stores. */
+export const shop: Screen = { name: 'shop', component: ({ with: at, onClose }) => ((at as AtStore).land !== undefined ? <StoreScreen with={at as AtStore} onClose={onClose} /> : <ShopScreen with={at as ComponentProps<typeof ShopScreen>['with']} onClose={onClose} />) }
+/** What else there is to do in the lands' stores: the auction, the doubtful tray, the dice, the booth and the slot. */
+export const stall: Screen = { name: 'stall', component: ({ with: at, onClose }) => <StallScreen with={at as ComponentProps<typeof StallScreen>['with']} onClose={onClose} /> }
