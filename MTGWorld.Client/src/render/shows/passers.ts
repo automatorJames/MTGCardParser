@@ -117,7 +117,7 @@ export function passers(): Show {
       case 'wisp': {
         const out = o.doing === 'out', bob = Math.sin(clock * 2.1) * 0.09, big = out ? 1 + o.since * 0.5 : small
         for (let i = 0; i < 6; i++) { const t = (clock * 0.7 + i / 6) % 1; f.put('bead', o.x - o.vx * t * 0.5 + Math.sin(i * 5 + clock) * 0.12, o.z + 0.75 + bob + t * 0.7, o.y - o.vy * t * 0.5 - 0.02, { tint: CYAN, glow: 0.4, size: 0.9 * (1 - t), middle: true }) }
-        if (!out || Math.floor(o.since * 16) % 2) f.put(`wisp/${out ? 2 : Math.floor(clock * 6) % 2}`, o.x, o.z + 0.42 + bob, o.y, { glow: 0.42, size: big, left })
+        if (!out || Math.floor(o.since * 16) % 2) f.put(`wisp/${out ? 2 : Math.floor(clock * 6) % 2}`, o.x, o.z + 0.42 + bob, o.y, { glow: 0.22, size: big * 1.15, left })
         break
       }
       case 'balloon': {

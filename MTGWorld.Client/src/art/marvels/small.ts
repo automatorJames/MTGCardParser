@@ -175,7 +175,7 @@ export function passerPictures(): Record<string, Pixels> {
   all['plane/1'] = plane(['............', 'ww..........', '.wwwwwwwwwww', '..lllllll...', '...dddd.....', '....dd......']).outline(0.45)
   all['plane/2'] = plane(['....ww......', '...wwww.....', '.wwwwwwwwwww', '.llllllll...', '............', '............']).outline(0.45)
   all['plane/lie'] = plane(['............', 'www.........', '.wwwiwwiww..', '.lwwiiwwwwww', '..lllllll...']).outline(0.45)
-  const wisp = { w: '#ffffff', c: '#b8fff0', b: '#5fd8d0', k: '#1f4a5a' }
+  const wisp = { w: '#c8fff2', c: '#7fe8dc', b: '#3fa8b8', k: '#143848' }
   all['wisp/0'] = map(['...c....', '..cc....', '..ccc...', '.cwwwc..', 'bcwwwwc.', 'bwkwkwcb', 'bcwwwwcb', '.bcwwcb.', '..bbbb..'], wisp)
   all['wisp/1'] = map(['....c...', '....cc..', '...ccc..', '..cwwwc.', '.cwwwwcb', 'bcwkwkwb', 'bcwwwwcb', '.bcwwcb.', '..bbbb..'], wisp)
   all['wisp/2'] = map(['...c....', '...cc...', '..cccc..', '.cwwwwc.', '.cwwwwcb', 'bwwwwwwb', 'bcwkkwcb', '.bcwwcb.', '..bbbb..'], wisp)

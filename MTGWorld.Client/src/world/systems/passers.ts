@@ -76,6 +76,8 @@ export function passers(): Passers {
     }
     return null
   }
+  /** Whether nothing tall stands before a tile, so many tiles deep. */
+  const seen = (a: Area, k: number, deep: number) => { for (let v = 0; v <= deep; v++) for (let u = -1; u <= 1; u++) if (a.blocked[k + v * a.w + u] && a.level[k + v * a.w + u]) return false; return true }
   /** Open ground of the land about, so far off. */
   const spot = (sim: Sim, least: number, most: number, so: (k: number, x: number, y: number) => boolean = () => true): Point | null => {
     const a = sim.world, p = sim.player
@@ -93,7 +95,7 @@ export function passers(): Passers {
     bird: {
       when: day,
       come(sim) {
-        const p = sim.player, a = sim.world, to = spot(sim, 12, NORTH, (k, x, y) => y < p.y - 9 && free(a, x, y) && !!sim.reached[k] && a.ground[k] !== Ground.Road && a.sites.every(s => Math.hypot(s.x - x, s.y - y) > 5))
+        const p = sim.player, a = sim.world, to = spot(sim, 12, NORTH, (k, x, y) => y < p.y - 9 && free(a, x, y) && !!sim.reached[k] && seen(a, k, 2) && a.ground[k] !== Ground.Road && a.sites.every(s => Math.hypot(s.x - x, s.y - y) > 5))
         if (!to) return null
         const x = p.x + (p.x - to.x) * 0.7 + (r() - 0.5) * 3
         return make('bird', x, p.y + SOUTH, 5.2, { doing: 'fly', to, vy: -5 })
@@ -148,7 +150,7 @@ export function passers(): Passers {
     /** On its hoard. It has to be come upon. */
     dragon: {
       when: sim => land(sim) === Red,
-      come(sim) { const a = sim.world, at = spot(sim, 15, 19, (k, x, y) => free(a, x, y) && !!sim.reached[k] && a.ground[k] === Ground.Natural && a.region[k] === Red && [1, -1, a.w].every(o => !a.blocked[k + o])); return at && make('dragon', at.x, at.y, high(a, at.x, at.y), { doing: 'sleep' }) },
+      come(sim) { const a = sim.world, at = spot(sim, 15, 19, (k, x, y) => free(a, x, y) && !!sim.reached[k] && a.ground[k] === Ground.Natural && a.region[k] === Red && seen(a, k, 3)); return at && make('dragon', at.x, at.y, high(a, at.x, at.y), { doing: 'sleep' }) },
       go(sim, o, dt, d) {
         const p = sim.player, fast = Math.hypot(p.vx, p.vy)
         if (o.doing === 'sleep') {
