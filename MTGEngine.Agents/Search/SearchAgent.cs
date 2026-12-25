@@ -2191,7 +2191,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 && !Heuristics.Restraint.Pointless(state, state.Priority, plus));
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
-        // (Hasty: an instant is a reason to wait only if it could be cast now and couldn't after the creature. With one mana left, a Scorching Dragonfire in hand is none: Clockwork Percussionist, a 1/1, waited for the second main phase, the attack free: untapped, it
+        // (Hasty: an instant is a reason to wait only if it could be cast now and couldn't after the creature, the dearest of them that can. With one mana left, a Scorching Dragonfire in hand is none: Clockwork Percussionist, a 1/1, waited for the second main phase, the attack free: untapped, it
         // counted for more in the rollouts, whose opponent sent nothing into two blockers.)
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
         // cast triggers and prowess for nothing; let the permanent resolve first unless copying it.
@@ -2199,7 +2199,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && top.Controller == state.Priority && state.Object(ownSpell)?.Card.IsPermanentCard == true;
         var mana = _options.Hasty ? Heuristics.Restraint.ManaAvailable(state, state.Priority) : 0;
         var held = state.Player(state.Priority).Hand.Select(state.Object).Where(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))).Select(c => c.Card.ManaCost.ManaValue)
-            .Where(x => !_options.Hasty || x <= mana).DefaultIfEmpty(int.MaxValue).Min();
+            .Where(x => !_options.Hasty || x <= mana).DefaultIfEmpty(int.MaxValue).Max();
         var hasteInMain1 = state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer
             && (_options.Hasty || held == int.MaxValue)
             && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste") && (held == int.MaxValue || mana - hasty.ManaCost.ManaValue >= held)
