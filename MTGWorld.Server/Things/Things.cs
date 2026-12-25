@@ -17,7 +17,7 @@ public sealed record Owned(string Key, string Kind, int Count, DateTime Got);
 public sealed record ThingsView(IReadOnlyList<Owned> Swag, IReadOnlyCollection<string> Salty, IReadOnlyCollection<string> Sharp, IReadOnlyList<Scar> Scars, Salt Salt);
 
 /// <summary>The Universal Judge has been: the card that wasn't, as it looked, what is to be paid, and who noticed.</summary>
-public sealed record JudgeView(string Card, string Set, string Flaw, int Wear, int Fine, string Foe);
+public sealed record JudgeView(int Copy, string Card, string Set, string Flaw, int Wear, int Fine, string Foe);
 
 /// <summary>What the smith can do for the player: which copies he can press flat again, how far and for how much; and which cards can be copied at the bench, at what cost, with how practiced a hand.</summary>
 public sealed record BenchView(IReadOnlyList<Mend> Mends, IReadOnlyList<Copying> Copyings, int Made, int Craft);
@@ -209,7 +209,7 @@ public sealed class Things(WorldStore store, WorldGame game, Market market, Ledg
             var price = market.Of(fake.Name)?.Price ?? 0;
             var fine = Fakes.Fine(price, w.Scalar<int>("select Coins from WorldPlayer with (updlock) where PlayerId = @player", new { player }));
             w.Coins(player, -fine);
-            var judged = new JudgeView(fake.Name, fake.Set, fake.Flaw ?? Fakes.Make(new Random(fake.Id), 0), fake.Wear, fine, Duels.Called(duel.Rival));
+            var judged = new JudgeView(id, fake.Name, fake.Set, fake.Flaw ?? Fakes.Make(new Random(fake.Id), 0), fake.Wear, fine, Duels.Called(duel.Rival));
             w.Execute("update WorldWatch set Verdict = @json where AnteId = @ante", new { ante, json = JsonSerializer.Serialize(judged, WorldStore.Json) });
             w.Deed(player, "judged", fake.Name, 1, new { foe = judged.Foe, fine, flaw = judged.Flaw });
             return judged;

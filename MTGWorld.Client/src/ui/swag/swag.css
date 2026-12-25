@@ -20,7 +20,7 @@
 .sheet .swag-body button.good, .sheet .stall button.good { position: relative; padding: 6px; border: 0; background: #0000; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .sheet button.good:hover { background: #ffffff14 !important; } .sheet button.good.out { outline: 3px solid #ffd98a; }
 .good .outline { display: grid; place-items: center; width: 88px; height: 123px; border: 2px dashed #5d5568; border-radius: 5px; color: #6f667c; font-size: 30px; }
-.goods.mats .outline { width: 188px; height: 106px; } .goods.boxes .outline, .goods.dice .outline { width: 72px; height: 72px; }
+.goods.mats .outline { width: 162px; height: 91px; } .goods.boxes .outline, .goods.dice .outline { width: 72px; height: 72px; }
 .in-use { position: absolute; left: 10px; bottom: 10px; padding: 3px 7px; background: #17131fe6; color: #a8dcae; font: 400 15px/1 'Jersey 10', monospace; }
 .stall { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; padding: 14px 20px 20px; }
 .racks { display: flex; flex-direction: column; min-height: 0; } .racks .goods { flex: 0 1 auto; background: #4a2440; border-color: #c89a3c; margin-bottom: 14px; } .racks .goods.mixed { flex: 1; align-items: flex-end; }

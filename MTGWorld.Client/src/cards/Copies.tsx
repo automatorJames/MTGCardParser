@@ -34,7 +34,7 @@ function came({ how, from }: Copy): string {
 }
 
 /** What a sleeve is called, by its kind. */
-export const sleeveName = (kind: number): string => (kind > 3 ? `sleeve of \u201c${SWAG.sleeves[kind - 4]?.name}\u201d` : ['', 'penny sleeve', 'good sleeve', 'fine sleeve'][kind])
+export const sleeveName = (kind: number): string => (kind > 3 ? `sleeve of “${SWAG.sleeves[kind - 4]?.name}”` : ['', 'penny sleeve', 'good sleeve', 'fine sleeve'][kind])
 const DONE: Record<string, string> = { crease: 'Folded in half', ring: 'Used as a coaster', scorch: 'Breathed on', bite: 'Bitten' }
 
 /** What a copy would tell if it could. */

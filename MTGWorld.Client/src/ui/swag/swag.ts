@@ -37,9 +37,9 @@ export function myDress() {
   return { mat: on.mats && pictureOf('mats', on.mats), back: sleeve ? pictureOf('sleeves', sleeve) : on.backs ? pictureOf('backs', on.backs) : undefined, box: on.boxes && pictureOf('boxes', on.boxes), die: on.dice && pictureOf('dice', on.dice) }
 }
 
-/** What someone met on the road has with them: the same things for the same creature, and a mat only for whoever takes it seriously. */
-export function theirDress(foe: string, strength = 2) {
+/** What someone met on the road has with them: the same things for the same creature. Not everybody owns a mat. */
+export function theirDress(foe: string) {
   const seed = [...foe].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7), one = (kind: SwagKind, n: number, some = SWAG[kind]) => pictureOf(kind, some[Math.floor(hash2(seed, n) * some.length)].key)
-  return { mat: strength >= 4 ? one('mats', 1, SWAG.mats.filter(m => m.from !== 'guardian')) : undefined, back: one('backs', 2, SWAG.backs.filter(m => m.from !== 'guardian')), box: strength >= 3 ? one('boxes', 3) : undefined, die: hash2(seed, 4) < 0.6 ? one('dice', 5) : undefined }
+  return { mat: hash2(seed, 6) < 0.45 ? one('mats', 1, SWAG.mats.filter(m => m.from !== 'guardian')) : undefined, back: one('backs', 2, SWAG.backs.filter(m => m.from !== 'guardian')), box: hash2(seed, 7) < 0.6 ? one('boxes', 3) : undefined, die: hash2(seed, 4) < 0.6 ? one('dice', 5) : undefined }
 }
 export { temperOf }

@@ -11,7 +11,7 @@ import './swag.css'
 
 const KINDS: [SwagKind, string, string][] = [['mats', 'Playmats', 'Play on it'], ['backs', 'Card backs', 'Put it on the backs'], ['sleeves', 'Sleeves', 'Put your deck in them'], ['boxes', 'Deck boxes', 'Set it out'], ['dice', 'Dice', 'Set it out']]
 /** Where one would have to go for a piece one hasn't got. */
-const WHERE: Record<From, string> = { shop: 'Seen in a shop', guardian: 'Somebody large has it', draft: 'For whoever wins a draft', set: 'Comes out with a set', night: 'Only at night', bounty: 'There\u2019s a bounty for it' }
+const WHERE: Record<From, string> = { shop: 'Seen in a shop', guardian: 'Somebody large has it', draft: 'For whoever wins a draft', set: 'Comes out with a set', night: 'Only at night', bounty: 'There’s a bounty for it' }
 
 /** Everything one plays on, behind, in, out of and with, and the table laid with what one has chosen. */
 export default function SwagScreen({ onClose }: ScreenProps) {
@@ -29,7 +29,7 @@ export default function SwagScreen({ onClose }: ScreenProps) {
   }
   return (
     <div className="sheet swag" role="dialog" aria-label="Your things">
-      <header><h2>Your side of the table</h2><span className="quiet">Everybody plays with the same rules. It\u2019s the mat one is remembered for.</span><button className="close" onClick={onClose}>Close</button></header>
+      <header><h2>Your side of the table</h2><span className="quiet">Everybody plays with the same rules. It’s the mat one is remembered for.</span><button className="close" onClick={onClose}>Close</button></header>
       <div className="swag-body">
         <section className="laid">
           <div className={`tabletop${on.mats ? '' : ' bare'}`}>
@@ -56,7 +56,7 @@ export default function SwagScreen({ onClose }: ScreenProps) {
               const n = owns(s.key)
               return (
                 <button key={s.key} className={`good${n ? '' : ' unseen'}${seen === s ? ' out' : ''}`} onClick={() => setLook(s.key)} title={s.name}>
-                  {n ? <Pic kind={kind} of={s.key} width={kind === 'mats' ? 188 : kind === 'boxes' || kind === 'dice' ? 72 : 88} /> : <span className="outline">?</span>}
+                  {n ? <Pic kind={kind} of={s.key} width={kind === 'mats' ? 162 : kind === 'boxes' || kind === 'dice' ? 72 : 88} /> : <span className="outline">?</span>}
                   {n > 1 ? <span className="times">×{n}</span> : null}{used === s.key ? <span className="in-use">in use</span> : null}
                 </button>
               )

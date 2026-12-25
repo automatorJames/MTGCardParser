@@ -27,13 +27,13 @@ export function Stall({ shop, onSays, onTraded, onClose }: { shop: Shop; onSays(
     setBusy(true)
     try {
       if (sleeve) { onTraded(await world.trade(shop.id, 'sleeves', { kind: sleeve.kind })); onSays('There. Shuffle away. Not the corners, though.') }
-      else if (good) { world.has(await world.ask<Player>('/things/buy', { shop: shop.id, key: good.s.key })); onSays('That\u2019s the good one. I say that about all of them, but look at it.') }
+      else if (good) { world.has(await world.ask<Player>('/things/buy', { shop: shop.id, key: good.s.key })); onSays('That’s the good one. I say that about all of them, but look at it.') }
     } catch (e) { onSays((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="stall">
       <section className="racks">
-        <h3>Sleeves, a deck\u2019s worth</h3>
+        <h3>Sleeves, a deck’s worth</h3>
         <div className="goods sleeves">
           {shop.sleeves.map(s => (
             <button key={s.kind} className={`good${sleeve === s ? ' out' : ''}`} onClick={() => setPick({ sleeve: s.kind })}>

@@ -32,7 +32,7 @@ const DID: Record<string, [won: string, lost: string]> = {
   crease: ['picks up one of your cards, folds it in half, looks you in the eye, and hands it back.', 'has won, and folds one of your cards in half to keep the score on.'],
   ring: ['puts a very wet mug down on one of your cards, and leaves it there for the rest of the conversation.', 'has won, and stands a mug on one of your cards while telling you how.'],
   scorch: ['says that it was a good game. The breath that goes with it is rather warm.', 'laughs, and it catches.'],
-  bite: ['takes a bite out of one of your cards. It\u2019s chewed for some time.', 'has won, and is hungry.'],
+  bite: ['takes a bite out of one of your cards. It’s chewed for some time.', 'has won, and is hungry.'],
 }
 const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
   const salt = has(player)?.salt, known = useRef<string | null | undefined>(undefined), [now, setNow] = useState<Things['salt']>(null), { pool } = useCards()
@@ -47,7 +47,7 @@ const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
       <div>
         <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />Salt</h3>
         <p>{now.foe[0].toUpperCase()}{now.foe.slice(1)} {(DID[now.mark] ?? DID.crease)[now.won ? 0 : 1]}</p>
-        <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn\u2019t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.'}</p>
+        <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.'}</p>
       </div>
     </div>
   ) : null
