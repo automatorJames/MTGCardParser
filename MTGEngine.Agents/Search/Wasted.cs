@@ -49,7 +49,7 @@ public sealed partial class SearchAgent
     /// <summary>
     /// Whether the action discards a card for a land from the library (landcycling) that its player has no need of: the lands in play pay for that card and for every other spell in hand,
     /// the colours too. Shepherding Spirits, a 4/5 flier for six, was given up for a Plains with eight lands in play and one in hand: over the rollouts' turns the mana would else have gone
-    /// unused, and what the card is worth cast shows later. Not where the graveyard has a use for it: a spell in hand, or one with flashback, that returns creatures, or delirium.
+    /// unused, and what the card is worth cast shows later. Not where the graveyard has a use for it: a spell in hand, or one with flashback, that returns creatures for clearly less than this one costs, or delirium.
     /// </summary>
     static bool LandForNothing(GameState state, PlayerId me, LegalAction action)
     {
@@ -60,8 +60,12 @@ public sealed partial class SearchAgent
         var lands = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).Types.Contains("Land")).Select(x => HeuristicAgent.LandColors(x.Card).Colors).ToList();
         var held = state.Player(me).Hand.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card).ToList();
         bool Paid(ManaCost cost) => cost.ManaValue <= lands.Count && cost.Colored.All(x => lands.Count(l => l.Contains(x.Key)) >= x.Value) && cost.Hybrid.All(h => lands.Any(l => h.Any(l.Contains)));
+        // (What returns it for hardly less than it costs is better spent on another: Emerge from the Cocoon, five mana for the six of the Spirits.)
+        int Again(GameObject x) => x.Card.Abilities.OfType<KeywordLine>().SelectMany(l => l.Keywords).Where(k => k.Keyword == "Flashback").Select(k => k.Cost is PayMana paid ? ManaCost.Parse(string.Concat(paid.Symbols)).ManaValue : 0).DefaultIfEmpty(int.MaxValue).Min();
+        bool Returned(int cost) => cost <= card.Card.ManaCost.ManaValue - 2;
         return held.All(x => Paid(x.ManaCost))
-            && !held.Concat(state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null && x.Card.Keywords.Contains("Flashback")).Select(x => x.Card)).Any(CardRoles.Reanimates)
+            && !held.Any(x => CardRoles.Reanimates(x) && Returned(x.ManaCost.ManaValue))
+            && !state.Player(me).Graveyard.Select(state.Object).Any(x => x is not null && CardRoles.Reanimates(x.Card) && Returned(Again(x)))
             && !held.Concat(state.Battlefield.Where(x => x.Controller == me && !x.FaceDown).Select(x => x.Card)).Any(CardRoles.CountsCardTypes);
     }
 }

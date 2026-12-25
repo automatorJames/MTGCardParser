@@ -136,9 +136,10 @@ public sealed class BotWastedPlaysTests
         Assert.True(Cycles(true, 1, 7));
         // Something in hand wants a color still.
         Assert.True(Cycles(true, 4, 4, ["Raging Goblin"]));
-        // The graveyard has a use for it.
+        // The graveyard has a use for it: returned for four mana, but not for five or six.
         Assert.True(Cycles(true, 4, 4, ["Rite of the Moth"]));
-        Assert.True(Cycles(true, 4, 4, null, ["Rite of the Moth"]));
+        Assert.False(Cycles(true, 4, 4, null, ["Rite of the Moth"]));
+        Assert.False(Cycles(true, 4, 4, ["Emerge from the Cocoon"]));
         // (Osseous Sticktwister counts the card types there.)
         Assert.True(Cycles(true, 4, 4, ["Osseous Sticktwister"]));
         Assert.False(Cycles(true, 4, 4, ["Murder"]));
