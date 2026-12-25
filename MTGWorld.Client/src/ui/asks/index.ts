@@ -6,6 +6,8 @@ import { NIGHT } from './night.ts'
 import { OWN_SHOP } from './ownshop.ts'
 import { SMALL_ASKS } from './small.ts'
 import { deep } from './deep.ts'
+import { marketAsk } from './market.ts'
+import { beard } from './beard.ts'
 
 // What the simulation may ask of the page or the game's server, past a duel, a card found and a screen: it says
 // sim.wants.push({ kind: 'ask', ask: name, with }), and this is who answers. One to a line; a new one, or a file of them, is
@@ -29,4 +31,6 @@ export const ASKS: Record<string, Ask> = {
   ...SMALL_ASKS,
   ...deep,
   ...OWN_SHOP,
+  soup: marketAsk,
+  beard,
 }

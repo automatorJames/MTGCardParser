@@ -2,6 +2,7 @@ import type { Site } from '../area.ts'
 import { say } from '../sim/places.ts'
 import type { Sim } from '../sim.ts'
 import { type Doing, type Hop, landing, SIGHTS } from '../toys/sights.ts'
+import { FORGETS } from '../toys/sundial.ts'
 import type { System } from './system.ts'
 
 export interface SightsSystem extends System {
@@ -12,6 +13,8 @@ export interface SightsSystem extends System {
   last: { which: number; n: number; age: number } | null
   /** Seconds left of light feet. */
   light: number
+  /** How often the sundial has been pushed, less what it has forgotten of that. */
+  hurry: number
 }
 export const sightsOn = (sim: Sim): SightsSystem => sim.system<SightsSystem>('sights')
 
@@ -47,7 +50,7 @@ export function sights(): SightsSystem {
     sim.wants.push({ kind: 'ask', ask: 'sight', with: which })
   }
   return {
-    name: 'sights', tries: SIGHTS.map(() => 0), seen: SIGHTS.map(() => false), last: null, light: 0,
+    name: 'sights', tries: SIGHTS.map(() => 0), seen: SIGHTS.map(() => false), last: null, light: 0, hurry: 0,
     begin(sim) {
       for (const s of sim.world.sites) {
         const sight = s.kind === 'landmark' && SIGHTS[s.which!]
@@ -60,6 +63,7 @@ export function sights(): SightsSystem {
     },
     step(sim, dt) {
       this.light = Math.max(0, this.light - dt)
+      this.hurry = Math.max(0, this.hurry - dt / FORGETS)
       if (this.last) this.last.age += dt
       for (const o of soon) o.left -= dt
       const due = soon.filter(o => o.left <= 0)

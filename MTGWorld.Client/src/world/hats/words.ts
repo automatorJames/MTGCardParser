@@ -8,7 +8,7 @@ export interface HatWords {
   /** What the hatter asks for it, in coins. */
   price: number
   /** The look of the creature that drops it, the key of the guardian who gives it up, or where else it is had. */
-  from: string | 'shop' | 'bounty' | 'night'
+  from: string | 'shop' | 'bounty' | 'night' | 'sundial'
   blurb: string
   /** What townsfolk say on seeing it worn. */
   opinions: string[]
@@ -63,6 +63,8 @@ export const HAT_WORDS: HatWords[] = [
     opinions: ['She swam all the way round to look at me. Twice!', 'Isn’t it heavy? She looks like she eats well.', 'Don’t bow. Whatever happens, whoever comes, don’t bow.', 'I told her my troubles. She’d forgotten by the end. Bliss.', 'My cat has asked me to invite you in.', 'You slosh. I say it with affection.'] },
   { key: 'cat', name: 'Somebody’s Cat', price: 300, from: 'bounty', blurb: 'You didn’t choose it. It’s warm, it’s asleep, and you live here now.',
     opinions: ['That’s my cat. No, no. She’s made her choice.', 'Don’t move! Oh, you’ve been moving. How is she letting you?', 'It opened one eye at me, and I apologized. I don’t know for what.', 'I can hear it purring from here. My teeth like it.', 'She has a bed. I bought her a bed. It was a good bed.', 'You’re not wearing a cat. You’re being sat on, in public.'] },
+  { key: 'beard', name: 'Eleven Years or So', price: 100, from: 'sundial', blurb: 'It came in all at once. There may be a spoon in it.',
+    opinions: ['Weren’t you younger this morning?', 'Is it a real one? May I pull it? May he pull it?', 'You must be terribly wise. What’s for supper?', 'My uncle had a beard like that. In the end it went off without him.', 'You’ve got a bit of soup. No, lower. Lower. There’s quite a lot of soup.', 'You leaned on that sundial, didn’t you? They always do.'] },
 ]
 
 /** What anyone may say of any hat, of a bare head, of the same hat too many days running, and of another than last time. */

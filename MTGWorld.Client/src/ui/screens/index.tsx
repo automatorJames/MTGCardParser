@@ -23,6 +23,7 @@ import { mirror } from './mirror.tsx'
 import { mulligan } from './mulligan.tsx'
 import { scarecrow } from './scarecrow.tsx'
 import { well } from './well.tsx'
+import { keptshelf, nightmarket } from './market.tsx'
 
 // Every screen that opens over the world, one to a line: a new one is a file beside this one, and its line here.
 
@@ -57,6 +58,8 @@ const SCREENS: Screen[] = [
   well,
   deepDoor,
   ...ownShopScreens,
+  nightmarket,
+  keptshelf,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

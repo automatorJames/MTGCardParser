@@ -114,6 +114,7 @@ public sealed class GuardianTests : IDisposable
         var beaten = Assert.Single(part.Beaten);
         Assert.Equal(("quibble", (int?)1, 60, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
         Assert.Equal((1, coins + 60), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
+        Assert.Equal(GuardianModule.Packs, _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @x and SetCode = 'arn' and Opened is null", new { x })));
         Assert.Equal(("arabian", 3), (part.News.Key, part.News.Cards.Distinct().Count()));
         Assert.All(part.News.Cards, c => Assert.Equal(1, _cards.Calendar.FirstSet(c).Index));
         Assert.Equal(1, _cards.Ledger.Count(x, "guardian"));

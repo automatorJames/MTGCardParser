@@ -28,6 +28,7 @@ import { paintings } from './paintings.ts'
 import { paper } from './paper.ts'
 import { sights } from './sights.ts'
 import { toys } from './toys.ts'
+import { market } from './market.ts'
 
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
@@ -60,6 +61,7 @@ export const makeSystems = (): System[] => [
   paper(),
   deep(),
   ownshop(),
+  market(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]
