@@ -3,6 +3,7 @@ import { comeback } from './comeback.ts'
 import { company } from './company.ts'
 import { den } from './den.ts'
 import { hats } from './hats.ts'
+import { paper } from './paper.ts'
 import type { System } from './system.ts'
 import { toys } from './toys.ts'
 
@@ -15,4 +16,5 @@ export const makeSystems = (): System[] => [
   toys(),
   hats(),
   company(),
+  paper(),
 ]

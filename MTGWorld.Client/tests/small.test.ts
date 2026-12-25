@@ -14,7 +14,7 @@ test('every town has its small things, each with room before it, and only once',
   const sim = begun()
   for (const t of towns(sim)) {
     sim.enterTown(t)
-    for (const piece of ['hatter']) {
+    for (const piece of ['hatter', 'newsstand']) {
       const all = sim.area.sites.filter(s => s.piece === piece)
       assert.equal(all.length, 1, `${piece} in ${t.name}`)
       assert.equal(sim.area.blocked[Math.floor(all[0].ey) * sim.area.w + Math.floor(all[0].ex)], 0, `before the ${piece} in ${t.name}`)

@@ -1,3 +1,4 @@
+import type { News } from '../world/mulligan/edition.ts'
 import { call, current, keep, mine, type Player } from './world.ts'
 
 // What the small things ask of the game's server (MTGWorld.Server/Small).
@@ -6,7 +7,6 @@ export interface OwnedHat { key: string; how: string; from: string; at: string }
 export interface HatStock { hats: { key: string; price: number; from: string }[]; minutesLeft: number }
 export interface Catch { kind: 'fish' | 'junk' | 'coins' | 'card'; name: string; says: string; inches: number; record: boolean; coins: number; card: string | null }
 export interface Riddle { riddle: number; text: string; choices: string[]; pays: boolean; solved: number; of: number }
-export interface News { kind: string; subject: string; count: number; at: string; detail: Record<string, unknown> | null; card: string | null; price: number; set: string | null }
 
 /** What the server says of each, as part of all the player has. */
 export const hatsOf = (p: Player | null): OwnedHat[] => (p?.parts?.hats as { owned: OwnedHat[] } | undefined)?.owned ?? []

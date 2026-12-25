@@ -6,7 +6,10 @@ import { put, spot } from './index.ts'
 
 const HATTER: [number, number][] = [[26.5, 16.5], [26.5, 13.5], [12.5, 16.5], [27.5, 17.5], [24.5, 22.5]]
 
+const PAPER: [number, number][] = [[14.5, 13.5], [13.5, 13.5], [14.5, 16.5], [12.5, 13.5], [21.5, 19.5]]
+
 export function townToys(sim: Sim, town: Area) {
-  const by = sim.town!, hatter = spot(town, HATTER, 1)
+  const by = sim.town!, hatter = spot(town, HATTER, 1), paper = spot(town, PAPER)
   if (hatter) put(town, { piece: 'hatter', name: 'The Hatter', tall: 2.9, reach: 2.1, prompt: 'Try a hat on', act: s => { s.wants.push({ kind: 'open', screen: 'hatter', with: { town: by.id, name: by.name } }) } }, ...hatter, 1)
+  if (paper) put(town, { piece: 'newsstand', name: 'The Daily Mulligan', tall: 2.4, reach: 2.1, prompt: 'Read the paper', act: s => { s.happenAt('paper', s.near ?? s.player); s.wants.push({ kind: 'open', screen: 'mulligan' }) } }, ...paper)
 }

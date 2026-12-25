@@ -1,0 +1,52 @@
+/* The Daily Mulligan, a page of it. */
+.sheet.news-sheet { display: block; overflow-y: auto; background: #17131fd9; padding: 26px 0 40px; }
+.news { --ink: #2b2620; position: relative; width: min(1180px, 94vw); box-sizing: border-box; margin: 0 auto; padding: 24px 40px 34px; color: var(--ink); background: #efe6cd radial-gradient(circle at 78% 12%, #fff9 0, #fff0 42%); box-shadow: 0 1px 0 #cdbf9a, 5px 6px 0 #d9cda9, 10px 12px 0 #c6b88f, 0 26px 70px #000c; font-size: 15.5px; line-height: 1.36; animation: unfold .28s ease-out; }
+@keyframes unfold { from { transform: perspective(1200px) rotateX(-28deg) scale(.94); opacity: 0 } }
+/* Where it was folded. */
+.news::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 26px; translate: 0 -50%; background: linear-gradient(#0000, #6b5a3a17 48%, #fff5 52%, #0000); pointer-events: none; }
+.sheet .news .fold { position: absolute; right: -14px; top: -14px; z-index: 1; font-size: 14px; padding: 5px 12px; color: #f4ead2; }
+.sheet .news .masthead { display: grid; grid-template-columns: 190px 1fr 190px; gap: 20px; align-items: center; text-align: center; }
+.sheet .news .masthead { padding: 0; background: none; border: 0; }
+.masthead h1 { margin: 0; font: 900 62px/1 'Old English Text MT', 'Engravers MT', Georgia, serif; letter-spacing: -1px; }
+.sheet .news .masthead p { text-align: center; margin: 6px 0 0; font-style: italic; }
+.ear { border: 3px double var(--ink); padding: 8px 10px; font-size: 13px; line-height: 1.25; min-height: 66px; display: flex; flex-direction: column; justify-content: center; }
+.ear b { text-transform: uppercase; letter-spacing: 2px; font-size: 11px; }
+.dateline { display: flex; justify-content: space-between; margin: 14px 0 16px; padding: 5px 4px; border-top: 4px double var(--ink); border-bottom: 1px solid var(--ink); text-transform: uppercase; letter-spacing: 1.2px; font-size: 12px; }
+.news p { margin: 0 0 8px; text-align: justify; hyphens: auto; }
+.news h2, .news h3, .news h4 { margin: 0; font-weight: 700; text-wrap: balance; }
+.news h2 { font-size: 45px; line-height: 1.02; letter-spacing: -.8px; }
+.news h3 { font-size: 22px; line-height: 1.1; margin-bottom: 5px; }
+.news h4 { text-transform: uppercase; letter-spacing: 2px; font-size: 12px; text-align: center; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 4px 0; margin-bottom: 9px; }
+.news p.by { font-style: italic; font-size: 13px; text-align: left; margin: 4px 0 8px; opacity: .8; }
+.front { display: grid; grid-template-columns: 2.05fr 1fr 1fr; }
+.front > section + section { border-left: 1px solid var(--ink); padding-left: 18px; }
+.front > section { padding-right: 18px; }
+.front > section:last-child { padding-right: 0; }
+.lead .first { font-size: 19px; line-height: 1.38; }
+.lead .first::first-letter { float: left; font-size: 62px; line-height: .82; padding: 5px 8px 0 0; font-weight: 700; }
+.news figure { margin: 8px 0 14px; border: 1px solid var(--ink); padding: 5px; }
+.news figure .sprite { margin: 0 auto; max-width: 100%; }
+.news figcaption { font-size: 13px; font-style: italic; text-align: center; border-top: 1px solid var(--ink); margin-top: 5px; padding-top: 4px; }
+.news figcaption b { font-style: normal; }
+.story.under { border-top: 1px solid var(--ink); margin-top: 16px; padding-top: 12px; }
+.story.under h3 { font-size: 27px; }
+.story.under p { font-size: 16.5px; }
+.story + .story { border-top: 1px solid var(--ink); margin-top: 14px; padding-top: 12px; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 2px solid var(--ink); margin: 6px auto 10px; max-width: 214px; }
+.board i { display: grid; place-items: center; font: 400 21px/1 'Segoe UI Symbol', serif; }
+.board i.dark { background: repeating-linear-gradient(135deg, #2b262099 0 1px, #0000 1px 3px); }
+.board .black { color: var(--ink); -webkit-text-stroke: 1px #efe6cd; paint-order: stroke; }
+.board .white { color: #fffaf0; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+.below { display: grid; grid-template-columns: 2.05fr 1fr 1fr; border-top: 4px double var(--ink); margin-top: 18px; padding-top: 14px; }
+.below > section + section { border-left: 1px solid var(--ink); padding-left: 18px; }
+.below > section { padding-right: 18px; }
+.below > section:last-child { padding-right: 0; }
+.ads > div { columns: 2; column-gap: 18px; column-rule: 1px solid var(--ink); }
+.ads p { font-size: 14px; break-inside: avoid; border-bottom: 1px dotted var(--ink); padding-bottom: 8px; }
+.news .signed { text-align: right; font-style: italic; }
+.below h4 + p + h4 { margin-top: 14px; }
+.slip { border: 2px dashed var(--ink); padding: 8px 10px; margin-top: 12px; font-size: 13px; }
+.slip span { display: flex; gap: 6px; margin-top: 6px; }
+.news .slip input { flex: 1; min-width: 0; font: italic 16px Georgia, serif; background: #0000; color: inherit; border: 0; border-bottom: 1px solid var(--ink); }
+.sheet .news .slip button { padding: 3px 10px; font-size: 13px; color: #f4ead2; }
+.slip p { margin: 0; }
