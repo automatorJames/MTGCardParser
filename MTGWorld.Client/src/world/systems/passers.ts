@@ -224,7 +224,7 @@ export function passers(): Passers {
       come(sim) {
         const p = sim.player, a = sim.world, cell = a.cell?.[tileAt(a, p.x, p.y)], chart = chartOf(sim)
         const goal = a.sites.filter(s => ['shrine', 'dungeon', 'landmark', 'toy'].includes(s.kind) && !chart.has(s.x, s.y) && Math.hypot(s.x - p.x, s.y - p.y) < 75 && (!a.cell || a.cell[tileAt(a, s.x, s.y + 2)] === cell)).sort((s, t) => Math.hypot(s.x - p.x, s.y - p.y) - Math.hypot(t.x - p.x, t.y - p.y))[0]
-        const way = goal && paced(findPath(a, p.x, p.y, goal.x, goal.y + 2))
+        const way = goal && paced([{ x: p.x, y: p.y }, ...findPath(a, p.x, p.y, goal.x, goal.y + 2)])
         return way && way.length > 10 ? make('wisp', way[5].x, way[5].y, high(a, way[5].x, way[5].y) + 0.2, { doing: 'wait', way, to: goal, each: [5] }) : null
       },
       go(sim, o, dt, d) {
