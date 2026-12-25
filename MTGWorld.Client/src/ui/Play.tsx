@@ -115,7 +115,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     game.current?.dueled(won)
     setDueling(null)
   }
-  const foe = hud?.encounter?.foe
+  const foe = hud?.encounter?.foe, inside = game.current?.sim.area
+  const way = inside?.deep ? `Back to the ${inside.name.replace(/^The /, '')}` : undefined
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
       <div ref={host} className="host" />
@@ -147,7 +148,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
-      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} /></Suspense>}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} exit={way} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">
