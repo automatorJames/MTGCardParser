@@ -88,7 +88,7 @@ export function nooks(): Show {
       switch (h.kind) {
         case 'uncover': over.burst(h.x, h.y + 0.1, 22, [255, 226, 130], 1.7, 4.6, 5, 2.4); break
         case 'ahem': over.cry('ahem', h.x, h.y, { up: 2.7, size: 22, color: '#e8e4d8' }); break
-        case 'clack': over.cry('clack', h.x, h.y, { up: 0.8, size: 17, color: '#ffd9c0' }); break
+        case 'crabclack': over.cry('clack', h.x, h.y, { up: 0.8, size: 17, color: '#ffd9c0' }); break
         case 'rib': { const i = (h.force ?? 1) - 1; over.cry(['\u266a', '\u2669', '\u266b', '\u266a', '\u266c', '\u2669', '\u266b'][i], h.x + (i % 2 ? 1.5 : -1.5), h.y, { up: 2.3, size: 26 + i * 2, color: ['#ffd1c0', '#ffe3a8', '#f4f0a8', '#c4eeb0', '#a8e4ea', '#b4c8ff', '#dcb8ff'][i] }); if (at.rib.run > 1) over.ripple(h.x, h.y, 1 + i * 0.4); break }
         case 'whalesong': over.ripple(h.x, h.y, 5); over.ripple(h.x, h.y, 8); break
         case 'shipbell': over.cry('ding', h.x + 1.3, h.y - 0.4, { up: 1.6, size: 26, color: '#ffe28a' }); over.cry('ding', h.x + 1.9, h.y - 0.4, { up: 2.1, size: 20, color: '#ffe28a' }); break

@@ -40,7 +40,7 @@ export const ARMS: readonly (readonly [number, number])[] = [[-5, 1], [-5, 2], [
 export const NOOKS: readonly NookPlan[] = [
   { key: 'statues', name: 'The Garden of Good Manners', lands: [White], ground: [4, 4, 3], solid: [...row(-4, -4, 4), ...col(-4, -3, 0), ...col(4, -3, 0), [0, -2]], from: [0, -1.1], reach: 1.3, tall: 2.3 },
   {
-    key: 'letters', name: 'The Smallest Island', lands: [Blue, Heath, Green, White], ground: [4, 6, 4], solid: [[-1, 0], [1, 0]], from: [1, 0.9], reach: 1.35, tall: 1.9,
+    key: 'letters', name: 'The Smallest Island', lands: [Blue, Heath, Green, White], ground: [4, 6, 4], solid: [[-1, 0], [1, 0]], from: [0.35, 1], reach: 1.35, tall: 1.9,
     fits: (a, x, y) => all(x - 3, x + 3, y - 4, y + 3, (i, j) => wet(a, i, j)) && [0, 1, 2].some(u => !!a.level[(y - 6) * a.w + x + u] && !a.blocked[(y - 6) * a.w + x + u]),
     shape(_, __, ___, dry) { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) dry(u, v, true); for (const [u, v] of STONES) dry(u, v) },
   },
@@ -50,12 +50,12 @@ export const NOOKS: readonly NookPlan[] = [
     fits: (a, x, y) => a.level[(y - 1) * a.w + x] === 1 && a.level[(y + 2) * a.w + x] === 0 && all(x - 5, x + 5, y - 3, y + 5, (i, j) => a.level[j * a.w + i] < 2 && !a.barrier?.[j * a.w + i] && a.ground[j * a.w + i] !== Ground.Bridge && a.blocked[j * a.w + i] !== SOLID) && count(x - 3, x + 3, y + 1, y + 4, (i, j) => wet(a, i, j)) > 22 && count(x - 2, x + 2, y - 2, y, (i, j) => !wet(a, i, j)) > 10,
     shape(_, __, ___, dry) { for (let v = -1; v <= 0; v++) for (let u = -4; u <= 4; u++) dry(u, v, true); for (const [u, v] of ARMS) dry(u, v) },
   },
-  { key: 'moonpool', name: 'The Stair in the Reeds', lands: [Black], ground: [2, 2, 2], solid: [...row(-1, -1, 1), [-1, 0], [1, 0], [0, 0]], from: [0, 1], reach: 1.2, tall: 2.4 },
-  { key: 'grotto', name: 'The Curtain', lands: [Red], ground: [4, 2, 2], solid: [...row(-1, -3, 3), ...row(0, -3, 3)], from: [0, 1.1], reach: 1.2, tall: 3.4 },
-  { key: 'hollow', name: 'The Tree With a Doorbell', lands: [Green], ground: [3, 2, 2], solid: [...row(-1, -1, 1), ...row(0, -1, 1)], from: [0, 1.2], reach: 1.2, tall: 2.6 },
+  { key: 'moonpool', name: 'The Stair in the Reeds', lands: [Black], ground: [2, 2, 2], solid: [...row(-1, -1, 1), [-1, 0], [1, 0], [0, 0]], from: [0.75, 1.25], reach: 1.45, tall: 2.4 },
+  { key: 'grotto', name: 'The Curtain', lands: [Red], ground: [4, 2, 2], solid: [...row(-1, -3, 3), ...row(0, -3, 3)], from: [-0.8, 1.25], reach: 1.45, tall: 3.4 },
+  { key: 'hollow', name: 'The Tree With a Doorbell', lands: [Green], ground: [3, 2, 2], solid: [...row(-1, -1, 1), ...row(0, -1, 1)], from: [0.8, 1.3], reach: 1.5, tall: 2.6 },
   { key: 'tinman', name: 'The Last Flower Bed', lands: [Colorless], ground: [4, 2, 2], solid: row(-1, -3, 3), from: [0, 0.1], reach: 1.9, tall: 2.2 },
   { key: 'whale', name: 'The Whale\u2019s Harp', lands: [Flats], ground: [3, 6, 4], solid: [...col(-2, -3, 3), ...col(2, -3, 3), ...row(-5, -1, 1), ...row(-4, -1, 1)], from: [0, -3], reach: 1.4, tall: 2.6 },
-  { key: 'picnic', name: 'Four Plates', lands: [Heath], ground: [4, 4, 3], solid: [...row(-4, -2, 2), [-3, -3], [3, -3], [-4, -1], [4, -1], [0, 0]], from: [0, 0], reach: 1.8, tall: 1.6 },
+  { key: 'picnic', name: 'Four Plates', lands: [Heath], ground: [4, 4, 3], solid: [...row(-4, -2, 2), [-3, -3], [3, -3], [-4, -1], [4, -1], [0, 0]], from: [-0.75, 1.3], reach: 1.8, tall: 1.6 },
   { key: 'camp', name: 'The Warm Camp', lands: [Works, Red], ground: [4, 2, 2], solid: [...row(-1, -2, 0), ...row(0, -2, 0), [2, 0]], from: [-1, 1], reach: 1.3, tall: 2.2 },
 ]
 export const nookAt = (key: NookKey): number => NOOKS.findIndex(n => n.key === key)
@@ -109,7 +109,9 @@ function places(a: Area, reached: Uint8Array): (number | null)[] {
         maybe.push({ k, score: hash2(x, y, a.seed * 13 + n) * 12 + Math.min(16, road[k]) * 0.5 })
       }
       maybe.sort((p, q) => q.score - p.score || p.k - q.k)
-      best = maybe.find(({ k }) => { const x = k % w, y = Math.floor(k / w); return (plan.fits ? plan.fits(a, x, y) : level(x, y)) && !a.sites.some(s => Math.hypot(s.x - x, s.y - y) < SITE + wide) && !spots.some(s => Math.hypot(s.x - x, s.y - y) < APART) })?.k ?? null
+      // In the midst of its land rather than on the edge of another, where there is room for that.
+      const whole = (x: number, y: number) => all(x - wide - 1, x + wide + 1, y - north - 1, y + south + 2, (i, j) => region[j * w + i] === land), fit = (k: number) => { const x = k % w, y = Math.floor(k / w); return (plan.fits ? plan.fits(a, x, y) : level(x, y)) && !a.sites.some(s => Math.hypot(s.x - x, s.y - y) < SITE + wide) && !spots.some(s => Math.hypot(s.x - x, s.y - y) < APART) }
+      best = (maybe.find(({ k }) => whole(k % w, Math.floor(k / w)) && fit(k)) ?? maybe.find(({ k }) => fit(k)))?.k ?? null
       if (best !== null) break
     }
     found.push(best)

@@ -49,7 +49,7 @@ export function crawl(sim: Sim, all: Crab[], dt: number, rung: number) {
   const p = sim.player, fast = Math.hypot(p.vx, p.vy) > 0.6
   for (const [i, c] of all.entries()) {
     const d = Math.hypot(c.x - p.x, c.y - p.y)
-    if (d < 2 && fast && rung > 4) { if (c.shy <= 0) sim.happenAt('clack', { x: c.x, y: c.y, region: sim.regionHere }); c.shy = 1.6 + i * 0.35 }
+    if (d < 2 && fast && rung > 4) { if (c.shy <= 0) sim.happenAt('crabclack', { x: c.x, y: c.y, region: sim.regionHere }); c.shy = 1.6 + i * 0.35 }
     c.shy -= dt
     c.hid = Math.max(0, Math.min(1, c.hid + (c.shy > 0 ? 7 : -1.8) * dt))
     // At the bell they all come out and stand up straight.

@@ -13,7 +13,7 @@ export const NOOKS: Noises = {
   // Stone over gravel, on tiptoe.
   grate: s => { s.hiss({ from: 420, to: 260, q: 2.5, long: 0.16, vol: 0.09 }); s.hiss({ from: 1500, to: 900, q: 3, long: 0.07, vol: 0.05, at: 0.05 }) },
   plinth: s => { knock(620, 0.12)(s); knock(560, 0.09)(s, 0.12) },
-  clack: s => { knock(1250, 0.14)(s); knock(1500, 0.09)(s, 0.06) },
+  crabclack: s => { knock(1250, 0.14)(s); knock(1500, 0.09)(s, 0.06) },
   // Bone, and a long way inside it.
   rib: (s, h) => { const f = RIBS[Math.max(0, Math.min(6, Math.round(h.force ?? 1) - 1))]; s.tone({ type: 'triangle', from: f, long: 1.5, vol: 0.2, attack: 0.006 }); s.tone({ from: f * 2.76, long: 0.35, vol: 0.06 }); s.tone({ from: f / 2, long: 1.9, vol: 0.1, attack: 0.05 }); s.hiss({ from: 900, to: 400, long: 0.05, vol: 0.09 }) },
   whalesong: s => {

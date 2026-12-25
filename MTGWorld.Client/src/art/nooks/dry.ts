@@ -24,7 +24,8 @@ export function gardenModel(): Model {
     m.box(x, 0, z, w, h, d, lit(leaf, 0.86))
     m.box(x + 0.05, h, z + 0.05, w - 0.1, 0.06, d - 0.1, lit(leaf, 1.12))
     // Clipped, but by somebody in a hurry: a leaf stands out here and there.
-    for (let i = 0; i < (w + d) * 5; i++) { const s = r() < 0.5; m.box(s ? x + r() * (w - 0.1) : x + (r() < 0.5 ? -0.02 : w - 0.06), 0.1 + r() * (h - 0.2), s ? z + d - 0.05 : z + r() * (d - 0.1), 0.09, 0.08, 0.08, lit(leaf, 0.78 + r() * 0.5)) }
+    for (let i = 0; i < (w + d) * 13; i++) { const s = r() < 0.5; m.box(s ? x + r() * (w - 0.1) : x + (r() < 0.5 ? -0.02 : w - 0.06), 0.1 + r() * (h - 0.2), s ? z + d - 0.05 : z + r() * (d - 0.1), 0.1 + r() * 0.07, 0.08 + r() * 0.04, 0.09, lit(leaf, 0.72 + r() * 0.5)) }
+    for (let i = 0; i < w * d * 9; i++) m.box(x + 0.03 + r() * (w - 0.2), h + 0.02, z + 0.03 + r() * (d - 0.18), 0.14, 0.03 + r() * 0.05, 0.12, lit(leaf, 0.95 + r() * 0.35))
   }
   hedge(-4.35, -4.35, 8.7, 0.62); hedge(-4.35, -3.7, 0.62, 4.1); hedge(3.73, -3.7, 0.62, 4.1)
   // At the ends of the hedge, what the gardeners are proudest of: a bird, a teacup, a bird that has seen the teacup.
@@ -127,7 +128,7 @@ export function cliffModel(): Model {
   crag(-0.95, 0.4, 0.05, 0.42, 0.9, 0.5, 0.9); crag(1.0, 0.45, 0, 0.45, 1.0, 0.5, 0.98); crag(-3.2, 0.2, 0.1, 0.55, 0.55, 0.5, 1.06); crag(3.2, 0.2, 0.05, 0.5, 0.6, 0.5, 0.9)
   crag(0, 2.75, -1.05, 1.25, 0.55, 0.62, 1.06)
   // The lip it comes over, and the hollow it comes down before.
-  m.box(-0.62, 2.62, -0.62, 1.24, 0.2, 0.62, lit(wet, 1.1)); m.box(-0.66, 0, -0.5, 1.32, 2.62, 0.06, hex('#1d1420')); m.soft(-0.62, 1.35, -0.2, 0.16, 1.3, 0.3, wet, r, 0.3); m.soft(0.62, 1.35, -0.2, 0.17, 1.3, 0.3, wet, r, 0.3)
+  m.box(-0.62, 2.6, -0.62, 1.24, 0.18, 0.3, lit(wet, 1.1)); m.box(-0.66, 0, -0.5, 1.32, 2.62, 0.06, hex('#1d1420')); m.soft(-0.62, 1.35, -0.2, 0.16, 1.3, 0.3, wet, r, 0.3); m.soft(0.62, 1.35, -0.2, 0.17, 1.3, 0.3, wet, r, 0.3)
   // Ferns, where the spray gets to.
   for (const [x, y, z] of [[-0.98, 1.22, 0.32], [1.06, 1.36, 0.3], [-1.5, 0.1, 0.55], [1.62, 0.1, 0.5], [0.72, 2.92, -0.55], [-0.86, 2.95, -0.5]]) for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.3 + x, l = 0.22 + r() * 0.12; bent(m, t => [x + Math.cos(a) * l * t, y + Math.sin(t * 2.2) * 0.17, z + Math.sin(a) * l * t], 0.035, 0.006, 3, 3, t => lit(hex('#7fae4a'), 0.8 + t * 0.4)) }
   // Around the pool: stones worn round.
@@ -138,7 +139,7 @@ export function cliffModel(): Model {
 // ——— The Tree With a Doorbell ———
 
 export function oakHouseModel(): Model {
-  const m = new Model(), r = rng(5), bark = hex('#7a5a3c'), leaf = lit(MOODS[4].leaf, 1.16), foot = hex('#5b7f38')
+  const m = new Model(), r = rng(5), bark = hex('#7a5a3c'), leaf = mix(MOODS[4].leaf, hex('#9cc24a'), 0.42), foot = hex('#5b7f38')
   // A trunk three people couldn't get their arms round, and its toes.
   m.tube([0, -0.05, -0.45], [0, 0.55, -0.45], 1.12, 0.92, 13, lit(bark, 0.9)); m.tube([0, 0.55, -0.45], [0.02, 1.75, -0.45], 0.92, 0.78, 13, bark); m.tube([0.02, 1.75, -0.45], [0, 2.2, -0.5], 0.78, 0.94, 13, lit(bark, 0.94))
   for (let i = 0; i < 9; i++) { const a = 0.35 + i * 0.7; if (Math.abs(a - Math.PI / 2) < 0.42) continue; m.tube([Math.cos(a) * 0.8, 0.42, -0.45 + Math.sin(a) * 0.8], [Math.cos(a) * 1.42, -0.04, -0.45 + Math.sin(a) * 1.2], 0.24, 0.07, 6, lit(bark, 0.8 + r() * 0.2)) }
@@ -273,7 +274,13 @@ export function lanternModel(): Model { const m = new Model(); m.tube([0, 0, 0],
 export function campModel(): Model {
   const m = new Model(), r = rng(31), sail = hex('#d8b98a'), rope = hex('#c9b48a')
   // The tent stands with its long side to the south, so that whoever reads in it can be seen reading.
-  m.gable(-2.35, 0.06, -1.42, 2.7, 1.75, 1.42, sail, lit(sail, 0.82)); m.box(-2.36, 0, -1.4, 2.72, 0.08, 1.7, lit(sail, 0.7))
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    // Cloth in breadths, which hangs through a little between the ridge and the pegs.
+    const x = -2.35 + i * 0.3, c = lit(sail, (i % 2 ? 1.05 : 0.95) * (s < 0 ? 0.85 : 1)), mid = -0.545 + s * 0.4, low = -0.545 + s * 0.92, p: V3[] = [[x, 0.04, low], [x + 0.3, 0.04, low], [x + 0.3, 0.74, mid], [x, 0.74, mid], [x + 0.3, 1.47, -0.545], [x, 1.47, -0.545]]
+    for (const q of [[0, 1, 2, 3], [3, 2, 4, 5]]) { m.quad(p[q[0]], p[q[1]], p[q[2]], p[q[3]], c); m.quad(p[q[3]], p[q[2]], p[q[1]], p[q[0]], lit(c, 0.7)) }
+  }
+  for (const x of [-2.35, 0.35]) for (const f of [0, 1]) { const q: V3[] = [[x, 0.04, 0.375], [x, 0.04, -1.465], [x, 1.47, -0.545]]; m.tri(q[0], q[f ? 2 : 1], q[f ? 1 : 2], lit(sail, 0.8)) }
+   m.box(-2.36, 0, -1.45, 2.72, 0.06, 1.8, lit(sail, 0.7))
   m.box(-2.5, 1.42, -0.575, 3.0, 0.05, 0.05, WOOD); for (const x of [-2.52, 0.44]) m.tube([x, 0, -0.55], [x, 1.56, -0.55], 0.035, 0.03, 5, WOOD)
   for (const [x, z] of [[-2.4, 0.95], [-0.2, 0.95]]) { m.tube([x, 0.12, 0.42], [x, 0, z - 0.05], 0.01, 0.01, 3, rope); m.tube([x, 0, z - 0.06], [x, 0.12, z], 0.025, 0.02, 4, WOOD) }
   m.box(-1.3, 0.62, 0.0, 0.42, 0.34, 0.03, hex('#8f6a9c')); m.box(-2.05, 0.42, 0.17, 0.3, 0.3, 0.03, hex('#c0714a'))

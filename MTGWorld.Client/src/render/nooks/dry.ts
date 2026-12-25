@@ -73,8 +73,8 @@ export const grotto: Scene = s => {
   pool.position.set(0, 0.05, 0.32); pool.scale.set(1.0, 1, 0.52); s.group.add(water, pool)
   const foam = Array.from({ length: 7 }, () => { const m = s.haze(0xffffff, 0.8); return { m, mesh: s.sheet(m, 0.3, 0.3, 0, 0, 0) } }), mist = s.smoke(0, 0.25, 0.5, 5, 0xe8f6ff, 1.1, 0.8, 0.22)
   // Where there is sun in the spray there is a bow.
-  const colors = ['#ff6a5a', '#ffb04a', '#fff07a', '#7ae08a', '#6ab0ff', '#b08aff'], bow = colors.map((c, i) => s.kit.soft(arch(0.98 - i * 0.055, 0.055, c), 0.3))
-  const arc = new THREE.Group(); bow.forEach(b => arc.add(b)); arc.position.set(0.55, 0.15, 0.78); arc.rotation.set(-0.25, -0.35, 0); s.group.add(arc)
+  const colors = ['#ff6a5a', '#ffb04a', '#fff07a', '#7ae08a', '#6ab0ff', '#b08aff'], bow = colors.map((c, i) => s.kit.soft(arch(1.35 - i * 0.07, 0.07, c), 0.3))
+  const arc = new THREE.Group(); bow.forEach(b => arc.add(b)); arc.position.set(0.85, 0.1, 0.75); arc.rotation.set(-0.25, -0.35, 0); s.group.add(arc)
   return ({ clock, dark }) => {
     map.offset.y = (clock * 1.15) % 1
     foam.forEach(({ m, mesh }, i) => { const t = (clock * 1.4 + i / 7) % 1; mesh.position.set(Math.sin(i * 2.7) * 0.55, 0.08 + Math.sin(t * Math.PI) * 0.2, 0.18 + Math.cos(i * 1.9) * 0.12 + t * 0.12); mesh.scale.setScalar(0.16 + t * 0.24); m.opacity = (1 - t) * 0.85 })
@@ -222,7 +222,7 @@ export const camp: Scene = s => {
   const steam = s.smoke(2, 0.76, 0.02, 5, 0xffffff, 0.34, 0.95, 0.5), washing = [0, 1, 2].map(i => { const g = s.part(art.lostModel([1, 4, 1][i]), -3.1 - i * 0.28, 1.08 - i * 0.012, 0.58 - i * 0.03); g.scale.setScalar(1.2); return g })
   const shows = [reader(false), reader(true)].map(p => s.kit.keep(new THREE.MeshBasicMaterial({ map: s.kit.keep(pixelated(p)), transparent: true, depthWrite: false }))), wall = new THREE.Mesh(s.stuff.card, shows[0])
   // On the south slope of the roof, as steep as that is.
-  wall.position.set(-1.0, 0.72, 0.03); wall.scale.set(2.3, 1.3, 1); wall.rotation.x = -Math.atan2(0.875, 1.42) ; s.group.add(wall)
+  wall.position.set(-1.0, 0.72, -0.05); wall.scale.set(2.3, 1.2, 1); wall.rotation.x = -Math.atan2(0.875, 1.42) ; s.group.add(wall)
   const sparks = Array.from({ length: 5 }, () => { const m = s.light(s.stuff.puff, 0xffa040); return { m, mesh: s.sheet(m, 0.04, 0.04, 0, 0, 0) } })
   return ({ n, clock, dark, empty }) => {
     fires.forEach((f, i) => { f.material = pictures[Math.floor(clock * 8 + i * 1.5) % 3]; f.scale.set(0.34 + i * 0.05, (0.42 + i * 0.08) * (1 + Math.sin(clock * 10 + i * 2) * 0.14), 1) })
