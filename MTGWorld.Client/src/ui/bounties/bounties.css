@@ -1,6 +1,6 @@
 /* Bounties: a town's notice board, what one holds, the tracker over the map, and the pay for a duel. */
 .bounties .pixels { image-rendering: pixelated; display: block; }
-:is(.bounties, .pick-one) .oops { margin: 0; padding: 10px 20px; text-align: center; background: #5a2430; }
+:is(.bounties, .pick-one, .settled) .oops { margin: 0; padding: 10px 20px; text-align: center; background: #5a2430; }
 
 .bounties .bounty-body { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 26px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .bounties .cork { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 30px; min-height: 150px; min-width: min(700px, 100%); padding: 34px 38px 38px; border: 14px solid #6b452c; border-radius: 6px; box-shadow: 0 14px 40px #000a, inset 0 0 0 3px #3c2417, inset 0 6px 22px #0009; background: #b98a58 radial-gradient(#9c6f42 1.2px, #0000 1.6px) 0 0 / 9px 9px; }
@@ -26,9 +26,15 @@
 .sheet.bounties .bounty-notice button.go { color: #fff6dc; font-size: 18px; }
 .sheet.bounties .bounty-notice button.go:disabled { opacity: 1; background: #cbb894; border-color: #b19d78; color: #5c4a36; }
 
+.bounties .bounty-one { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 4px 20px 10px; }
+.bounties .bounty-one .asks { margin: 0; max-width: 28em; font-size: 21px; line-height: 1.4; text-align: center; }
+.bounties .bounty-one .bounty-notice { width: 380px; transform: none; }
+.bounties .bounty-one .quiet { margin: 0; }
+.sheet.bounties .bounty-one .bounty-notice button:not(.go) { background: none; border-color: transparent; color: #6b5240; }
+
 .bounties .bounty-pay { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .bounties .bounty-pay .coins { font-size: 19px; }
-.bounties .prize-card, .bounties .bounty-fits .pocket > span, .pick-one .pick-three .pocket { position: relative; }
+.bounties .prize-card, .bounties .bounty-fits .pocket > span, .pick-three .pocket { position: relative; }
 .bounties .bounty-pack { filter: drop-shadow(0 3px 5px #0008); }
 
 .bounties .bounty-held { width: min(1120px, 100%); }
@@ -92,10 +98,12 @@
 
 .pick-one { align-items: center; justify-content: safe center; gap: 12px; padding: 20px; overflow-y: auto; text-align: center; background: radial-gradient(ellipse at 50% 45%, #3a2d4dfa, #17131ffa 75%); }
 .pick-one h2 { font-size: 38px; line-height: 1.1; } .pick-one > p { margin: 0; font-size: 19px; }
-.pick-one .pick-three { display: flex; flex-wrap: wrap; justify-content: center; gap: 34px; margin: 22px 0 18px; }
-.pick-one .pick-three .pocket { width: 250px; min-height: 349px; padding: 0; background: none; border: 0; border-radius: 12px; animation: dealt .35s both ease-out; transition: translate .14s, opacity .3s, box-shadow .14s; }
-.pick-one .pick-three .pocket:hover:not(:disabled) { translate: 0 -10px; box-shadow: 0 16px 30px #000a, 0 0 0 3px #ffd98a; }
-.pick-one .pick-three .pocket.mine { translate: 0 -10px; box-shadow: 0 0 0 3px #ffd98a, 0 0 46px #ffd98a88; opacity: 1; } .pick-one .pick-three .pocket.not { opacity: .25; }
-.sheet.pick-one .later { margin-top: 6px; }
+.pick-three { display: flex; flex-wrap: wrap; justify-content: center; gap: 34px; margin: 22px 0 18px; }
+.pick-three .pocket { padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 12px; animation: dealt .35s both ease-out; transition: translate .14s, opacity .3s, box-shadow .14s; }
+.pick-three .pocket:hover:not(:disabled) { translate: 0 -10px; box-shadow: 0 16px 30px #000a, 0 0 0 3px #ffd98a; }
+.pick-three .pocket.mine { translate: 0 -10px; box-shadow: 0 0 0 3px #ffd98a, 0 0 46px #ffd98a88; opacity: 1; } .pick-three .pocket.not { opacity: .25; }
+.pick-take { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 44px; } .pick-take p { margin: 0; }
+.pick-three .pocket > .coins { display: block; margin-top: 8px; }
+.settled .pick-take .go { background: #6a4f86; border: 1px solid #ffd98a; border-radius: 4px; padding: 8px 20px; font-size: 17px; color: inherit; } .settled .pick-take .go:disabled { opacity: .55; }
 
-@media (prefers-reduced-motion: reduce) { .wages, .pick-one .pick-three .pocket, .bounties .bounty-paid .prize-card, .bounties .bounty-paid .bounty-pack { animation-duration: .01s; } .wages { animation: none; } .pick-one .pick-three .pocket { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wages, .pick-three .pocket, .bounties .bounty-paid .prize-card, .bounties .bounty-paid .bounty-pack { animation-duration: .01s; } .wages { animation: none; } .pick-three .pocket { transition: none; } }

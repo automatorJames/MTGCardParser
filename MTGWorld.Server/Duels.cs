@@ -35,9 +35,10 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// and <see cref="TheirSet"/> which set their card is from.
 /// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>), and
 /// <see cref="Small"/> that only commons were at stake (<see cref="WorldGame.SmallStakes"/>), which the player is told.
+/// <see cref="PayOff"/> is what the player can pay instead of playing, where that can be done.
 /// <see cref="Older"/> says that it isn't the duel that was asked for, but one with somebody else that the player was still in the middle of.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Small = false, bool Older = false);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Small = false, bool Older = false, PayOffView PayOff = null);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -123,7 +124,7 @@ public sealed class Duels
                 match = _matches.Create(new MatchSetup([
                     new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
                     new SeatSetup(foe, false, Player(with.Strength), own is null && !learned ? $"{Format}/{rival.Name}" : null, own is null && !learned ? null : Text(rival.Deck, []), them.Life, them.Ahead()),
-                ], House: house.Count > 0 ? house : null, Among: Format));
+                ], House: house.Count > 0 ? house : null, Among: Format, PartOf: Aids.Game));
             }
             catch (HubException ex)
             {
@@ -132,7 +133,7 @@ public sealed class Duels
             try
             {
                 var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, _game.Small(rival.Name, yours));
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, _game.Small(rival.Name, yours), PayOff: _store.Together(w => PayOff.For(w, player, ante)));
             }
             catch
             {
@@ -156,7 +157,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? [], Small: _game.Small(ante.Rival, ante.Yours));
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? [], Small: _game.Small(ante.Rival, ante.Yours), PayOff: _store.Together(w => PayOff.For(w, player, ante.AnteId)));
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);
@@ -203,6 +204,21 @@ public sealed class Duels
         ante = _store.Ante(player, id);
         var card = ante.Won switch { true => ante.Theirs, false => ante.Yours, _ => null };
         return new OutcomeView(ante.Won, card is null || Starters.IsFree(card) ? null : card, _game.Open(player));
+    }
+
+    /// <summary>The player pays to be let off a duel they haven't sat down to yet: both keep their cards, and there is nothing left to play.</summary>
+    public PlayerView BuyOff(int player, int id)
+    {
+        lock (_beginning)
+        {
+            var match = _store.Ante(player, id)?.MatchId;
+            if (match is not null && (_matches.Presence.Here(match) || Find(match) is { CurrentTurn: > 1 }))
+                throw new RefusedException("The duel has begun, so it is too late to pay your way out of it.");
+            _store.Together(w => PayOff.Settle(w, player, id));
+            if (match is not null)
+                _matches.Discard(match);
+        }
+        return _game.Now(player);
     }
 
     static int? Turns(MatchStatus status) => status.Games is [.., { } last] ? last.Turns : null;

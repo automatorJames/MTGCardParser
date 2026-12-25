@@ -25,7 +25,6 @@ export const orb: Plan = {
   make() {
     const area = canvas({
       name: 'Chaos Orb', plan: 'painted orb', region: Colorless, w: W, h: H, out: [8.5, 18.2], chest: [8.5, 2.6], solid: (x, y) => (y >= TABLE[1] && y <= TABLE[3] && !onTable(x, y)) || (y < TABLE[1] && (x < 5 || x > 11)) || (y > TABLE[3] && (x < 3 || x > 13)),
-      lines: ['It had been under the table all this time.', 'You shut it. Something overhead goes on turning.'],
       sites: [{ name: 'House Rules', piece: 'notice', x: 5.5, y: 17.6, tall: 1.4, prompt: 'Read the house rules', act: lookAt, lines: ['IF IT TURNS OVER AT LEAST ONCE, WHATEVER IT TOUCHES IS DESTROYED. That includes you, but only for a moment.', 'NO TEARING IT UP AND SCATTERING THE PIECES. We know who you are.', 'Watch for its shadow.'] }],
     })
     states.set(area, { x: 8.5, y: 10.5, from: [8.5, 10.5], to: [8.5, 10.5], t: TOSS, hit: new Float32Array(W * H).fill(-1), thrown: 0 })

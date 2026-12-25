@@ -42,7 +42,9 @@ export interface Duel { key?: string | null
   /** It isn't the duel that was asked for, but one with somebody else that the player was still in the middle of. */
   older?: boolean
   /** Whether only commons were at stake, as against the little ones of the first minutes. */
-  small?: boolean }
+  small?: boolean
+  /** What the player can pay not to have to play it, if that can be done, and how often they have done so within a day. */
+  payOff?: { price: number; times: number } | null }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
@@ -106,6 +108,8 @@ export const world = {
     keep(player)
     return { won, card }
   },
+  /** Pays to be let off a duel that hasn't begun (Duel.payOff). */
+  payOff: async (duel: number) => keep(await ask<Player>(mine(`/duels/${duel}/payoff`), 'POST')),
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
   /** Buys or sells for the price of them all: that ware, or those copies. */

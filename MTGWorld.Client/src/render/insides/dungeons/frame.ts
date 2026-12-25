@@ -264,7 +264,7 @@ export class DeepInside implements Inside {
       l.light.color.copy(fires[l.of].color)
       l.light.intensity = 0
     })
-    for (const { chest, open, seen } of this.chests) { chest.all.visible = seen(); chest.frame(open(), clock, dt) }
+    for (const { chest, open, seen } of this.chests) { chest.all.visible = seen(); chest.frame(open(), clock, dt, me) }
     this.pool.position.y += ((d.fountain.drunk ? 0.12 : 0.4) - this.pool.position.y) * ease(2)
     this.pool.rotation.z = Math.floor(clock * 3) * 0.35
     // A mouse lives behind the wall that isn't one, and runs home when somebody comes.

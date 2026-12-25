@@ -6,7 +6,7 @@ namespace MTGWorld.Server;
 public sealed record BountyReward(int Coins, string Card = null, int Pack = 0);
 
 /// <summary>What a card must be to be taken: all that is given has to hold. Either <see cref="Card"/> by its name, or the rest.</summary>
-public sealed record Wants(int Count, string Card = null, string Color = null, string Type = null, string Subtype = null, string Rarity = null, string NameHas = null, string Artist = null, bool Different = false);
+public sealed record Wants(int Count, string Card = null, string Color = null, string Type = null, string Subtype = null, string Rarity = null, string NameHas = null, string Artist = null, bool Different = false, string Set = null);
 
 /// <summary>
 /// A bounty as the client writes it (src/world/bounties/written.ts): a creature to be beaten (hunt), a thing to be brought
@@ -38,7 +38,20 @@ public sealed record Bounty
     public string Found { get; init; }
 
     public Wants Wants { get; init; }
+
+    /// <summary>Of one with a cause in the player's own world: what that is, who of the town hung it up, where one is to go and how that is said, and which it is of a chain.</summary>
+    public string Cause { get; init; }
+    public string Soul { get; init; }
+    public string At { get; init; }
+    public string Place { get; init; }
+    public int Step { get; init; }
 }
+
+/// <summary>
+/// A notice as the page would have it (src/world/bounties/causes.ts), which alone knows what goes on in the player's world and who lives there. What it
+/// pays isn't its affair, nor how strong a creature is, nor which card of the deck of <see cref="DeckOf"/> it asks for. A strong one is news.
+/// </summary>
+public sealed record Notice(string Id, bool Strong, Bounty Bounty, string DeckOf = null);
 
 /// <summary>
 /// What a bounty pays, down to the very card, as it was settled when it was pinned up. For cards handed over it pays by what they
@@ -50,7 +63,11 @@ public sealed record BountyPrize(int Coins, string Card = null, string Set = nul
 }
 
 /// <summary>A bounty as it hangs on a board: once it is taken, or anything like it, it goes by its key.</summary>
-public sealed record Posted(string Key, Bounty Bounty, BountyPrize Prize);
+public sealed record Posted(string Key, Bounty Bounty, BountyPrize Prize)
+{
+    /// <summary>Whether it is news: then it isn't taken down for something that is.</summary>
+    public bool Strong { get; init; }
+}
 
 /// <summary>What the client knows of creatures and the server would not: who roams where, how strong, and how much life one of them has at the most.</summary>
 public sealed record Creature(string Name, int From, int[] Home, int Strength, int Life);

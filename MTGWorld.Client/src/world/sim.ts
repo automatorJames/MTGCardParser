@@ -16,7 +16,7 @@ import type { Plan } from './rooms/plan.ts'
 import { enter, goInside, leave, look, within } from './sim/places.ts'
 import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
-import { dismiss, settle } from './sim/meeting.ts'
+import { dismiss, settle, skip } from './sim/meeting.ts'
 import { noStall } from './sim/round.ts'
 import { actor, populate, release, spawn } from './sim/people.ts'
 import { recall, recalled, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
@@ -193,8 +193,8 @@ export class Sim {
     return this.area.kind !== 'world' ? this.area.name : REGIONS[this.regionHere]
   }
 
-  /** Whether the chest in the room the player is in stands open. It stays as it was left. */
-  get chestOpen(): boolean { return this.opened.has(this.where) }
+  /** Whether the chest in the room the player is in stands open. Once opened it stays open, and what was in it is the player's. (In older games one could shut it again, but not fill it.) */
+  get chestOpen(): boolean { return this.opened.has(this.where) || this.emptied.has(this.where) }
 
   get tumbling(): number { return this.blown ? Math.max(0.001, this.blown.t) : 0 }
 
@@ -289,6 +289,8 @@ export class Sim {
   leave() { if (!this.scene) leave(this) }
   /** Ends a meeting, won or not. */
   dismiss(won = true) { dismiss(this, won) }
+  /** Ends a meeting as though it had never been, for whoever is working on the game. */
+  skip() { skip(this) }
   /** No duel is waiting any more in a game taken up again: last is how the latest one went. */
   settle(last: { post: string | null; won: boolean | null } | null) { settle(this, last) }
   /** For whoever is working on the game: puts the player down at a spot, or as near it as anyone can stand. */

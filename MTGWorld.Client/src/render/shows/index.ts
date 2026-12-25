@@ -23,6 +23,7 @@ import { market } from './market.ts'
 import { smash } from './smash.ts'
 import { touches } from './touches.ts'
 import { passers } from './passers.ts'
+import { nooks } from './nooks.ts'
 import { talents } from './talents.ts'
 import { towns } from './towns.ts'
 
@@ -56,4 +57,5 @@ export const makeShows = (): Show[] => [
   smash(),
   touches(),
   passers(),
+  nooks(),
 ]

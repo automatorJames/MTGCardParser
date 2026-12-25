@@ -16,13 +16,13 @@ using MTGWorld.Server;
 var builder = WebApplication.CreateBuilder(args);
 // The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
 // and the duel server's are somebody's games.
+// Only bug reports go where the duel server's do, as they are read together: each is a new file, marked as this game's.
 // OVERWORLD_FOLDER sets a second copy of this server apart from the first.
 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", Environment.GetEnvironmentVariable("OVERWORLD_FOLDER") ?? "world");
 var settings = new DuelSettings
 {
     MatchesFolder = Path.Combine(folder, "matches"),
     LogsFolder = Path.Combine(folder, "games"),
-    ReportsFolder = Path.Combine(folder, "reports"),
     AssistantFolder = Path.Combine(folder, "assistant"),
     UserDecksFolder = Path.Combine(folder, "decks"),
 };
@@ -96,6 +96,7 @@ world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id)
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
 world.MapPost("/players/{id:int}/duels", (int id, Challenge body, WorldStore store, Duels duels) => duels.Begin(id, store.Met(id, body with { Key = null })));
 world.MapPost("/players/{id:int}/duels/{duel:int}/leave", (int id, int duel, Duels duels) => duels.Leave(id, duel));
+world.MapPost("/players/{id:int}/duels/{duel:int}/payoff", (int id, int duel, Duels duels) => duels.BuyOff(id, duel));
 world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(id));
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
 world.MapPost("/players/{id:int}/shops/{shop:int}/buy", (int id, int shop, Deal body, WorldGame game) => game.Buy(id, shop, body));

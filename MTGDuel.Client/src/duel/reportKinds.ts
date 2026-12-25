@@ -17,6 +17,14 @@ export const REPORT_KINDS = [
   },
 ] as const
 
-export type ReportKind = (typeof REPORT_KINDS)[number]['key']
+/** In a larger game there is more to go wrong than its duels: what is offered there besides. */
+export const WORLD_KIND = {
+  key: 'world', label: 'The world', keyHint: '4',
+  hint: 'Anything outside the duel: a place, a creature, somebody\u2019s words, cards or coins that aren\u2019t right.',
+  placeholder: 'What you saw or did, and what you expected instead',
+} as const
 
-export const reportKindLabel = (key: string) => REPORT_KINDS.find((k) => k.key === key)?.label ?? key
+export type ReportKind = (typeof REPORT_KINDS)[number]['key'] | (typeof WORLD_KIND)['key']
+export type Kind = (typeof REPORT_KINDS)[number] | typeof WORLD_KIND
+
+export const reportKindLabel = (key: string) => [...REPORT_KINDS, WORLD_KIND].find((k) => k.key === key)?.label ?? key

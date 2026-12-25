@@ -10,6 +10,8 @@ import type { Actor } from '../sim/types.ts'
 
 /** Those who are abroad for their side, on ground that isn't its own. */
 const sworn = new WeakMap<Actor, number>()
+/** It is there for that side, whoever's land it is. */
+export const swear = (a: Actor, side: number) => { sworn.set(a, side) }
 export const abroadFor = (a: Actor): number | undefined => sworn.get(a)
 
 const homes = new Map(ROSTER.map(k => [k.name, k.home[0]]))

@@ -158,6 +158,8 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || sim.scene) continue
+      // Whoever sits on it has the same name, and is told by it once.
+      if (sim.actors.some(a => a.serves === s && a.name === s.name && (a.lines.length || a === foe || a === of))) continue
       const { near = 11, letters = 15 } = placeOf(s), d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'exit' && (sim.area.kind === 'room' || sim.area.kind === 'dungeon') ? 2.6 : near
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))

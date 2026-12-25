@@ -1,23 +1,24 @@
 /* The end of a duel, told at the table (Ending.tsx). Like all that lies over the table it is in the duel client's .modal. */
-.settled.modal { width: min(560px, 94vw); box-sizing: border-box; text-align: center; background: #211a2b; border: 0; box-shadow: 0 0 0 2px #55465f, 0 18px 60px #000c; color: #eadfcf; font-size: 16px; line-height: 1.4; }
+.settled.modal { width: min(560px, 94vw); max-height: 96vh; padding: 14px 16px; gap: 8px; box-sizing: border-box; text-align: center; background: #211a2b; border: 0; box-shadow: 0 0 0 2px #55465f, 0 18px 60px #000c; color: #eadfcf; font-size: 16px; line-height: 1.4; }
 .settled h2 { margin: 2px 0 0; font: 400 38px/1 'Jersey 10', monospace; color: #f0806c; }
 .settled.won h2 { color: #ffd98a; }
 .settled .how { margin: 0; color: #b3a6bb; }
 .settled blockquote { margin: 4px 24px 0; font-size: 18px; font-style: italic; color: #ffe9c2; }
-/* The two antes, theirs at the far side; whoever has won has both on their side in the end. */
-.settled .ante-pile { display: flex; justify-content: center; gap: 18px; height: 238px; }
-.settled .ante-pile figure { margin: 0; align-self: flex-start; }
-.settled .ante-pile .yours { align-self: flex-end; }
-.settled .ante-pile figure > div { position: relative; text-align: left; }
-.settled .comes .theirs > div { animation: ante-comes .7s .35s cubic-bezier(.3, 1.3, .5, 1) both; }
-.settled .goes .yours > div { animation: ante-goes .7s .35s cubic-bezier(.3, 1.3, .5, 1) both; }
-@keyframes ante-comes { to { transform: translateY(28px) rotate(3deg) } }
-@keyframes ante-goes { to { transform: translateY(-28px) rotate(-3deg); filter: saturate(.45) brightness(.8) } }
+/* The one card that changed hands: it comes down to the player from the far side of the table, or goes up to there. */
+.settled .changed { width: fit-content; margin: 4px auto 12px; text-align: left; }
+.settled .changed.won { animation: card-won .6s cubic-bezier(.3, 1.3, .5, 1) both; }
+.settled .changed.won .pixel-card { filter: drop-shadow(0 0 16px #ffd98a88); }
+.settled .changed.lost { animation: card-lost .7s both ease-out; }
+@keyframes card-won { from { transform: translateY(-120px) rotate(-6deg); opacity: 0 } }
+@keyframes card-lost { from { transform: translateY(70px) } to { filter: saturate(.4) brightness(.75) } }
+.settled.picking.modal { width: min(1080px, 94vw); max-width: 94vw; }
 .settled .what { min-height: 46px; }
-.settled .what p { margin: 0; }
+.settled.picking .what { display: flex; justify-content: center; align-items: center; gap: 26px; } .settled .first { padding-left: 26px; border-left: 1px solid #55465f; }
+.settled .first .pick-three { gap: 14px; margin: 14px 0 4px; flex-wrap: nowrap; }
+.settled .what p { margin: 0; font-size: 19px; }
 .settled .what b { color: #ffd98a; }
 .settled .sore { display: flex; gap: 14px; align-items: center; margin: 12px 0 0; padding: 10px 12px; background: #17131f; text-align: left; }
 .settled .sore > .pixel-card { flex: none; }
 .settled .modal-buttons { justify-content: center; }
 
-@media (prefers-reduced-motion: reduce) { .settled .ante-pile figure > div { animation-duration: 1ms; animation-delay: 0s; } }
+@media (prefers-reduced-motion: reduce) { .settled .changed.won, .settled .changed.lost { animation-duration: 1ms; animation-delay: 0s; } }

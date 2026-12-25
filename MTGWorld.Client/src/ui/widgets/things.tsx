@@ -53,7 +53,7 @@ const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
     <Edge side="left"><div className="grudge news" role="status">
       <div className="hurt"><PixelCard card={card} width={112} copy={copy ?? undefined} /></div>
       <div>
-        <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />Salt</h3>
+        <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />A sore loser</h3>
         <p>{wronged(now)}</p>
         <p>{mended(now)}</p>
       </div>

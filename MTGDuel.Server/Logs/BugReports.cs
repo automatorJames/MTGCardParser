@@ -22,17 +22,20 @@ public static class BugReportKinds
     public const string Engine = "engine";
     public const string Bot = "bot";
     public const string Interface = "interface";
+    /// <summary>What is wrong in a larger game around the duels: only that game files these, and a duel's own dialog doesn't offer it.</summary>
+    public const string World = "world";
 
     public static readonly IReadOnlyList<string> All = [Engine, Bot, Interface];
 
-    /// <summary>The kind named (any case), or null when it isn't one of the three.</summary>
-    public static string Parse(string kind) => All.FirstOrDefault(x => string.Equals(x, kind?.Trim(), StringComparison.OrdinalIgnoreCase));
+    /// <summary>The kind named (any case), or null when there is no such kind.</summary>
+    public static string Parse(string kind) => All.Append(World).FirstOrDefault(x => string.Equals(x, kind?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public static string Label(string kind) => kind switch
     {
         Engine => "Engine bug",
         Bot => "Bot play",
         Interface => "Duel interface",
+        World => "The world",
         _ => kind,
     };
 }

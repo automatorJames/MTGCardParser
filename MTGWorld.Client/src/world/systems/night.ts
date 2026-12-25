@@ -17,7 +17,7 @@ import type { Market } from './market.ts'
 
 export const HEARTS = 5
 /** From when to when robbers are about; and from when on evenings one is told of it. */
-const DUSK = 20.4, ENDS = 5.3, WARNS = 18.2
+export const DUSK = 20.4, ENDS = 5.3, WARNS = 18.2
 /** How near a town its lanterns reach, where no robber comes. */
 export const LIT = 9
 
@@ -189,7 +189,8 @@ export function night(): Night {
       const now = hour >= DUSK || hour < ENDS
       if (now !== dark) { dark = now; if (now) { next = me.nights ? 5 : 8; returned(sim) } else wake(sim) }
       me.over = !now
-      if (hour >= WARNS && hour < DUSK && told !== sim.day) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
+      // Nobody sees the evening from under the ground: whoever comes up in time is told of it then.
+      if (hour >= WARNS && hour < DUSK && told !== sim.day && !sim.area.deep) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
       if (me.faint !== null) {
         if ((me.faint += dt) > 1.5) {
           me.faint = null

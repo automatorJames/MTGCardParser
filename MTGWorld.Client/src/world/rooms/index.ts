@@ -16,6 +16,8 @@ import { gallery } from './gallery.ts'
 import { ownShop } from './ownshop.ts'
 import type { Plan } from './plan.ts'
 import { isSmithy, smithies, smithyName } from './smithy.ts'
+import { grotto, hollow, moonpool } from './nooks.ts'
+import { nookOf } from '../nooks/lay.ts'
 
 // Every inside there is, one to a line, and which door leads to which. A new one is a file beside this one, its line in
 // PLANS, a line in LEADS that sends some doors to it, and its looks in render/insides.
@@ -36,6 +38,9 @@ const PLANS = (): Plan[] => [
   orb,
   deep,
   ownShop,
+  moonpool,
+  grotto,
+  hollow,
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
@@ -50,6 +55,7 @@ const LEADS: Lead[] = [
   door => isSmithy(door) && smithyName(door.region),
   (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), hallName(door.region), studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),
   door => door.kind === 'shopfront' && 'own shop',
+  door => door.kind === 'nook' && `nook ${nookOf(door).key}`,
   (door, sim) => cottageName(dwellingBehind(sim, door)),
 ]
 

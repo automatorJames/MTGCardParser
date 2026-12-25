@@ -1,4 +1,6 @@
 import { current, type Player, world } from '../../cards/world.ts'
+import { EMPTIED, FLIGHT, sayOfChest } from '../../world/sim/places.ts'
+import { foundCard, STILL } from '../../cards/found.ts'
 import { packs, told } from '../deep/Door.tsx'
 import type { Deeps } from '../../world/systems/deep.ts'
 import type { Run } from '../deep/Life.tsx'
@@ -22,14 +24,17 @@ export const deep: Record<string, Ask> = {
   },
   'deep-out': () => current() ? next(async () => world.has(await world.ask<Player>('/dungeon/leave', {}))) : none,
   'deep-drink': () => current() ? next(async () => world.has(await world.ask<Player>('/dungeon/drink', {}))) : none,
-  'deep-box': (box, { say, found }) => {
-    if (!current()) { say('It is empty. They need the game\u2019s server, these chests.'); return }
+  'deep-box': (box, { game: { sim }, say, found }) => {
+    if (!current()) { say('This chest is empty, as there are no cards in a game without the game\u2019s server.'); return }
+    // What was in it is told as it gets to the player.
+    const flown = new Promise(f => setTimeout(f, FLIGHT * 1000)), { deep } = sim.area
     return next(async () => {
-      const b = await world.ask<Box>('/dungeon/open', box)
+      const b = await world.ask<Box>('/dungeon/open', box).catch((e: Error) => { const one = deep?.boxes.find(o => o.n === (box as { box: number }).box); if (one) one.open = false; throw new Error(`${e.message} ${STILL}`) })
+      await flown
       world.has(b.player)
-      if (b.card) found(b.card, b.coins)
-      else if (b.pack) say(`In it ${b.packs === 1 ? 'is' : 'are'} ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}.`)
-      else say(b.coins ? `In it are ${b.coins} coins and a good deal of dust.` : 'You have already had what was in there.')
+      if (b.card) { sayOfChest(sim, foundCard(b.card, b.coins)); found(b.card, b.coins); return }
+      const text = b.pack ? `You found ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}. ${b.packs === 1 ? 'It is' : 'They are'} yours now.` : b.coins ? `You found ${b.coins} coins. They are yours now.` : EMPTIED
+      sayOfChest(sim, text); say(text)
     })
   },
 }

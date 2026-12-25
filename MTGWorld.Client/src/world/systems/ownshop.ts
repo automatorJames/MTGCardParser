@@ -18,7 +18,7 @@ import type { System } from './system.ts'
 // look along a shelf, walk up, and go out again.
 
 /** Seconds between two times of asking, and how long somebody waits at the counter: a little less than the server has them wait. */
-const ASKS = 5, WAITS = 80, PACE = 2.1
+const ASKS = 5, RUSHES = 2, WAITS = 80, PACE = 2.1
 /** The number of the empty shop among a town's sites (world/town.ts). */
 export const SHOPFRONT = 8
 
@@ -59,7 +59,23 @@ export function ownshop(): OwnShops {
     return false
   }
   const send = (sim: Sim, to: { x: number; y: number }) => { const v = visitor!; v.way = findPath(sim.area, v.who.x, v.who.y, to.x, to.y); if (!v.way.length) v.way = [{ x: to.x, y: to.y }] }
-  function goOut(sim: Sim) { if (visitor && visitor.at !== 'out') { visitor.at = 'out'; visitor.who.serves = undefined; send(sim, DOOR) } }
+  const rushed = () => (own.shop?.rush?.minutes ?? 0) > 0
+  function goOut(sim: Sim) {
+    if (!visitor || visitor.at === 'out') return
+    visitor.at = 'out'; visitor.who.serves = undefined; visitor.who.lines = []; send(sim, DOOR)
+    if (!rushed()) return
+    // In a rush the next one is at the door while this one is still on the way to it.
+    const { who, way } = visitor
+    who.mind = (sim, a, dt) => {
+      const to = way[0]
+      if (!to) { sim.actors.splice(sim.actors.indexOf(a), 1); return }
+      const dx = to.x - a.x, dy = to.y - a.y, d = Math.hypot(dx, dy)
+      if (d < 0.12) way.shift()
+      else drive(sim, a, (dx / d) * PACE, (dy / d) * PACE, dt, 10)
+    }
+    visitor = null
+    asks = 1
+  }
 
   function mind(sim: Sim, a: Actor, dt: number) {
     const v = visitor
@@ -107,7 +123,7 @@ export function ownshop(): OwnShops {
     },
     step(sim, dt) {
       if (!own.shop || visitor || !behind(sim) || (asks -= dt) > 0) return
-      asks = ASKS
+      asks = rushed() ? RUSHES : ASKS
       sim.wants.push({ kind: 'ask', ask: 'ownshop-next' })
     },
     marks(sim) {

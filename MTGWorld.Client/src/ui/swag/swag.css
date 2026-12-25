@@ -28,7 +28,7 @@
 :is(.swag, .bench, .swag-stall) .good .clear { width: 70px; height: 95px; border-radius: 4px; background: linear-gradient(115deg, #fff0 36%, #ffffff55 42%, #ffffff1c 50%, #fff0 51%), #ffffff18; box-shadow: inset 0 0 0 2px #e8f2faaa; }
 :is(.swag, .bench, .swag-stall) .good .clear.k2 { box-shadow: inset 0 0 0 5px #23283a, inset 0 0 0 6px #56607c; } :is(.swag, .bench, .swag-stall) .good .clear.k3 { box-shadow: inset 0 0 0 4px #2a1538, inset 0 0 0 6px #e0b048; }
 :is(.bench, .swag-stall) .held { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; } :is(.bench, .swag-stall) .held h3 { justify-content: center; margin: 0; } :is(.bench, .swag-stall) .held p { margin: 0; font-size: 17px; line-height: 1.35; }
-.temper { display: inline-flex; align-items: center; justify-content: center; gap: 9px; margin: 2px 0; font-size: 17px; } .temper img { height: 28px; image-rendering: pixelated; } .temper.sharp img { height: 20px; }
+.temper { display: inline-flex; align-items: center; justify-content: center; gap: 9px; margin: 2px 0; font-size: 17px; max-width: 44em; } .temper img { height: 28px; image-rendering: pixelated; } .temper.sharp img { height: 20px; }
 .temper.salty b { color: #f2c95a; } .temper.sharp b { color: #8fd8c4; }
 .edge .swag-won { order: 3; display: flex; align-items: center; gap: 14px; animation: won 6s both; }
 /* There is room for it beside whatever else is new. */
@@ -37,6 +37,7 @@
 @keyframes won { 0% { transform: translateX(-60px); opacity: 0 } 6%, 92% { transform: none; opacity: 1 } 100% { opacity: 0 } }
 .grudge { order: 2; width: 330px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; animation: grudge 7.5s both; }
 .edge .grudge h3 { display: flex; align-items: center; gap: 9px; color: #f2c95a; } .grudge h3 img { height: 24px; image-rendering: pixelated; } .grudge p + p { color: #cfc3b4; font-size: 14px; }
+.grudge.meant { animation-duration: 12s; } .edge .grudge.meant.news p { font-size: 16px; }
 .grudge .hurt { animation: hurt .5s .55s both; }
 @keyframes grudge { 0% { transform: translateY(-40px); opacity: 0 } 4%, 94% { transform: none; opacity: 1 } 100% { opacity: 0 } }
 @keyframes hurt { 0%, 100% { transform: none } 15% { transform: translate(-9px, 4px) rotate(-3deg) } 40% { transform: translate(8px, -5px) rotate(4deg) } 70% { transform: translate(-4px, 2px) rotate(-1.5deg) } }

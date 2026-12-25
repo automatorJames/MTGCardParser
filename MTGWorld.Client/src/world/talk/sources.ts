@@ -1,6 +1,7 @@
 import { marvels } from '../marvels/told.ts'
 import type { Sim } from '../sim.ts'
 import type { Soul } from './who.ts'
+import { hidden } from '../nooks/heard.ts'
 
 /** Something that is there or was seen lately, for people to speak of among all they know. */
 export interface Told {
@@ -18,4 +19,5 @@ export type Source = (sim: Sim, soul: Soul) => Told[]
 /** Whatever knows of something worth talking about, one to a line. */
 export const SOURCES: Source[] = [
   marvels,
+  hidden,
 ]

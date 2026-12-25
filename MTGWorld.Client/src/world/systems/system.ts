@@ -24,6 +24,8 @@ export interface System {
   fell?(sim: Sim, foe: Actor): boolean | void
   /** A meeting is over, and how it went. One that was beaten is gone already. */
   parted?(sim: Sim, foe: Actor, how: Encounter['how'], won: boolean): void
+  /** A duel was skipped, by whoever is working on the game. To answer true is to have seen to whoever it was with. */
+  skipped?(sim: Sim, foe: Actor): boolean | void
   /** While a blow is being struck, for whatever isn't anyone: touched says whether it is at a spot just now. */
   struck?(sim: Sim, touched: (x: number, y: number) => boolean): void
   /** The player has come into an area, or back out into one. */

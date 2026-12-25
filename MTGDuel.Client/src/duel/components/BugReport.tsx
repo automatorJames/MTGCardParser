@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDuel, useDuelActions } from '../store'
-import { REPORT_KINDS, type ReportKind } from '../reportKinds'
+import { REPORT_KINDS, reportKindLabel, type Kind, type ReportKind, WORLD_KIND } from '../reportKinds'
+import type { BugReportInput, BugReportSaved } from '../types'
 
 /** A report filed earlier, as the server lists it. */
 interface PastReport {
@@ -26,18 +27,42 @@ const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short',
 /**
  * Filing a bug from the duel screen (debug matches). The server saves it with the game exactly as it is now — the
  * whole state, the position in the log, a copy of the log — so it can be replayed to this moment. What the screen
- * knows (the card under the pointer, what's selected, the prompt) goes with it.
+ * knows (the card under the pointer, what's selected, the prompt) goes with it, and in a larger game's duel what that game adds.
  */
-export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void }) {
+export function BugReportDialog({ onClose, extra }: { onClose: (saved?: string) => void; extra?: () => object }) {
   const actions = useDuelActions()
   const ui = useDuel((s) => s.ui)
   const prompt = useDuel((s) => s.prompt)
   const view = useDuel((s) => s.view)
+  const larger = useDuel((s) => !!s.status?.aids)
+  // Captured when the dialog opened: the hover and selection are what the player was looking at.
+  const [context] = useState(() => ({
+    hover: ui.hover,
+    hoveredName: ui.hover?.object != null ? view?.objects.find((o) => o.id === ui.hover!.object)?.name ?? null : ui.hover?.cardName ?? null,
+    selected: ui.selected,
+    attackers: ui.attackers,
+    blocks: ui.blocks,
+    prompt: prompt ? { seq: prompt.seq, kind: prompt.kind, text: (prompt as { text?: string }).text ?? null } : null,
+    turn: view?.turn,
+    step: view?.step,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    userAgent: navigator.userAgent,
+    localTime: new Date().toString(),
+    ...extra?.(),
+  }))
+  return <ReportDialog onClose={onClose} context={context} send={(report) => actions.transport.reportBug(report)} kinds={larger ? [...REPORT_KINDS, WORLD_KIND] : REPORT_KINDS} past={!larger}
+    hint={`Saved with the game exactly as it is now${context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.`} />
+}
+
+/** The dialog itself, for a larger game to put up outside a duel as well: what goes with the report, how it is sent, and which kinds there are. past: whether earlier reports can be looked at and changed. */
+export function ReportDialog({ onClose, context, send: file, kinds, past: listing = false, hint }: {
+  onClose: (saved?: string) => void; context: object; send: (report: BugReportInput) => Promise<BugReportSaved>; kinds: readonly Kind[]; past?: boolean; hint: string
+}) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   // No kind is preselected: the player chooses, so reports aren't misfiled by default.
   const [category, setCategory] = useState<ReportKind | null>(null)
-  const kind = REPORT_KINDS.find((k) => k.key === category)
+  const kind = kinds.find((k) => k.key === category)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [opened, setOpened] = useState<PastReport | null>(null)
@@ -58,20 +83,6 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const [confirming, setConfirming] = useState(false)
   const dirty = (!opened || editing) && !!(title.trim() || description.trim())
   const cancel = () => (dirty ? setConfirming(true) : onClose())
-  // Captured when the dialog opened: the hover and selection are what the player was looking at.
-  const [context] = useState(() => ({
-    hover: ui.hover,
-    hoveredName: ui.hover?.object != null ? view?.objects.find((o) => o.id === ui.hover!.object)?.name ?? null : ui.hover?.cardName ?? null,
-    selected: ui.selected,
-    attackers: ui.attackers,
-    blocks: ui.blocks,
-    prompt: prompt ? { seq: prompt.seq, kind: prompt.kind, text: (prompt as { text?: string }).text ?? null } : null,
-    turn: view?.turn,
-    step: view?.step,
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-    userAgent: navigator.userAgent,
-    localTime: new Date().toString(),
-  }))
 
   // Reports filed before: a table under "Past reports"; one picked fills the dialog read-only, ✎ makes it editable, and
   // saving an addressed one opens it again.
@@ -91,7 +102,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const open = (report: PastReport) => {
     setOpened(report); setEditing(false); setShowPast(false); setError(null)
     setTitle(report.title ?? ''); setDescription(report.description ?? '')
-    setCategory((REPORT_KINDS.find((k) => k.key === report.category)?.key ?? null) as ReportKind | null)
+    setCategory([...REPORT_KINDS, WORLD_KIND].find((k) => k.key === report.category)?.key ?? null)
   }
   const fresh = () => { setOpened(null); setEditing(false); setTitle(''); setDescription(''); setCategory(null); setError(null) }
   const saveEdit = async () => {
@@ -121,7 +132,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
     setSending(true)
     setError(null)
     try {
-      const saved = await actions.transport.reportBug({ title, description, category, client: context })
+      const saved = await file({ title, description, category, client: context })
       onClose(saved.file)
     } catch (e) {
       setError(e instanceof Error ? e.message.replace(/^.*HubException: /, '') : String(e))
@@ -137,7 +148,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           e.stopPropagation()
           if (e.key === 'Escape') { e.preventDefault(); cancel(); return }
           // Alt+1/2/3 picks a kind from anywhere in the dialog.
-          const picked = e.altKey && !readOnly ? REPORT_KINDS.find((k) => k.keyHint === e.key) : undefined
+          const picked = e.altKey && !readOnly ? kinds.find((k) => k.keyHint === e.key) : undefined
           if (picked) { e.preventDefault(); setCategory(picked.key); setError(null) }
         }}>
         <div className="modal-title report-title">
@@ -145,7 +156,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
             {opened ? opened.title || '(untitled)' : 'Report an issue'}
           </span>
           {opened ? <button className="report-new" onClick={fresh}>New report</button> : null}
-          <button className={`report-past-toggle${showPast ? ' open' : ''}`} onClick={() => setShowPast(!showPast)}>Past reports ▾</button>
+          {listing ? <button className={`report-past-toggle${showPast ? ' open' : ''}`} onClick={() => setShowPast(!showPast)}>Past reports ▾</button> : null}
         </div>
         {showPast ? (
           <>
@@ -168,7 +179,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
                   {listed.map((x) => (
                     <tr key={x.file} className={opened?.file === x.file ? 'chosen' : ''} onClick={() => open(x)} title={x.resolution ?? undefined}>
                       <td>{when(x.createdUtc)}</td>
-                      <td>{REPORT_KINDS.find((k) => k.key === x.category)?.label ?? x.category}</td>
+                      <td>{reportKindLabel(x.category)}</td>
                       <td>{x.source ? <span className="report-source" title="Filed by the game auditor (an AI reading saved games), not a player">AI</span> : null}{x.title}</td>
                       <td className={`report-status ${x.status}`}>{statusLabel(x.status)}</td>
                     </tr>
@@ -187,10 +198,10 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
             {readOnly ? <button className="report-edit" title="Edit this report" onClick={edit}>✎ Edit</button> : null}
           </div>
         ) : (
-          <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
+          <div className="hint">{hint}</div>
         )}
-        <div className="report-kinds" role="radiogroup" aria-label="Kind of report">
-          {REPORT_KINDS.map((k) => (
+        <div className="report-kinds" role="radiogroup" aria-label="Kind of report" style={kinds.length % 2 === 0 ? { gridTemplateColumns: '1fr 1fr' } : undefined}>
+          {kinds.map((k) => (
             <button key={k.key} type="button" role="radio" aria-checked={category === k.key} title={`Alt+${k.keyHint}`} disabled={readOnly}
               className={`report-kind${category === k.key ? ' chosen' : ''}`} onClick={() => { setCategory(k.key); setError(null) }}>
               <span className="report-kind-label">{k.label}</span>

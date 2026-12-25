@@ -319,7 +319,7 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
         {
             var (shop, now) = (Have(w, player), at ?? DateTime.UtcNow);
             var b = shop.Books;
-            if (b.Caller is { } c && now - c.Came <= Custom.Waits || now - b.Called < Custom.Between)
+            if (b.Caller is { } c && now - c.Came <= Custom.Waits || now - b.Called < (b.Rushed(now) ? Custom.InRush : Custom.Between))
                 return;
             b.Caller = null;
             // Those who came while nobody was behind the counter have been and gone; but a minute between two customers is no absence.

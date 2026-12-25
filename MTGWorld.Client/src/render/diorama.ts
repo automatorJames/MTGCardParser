@@ -1005,6 +1005,9 @@ export class Diorama {
     add(new Lit({ map, transparent: true, depthWrite: false }))
     add(new Lit())
     add(new Lit({ transparent: true, depthWrite: false }))
+    // A waterfall, and a whale of stars.
+    add(new Lit({ map, transparent: true, side: DoubleSide }))
+    add(new Flat({ map, transparent: true, depthWrite: false, blending: AdditiveBlending }), { many: true })
     all.position.copy(at)
     all.scale.setScalar(1e-4)
     return all

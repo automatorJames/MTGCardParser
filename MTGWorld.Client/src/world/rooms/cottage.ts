@@ -14,11 +14,13 @@ export const CAT = (x: number, y: number): Furniture => (
   { piece: 'cat', at: [x, y], on: [Math.floor(x), Math.floor(y), Math.floor(x), Math.floor(y)], use: { name: 'Cat', verb: 'Pet', act: (sim, s) => { sim.happenAt('purr', s); lookAt(sim, s) }, from: [x - 0.9, y + 0.2], reach: 1.3, tall: 0.8, lines: [
     'Purrrrr.', 'One ear turns toward you. The rest of the cat does not.', 'You are allowed three strokes. That was three.'] } })
 export const CHEST = (x: number, y: number, from: [number, number] = [x - 1.5, y + 0.1]): Furniture => (
-  { piece: 'chest', at: [x, y], on: [Math.floor(x) - 1, Math.floor(y), Math.floor(x), Math.floor(y)], use: { name: 'Treasure Chest', from, reach: 1.8, tall: 1.3, lines: [
-    'A single card, wrapped in silk. It hums when you touch it.', 'You lower the lid, gently. It will keep.'] } })
+  { piece: 'chest', at: [x, y], on: [Math.floor(x) - 1, Math.floor(y), Math.floor(x), Math.floor(y)], use: { name: 'Treasure Chest', from, reach: 1.8, tall: 1.3, lines: ['This chest is empty.'] } })
 
 /** What there is in a chest that has no card in it. */
-const EMPTY = ['Two moths and a button. The moths seem settled.', 'A note: \u201cGone dueling. Soup\u2019s on the stove.\u201d', 'Socks. All of them left ones.', 'Rules, in very small handwriting. Forty pages of them.', 'A deck box, with a biscuit in it.']
+const EMPTY = [
+  'There is no card in this chest, only two moths and a button.', 'There is no card in this chest, only a note: \u201cGone dueling. Soup\u2019s on the stove.\u201d', 'There is no card in this chest, only socks. All of them are left ones.',
+  'There is no card in this chest, only the rules of the game: forty pages, in very small handwriting.', 'There is no card in this chest, only a deck box with a biscuit in it.',
+]
 
 /** One house in each town has a card in its chest: how rare a one, or undefined for the others. */
 export function prizeBehind(sim: Sim, door: Site): number | undefined {
@@ -32,5 +34,5 @@ export function stockChest(sim: Sim, room: Area, door: Site) {
   room.prize = prizeBehind(sim, door)
   room.prizeId = `chest/${sim.town?.id}`
   const chest = room.sites.find(s => s.piece === 'chest')!
-  if (room.prize === undefined) chest.lines = [EMPTY[Math.floor(door.v * EMPTY.length)], chest.lines![1]]
+  if (room.prize === undefined) chest.lines = [EMPTY[Math.floor(door.v * EMPTY.length)]]
 }

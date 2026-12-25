@@ -17,9 +17,9 @@ import { NOBODY, paperOn } from '../../world/systems/paper.ts'
 import type { Game } from '../../game.ts'
 import { Sprite } from '../small/Sprite.tsx'
 import '../small/mulligan.css'
+import { dayName } from '../../world/week.ts'
 import type { Screen, ScreenProps } from './screen.ts'
 
-const DAYS = ['Monday', 'Tuesday', 'Also Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Nearly Sunday', 'Sunday']
 const BYLINES = ['by our correspondent, who was hiding', 'by somebody who was told', 'from our man in the bushes', 'by a witness, with his eyes shut', 'by the editor\u2019s nephew', 'as overheard at the inn', 'by a person who wishes to be named']
 const CAPTIONS = ['as described to our artist over a wall.', 'or somebody very like them.', 'in happier times.', 'Our artist ran out of patience at the feet.', 'drawn from memory, by someone who wasn\u2019t there.', 'The likeness is said to be unkind.']
 /** The problem, as it has stood since Alpha: white below, and nine pawns to it. */
@@ -57,7 +57,7 @@ function Mulligan({ onClose, game }: ScreenProps) {
           <div><h1>The Daily Mulligan</h1><p>If at first you don’t like it, draw again</p></div>
           <div className="ear"><b>Price</b>One egg. Yesterday’s, half an egg. Tomorrow’s, by arrangement.</div>
         </header>
-        <div className="dateline"><span>No. {n.toLocaleString('en-US')}</span><span>{issue.town}, {DAYS[issue.day % DAYS.length]}</span><span>Printed on both sides</span></div>
+        <div className="dateline"><span>No. {n.toLocaleString('en-US')}</span><span>{issue.town}, {dayName(issue.day)}</span><span>Printed on both sides</span></div>
         <div className="front">
           <section className="lead">
             <h2>{lead.headline}</h2>

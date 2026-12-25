@@ -11,6 +11,7 @@ namespace MTGWorld.Server;
 /// <item>sold, bought: the card; shop, coins (what was paid for all of them)</item>
 /// <item>lost: the card; creature, foe, strength, kind, key, copy (all of it, as it was)</item>
 /// <item>link, unlink: a town that is the player's friend now, or no more; town (its number on the map), how</item>
+/// <item>payoff: the creature whose duel was bought off (PayOff.cs), the count being the coins; ante, foe, strength, place</item>
 /// <item>release: the set's key; set (its place in the order)</item>
 /// </list>
 /// </summary>

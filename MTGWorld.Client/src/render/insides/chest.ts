@@ -3,10 +3,11 @@ import { lidModel } from '../../art/cottage.ts'
 import { hex, lit, Pixels } from '../../art/pixels.ts'
 import { pieceArt } from '../../art/pieces/index.ts'
 import type { Site } from '../../world/area.ts'
+import { FLIGHT } from '../../world/sim/places.ts'
 import { shining } from '../three.ts'
 import { type Kit, pixelated, shaft } from './inside.ts'
 
-/** A treasure chest, wherever it stands: its lid, and the card that rises out of it, if there is one. */
+/** A treasure chest, wherever it stands: its lid, and the card that rises out of it as it is opened and goes to the player, if there is one. */
 export class Chest {
   /** All of it, for whoever has it hidden. */
   readonly all = new THREE.Group()
@@ -15,6 +16,8 @@ export class Chest {
   private readonly glow: THREE.Mesh
   private readonly holds: boolean
   private opened: number | null = null
+  /** How long it has stood open, in seconds. */
+  private since = 0
 
   constructor(kit: Kit, site: Site, region: number, holds: boolean) {
     const { all } = this, box = new THREE.Group(), { at, model } = pieceArt('chest')
@@ -30,18 +33,25 @@ export class Chest {
     kit.group.add(all)
   }
 
-  frame(open: boolean, clock: number, dt: number) {
-    // The lid is found as it was left, and otherwise swings.
-    this.opened ??= open ? 1 : 0
+  /** to is where the player is. */
+  frame(open: boolean, clock: number, dt: number, to: { x: number; y: number }) {
+    // The lid is found as it was left, with nothing in the chest any more if that was open; otherwise it swings.
+    if (this.opened === null) { this.opened = open ? 1 : 0; this.since = open ? Infinity : 0 }
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-dt * 9))
-    const t = this.opened
-    this.lid.rotation.x = -1.85 * t
-    this.prize.visible = this.glow.visible = this.holds && t > 0.05
-    this.prize.position.y = 0.32 + t * 0.62 + Math.sin(clock * 2.2) * 0.035 * t
-    this.prize.rotation.y = Math.sin(clock * 1.5) * 0.7
-    this.glow.scale.y = t
+    this.since = open ? this.since + dt : 0
+    this.lid.rotation.x = -1.85 * this.opened
+    const s = this.since, up = ease((s - 0.15) / 0.65), go = ease((s - FLIGHT + 0.55) / 0.55), { prize, glow } = this
+    prize.visible = glow.visible = this.holds && s > 0.15 && go < 1
+    if (!prize.visible) return
+    // It rises, hangs there for a moment to be seen, and flies to the player.
+    const x = to.x - this.all.position.x, z = to.y - this.all.position.z
+    prize.position.set(x * go, (0.3 + up * 1.05 + Math.sin(clock * 4) * 0.03 * up) * (1 - go) + 0.8 * go + Math.sin(go * Math.PI) * 0.45, 0.1 + (z - 0.1) * go)
+    prize.scale.setScalar((0.6 + up * 1.1) * (1 - go * 0.65))
+    prize.rotation.y = Math.sin(clock * 3) * 0.35 * (1 - go) + go * Math.PI * 2
+    glow.scale.y = Math.max(0.001, up * (1 - go))
   }
 }
+const ease = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k) }
 
 /** The card in the chest. */
 function prize(): Pixels {
