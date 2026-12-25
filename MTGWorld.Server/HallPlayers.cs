@@ -12,8 +12,8 @@ public static class HallPlayers
 
     public static readonly IReadOnlyList<Waylayer> All =
     [
-        new("Goblin's Nephew", "My Uncle's Raiders", "4 Mons's Goblin Raiders; 3 Goblin Balloon Brigade; 2 Goblin King; 4 Ironclaw Orcs; 3 Hurloon Minotaur; 2 Hill Giant; 3 Lightning Bolt; 2 Disintegrate; 17 Mountain",
-            (IceAge, "2 Incinerate for 2 Disintegrate"), (Exodus, "3 Raging Goblin for 3 Goblin Balloon Brigade")),
+        new("Goblin's Nephew", "My Uncle's Raiders", "4 Mons's Goblin Raiders; 3 Goblin Balloon Brigade; 2 Goblin King; 4 Ironclaw Orcs; 3 Hurloon Minotaur; 3 Hill Giant; 2 Lightning Bolt; 2 Disintegrate; 17 Mountain",
+            (IceAge, "2 Incinerate for 2 Lightning Bolt"), (Exodus, "3 Raging Goblin for 3 Goblin Balloon Brigade")),
         new("Patient Angler", "It Was This Big", "4 Merfolk of the Pearl Trident; 2 Lord of Atlantis; 3 Sea Serpent; 3 Phantom Monster; 2 Prodigal Sorcerer; 2 Water Elemental; 3 Unsummon; 2 Flight; 2 Phantasmal Terrain; 17 Island",
             (Visions, "3 Man-o'-War for 3 Unsummon"), (Tempest, "2 Wind Drake for 2 Flight")),
         new("Sunday Knight", "Chivalry, Weather Permitting", "3 White Knight; 4 Pearled Unicorn; 3 Benalish Hero; 3 Mesa Pegasus; 1 Serra Angel; 2 Samite Healer; 2 Holy Strength; 2 Castle; 2 Swords to Plowshares; 1 Healing Salve; 17 Plains",
@@ -22,8 +22,8 @@ public static class HallPlayers
             (Tempest, "2 Gravedigger for 2 Raise Dead")),
         new("Keeper of Large Pets", "Sit. Stay. Trample.", "4 Grizzly Bears; 2 Llanowar Elves; 3 Giant Spider; 3 War Mammoth; 3 Craw Wurm; 3 Ironroot Treefolk; 3 Giant Growth; 1 Gaea's Liege; 1 Hurricane; 17 Forest",
             (Tempest, "2 Trained Armodon for 2 Grizzly Bears")),
-        new("Owner of One Dragon", "She Is in Here Somewhere", "1 Shivan Dragon; 4 Wall of Stone; 3 Hurloon Minotaur; 3 Hill Giant; 2 Fire Elemental; 2 Earth Elemental; 1 Stone Giant; 2 Dragon Whelp; 3 Lightning Bolt; 2 Fireball; 17 Mountain",
-            (IceAge, "1 Incinerate for 1 Fireball")),
+        new("Owner of One Dragon", "She Is in Here Somewhere", "1 Shivan Dragon; 4 Wall of Stone; 3 Hurloon Minotaur; 3 Hill Giant; 2 Fire Elemental; 2 Earth Elemental; 2 Stone Giant; 2 Dragon Whelp; 2 Lightning Bolt; 2 Fireball; 17 Mountain",
+            (IceAge, "1 Incinerate for 1 Lightning Bolt")),
         new("Person with a Theory", "It Works on Paper", "2 Juggernaut; 3 Obsianus Golem; 2 Clockwork Beast; 2 Living Wall; 1 Icy Manipulator; 1 Rod of Ruin; 2 Prodigal Sorcerer; 3 Phantom Monster; 2 Air Elemental; 1 Mahamoti Djinn; 2 Clone; 2 Unsummon; 17 Island",
             (Antiquities, "1 Clockwork Avian for 1 Clockwork Beast"), (Visions, "2 Man-o'-War for 2 Unsummon")),
         new("Friend of Everyone", "Everybody Gets a Turn", "3 Grizzly Bears; 3 Pearled Unicorn; 2 Scryb Sprites; 2 Mesa Pegasus; 2 Giant Spider; 2 War Mammoth; 1 Serra Angel; 2 Samite Healer; 2 Giant Growth; 2 Healing Salve; 2 Holy Strength; 9 Forest; 8 Plains",
