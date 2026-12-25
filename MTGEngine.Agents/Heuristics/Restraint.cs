@@ -728,7 +728,8 @@ public static class Restraint
     /// library and the flashback in its graveyard (with two to spare below six lands), so the land adds nothing this turn but
     /// an empty hand.
     /// </summary>
-    public static bool HoldLastLand(GameState state, PlayerId me)
+    /// <param name="beside">Its permanents' costs and a card it draws are to be paid in one turn (not so for the rollouts' player, which was measured without it).</param>
+    public static bool HoldLastLand(GameState state, PlayerId me, bool beside = true)
     {
         var hand = state.Player(me).Hand;
         if (hand.Count != 1 || state.Object(hand[0]) is not { Card.IsLand: true })
@@ -737,13 +738,16 @@ public static class Restraint
         // Nor while it could still draw something it couldn't cast: a player knows their own deck (three Plains left by Pox,
         // Eternal Dragon's seven mana still in the library).
         var costliest = state.Player(me).Library.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
+        // Nor with a use for its mana on the battlefield beside what it draws: with Shattered Yard to unlock for five and Meat Locker the draw, eight lands
+        // did one of the two a turn while an Island stayed in hand.
+        var wanted = Math.Max(MostManaWanted(state, me), state.Battlefield.Where(x => x.Controller == me).SelectMany(Game.LockedDoors).Sum(x => x.Face.ManaCost.ManaValue));
         // Nor while a card in its graveyard could be cast or used again for more: Reckless Charge's flashback {2}{r}, an unearth,
         // escape, embalm or disturb cost, retrace or jump-start at the card's own cost, an ability that works from there.
         var flashback = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null).Select(GraveyardMana).DefaultIfEmpty(0).Max();
         // And with two lands to spare while it has few: a land more is a second spell in a turn (two Mountains and a deck of
         // one- and two-drops). With six or more, enough for the costliest is enough (eight lands, Shroudstomper's seven the
         // most it could draw): the land is played when there's something to spend it on, and the opponent sees a card in hand.
-        return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + (lands >= 6 ? 0 : 2);
+        return lands >= Math.Max(beside ? wanted + costliest : Math.Max(MostManaWanted(state, me), costliest), flashback) + (lands >= 6 ? 0 : 2);
     }
 
     static readonly HashSet<string> _fromTheGraveyard = ["Flashback", "Escape", "Unearth", "Embalm", "Eternalize", "Disturb", "Scavenge", "Encore", "Harmonize"];

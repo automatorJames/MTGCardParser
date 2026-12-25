@@ -43,6 +43,24 @@ public sealed class BotListedPlansTests
 
     static ObjectId The(Game game, string name) => game.State.Objects.Values.First(x => x.Card.Name.StartsWith(name, StringComparison.Ordinal)).Id;
 
+    // 073508-d7f0806df0 T17: eight lands, Shattered Yard to unlock for five, and an Island kept in hand as the last card.
+    [Fact]
+    public void The_last_land_is_played_where_the_mana_has_a_use_beside_the_next_draw()
+    {
+        Game With(int lands, params string[] more)
+        {
+            var game = Board([.. Enumerable.Repeat("Island", lands), .. more], [], "Island");
+            Put(game, Named("Hill Giant"), P0, Zone.Library);
+            return game;
+        }
+        // Hill Giant's four mana and Prodigal Sorcerer's none: six are enough.
+        Assert.True(Restraint.HoldLastLand(With(6, "Prodigal Sorcerer").State, P0));
+        var room = With(8, "Glassworks // Shattered Yard");
+        Assert.False(Restraint.HoldLastLand(room.State, P0));
+        Assert.True(Restraint.HoldLastLand(room.State, P0, beside: false));
+        Assert.True(Restraint.HoldLastLand(With(12, "Glassworks // Shattered Yard").State, P0));
+    }
+
     // 072335-c2053b830e T8: a Forest was played with Unable to Scream ({U}) and Twist Reality ({1}{U}{U}) in hand and two Islands down.
     [Fact]
     public void The_land_played_is_one_that_pays_for_two_spells_at_once()
