@@ -3,13 +3,13 @@ namespace MTGWorld.Server;
 /// <summary>A card out of a pack: the set it is of, how rare it was there, and whether it shines.</summary>
 public sealed record PackCard(string Name, string Set, int Rarity, bool Foil = false);
 
-/// <summary>What a pack holds: so many commons, so many uncommons, so many rares, and of the uncommons each this likely to be a rare after all.</summary>
-public sealed record Recipe(int Commons, int Uncommons, int Rares, double Upgrade = 0)
+/// <summary>What a pack holds: so many commons, so many uncommons, so many rares, and of the uncommons each this likely to be a rare after all, as of the commons each this likely to be an uncommon.</summary>
+public sealed record Recipe(int Commons, int Uncommons, int Rares, double Upgrade = 0, double Lift = 0)
 {
     public int Count => Commons + Uncommons + Rares;
 
     /// <summary>How many cards of a rarity one may expect.</summary>
-    public double Expect(int rarity) => rarity switch { 0 => Commons, 1 => Uncommons * (1 - Upgrade), 2 => Rares + Uncommons * Upgrade, _ => 0 };
+    public double Expect(int rarity) => rarity switch { 0 => Commons * (1 - Lift), 1 => Uncommons * (1 - Upgrade) + Commons * Lift, 2 => Rares + Uncommons * Upgrade, _ => 0 };
 }
 
 /// <summary>
@@ -22,6 +22,10 @@ public static class Pack
 {
     public static readonly Recipe Usual = new(11, 3, 1);
     public static readonly Recipe Small = new(6, 2, 0, 0.3);
+
+    /// <summary>What a shop sells loose out of a pack somebody has torn open: that somebody had the rare, and most of the uncommons.</summary>
+    public static readonly Recipe Loose = new(3, 0, 0, Lift: 0.15);
+    public static int LoosePrice(CardSet set, Market market) => (int)Math.Ceiling(Worth([(set, Loose)], market) * 1.12 / 5) * 5;
 
     /// <summary>One card in so many shines. That began with Urza's Legacy; here every set always had a few.</summary>
     public const int Foils = 40;
@@ -51,7 +55,7 @@ public static class Pack
                 }
             }
             for (var n = 0; n < recipe.Commons; n++)
-                Add(0);
+                Add(recipe.Lift > 0 && chance.NextDouble() < recipe.Lift ? 1 : 0);
             for (var n = 0; n < recipe.Uncommons; n++)
                 Add(chance.NextDouble() < recipe.Upgrade ? 2 : 1);
             for (var n = 0; n < recipe.Rares; n++)

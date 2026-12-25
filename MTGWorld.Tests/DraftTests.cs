@@ -156,17 +156,48 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
         Assert.Equal(4, won.Place);
     }
 
-    /// <summary>Someone who drafts for the money and sells it all again: it mustn't be a living.</summary>
+    /// <summary>Someone who drafts for the money, loses every match and sells it all again: it mustn't be a living, whether the cards are bought or lent.</summary>
     [Fact]
     public void Nobody_gets_rich_by_drafting_the_dearest_cards()
     {
         foreach (var set in _calendar.Sets)
         {
-            var fee = Mix.Of(set, _calendar).Fee(cards.Market);
-            var got = Enumerable.Range(0, 12).Average(seed => Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(x => cards.Market.Of(x.Name).Price).Name).Table[0].Pool.Sum(x => Market.Gives(cards.Market.Of(x.Name))));
-            output.WriteLine($"{set.Name}: fee {fee}, sold for {got:F0} on the average");
-            Assert.True(got < fee * 1.15, $"{set.Name}: {fee} for {got:F0}");
+            var mix = Mix.Of(set, _calendar);
+            var (fee, lent) = (mix.Fee(cards.Market), mix.LentFee(cards.Market));
+            var pools = Enumerable.Range(0, 12).Select(seed => Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(x => Draft.Worth(x, cards.Market)).Name).Table[0].Pool).ToList();
+            var got = pools.Average(p => p.Sum(x => Market.Gives(Draft.Worth(x, cards.Market)))) + Prize.For(8, fee).Coins;
+            Assert.True(got < fee, $"{set.Name}: {fee} for {got:F0}");
+            var most = 0;
+            foreach (var pool in pools)
+            {
+                var draft = new Draft { Set = set.Code, Lent = true, Fee = lent, Place = 8, Phase = "over", Table = [new() { Pool = pool }] };
+                // Whichever they keep: what the shop gives for a card, less what is to be paid on it.
+                var each = Enumerable.Range(0, pool.Count).Select(x => Market.Gives(Draft.Worth(pool[x], cards.Market)) - draft.Owed([x], cards.Market)).OrderDescending().Take(Draft.Keeps).Sum();
+                most = Math.Max(most, each + draft.PrizeFor(8).Coins);
+            }
+            Assert.True(most < lent, $"{set.Name}, lent: {lent} for {most}");
+            Assert.InRange(lent, 60, 120);
+            output.WriteLine($"{set.Name}: fee {fee}, sold for {got:F0} on the average; lent for {lent}, sold for {most} at the most");
         }
+    }
+
+    [Fact]
+    public void Three_lent_cards_are_kept_and_the_dear_ones_paid_for()
+    {
+        var pool = new[] { "Black Lotus", "Forest Fire", "Serra Angel", "Grizzly Bears", "Llanowar Elves" }.Where(x => cards.Market.Of(x) is not null).Select(x => new PackCard(x, "lea", 2)).ToList();
+        var draft = new Draft { Set = "lea", Lent = true, Fee = 120, Phase = "over", Table = [new() { Pool = pool }] };
+        Assert.Throws<RefusedException>(() => draft.Owed([0], cards.Market));
+        draft.Place = 1;
+        Assert.Equal((2, 200, 400), (draft.PrizeFor(1).Packs, draft.PrizeFor(1).Coins, draft.PrizeFor(1).Free));
+        var lotus = Draft.Worth(pool[0], cards.Market);
+        Assert.Equal(lotus - 400, draft.Owed([0], cards.Market));
+        Assert.Equal(0, draft.Owed([], cards.Market));
+        Assert.Equal(0, draft.Owed([pool.Count - 1], cards.Market));
+        Assert.Throws<RefusedException>(() => draft.Owed([0, 0], cards.Market));
+        Assert.Throws<RefusedException>(() => draft.Owed([0, 1, 2, 3], cards.Market));
+        Assert.Throws<RefusedException>(() => draft.Owed([-1], cards.Market));
+        draft.Kept = true;
+        Assert.Throws<RefusedException>(() => draft.Owed([1], cards.Market));
     }
 
     [Fact]
@@ -178,6 +209,9 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
             var worth = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee)).Select(x => x.Packs * Pack.Price(set, cards.Market) + x.Coins).ToList();
             Assert.Equal(worth.OrderDescending(), worth);
             Assert.InRange(worth.Sum(), 1, 8 * fee);
+            var lent = Enumerable.Range(1, 8).Select(x => Prize.Lent(x, Mix.Of(set, _calendar).LentFee(cards.Market))).ToList();
+            foreach (var (better, worse) in lent.Zip(lent.Skip(1)))
+                Assert.True(better.Packs >= worse.Packs && better.Coins >= worse.Coins && better.Free >= worse.Free, $"{set.Name}: {better} {worse}");
         }
     }
 

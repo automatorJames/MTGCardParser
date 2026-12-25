@@ -47,8 +47,11 @@ public sealed class PackTests(Cards cards, ITestOutputHelper output)
             output.WriteLine($"{set.Name,-18} worth {worth:F0}, opened {sums.Average():F0}, half of them under {sums[1500]}, a tenth over {sums[2700]}; price {price}; draft {Mix.Of(set, _calendar).Fee(cards.Market)}");
             Assert.InRange(sums.Average() / worth, 0.9, 1.1);
             Assert.InRange(price, worth * 1.1, worth * 1.12 + 5);
-            // Sold again at once, it is a loss.
+            // Sold again at once, it is a loss, and so are loose cards.
             Assert.True(worth / 2 < price);
+            var (loose, asked) = (Pack.Worth([(set, Pack.Loose)], cards.Market), Pack.LoosePrice(set, cards.Market));
+            output.WriteLine($"{set.Name,-18} three loose cards worth {loose:F0}, price {asked}");
+            Assert.InRange(asked, loose, price / 2.0);
         }
     }
 }

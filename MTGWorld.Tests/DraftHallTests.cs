@@ -276,6 +276,50 @@ public sealed class DraftHallTests : IDisposable
     }
 
     [Fact]
+    public void Lent_cards_go_back_but_for_the_three_one_chooses()
+    {
+        var x = Begin();
+        var offer = Assert.Single(Hall.Offers(x)).Lent;
+        var view = Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true));
+        Assert.Equal((5200 - offer.Fee, true, null), (view.Coins, view.Lent, view.Keep));
+        while (view.Phase == "picking")
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        Assert.DoesNotContain(_cards.Store.Copies(x), c => c.How == "drafted");
+        Refused(() => Hall.Keep(x, new KeepBody([0])));
+        Hall.Submit(x, Hall.Suggest(x));
+        // Whoever goes home early is last, and may still choose; nobody sits down to another draft before that.
+        Hall.Leave(x);
+        view = Hall.Current(x);
+        Assert.Equal(("over", 8, 45, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
+        Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true)));
+        Refused(() => Hall.Keep(x, new KeepBody([0, 1, 2, 3])));
+        var dear = Enumerable.Range(0, 45).MaxBy(n => view.Keep.Worth[n]);
+        int[] chosen = [dear, .. Enumerable.Range(0, 45).Where(n => n != dear).Take(2)];
+        var owed = chosen.Sum(n => Math.Max(0, view.Keep.Worth[n] - view.Keep.Free));
+        var after = Hall.Keep(x, new KeepBody(chosen));
+        Assert.Equal((view.Coins - owed, null), (after.Coins, after.Keep));
+        Assert.Equal(chosen.Select(n => view.Pool[n].Name).Order(), _cards.Store.Copies(x).Where(c => c.How == "kept" && c.From == "Nether Wallop").Select(c => c.Name).Order());
+        Refused(() => Hall.Keep(x, new KeepBody([5])));
+        Hall.Leave(x);
+        Assert.Null(Hall.Current(x));
+        // One that is left while the packs go round is lost, and nothing is chosen.
+        Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true));
+        Hall.Leave(x);
+        Assert.Null(Hall.Current(x));
+    }
+
+    [Fact]
+    public void Loose_cards_are_the_players_at_once()
+    {
+        var x = Begin(1000);
+        var alpha = Assert.Single(Hall.Packs(x).Shelf);
+        var before = _cards.Store.Copies(x).Count;
+        Refused(() => Hall.Loose(x, new BuyPack("lea", alpha.LoosePrice - 5)));
+        var got = Hall.Loose(x, new BuyPack("lea", alpha.LoosePrice));
+        Assert.Equal((alpha.LooseCards, 1200 - alpha.LoosePrice, before + 3), (got.Cards.Count, got.Packs.Coins, _cards.Store.Copies(x).Count));
+    }
+
+    [Fact]
     public async Task The_page_gets_all_of_it_as_json()
     {
         var builder = WebApplication.CreateBuilder();
