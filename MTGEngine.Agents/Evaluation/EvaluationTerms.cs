@@ -18,17 +18,17 @@ public static class EvaluationTerms
             "Life against the starting life (zero at the start, negative below it), with diminishing returns: about 0.1 card a point at 20, 0.6 at 5. Losing the game is handled apart. Measured from the start so that weighing one side more weighs that side's losses more."),
         new("Poison", 1, (board, p) => -PoisonCost(board.State.Player(p).Poison),
             "Poison counters, worse as they near ten."),
-        new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count),
+        new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count) + board.Playable(p),
             "Cards in hand, the unit of the scale; past seven each counts half (they'll be discarded or sit uncast)."),
-        new("Library", 2.75, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
+        new("Library", 2.75, (board, p) => -(board.Dwindling ? DwindlingCost(board.State.Player(p).Library.Count) : DeckingCost(board.State.Player(p).Library.Count)),
             "Running out of cards to draw: nothing until fewer than five are left."),
         new("ManaSources", 1.16, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
             "Lands and other permanents that make mana, with diminishing returns past six."),
-        new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => CreatureValue(x.Object, x.Traits)),
+        new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => (CreatureValue(x.Object, x.Traits) + board.Unseen(x.Object)) * board.Share(x)),
             "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
         new("Planeswalkers", 0.57, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
             "Each planeswalker, more with more loyalty."),
-        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
+        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => OtherPermanent(x.Object.Card)),
             "Artifacts, enchantments and battles that aren't creatures or lands, by mana value as a stand-in for what they do."),
         new("Clock", 3.68, (board, p) => ClockValue(board, p),
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
@@ -47,10 +47,20 @@ public static class EvaluationTerms
 
     public static double DeckingCost(int library) => library >= 5 ? 0 : 2 * (5 - library);
 
+    /// <summary>
+    /// <see cref="DeckingCost"/>, and before the last five cards the chance that the game is still going when they are drawn: with fourteen left
+    /// a tenth of a card, with ten a third, with six one and a half. (A bot that filled its graveyard turn after turn went from fourteen cards
+    /// to none in six turns, ahead on life, and lost to it; the four a spell put there had cost nothing.)
+    /// </summary>
+    public static double DwindlingCost(int library) => Math.Max(DeckingCost(library), 10 * Math.Exp(-library / 3.0));
+
     public static double ManaValue(int sources) => sources <= 6 ? sources : 6 + 0.25 * (sources - 6);
 
     public static bool IsManaSource(GameObject obj, Characteristics traits) =>
         traits.Types.Contains("Land") || traits.Abilities.Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana));
+
+    /// <summary>What an artifact or enchantment that is no creature counts, before the term's weight.</summary>
+    public static double OtherPermanent(CardDefinition card) => 0.5 + 0.25 * card.ManaCost.ManaValue;
 
     static bool IsOtherPermanent(Characteristics traits) =>
         !traits.IsCreature && !traits.Types.Contains("Land") && !traits.Types.Contains("Planeswalker");
@@ -109,15 +119,23 @@ public static class EvaluationTerms
     }
 
     /// <summary>2 / turns to kill: the player's attacking power (creatures that can attack) against the opponents' lowest life.</summary>
+    /// <summary>
+    /// What is left of the clock's weight where it counts only what gets past the blockers. Of 1,201 decisions with every plan played to the
+    /// end, a clock of 1 so counted orders the plans best (.705 against .675 with the plain one of 3.68; no clock at all, .701).
+    /// </summary>
+    const double ThroughShare = 1 / 3.68;
+
     static double ClockValue(BoardView board, PlayerId player)
     {
         var opponents = board.Opponents(player);
         if (opponents.Count == 0)
             return 0;
         var life = opponents.Min(x => Math.Max(1, board.State.Player(x).Life));
-        var power = board.Creatures(player)
-            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack"))
-            .Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
+        var attackers = board.Creatures(player)
+            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown);
+        if (board.Through)
+            return board.Reaching(player, opponents.MinBy(x => board.State.Player(x).Life), attackers) is > 0 and var reaching ? ThroughShare * 2 / Math.Ceiling(life / reaching) : 0;
+        var power = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         if (power == 0)
             return 0;
         var turns = Math.Ceiling(life / (double)power);

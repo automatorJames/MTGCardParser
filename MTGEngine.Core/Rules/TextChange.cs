@@ -133,16 +133,17 @@ public sealed partial class Game
     /// <summary>The names statics give a permanent, kept on it as they stand: the one name it has instead, or "+" and those it has besides, "|" between them.</summary>
     public const string GivenNames = "GivenNames";
 
+    internal static IEnumerable<NameGiven> NamesGiven(IEnumerable<Ability> abilities) =>
+        abilities.OfType<StaticAbility>().SelectMany(x => x.Effect is Sequence several ? several.Steps : [x.Effect]).OfType<NameGiven>();
+
     void GiveNames()
     {
-        static IEnumerable<NameGiven> Given(IEnumerable<Ability> abilities) =>
-            abilities.OfType<StaticAbility>().SelectMany(x => x.Effect is Sequence several ? several.Steps : [x.Effect]).OfType<NameGiven>();
-        var givers = State.Battlefield.Where(x => Given(x.Card.Abilities).Any()).ToList();
+        var givers = State.Battlefield.Where(x => CardFacts.Of(x.Card).GivesNames).ToList();
         if (givers.Count == 0 && !State.Battlefield.Any(x => x.Chosen(GivenNames) is { Length: > 0 }))
             return;
         Dictionary<ObjectId, string> names = [];
         foreach (var giver in givers)
-            foreach (var gives in Given(Characteristics.AbilitiesOf(State, giver)))
+            foreach (var gives in NamesGiven(Characteristics.AbilitiesOf(State, giver)))
                 foreach (var id in Resolver.Objects(gives.Objects, EffectContext.Snapshot(State, giver.Controller, giver.Id)))
                     if (gives.AllNonlegendaryCreatures)
                         names[id] = names.TryGetValue(id, out var had) && had[0] != '+' ? had : "+" + string.Join("|", NonlegendaryCreatureNames());
@@ -159,15 +160,15 @@ public sealed partial class Game
     IEnumerable<string> NonlegendaryCreatureNames()
     {
         static bool Fits(CardDefinition card) => card is { IsCreature: true } && !card.Supertypes.Contains("Legendary") && !string.IsNullOrEmpty(card.Name);
-        return State.Objects.Values.Where(x => !x.IsToken).Select(x => x.FrontFace ?? x.Card).Where(Fits).Select(x => x.Name.Split(" // ")[0])
-            .Concat(State.Objects.Values.Select(x => x.Chosen("CardName")).Where(x => !string.IsNullOrEmpty(x) && Fits(CardNamed?.Invoke(x))))
+        return State.All.Where(x => !x.IsToken).Select(x => x.FrontFace ?? x.Card).Where(Fits).Select(x => x.Name.Split(" // ")[0])
+            .Concat(State.All.Select(x => x.Chosen("CardName")).Where(x => !string.IsNullOrEmpty(x) && Fits(CardNamed?.Invoke(x))))
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal);
     }
 
     bool ApplyStandingColorWords()
     {
         var changed = false;
-        foreach (var source in State.Battlefield.Where(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ColorWordsBecomeChosen })).ToList())
+        foreach (var source in State.Battlefield.Where(x => CardFacts.Of(x.Card).ChangesWords).ToList())
         {
             if (Colors.OfName(source.Chosen("Color") ?? "") is not { } color)
                 continue;
@@ -175,7 +176,7 @@ public sealed partial class Game
             if (!_textSettled.TryGetValue((source.Id, to), out var settled))
                 _textSettled[(source.Id, to)] = settled = new HashSet<CardDefinition>(ReferenceEqualityComparer.Instance);
             var spells = State.Stack.Where(x => x.Spell is not null).Select(x => x.Spell.Value).ToHashSet();
-            foreach (var obj in State.Objects.Values.Where(x => x.Zone == Zone.Battlefield || x.Zone == Zone.Stack && spells.Contains(x.Id)).ToList())
+            foreach (var obj in State.All.Where(x => x.Zone == Zone.Battlefield || x.Zone == Zone.Stack && spells.Contains(x.Id)).ToList())
             {
                 if (settled.Contains(obj.Card))
                     continue;

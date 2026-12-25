@@ -28,6 +28,8 @@ export class Sound {
   /** Turns the music down and dulls it, by where the player is. */
   private readonly wall: BiquadFilterNode
   private readonly far: GainNode
+  /** Shut while the player sits at a duel, whatever else would turn the music up or down. */
+  private readonly gate: GainNode
   private readonly echo: GainNode
   private readonly synth: Synth
   private readonly tune: Synth
@@ -50,7 +52,7 @@ export class Sound {
   private speech: Speech | null = null
   private met: Encounter | null = null
   private version = -1
-  /** How loud and how clear the music is where the player is, and whether they sit at a duel, where it goes on in the background. */
+  /** How loud and how clear the music is where the player is, and whether they sit at a duel, where there is none. */
   private where: [number, number] = [1, 16000]
   private atTable = false
   private was = ''
@@ -67,7 +69,8 @@ export class Sound {
     this.wall.type = 'lowpass'
     this.wall.frequency.value = 16000
     this.far = gain(this.wall)
-    this.wall.connect(this.music)
+    this.gate = gain(this.music)
+    this.wall.connect(this.gate)
     // A breath of a room round the music, and a stone one round everything down a dungeon.
     const air = gain(this.far), hall = room(ctx, 1.4)
     air.gain.value = 0.2
@@ -245,15 +248,15 @@ export class Sound {
 
   private settle() {
     const t = this.ctx.currentTime, [loud, clear] = this.where
-    this.far.gain.setTargetAtTime(loud * (this.atTable ? 0.45 : 1), t, 0.25)
-    this.wall.frequency.setTargetAtTime(Math.min(clear, this.atTable ? 2600 : Infinity), t, 0.25)
+    this.far.gain.setTargetAtTime(loud, t, 0.25)
+    this.wall.frequency.setTargetAtTime(clear, t, 0.25)
   }
 
-  /** The player sits down to a duel, or gets up from one. */
+  /** The player sits down to a duel, which has no music, or gets up from one, and it comes back where it would have got to. */
   table(on: boolean) {
     if (this.atTable === on) return
     this.atTable = on
-    this.settle()
+    this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.12 : 0.6)
   }
 
   /** How the duel went. */

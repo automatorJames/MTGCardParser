@@ -92,6 +92,8 @@ export interface ObjectView {
   limits?: string[] | null
   /** It has lost all its abilities: its text is greyed out. */
   lostAbilities?: boolean
+  /** The ability words on it whose condition holds now ("Delirium"). */
+  active?: string[] | null
   /** An emblem's ability as printed (it has no card to look up). */
   text?: string | null
 }
@@ -177,6 +179,9 @@ export interface PromptView {
   shares?: DamageShare[] | null
   /** Triggers were put on the stack in the default order and haven't begun to resolve: the order may be changed. */
   reorder?: boolean
+  /** "blockers", asked again: why the blocks declared aren't allowed, and which they were. */
+  warning?: string | null
+  declared?: BlockOption[] | null
 }
 
 export interface PromptAnswer {

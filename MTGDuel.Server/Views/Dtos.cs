@@ -97,6 +97,8 @@ public sealed record ObjectView(
     IReadOnlyList<string> Limits = null,
     // It has lost all its abilities (Unable to Scream): its text is greyed out.
     bool LostAbilities = false,
+    // The ability words on it whose condition holds now ("Delirium" with four card types in its controller's graveyard).
+    IReadOnlyList<string> Active = null,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null);
 
@@ -146,7 +148,10 @@ public sealed record PromptView(
     // A number: where the slider starts (an even share of what is divided), when that isn't the least.
     int? Suggested = null,
     // "divide": the creatures the source's damage (Max of it) is divided among.
-    IReadOnlyList<ShareView> Shares = null);
+    IReadOnlyList<ShareView> Shares = null,
+    // "blockers", asked again: why the blocks declared aren't allowed, and which they were, to be changed.
+    string Warning = null,
+    IReadOnlyList<BlockOption> Declared = null);
 
 /// <summary>A creature damage may be assigned to: the least that is lethal to it, and what is suggested for it.</summary>
 public sealed record ShareView(int Object, int Lethal, int Suggested);

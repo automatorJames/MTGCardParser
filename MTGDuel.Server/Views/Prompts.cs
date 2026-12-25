@@ -11,9 +11,21 @@ public static class Prompts
     public static string BlockersPrompt(GameState state, ChooseBlockers blockers)
     {
         var needs = blockers.LegalBlocks.Select(x => x.Attacker).Distinct().Select(state.Object).Where(x => x is not null)
-            .Select(x => (Name: x.Card.Name, Least: Game.FewestBlockers(state, x))).Where(x => x.Least > 1)
+            .Select(x => (Name: x.FaceDown ? "A face-down creature" : x.Card.Name, Least: Game.FewestBlockers(state, x))).Where(x => x.Least > 1)
             .Select(x => $"{x.Name} needs {x.Least} or more blockers").ToList();
         return needs.Count == 0 ? blockers.Prompt : $"{blockers.Prompt} ({string.Join("; ", needs)})";
+    }
+
+    /// <summary>Why these blocks can't be declared together, null when they can: <see cref="Game.BlocksRefused"/> in words.</summary>
+    public static string BlocksWarning(Game game, IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
+    {
+        var refused = game.BlocksRefused(blocks);
+        string Name(ObjectId id) => game.State.Object(id) is { FaceDown: false } shown ? shown.Card.Name : "A face-down creature";
+        var why = refused.GroupBy(x => x.Attacker).Select(x => (Attacker: x.Key, Least: game.State.Object(x.Key) is { } attacker ? Game.FewestBlockers(game.State, attacker) : 1, Blocks: x.ToList()))
+            .Select(x => blocks.Count(b => b.Attacker == x.Attacker) < x.Least
+                ? $"{Name(x.Attacker)} can't be blocked by fewer than {x.Least} creatures."
+                : $"{string.Join(", ", x.Blocks.Select(b => Name(b.Blocker)))} can't block {Name(x.Attacker)} with the blocks as they are.").Distinct().ToList();
+        return why.Count == 0 ? null : string.Join(" ", why);
     }
 
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch

@@ -1,6 +1,7 @@
 using MTGDuel.Server.Decks;
 using System.Globalization;
 using MTGEngine.Agents;
+using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
@@ -26,6 +27,9 @@ public sealed record BotSpec(string Kind, Dictionary<string, string> Settings = 
 /// </summary>
 public static class BotFactory
 {
+    /// <summary>How many rollouts the trained policy's word on a plan counts for in the search bot (<c>policy</c> in a bot's settings; 0 leaves it out). 0 until it has won a match; the match played it at 24.</summary>
+    public const int PolicyWorth = 0;
+
     static readonly BotSetting[] Heuristic =
     [
         new("instants", "Chance to hold instants", "real", 0.25),
@@ -39,6 +43,7 @@ public static class BotFactory
         new("rollouts", "Rollouts per decision", "int", 64),
         new("horizon", "Horizon (turns)", "int", 1),
         new("threads", "Threads (0: all cores)", "int", 0),
+        .. PolicyWorth > 0 ? [new("policy", "Trained advice (worth so many rollouts, 0: none)", "int", PolicyWorth)] : Array.Empty<BotSetting>(),
     ];
 
     public static readonly IReadOnlyList<BotKind> Kinds =
@@ -66,6 +71,30 @@ public static class BotFactory
         return format is null ? [] : catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
     }
 
+    /// <summary>The learned judge published beside the server (<c>bot-models/judge.json</c> in the repository), or null.</summary>
+    static readonly Lazy<PolicyModel> Learned = new(() => Path.Combine(AppContext.BaseDirectory, "judge.json") is var path && File.Exists(path) ? PolicyModel.Load(path) : null);
+
+    /// <summary>The trained policy published beside the server (<c>bot-models/policy.json</c>) with the judge it was taught to hear (<c>bot-models/policy-judge.json</c>); null without both.</summary>
+    static readonly Lazy<(PolicyModel Policy, PolicyModel Judge)?> Trained = new(() =>
+    {
+        var (policy, judge) = (Path.Combine(AppContext.BaseDirectory, "policy.json"), Path.Combine(AppContext.BaseDirectory, "policy-judge.json"));
+        return File.Exists(policy) && File.Exists(judge) ? (PolicyModel.Load(policy), PolicyModel.Load(judge)) : null;
+    });
+
+    /// <summary>That policy for a match among these decks, or null where it or its judge doesn't know the cards (<see cref="JudgeFor"/>).</summary>
+    public static IPolicy PolicyFor((PolicyModel Policy, PolicyModel Judge)? trained, IReadOnlyList<Deck> decks) =>
+        trained is { } both && JudgeFor(both.Policy, decks) is not null && JudgeFor(both.Judge, decks) is not null ? new LearnedPolicy(both.Policy, both.Judge) : null;
+
+    /// <summary>
+    /// The learned judge for a match among these decks, or null: one trained on a format's cards has nothing to say of another's, so nine in ten
+    /// of the nonland cards in them must be ones it has seen played.
+    /// </summary>
+    public static PolicyModel JudgeFor(PolicyModel model, IReadOnlyList<Deck> decks)
+    {
+        var cards = decks?.SelectMany(x => x.Cards).Where(x => !x.IsLand).Select(x => x.Name).Distinct().ToList() ?? [];
+        return model is not null && cards.Count > 0 && cards.Count(model.Knows) >= 0.9 * cards.Count ? model : null;
+    }
+
     /// <summary>The agent for <paramref name="spec"/>; <paramref name="format"/>'s playable decks are what a search guesses the opponent's deck from.</summary>
     public static IDecisionMaker Create(BotSpec spec, int seed, IReadOnlyList<Deck> formatDecks)
     {
@@ -74,18 +103,27 @@ public static class BotFactory
         int Whole(string key, int fallback) => own.TryGetValue(key, out var v) && int.TryParse(v, out var x) ? x : fallback;
         bool Flag(string key, bool fallback) => own.TryGetValue(key, out var v) ? v is "1" or "true" or "True" : fallback;
 
-        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true));
+        // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
+        var people = Flag("people", false);
+        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people));
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
         var threads = Whole("threads", 0);
+        // judge=0.5: the learned judge's share where a rollout ends. Off until it has won a match.
+        var share = Real("judge", 0);
+        var judge = share > 0 ? JudgeFor(Learned.Value, formatDecks) : null;
+        // policy=24: the trained policy's word on each plan, worth so many rollouts (0: as the bot was). Not together with judge=.
+        var worth = judge is null ? Whole("policy", PolicyWorth) : 0;
+        var policy = worth > 0 ? PolicyFor(Trained.Value, formatDecks) : null;
         return spec.Kind switch
         {
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
-                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true)),
+                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false),
+                Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
             _ => throw new ArgumentException($"Unknown bot {spec.Kind}: {string.Join(", ", Kinds.Select(x => x.Kind))}"),

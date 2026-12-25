@@ -327,12 +327,79 @@ public sealed record PlayerState(
 }
 
 /// <summary>
+/// Answers about a state, kept for as long as the state is: states are immutable, so an answer holds. Several threads may ask at once
+/// (rollouts from the same position); two may then work the same thing out, and either's answer stands.
+/// </summary>
+internal sealed class StateAnswers
+{
+    /// <summary>Objects' characteristics (<see cref="Characteristics.Of"/>).</summary>
+    public readonly TraitsKnown Traits = new();
+
+    public (Effect Effect, Selector Objects, GameObject Source)[] Statics, PlainStatics;
+    public (Effect Effect, GameObject Source)[] Active;
+    public Characteristics.Reach Reaching;
+
+    /// <summary>Whether an active static gives cards somewhere other than the battlefield keywords (Game.GrantedInZone); worked out when first asked.</summary>
+    // (In one word, not a bool?: another thread may read it as it is written.)
+    public bool GrantsInZones(GameState state)
+    {
+        if (_grantsInZones == 0)
+            _grantsInZones = Characteristics.ActiveStatics(state).Any(x => x.Effect is Pump { Keywords.Count: > 0, Objects: ObjectSelector { Filter.Zone: not null } }) ? 1 : -1;
+        return _grantsInZones > 0;
+    }
+    int _grantsInZones;
+
+    /// <summary>The abilities of permanents that say what may not be played, or as though it had flash (Game.RestrictionsOn).</summary>
+    public (GameObject Source, StaticAbility Ability)[] Restricting;
+
+    /// <summary>What each player's permanents could be tapped for (ManaPayment.Sources), where that is the same whatever the mana is for.</summary>
+    sealed record Tapped(PlayerId Player, ManaPayment.Source[] Sources, Tapped Next);
+    Tapped _tapped;
+
+    public ManaPayment.Source[] TappedBy(PlayerId player)
+    {
+        for (var x = Volatile.Read(ref _tapped); x is not null; x = x.Next)
+            if (x.Player == player)
+                return x.Sources;
+        return null;
+    }
+
+    public void KeepTapped(PlayerId player, ManaPayment.Source[] sources) => Volatile.Write(ref _tapped, new(player, sources, Volatile.Read(ref _tapped)));
+
+    /// <summary>
+    /// Characteristics by the very object they are of (a record's hash would go through all it holds, its card too), in lists by the object's id.
+    /// There is one of these to nearly every state of a playout, so it takes no locks: of two threads that add to a list at once, one's answer
+    /// may be lost, and is worked out again.
+    /// </summary>
+    public sealed class TraitsKnown
+    {
+        sealed record Entry(GameObject Object, bool WithStatics, Characteristics Traits, Entry Next);
+
+        readonly Entry[] _entries = new Entry[32];
+
+        public Characteristics Of(GameObject obj, bool withStatics)
+        {
+            for (var x = Volatile.Read(ref _entries[obj.Id.Value & 31]); x is not null; x = x.Next)
+                if (ReferenceEquals(x.Object, obj) && x.WithStatics == withStatics)
+                    return x.Traits;
+            return null;
+        }
+
+        public void Add(GameObject obj, bool withStatics, Characteristics traits)
+        {
+            ref var first = ref _entries[obj.Id.Value & 31];
+            Volatile.Write(ref first, new Entry(obj, withStatics, traits, Volatile.Read(ref first)));
+        }
+    }
+}
+
+/// <summary>
 /// The whole state of a game, immutable: every change is a <see cref="GameEvent"/> applied by <see cref="Reducer"/>,
 /// so the event log replays to the state and any state can be copied for lookahead by keeping a reference.
 /// </summary>
 public sealed record GameState(
     ImmutableArray<PlayerState> Players,
-    ImmutableDictionary<ObjectId, GameObject> Objects,
+    ObjectMap Objects,
     ImmutableList<StackItem> Stack,
     int Turn,
     PlayerId ActivePlayer,
@@ -485,12 +552,72 @@ public sealed record GameState(
     public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : Outside is not null && Outside.TryGetValue(id, out var outside) ? outside : null;
 
     /// <summary>The permanents on the battlefield, leaving out those phased out (treated as though they don't exist).</summary>
-    public IEnumerable<GameObject> Battlefield => Objects.Values.Where(x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value);
+    public IEnumerable<GameObject> Battlefield => Lists.Battlefield;
 
     /// <summary>Emblems: objects in the command zone, whose abilities work from there.</summary>
-    public IEnumerable<GameObject> Emblems => Objects.Values.Where(x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value);
+    public IEnumerable<GameObject> Emblems => Lists.Emblems;
 
-    public IEnumerable<GameObject> InZone(Zone zone) => Objects.Values.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
+    /// <summary>The permanents and emblems in order, worked out once for the same objects: they're asked for at every turn.</summary>
+    sealed class ObjectLists(ObjectMap objects)
+    {
+        public readonly ObjectMap Of = objects;
+        IReadOnlyList<GameObject> _battlefield, _emblems;
+        public IReadOnlyList<GameObject> Battlefield => _battlefield ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
+        public IReadOnlyList<GameObject> Emblems => _emblems ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
+    }
+
+    /// <summary>Every object, in the order of their ids.</summary>
+    public IReadOnlyList<GameObject> All => Objects.Values;
+
+    /// <summary>Something kept with a state that is no part of it: two states alike but for it are equal.</summary>
+    internal struct Aside<T> : IEquatable<Aside<T>> where T : class
+    {
+        public T Value;
+        public readonly bool Equals(Aside<T> other) => true;
+        public override readonly bool Equals(object other) => other is Aside<T>;
+        public override readonly int GetHashCode() => 0;
+    }
+
+    // (A state made from this one with the same objects takes the lists along; one with others makes its own.)
+    Aside<ObjectLists> _lists;
+    ObjectLists Lists
+    {
+        get
+        {
+            var known = System.Threading.Volatile.Read(ref _lists.Value);
+            if (known is null || !ReferenceEquals(known.Of, Objects))
+                System.Threading.Volatile.Write(ref _lists.Value, known = new(Objects));
+            return known;
+        }
+    }
+
+    sealed record Answered(GameState Of, StateAnswers Answers);
+    Aside<Answered> _answers;
+
+    /// <summary>What has been worked out about this very state (<see cref="StateAnswers"/>).</summary>
+    internal StateAnswers Answers
+    {
+        get
+        {
+            // (A state made from this one takes the reference along, and makes its own at its first question.)
+            var known = System.Threading.Volatile.Read(ref _answers.Value);
+            if (known is null || !ReferenceEquals(known.Of, this))
+                System.Threading.Volatile.Write(ref _answers.Value, known = new(this, new()));
+            return known.Answers;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="next"/>, made from this state, with the same answers: only for one that differs in who has priority and how many
+    /// have passed, which nothing kept there depends on.
+    /// </summary>
+    internal GameState AnsweringAs(GameState next)
+    {
+        next._answers.Value = new(next, Answers);
+        return next;
+    }
+
+    public IEnumerable<GameObject> InZone(Zone zone) => All.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
 
     public IEnumerable<GameObject> InZone(Zone zone, PlayerId player) =>
         zone is Zone.Battlefield or Zone.Stack

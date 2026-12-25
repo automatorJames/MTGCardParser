@@ -207,7 +207,7 @@ public sealed partial class Game
         var players = decks.Select((deck, i) => new PlayerState(new PlayerId(i), deck.PlayerName, lives?[i] ?? startingLife,
             ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty, BeganWith: lives?[i])).ToImmutableArray();
 
-        var state = new GameState(players, ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
+        var state = new GameState(players, ObjectMap.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
             ImmutableList<TemporaryEffect>.Empty, 1, 1, StartingLife: startingLife);
         var game = new Game(state, agents.ToArray(), seed);
 
@@ -478,7 +478,7 @@ public sealed partial class Game
         if (evt is TemporaryEffectAdded && State.Temporary.Count > RunawayObjects)
             throw Runaway("temporary effects: " + string.Join(", ", State.Temporary.GroupBy(x => State.Object(x.Target)?.Card.Name + (x.UntilEndOfTurn is null ? " (no end)" : "")).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} on {x.Key}")) + "; last " + evt);
         if (evt is ObjectCreated && State.Objects.Count > RunawayObjects)
-            throw Runaway("objects: " + string.Join(", ", State.Objects.Values.GroupBy(x => x.Card.Name).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} {x.Key}")));
+            throw Runaway("objects: " + string.Join(", ", State.All.GroupBy(x => x.Card.Name).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} {x.Key}")));
     }
 
     /// <summary>
@@ -572,6 +572,8 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
+        if (_payment is not null && decision is ChooseTargets given)
+            decision = given with { Paying = _payment };
         // Nothing to choose isn't asked: a discard from an empty hand, none of two cards, an X that can only be 1.
         switch (decision)
         {
@@ -747,7 +749,7 @@ public sealed partial class Game
     /// <summary>Space sculptor (rule 704.5): each creature in no sector is assigned to one by its controller, the opponents of the sculptor's controller first.</summary>
     void AssignSectors()
     {
-        if (State.Battlefield.FirstOrDefault(x => Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: SpaceSculptor })) is not { } sculptor)
+        if (State.Battlefield.FirstOrDefault(x => Characteristics.Of(State, x).Facts.Sculpts) is not { } sculptor)
             return;
         foreach (var creature in State.Battlefield.Where(x => x.Chosen(Sector) is null && Characteristics.Of(State, x).IsCreature).OrderBy(x => x.Controller == sculptor.Controller ? 1 : 0).ToList())
             Emit(new ChoiceRecorded(creature.Id, Sector, Sectors[Math.Clamp(Decide(new ChooseOne(creature.Controller, $"Assign {creature.Card.Name} to which sector?", Sectors)).Index, 0, 2)]));
@@ -773,7 +775,7 @@ public sealed partial class Game
     /// </summary>
     public ImmutableList<TargetRef> RestartGame(PlayerId starter, IReadOnlyCollection<ObjectId> leaveInExile, int handSize = 7)
     {
-        var cards = State.Objects.Values.Where(x => !x.IsToken && x.Zone != Zone.Command)
+        var cards = State.All.Where(x => !x.IsToken && x.Zone != Zone.Command)
             .SelectMany(x => x.MeldedWith is { } melded ? [x, melded] : new[] { x })
             .Select(x => (x.Owner, Card: x.FrontFace ?? x.OriginalCard ?? x.Card, Kept: leaveInExile.Contains(x.Id)))
             .OrderBy(x => x.Owner.Value).ToList();
@@ -1237,7 +1239,10 @@ public sealed partial class Game
     internal const string BecomeUntapped = "BecomeUntapped";
 
     /// <summary>Whether a permanent stays tapped in the untap step or, with <paramref name="never"/>, whatever would untap it.</summary>
-    bool DoesntUntap(GameObject obj, bool never = false) =>
+    bool DoesntUntap(GameObject obj, bool never = false) => StaysTapped(State, obj, never);
+
+    /// <summary>As <see cref="DoesntUntap"/>, for a position alone: an agent judging what a tapped creature is still worth.</summary>
+    public static bool StaysTapped(GameState State, GameObject obj, bool never = false) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
         || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
@@ -1313,7 +1318,7 @@ public sealed partial class Game
         var keptDamage = State.Battlefield.Where(o => Characteristics.Of(State, o).Cant("HaveDamageRemovedDuringCleanup")).Select(o => o.Id).ToImmutableHashSet();
         Emit(new DamageRemoved(keptDamage.Count > 0 ? keptDamage : null));
         Emit(new TemporaryEffectsExpired(State.Turn));
-        foreach (var emblem in State.Objects.Values.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(EmblemExpiresAfterTurn), out var turn) && turn <= State.Turn).ToList())
+        foreach (var emblem in State.All.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(EmblemExpiresAfterTurn), out var turn) && turn <= State.Turn).ToList())
             Emit(new ObjectCeased(emblem.Id));
         EmptyPools();
         CheckStateAndTriggers();
@@ -1440,36 +1445,35 @@ public sealed partial class Game
     {
         foreach (var restriction in State.PlayRestrictionList.Where(x => x.Player == player && (x.InTheirTurnAfter is not { } made || State.Turn > made && State.ActivePlayer == player)))
             yield return restriction;
-        foreach (var source in State.Battlefield.ToList())
-            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
+        foreach (var (source, ability) in Characteristics.Restricting(State))
+        {
+            if (ability.Effect is CastAsThoughFlash { Extra: null } asFlash && source.Controller == player)
             {
-                if (ability.Effect is CastAsThoughFlash { Extra: null } asFlash && source.Controller == player)
-                {
-                    if (ability.While is { } flashCond && Conditions.Evaluate(flashCond, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
-                        continue;
-                    yield return new PlayRestriction(player, "Flash", asFlash.Spells, source.Id, source.Controller, null);
+                if (ability.While is { } flashCond && Conditions.Evaluate(flashCond, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
                     continue;
-                }
-                // "Any player may cast sliver spells as though they had flash."
-                if (ability.Effect is Optional { Effect: CastAsThoughFlash { Extra: null } anyFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } })
-                {
-                    yield return new PlayRestriction(player, "Flash", anyFlash.Spells, source.Id, source.Controller, null);
-                    continue;
-                }
-                if (ability.Effect is CantPlay cantPlay)
-                {
-                    // "That player may sacrifice a permanent … to ignore this effect until end of turn" (IgnoreThisEffect).
-                    if (source.Chosen(IgnoredBy(player)) == State.Turn.ToString())
-                        continue;
-                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-                    if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
-                        continue;
-                    if (Resolver.Players(cantPlay.Player, ctx).Contains(player))
-                        yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null,
-                            cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true },
-                            cantPlay.MoreThan, cantPlay.OrActivate, (cantPlay.Player as PlayerSelector)?.Binding);
-                }
+                yield return new PlayRestriction(player, "Flash", asFlash.Spells, source.Id, source.Controller, null);
+                continue;
             }
+            // "Any player may cast sliver spells as though they had flash."
+            if (ability.Effect is Optional { Effect: CastAsThoughFlash { Extra: null } anyFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } })
+            {
+                yield return new PlayRestriction(player, "Flash", anyFlash.Spells, source.Id, source.Controller, null);
+                continue;
+            }
+            if (ability.Effect is CantPlay cantPlay)
+            {
+                // "That player may sacrifice a permanent … to ignore this effect until end of turn" (IgnoreThisEffect).
+                if (source.Chosen(IgnoredBy(player)) == State.Turn.ToString())
+                    continue;
+                var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                if (Resolver.Players(cantPlay.Player, ctx).Contains(player))
+                    yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null,
+                        cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true },
+                        cantPlay.MoreThan, cantPlay.OrActivate, (cantPlay.Player as PlayerSelector)?.Binding);
+            }
+        }
     }
 
     /// <summary>Whether <paramref name="player"/> may cast <paramref name="card"/> as though it had flash ("you may cast creature spells as though they had flash").</summary>
@@ -1803,18 +1807,20 @@ public sealed partial class Game
         // "Any player may activate this ability but only if this is on the stack": a spell's own ability, while it's a spell.
         var spellsWithAbilities = state.Stack.Where(x => x.Spell is not null).Select(x => state.Object(x.Spell.Value))
             .Where(x => x is { Zone: Zone.Stack } && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OnlyWhileOnStack)));
-        foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
+        foreach (var obj in state.Battlefield.Concat(state.All.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
             || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly))
             || x.Owner == player && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OwnerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
+            if (!traits.Facts.Activates || traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
                 continue;
             var abilities = traits.Abilities;
             var index = -1;
             foreach (var ability in abilities)
             {
                 index++;
+                if (ability is not (ActivatedAbility or LoyaltyAbility))
+                    continue;
                 // "This creature loses this ability and becomes an aura …; you may pay {w} to end this effect."
                 if (LostWhileRunning(obj, ability))
                     continue;
@@ -1972,8 +1978,11 @@ public sealed partial class Game
             return [];
         }
         // A modal spell's targets depend on the modes chosen as it's cast, so they're checked then, not here.
-        return TargetSlots.Of(card.SpellEffects.Where(x => x is not ModalEffect)).ToList();
+        // (Asked of every card in hand at every priority, and the card alone says it.)
+        return [.. _spellSlots.GetValue(card, x => TargetSlots.Of(x.SpellEffects.Where(e => e is not ModalEffect)).ToArray())];
     }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, TargetSlot[]> _spellSlots = new();
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
     (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null,
@@ -3055,7 +3064,7 @@ public sealed partial class Game
 
     /// <summary>The cost a keyword of <paramref name="card"/> names ("madness {1}{r}"), if it has that keyword.</summary>
     public static Cost KeywordCost(CardDefinition card, string keyword) =>
-        card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == keyword)?.Cost;
+        CardFacts.KeywordCosts(card).GetValueOrDefault(keyword);
 
     static bool IsEnergy(string symbol) => symbol.Equals("{e}", StringComparison.OrdinalIgnoreCase);
 
@@ -3434,7 +3443,7 @@ public sealed partial class Game
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {
                     var candidates = SacrificeCandidates(sacrifice, player, source, x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets?.Where(candidates.Contains).ToImmutableList() ?? [];
+                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1) { Paying = new CostPayment(sacrifice, source, targets) }).Targets?.Where(candidates.Contains).ToImmutableList() ?? [];
                     // A cost is paid in full: an answer naming none of them (an empty pick, a cancel the choice doesn't allow)
                     // still sacrifices one (Siege-Gang Commander's ability went ahead with no goblin sacrificed).
                     if (chosen.Count == 0)
@@ -3526,7 +3535,7 @@ public sealed partial class Game
                     if (action is ChoiceOf either && either.Options.Where(o => ActionPayable(o, player, source, x)).ToList() is { Count: > 0 } payableOnes && payableOnes.Count < either.Options.Count)
                         action = payableOnes.Count == 1 ? payableOnes[0] : either with { Options = payableOnes };
                     // "Exile x creature cards from your graveyard": the x chosen as it's activated.
-                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)));
+                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)), new CostPayment(action, source, targets));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
                     // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
                     foreach (var (name, bound) in costCtx.Binds)
@@ -4514,7 +4523,7 @@ public sealed partial class Game
         MoveToZone(resolved.Id, Zone.Exile);
         var name = resolved.Card.Name;
         if (resolved.IsToken || State.Object(resolved.Id) is not { Zone: Zone.Exile }
-            || State.Objects.Values.Any(x => x.Zone == Zone.Command && x.Controller == controller && x.Card.Name == name && x.Chosen(ParadigmCard) is not null))
+            || State.All.Any(x => x.Zone == Zone.Command && x.Controller == controller && x.Card.Name == name && x.Chosen(ParadigmCard) is not null))
             return true;
         var you = new PlayerSelector(PlayerKind.You);
         var id = new ObjectId(State.NextObjectId);
@@ -4716,6 +4725,32 @@ public sealed partial class Game
 
     void StateBasedActions()
     {
+        if (_enteredSinceCheck.Count == 0 && ReferenceEquals(_settled, State.Answers))
+#if VERIFY_QUIET
+        {
+            var same = State;
+            CheckStateBasedActions();
+            if (!ReferenceEquals(State, same))
+                throw new InvalidOperationException($"VERIFY_QUIET: a state-based action was left: {_log[^1]}");
+            return;
+        }
+#else
+            return;
+#endif
+        // (Counters on their way to a trigger keep a saga or a battle: that check has to come again.)
+        var (before, passing) = (State, _pending.Any(x => x.Event is CountersChanged));
+        CheckStateBasedActions();
+        _settled = !passing && ReferenceEquals(State, before) ? State.Answers : null;
+    }
+
+    /// <summary>
+    /// What a state was found to have no state-based action, or no ability, left for (its answers, which it shares with one where only
+    /// the priority is another's): the same question isn't gone through again as each player gets priority.
+    /// </summary>
+    StateAnswers _settled, _nothingTriggered;
+
+    void CheckStateBasedActions()
+    {
         for (var round = 0; round < 50; round++)
         {
             var changed = PhaseInWhenSourcesLeave();
@@ -4871,7 +4906,7 @@ public sealed partial class Game
             }
             _diesTogether = null;
 
-            foreach (var token in State.Objects.Values.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
+            foreach (var token in State.All.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
             {
                 Emit(new ObjectCeased(token.Id));
                 changed = true;
@@ -5077,6 +5112,24 @@ public sealed partial class Game
     }
 
     bool PutTriggersOnStack()
+    {
+        if (ReferenceEquals(_nothingTriggered, State.Answers) && _tappedForMana.Count == 0 && _manaTriggered.Count == 0 && _forced.Count == 0 && _pending.All(x => Triggers.Unheard(x.Event)))
+        {
+#if VERIFY_QUIET
+            var same = State;
+            if (PutPendingTriggers() || !ReferenceEquals(State, same))
+                throw new InvalidOperationException("VERIFY_QUIET: an ability was left to trigger");
+#endif
+            _pending.Clear();
+            return false;
+        }
+        var before = State;
+        var any = PutPendingTriggers();
+        _nothingTriggered = !any && ReferenceEquals(State, before) ? State.Answers : null;
+        return any;
+    }
+
+    bool PutPendingTriggers()
     {
         // A permanent tapped for mana with no mana ability resolving after (an effect that taps it "for mana"): its triggered mana abilities now.
         if (_tappedForMana.Count > 0)

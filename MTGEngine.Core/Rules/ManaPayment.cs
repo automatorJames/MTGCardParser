@@ -148,7 +148,7 @@ public static class ManaPayment
         purpose?.Spell?.Chosen(Game.OnlyLandMana) == "true" ? _lands :
         // "Spend only mana produced by Treasures to cast it this way" (Security Rhox).
         purpose?.From ??
-        (purpose?.Spell?.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector);
+        (purpose?.Spell is { } spell ? CardFacts.Of(spell.Card).OnlyFrom : null);
 
     /// <summary>Whether <paramref name="producer"/>, as it was when it made some mana, is one of the sources <paramref name="from"/> names.</summary>
     public static bool ProducedBy(GameState state, ObjectSelector from, GameObject producer, PlayerId player, Purpose purpose) =>
@@ -424,7 +424,7 @@ public static class ManaPayment
 
     /// <summary>Whether any change to what permanents tapped for mana produce is in force: a permanent's static ability, or one an effect gave or holds for a time.</summary>
     static bool AnyProductionChange(GameState state) =>
-        state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: ManaProductionChange }))
+        state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: ManaProductionChange }) : CardFacts.Of(x.Card).ChangesMana)
         || state.Temporary.Any(x => x.Abilities is { Count: > 0 } && x.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
 
     /// <summary>
@@ -502,7 +502,7 @@ public static class ManaPayment
     static bool SnowAsAnyColor(GameState state, PlayerId player, GameObject spell)
     {
         foreach (var source in state.Battlefield.Where(x => x.Controller == player && !x.FaceDown && x.Card.Abilities.Count > 0))
-            foreach (var ability in Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>())
+            foreach (var ability in Characteristics.Of(state, source) is { Facts.SpendsSnow: true } traits ? traits.Abilities.OfType<StaticAbility>() : [])
                 if (ability.Effect is SpendManaAsThough { Spent: "Snow", AsThough: "Color", For: { Count: > 0 } purposes }
                     && purposes.Any(x => x is { Verb: "Cast", What: ObjectSelector { Filter: var filter } } && new[] { spell, state.Object(spell.Id) }.Any(named => named is not null
                         && Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id))))
@@ -516,16 +516,27 @@ public static class ManaPayment
         // "This turn, that player can't cast spells or activate abilities" (Sen Triplets): mana abilities among them.
         if (state.PlayRestrictionList.Any(x => x.Player == player && x.Abilities is AbilitiesOf { Sources: null, NonMana: false }))
             return [];
-        var changing = AnyProductionChange(state);
-        // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
-        var manaTriggers = state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
-            || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect)));
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
         var colorlessAsAny = purpose?.Spell is { } colored && state.PermissionList.Any(x => x.ColorlessAsAny && x.Card == colored.Id && x.Player == player);
 
         // "You may tap lands you don't control for mana. Spend this mana only to cast spells" (Piracy).
         var piracy = purpose?.Spell is not null && state.PlayRestrictionList.Any(x => x.Player == player && x.Verb == Game.TapsOthersLandsRule);
-        foreach (var obj in state.Battlefield.Where(x => (x.Controller == player || piracy && Characteristics.Of(state, x).Types.Contains("Land")) && !x.Tapped))
+
+        // What the permanents make, unless what it's for has a say in it, is the same for every cost asked about in this state.
+        var special = snowAsAny || colorlessAsAny || piracy;
+        var known = special ? null : state.Answers.TappedBy(player);
+        var forPurpose = false;
+#if VERIFY_QUIET
+        var kept = known;
+        known = null;
+#endif
+        if (known is not null)
+            sources.AddRange(known);
+        var changing = known is null && AnyProductionChange(state);
+        // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
+        var manaTriggers = known is null && (state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)) : CardFacts.Of(x.Card).AddsMana)
+            || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect))));
+        foreach (var obj in known is not null ? [] : state.Battlefield.Where(x => (x.Controller == player || piracy && Characteristics.Of(state, x).Types.Contains("Land")) && !x.Tapped))
         {
             var traits = Characteristics.Of(state, obj);
             if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
@@ -546,9 +557,11 @@ public static class ManaPayment
             var amountOf = new Dictionary<Color, int>();
 
             // A basic land type's mana ability, unless it lost all its abilities.
-            foreach (var subtype in traits.NoIntrinsicMana ? [] : traits.Subtypes)
-                if (Colors.OfBasicLandType(subtype) is { } color)
-                    options.Add(color);
+            // (In the colors' order, not the set's, which is another in every process: of two lands of every type, either had been tapped.)
+            if (!traits.NoIntrinsicMana)
+                foreach (var color in Colors.All)
+                    if (traits.Subtypes.Contains(Colors.BasicLandTypeOf(color)))
+                        options.Add(color);
 
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
@@ -579,6 +592,7 @@ public static class ManaPayment
                 // "Add {u}. Spend this mana only to …" written as one ability: its mana, where the restriction allows.
                 if (effect is Sequence { Steps: [AddMana restricted, ManaRestriction within] })
                 {
+                    forPurpose = true;
                     if (!Allows(within, purpose, state, obj))
                         continue;
                     restrictedFits = purpose is not null;
@@ -603,6 +617,7 @@ public static class ManaPayment
                 var after = index + 1;
                 if (after < traits.Abilities.Count && traits.Abilities[after] is StaticAbility { Effect: ManaRestriction restriction })
                 {
+                    forPurpose = true;
                     if (!Allows(restriction, purpose, state, obj))
                         continue;
                     restrictedFits = purpose is not null;
@@ -737,6 +752,14 @@ public static class ManaPayment
                 sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits, ColorsOnly: colorsOnly));
         }
 
+#if VERIFY_QUIET
+        static string Told(IEnumerable<Source> all) => string.Join("; ", all.Select(x => $"{x.Id} {string.Join(",", x.Options)} {x.Amount} {x.Snow} {x.LifeCost} {x.TapPain} {x.Animated} {x.Restricted} {x.ColorsOnly} {(x.Mixed.IsDefault ? "" : string.Join(",", x.Mixed))} {(x.Extra.IsDefault ? "" : string.Join(",", x.Extra))} {(x.Riders.IsDefault ? 0 : x.Riders.Length)}"));
+        if (kept is not null && (forPurpose || Told(kept) != Told(sources)))
+            throw new InvalidOperationException($"The mana sources kept aren't those worked out: {Told(kept)} / {Told(sources)}");
+#endif
+        if (known is null && !special && !forPurpose)
+            state.Answers.KeepTapped(player, [.. sources]);
+
         if (spending)
             sources.AddRange(CostlySources(state, player, sources, purpose));
         // What is given up for the spell another way makes none of its mana.
@@ -789,16 +812,19 @@ public static class ManaPayment
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
-        static IEnumerable<PayMana> Bent(Cost cost) => cost switch
-        {
-            KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana mana } } => [mana],
-            CompoundCost { Parts: { } parts } => parts.SelectMany(Bent),
-            _ => [],
-        };
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
-        return purpose?.Spell is { } spell ? Game.AdditionalCostsOf(spell.Card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic) : 0;
+        return purpose?.Spell is { } spell ? CardFacts.Of(spell.Card).Waterbent : 0;
     }
+
+    static IEnumerable<PayMana> Bent(Cost cost) => cost switch
+    {
+        KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana mana } } => [mana],
+        CompoundCost { Parts: { } parts } => parts.SelectMany(Bent),
+        _ => [],
+    };
+
+    internal static int WaterbentBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic);
 
     /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>
     static int TapPainOf(Characteristics traits) =>
@@ -840,10 +866,10 @@ public static class ManaPayment
         var energyLeft = state.Player(player).Energy;
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {
-            var isPlain = plain.Any(s => s.Id == obj.Id);
             var traits = Characteristics.Of(state, obj);
-            if (traits.Cant("Activate"))
+            if (!traits.Facts.Activates || traits.Cant("Activate"))
                 continue;
+            var isPlain = plain.Any(s => s.Id == obj.Id);
             var tappable = !obj.Tapped && !(traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste")) && !traits.Cant("ActivateTapCost");
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
@@ -1083,7 +1109,7 @@ public static class ManaPayment
         !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && ForCost(state, player, pool, way).Pay(way.SnowAsGeneric) is not null);
 
     /// <summary>The color a card's own ability needs spent to cast it ("unless {w} was spent to cast it"), and how much; none without.</summary>
-    static (Color? Color, int Amount) SpentWanted(CardDefinition card) =>
+    internal static (Color? Color, int Amount) SpentWanted(CardDefinition card) =>
         card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ManaSpent>()
             .Where(x => x is { For: Self, Color: { } named, Exactly: false, Amount: Fixed { Value: > 0 } } && Enum.TryParse<Color>(named, out _))
             .Select(x => ((Color?)Enum.Parse<Color>(x.Color), ((Fixed)x.Amount).Value)).FirstOrDefault();
@@ -1113,27 +1139,28 @@ public static class ManaPayment
     }
 
     /// <summary>"You can't spend mana to cast this spell": convoke and delve alone pay for it.</summary>
-    public static bool CantSpendMana(Purpose purpose) => purpose?.Spell?.Card.Abilities.Any(x => x is StaticAbility { Effect: NoManaToCast }) == true;
+    public static bool CantSpendMana(Purpose purpose) => purpose?.Spell is { } spell && CardFacts.Of(spell.Card).TakesNoMana;
 
-    static ImmutableList<(Source Source, Color? Color)> PlanFor(GameState state, PlayerId player, ManaCost cost, bool convoke, Purpose purpose, bool fromSources)
+    /// <param name="whether">Only whether it can be paid is asked, not how: the plan returned may be any.</param>
+    static ImmutableList<(Source Source, Color? Color)> PlanFor(GameState state, PlayerId player, ManaCost cost, bool convoke, Purpose purpose, bool fromSources, bool whether = false)
     {
         // "Double the amount of each type of unspent mana you have": the pool is what the ability works on, so its cost is
         // paid from untapped sources where they'll do.
-        if (!fromSources && PaysFromSources(purpose) && PlanFor(state, player, cost, convoke, purpose, fromSources: true) is { } tapped)
+        if (!fromSources && PaysFromSources(purpose) && PlanFor(state, player, cost, convoke, purpose, fromSources: true, whether) is { } tapped)
             return tapped;
         // "Sacrifice it unless {w} was spent to cast it" (Court Hussar): that color pays the generic where it can (Search paid
         // {u}{r}{r} with a Plains untapped, and the Hussar was sacrificed).
-        if (purpose?.Spell is { } wanting && cost.Generic > 0 && SpentWanted(wanting.Card) is ({ } wantedColor, var wantedAmount)
+        if (purpose?.Spell is { } wanting && cost.Generic > 0 && CardFacts.Of(wanting.Card).SpentWanted is ({ } wantedColor, var wantedAmount)
             && cost.Colored.GetValueOrDefault(wantedColor) < wantedAmount)
         {
             var extra = Math.Min(cost.Generic, wantedAmount - cost.Colored.GetValueOrDefault(wantedColor));
             var strict = cost with { Generic = cost.Generic - extra, Colored = cost.Colored.SetItem(wantedColor, cost.Colored.GetValueOrDefault(wantedColor) + extra) };
-            if (PlanFor(state, player, strict, convoke, purpose, fromSources) is { } spent)
+            if (PlanFor(state, player, strict, convoke, purpose, fromSources, whether) is { } spent)
                 return spent;
         }
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)
-            return cost.WaysToPay().Select(way => PlanFor(state, player, way, convoke, purpose, fromSources)).FirstOrDefault(x => x is not null);
+            return cost.WaysToPay().Select(way => PlanFor(state, player, way, convoke, purpose, fromSources, whether)).FirstOrDefault(x => x is not null);
         // 2 life for a Phyrexian symbol: only with life to spare, and not under "players can't pay life".
         if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
             return null;
@@ -1189,6 +1216,10 @@ public static class ManaPayment
         if (remaining.Count == 0 && cost.Snow == 0)
             return [];
 
+        // Too little, whatever is tapped for what: the filters have a say only if there are any.
+        if (whether && remaining.Count + cost.Snow > sources.Sum(x => x.Total) && (cost.Snow > 0 || !FilterSources(state, player).Any()))
+            return null;
+
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
         // Painless sources before those that hurt (Islands before City of Brass for a {u}), and a pain land's painless mana
@@ -1210,6 +1241,8 @@ public static class ManaPayment
         var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
         if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left, lifeBudget))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList()) : null;
+        if (whether && cost.Snow == 0)
+            return [];
         // Mana left over from a source that makes more than one (Ancient Tomb's second {c}) where a source tapped before it
         // paid what the spare could have (a Plains for a generic): that source stays untapped. Only among the sources already
         // chosen, so nothing that hurts more is tapped.
@@ -1239,7 +1272,7 @@ public static class ManaPayment
             plan.Add((sources[index], sources[index].Options[0]));
         }
         if (cost.Snow == 0 && !plan.Any(x => x.Item1.ColorsOnly))
-            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id), state);
+            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id, Within(state, player, sources, plan)), HandCosts(state, player, purpose?.Spell?.Id), state);
         return plan.ToImmutableList();
     }
 
@@ -1337,7 +1370,7 @@ public static class ManaPayment
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.Cant("Activate"))
+            if (!traits.Facts.Activates || traits.Cant("Activate"))
                 continue;
             var tappable = !obj.Tapped && !(traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
                 && !traits.Cant("ActivateTapCost");
@@ -1531,6 +1564,14 @@ public static class ManaPayment
     static IReadOnlyList<ManaCost> HandCosts(GameState state, PlayerId player, ObjectId? paying) =>
         [.. state.InZone(Zone.Hand, player).Where(x => x.Id != paying && !x.Card.IsLand && x.Card.ManaCost is { X: 0 }).Select(x => x.Card.ManaCost)];
 
+    /// <summary>The most mana <paramref name="player"/> could still spend this turn once <paramref name="plan"/> is paid: what each other source makes, and one more for a land in hand they may still play.</summary>
+    static int Within(GameState state, PlayerId player, ImmutableList<Source> sources, List<(Source Source, Color? Color)> plan)
+    {
+        var tapped = plan.Select(x => x.Source.Id).ToHashSet();
+        return sources.Where(x => !tapped.Contains(x.Id)).GroupBy(x => x.Id).Sum(x => x.Max(y => Math.Max(1, y.Total)))
+            + (state.Player(player).LandsPlayedThisTurn == 0 && state.InZone(Zone.Hand, player).Any(x => x.Card.IsLand) ? 1 : 0);
+    }
+
     /// <summary>Whether one mana from each of <paramref name="left"/> pays <paramref name="cost"/>'s colored and colorless ({C}) symbols and its value (hybrid as generic).</summary>
     static bool Covers(List<Source> left, ManaCost cost)
     {
@@ -1560,15 +1601,17 @@ public static class ManaPayment
     /// <summary>
     /// The colored and colorless ({C}) mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for:
     /// for each kind, the most of it one card's cost has ({1}{u}{u}: two blue; {1}{c}: one colorless) and the total over them all,
-    /// hybrid symbols counting for each of their colors.
+    /// hybrid symbols counting for each of their colors. Only of cards that <paramref name="within"/> mana could still cast this
+    /// turn: with two Mountains and two Forests, Flesh Burrower's {1}{g} was paid with both Forests to keep {r}{r} for a Fear of
+    /// Burning Alive that costs six.
     /// </summary>
-    static IReadOnlyList<(Color? Key, (int Most, int Total) Value)> Wanted(GameState state, PlayerId player, ObjectId? paying)
+    static IReadOnlyList<(Color? Key, (int Most, int Total) Value)> Wanted(GameState state, PlayerId player, ObjectId? paying, int within)
     {
         var wanted = new Dictionary<Color, (int Most, int Total)>();
         var colorless = (Most: 0, Total: 0);
         foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
         {
-            if (card.Card.ManaCost is not { } cost)
+            if (card.Card.ManaCost is not { } cost || cost.ManaValue > within)
                 continue;
             var each = cost.Colored.ToDictionary(x => x.Key, x => x.Value);
             foreach (var color in cost.Hybrid.SelectMany(h => h))
@@ -1652,7 +1695,8 @@ public static class ManaPayment
         return false;
     }
 
-    public static bool CanPay(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null) => Plan(state, player, cost, convoke, purpose) is not null;
+    public static bool CanPay(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null) =>
+        PlanFor(state, player, AsPayable(state, player, cost), convoke, purpose, fromSources: false, whether: true) is not null;
 
     /// <summary>
     /// The life paying <paramref name="cost"/> the way payment would costs the player: each source's life cost and "whenever this

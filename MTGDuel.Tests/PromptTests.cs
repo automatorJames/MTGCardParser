@@ -150,6 +150,25 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.DoesNotContain(prompt.Actions, x => x.Text.Contains('#'));
     }
 
+    // The user's report: the opponent's face-down creature had lifelink from Dissection Tools, and nothing showed it.
+    [Fact]
+    public void A_face_down_creatures_gained_keywords_are_shown_to_both_players_and_not_its_own()
+    {
+        var game = WithRoomInHand(out _, mountains: 0);
+        var angel = Put(game, corpus.Catalog.Definition("Serra Angel"), Zone.Hand);
+        game.MoveToZone(angel, Zone.Library, P0, position: 0);
+        game.Manifest(angel, P0);
+        game.Emit(new CountersChanged(angel, "lifelink", 1));
+        foreach (var viewer in new[] { P0, new PlayerId(1) })
+        {
+            var view = ViewProjector.Project(game.State, viewer, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+            var shown = view.Objects.Single(x => x.Id == angel.Value);
+            Assert.Equal(viewer != P0, shown.Hidden);
+            Assert.Equal(["Lifelink"], shown.Keywords, StringComparer.OrdinalIgnoreCase);
+            Assert.True(shown.Name is null || viewer == P0);
+        }
+    }
+
     /// <summary>A first main phase with Mountains in hand, one played this turn, and the stop policy told the player just acted.</summary>
     (Game Game, MTGDuel.Server.Play.StopPolicy Policy) JustPlayedALand(params string[] alsoInHand)
     {

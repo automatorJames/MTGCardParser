@@ -158,7 +158,10 @@ public static class ViewProjector
             return new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"],
                 Power: hidden?.Power ?? 2, Toughness: hidden?.Toughness ?? 2, BasePower: 2, BaseToughness: 2,
                 Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(),
-                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null);
+                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null,
+                // (What effects gave it, and a cloaked one's ward: a face-down creature has no abilities of its own to give away.)
+                Keywords: hidden is null ? null : Order(hidden.Keywords),
+                Sick: obj.EnteredThisTurn && hidden?.HasKeyword("Haste") != true, PhasedOut: obj.PhasedOut);
         }
         var card = obj.Card;
         // A card shows its back face only on the battlefield or the stack. Elsewhere it's turned only for the moment it's
@@ -222,6 +225,7 @@ public static class ViewProjector
             AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null,
             Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
+            Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
@@ -265,6 +269,30 @@ public static class ViewProjector
         }
         var labels = _limitLabels.Where(x => codes.Contains(x.Code)).Select(x => x.Label).Distinct().ToList();
         return labels.Count > 0 ? labels : null;
+    }
+
+    /// <summary>The card's ability words that name a state (delirium, threshold, raid) and hold now for who has it; null for none.</summary>
+    static List<string> Active(GameState state, GameObject obj, CardDefinition card)
+    {
+        List<string> active = null;
+        foreach (var (word, holds) in card.States)
+            try
+            {
+                if (Conditions.Evaluate(holds, EffectContext.Snapshot(state, obj.Controller, obj.Id)) == true)
+                    (active ??= []).Add(Spoken(word));
+            }
+            catch (Exception)
+            {
+                // A view never stops the game: a condition that can't be judged here just isn't marked.
+            }
+        return active;
+    }
+
+    /// <summary>"PackTactics" as it reads: "Pack tactics"; "Descend4": "Descend 4".</summary>
+    static string Spoken(string word)
+    {
+        var spaced = System.Text.RegularExpressions.Regex.Replace(word, "(?<=[a-z])(?=[A-Z0-9])", " ");
+        return spaced[..1] + spaced[1..].ToLowerInvariant();
     }
 
     static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];

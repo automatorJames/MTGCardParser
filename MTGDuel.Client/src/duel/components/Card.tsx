@@ -13,7 +13,6 @@ interface CardProps {
   width: number
   highlight?: Highlight
   onClick?: (e: MouseEvent) => void
-  onContextMenu?: (e: MouseEvent) => void
   onHover?: (on: boolean) => void
   /** Leave out the text box (tiny cards in a list). */
   compact?: boolean
@@ -26,7 +25,7 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onContextMenu, onHover, compact, picture }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact, picture }: CardProps) {
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
@@ -34,7 +33,6 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   const face = faceOf(entry, object?.name ?? cardName, object?.backFace)
   const events = {
     onClick,
-    onContextMenu,
     onMouseEnter: onHover ? () => onHover(true) : undefined,
     onMouseLeave: onHover ? () => onHover(false) : undefined,
   }
@@ -66,6 +64,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
       <div className={`${classes} frame-colorless face-down`} style={{ width, ['--w' as string]: `${width}px` }} {...events}>
         <div className="card-back-inner" />
         <Stats object={object} face={undefined} />
+        <Gained object={object} face={undefined} />
         <Badges object={object} />
         {object.sick ? <Sick /> : null}
       </div>
@@ -198,13 +197,16 @@ function Badges({ object }: { object: ObjectView }) {
 
 /**
  * The keywords a permanent has that its printed text doesn't give it (indestructible from Hardened Escort, flying from
- * an aura): marked on the card, as its changed power and toughness are.
+ * an aura): marked on the card, as its changed power and toughness are. A face-down one has none of what is printed on it.
  */
 function Gained({ object, face }: { object: ObjectView; face: CardFace | undefined }) {
-  const gained = gainedKeywords(object.keywords, face?.oracleText, object.zone)
-  if (gained.length === 0) return null
+  const gained = gainedKeywords(object.keywords, object.faceDown ? '' : face?.oracleText, object.zone)
+  // The ability words whose condition holds now: delirium with four card types in the graveyard.
+  const active = object.active ?? []
+  if (gained.length + active.length === 0) return null
   return (
-    <div className="card-gained" title={`Has now: ${gained.join(', ')}`}>
+    <div className="card-gained" title={[...active.map((w) => `${w}: its condition is met`), ...(gained.length ? [`Has now: ${gained.join(', ')}`] : [])].join('\n')}>
+      {active.map((w) => <span key={w} className="gained active">{w} active</span>)}
       {gained.map((k) => <span key={k} className="gained">{k}</span>)}
     </div>
   )

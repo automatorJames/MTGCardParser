@@ -217,8 +217,9 @@ arena rules.jsonl a=search,CHANGE b=search against=search stop=1 decks=premodern
   on the current commit rather than reusing their `/tmp` builds (the current one has the early-stop fix).
 - **Queue scripts: cancel with a flag, never TaskStop.** TaskStop (and Claude Code's low-memory reaps) end only the
   tracked wrapper; the script keeps running untracked. A queue that may need changing checks `[ -f /tmp/qNN.cancel ] &&
-  exit` before each step. Killing processes or deleting worker jobs is blocked for the agent: ask the user (give them
-  `Stop-Process -Id …` with Windows PIDs: `ps -W` maps bash PIDs).
+  exit` before each step. Killing processes an agent didn't start is blocked: ask the user (give them
+  `Stop-Process -Id …` with Windows PIDs: `ps -W` maps bash PIDs). Jobs on the worker machines that an agent started itself
+  it may stop (the user's word of 24 December 2026): look at the job first, and never touch another's.
 - **Untested idea:** the standard evaluation is best calibrated on search games at a scale of 4.0, not 5.5
   (evalcheck on the 2,400 search games). The scale changes how rollouts average, so it may be worth a paired arena
   (an `eval=` weights file with `"Scale": 4`).

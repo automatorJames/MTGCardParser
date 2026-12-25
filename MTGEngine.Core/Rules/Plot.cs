@@ -107,6 +107,8 @@ public sealed partial class Game
     {
         // With what a permanent gives it where it is ("red creature cards in your hand have warp {2}{r}").
         var granted = WithGranted(obj, player);
+        if (CardFacts.KeywordCosts(granted).Count == 0)
+            yield break;
         foreach (var (keyword, index, _) in _keywordCasts)
             if (KeywordCostFor(KeywordCost(granted, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : (cost is PayMana || AdditionalPayable(cost, player, obj.Id, 0)) && KeywordCastPayable(obj, player, cost))
                 && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))
@@ -206,13 +208,13 @@ public sealed partial class Game
     /// <summary>The plot actions <paramref name="player"/> has now: plotting cards in hand, and casting cards plotted earlier.</summary>
     IEnumerable<LegalAction> PlotActions(PlayerId player, bool sorcerySpeed)
     {
-        foreach (var obj in State.Objects.Values.Where(x => CanCastWarped(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.All.Where(x => CanCastWarped(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0);
         if (!sorcerySpeed)
             yield break;
         foreach (var obj in State.Player(player).Hand.Concat(State.Player(player).Library.Take(1)).Select(State.Object).Where(x => x is not null && CanPlot(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, Alternative: PlotExile);
-        foreach (var obj in State.Objects.Values.Where(x => CanCastPlotted(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.All.Where(x => CanCastPlotted(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, true, Alternative: PlottedCast);
     }
 }

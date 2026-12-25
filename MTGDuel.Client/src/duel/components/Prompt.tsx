@@ -124,6 +124,7 @@ function PromptBody() {
       return (
         <div className="prompt-box">
           <div className="prompt-text">Declare blockers: click one of your creatures, then the attacker it blocks.</div>
+          {prompt.warning ? <div className="prompt-warning" role="alert">{prompt.warning}</div> : null}
           {ui.blocker != null ? <div className="prompt-hint">{objectName(ui.blocker)} blocks…</div> : null}
           <div className="prompt-buttons">
             <button className="primary" onClick={actions.submit}>{ui.blocks.length ? `Block (${ui.blocks.length})` : 'No blocks'}</button>

@@ -36,7 +36,7 @@
 .bf-graveyard-card > .card { outline-offset: -1px; }
 .bf-graveyard-card.unpointed { filter: brightness(0.4); }
 .bf-graveyard-empty { border: 1px dashed rgba(255, 255, 255, 0.18); border-radius: 6px; color: rgba(255, 255, 255, 0.28); font-size: 11px; display: flex; align-items: center; justify-content: center; }
-.bf-graveyard-count { position: absolute; right: -4px; bottom: -4px; z-index: 1000; background: #111; color: #ddd; border: 1px solid #555; border-radius: 9px; font-size: 11px; padding: 0 6px; pointer-events: none; }
+.bf-graveyard-count { position: absolute; right: -4px; bottom: 1px; z-index: 1000; background: #111; color: #ddd; border: 1px solid #555; border-radius: 9px; font-size: 11px; padding: 0 6px; pointer-events: none; white-space: nowrap; }
 .bf-row { display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-end; justify-content: center; min-height: 0; flex: 1 1 0; }
 /* Each half's front row hugs the middle of the table, its land row the near (or far) edge. */
 .battlefield .bf-row:first-child { align-items: flex-start; } .battlefield .bf-row:last-child { align-items: flex-end; }
@@ -148,6 +148,7 @@
 .limit { background: rgba(150, 20, 20, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #ff9a8f; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
 .card-text.lost-abilities { opacity: 0.45; filter: grayscale(1); }
 .gained { background: rgba(20, 60, 140, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fb8ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
+.gained.active { background: rgba(122, 84, 0, 0.94); border-color: #ffd166; color: #fff3cf; }
 .card-skipped { position: absolute; left: 2cqw; top: 14%; background: #f5c518; color: #111; font-weight: 900; font-size: 9cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 6px #f5c518; }
 .card-sick { position: absolute; left: 50%; top: 50%; width: 62cqw; height: 62cqw; transform: translate(-50%, -50%); pointer-events: none; fill: none; stroke-linecap: round; }
 .face-down .card-sick { width: 70cqw; height: 70cqw; }
@@ -201,6 +202,7 @@
 .prompt-text { font-size: 13px; }
 .prompt-source { font-weight: 600; color: var(--accent); }
 .prompt-hint { color: var(--muted); font-size: 12px; }
+.prompt-warning { color: var(--bad); font-size: 13px; font-weight: 600; }
 .prompt-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prompt-choices { display: flex; flex-direction: column; gap: 4px; }
 .prompt-choices button { text-align: left; }

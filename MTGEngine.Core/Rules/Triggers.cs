@@ -69,7 +69,7 @@ public static class Triggers
     public static bool WorksWhileSuspended(TriggeredAbility ability) =>
         (bool)_whileSuspended.GetValue(ability, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node => node is IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } }));
 
-    static bool HasSuspendedTriggers(CardDefinition card) =>
+    internal static bool HasSuspendedTriggers(CardDefinition card) =>
         (bool)_suspendedCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksWhileSuspended));
 
     /// <summary>The triggered abilities that <paramref name="evt"/> sets off, given the state just after it (and the state just before, for leaves-the-battlefield triggers).</summary>
@@ -78,6 +78,29 @@ public static class Triggers
     /// was just before it left: under a board wipe, "whenever another creature dies" sees every creature dying with it.
     /// </param>
     public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack = null)
+    {
+        if (Unheard(evt))
+#if VERIFY_QUIET
+        {
+            if (Heard(evt, after, before, lookBack).Any())
+                throw new InvalidOperationException($"VERIFY_QUIET: {evt} triggers something");
+            return [];
+        }
+#else
+            return [];
+#endif
+        return Heard(evt, after, before, lookBack);
+    }
+
+    /// <summary>
+    /// The events no ability triggers on: the game's own bookkeeping, most of what happens (two in five are priority given and passed).
+    /// One that <see cref="Match"/> or anything else here comes to look for has to leave this list.
+    /// </summary>
+    internal static bool Unheard(GameEvent evt) =>
+        evt is PriorityGiven or Passed or ManaPaid or ResolutionBegan or TurnBegan or TurnBeganWith or TemporaryEffectsExpired or TemporaryEffectAdded
+            or SummoningSicknessCleared or DamageRemoved or CombatEnded or AttackersAvailable;
+
+    static IEnumerable<PendingTrigger> Heard(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack)
     {
         // Permanents on the battlefield now, plus the object that just left it (its own leaves/dies triggers look back).
         var sources = after.Battlefield.Concat(after.Emblems).ToList();
@@ -149,7 +172,7 @@ public static class Triggers
         HashSet<ObjectId> exiledCards = [];
         foreach (var player in after.Players)
             foreach (var card in player.ZoneList(Zone.Exile).Select(after.Object))
-                if (card is not null && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
+                if (card is not null && CardFacts.Of(card.Card).TriggersInExile && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
                 {
                     if (HasSuspendedTriggers(card.Card) && Game.IsSuspended(after, card))
                     {
@@ -169,7 +192,11 @@ public static class Triggers
             var judged = ReferenceEquals(source, leaving) || ReferenceEquals(source, phasedOut) ? before : lookedBack.TryGetValue(source, out var then) ? then : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
-            var abilities = inGraveyards.Contains(source.Id) ? source.Card.Abilities : Characteristics.AbilitiesOf(judged, source);
+            var inGraveyard = inGraveyards.Contains(source.Id);
+            var traits = inGraveyard ? null : Characteristics.Of(judged, source);
+            if (traits is { Facts.Triggers: false })
+                continue;
+            var abilities = inGraveyard ? source.Card.Abilities : traits.Abilities;
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not TriggeredAbility ability)
@@ -303,14 +330,14 @@ public static class Triggers
 
         // "When the creature it haunts dies": the haunting card's ability, from exile.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } hauntedDeath && before.Object(hauntedDeath.Object) is { } hauntedOne)
-            foreach (var haunter in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{hauntedOne.Id.Value}:{hauntedOne.ZoneChangeCount}").ToList())
+            foreach (var haunter in after.All.Where(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{hauntedOne.Id.Value}:{hauntedOne.ZoneChangeCount}").ToList())
                 for (var index = 0; index < haunter.Card.Abilities.Count; index++)
                     if (haunter.Card.Abilities[index] is TriggeredAbility hauntAbility && HauntCreature.Fires(hauntAbility.Trigger))
                         yield return new PendingTrigger(haunter, hauntAbility, TargetRef.Of(hauntedOne.Id), haunter.Owner, AbilityIndex: index);
 
         // Cipher: "whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost."
         if (evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } encoder } && after.Object(encoder) is { Zone: Zone.Battlefield } host)
-            foreach (var encoded in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
+            foreach (var encoded in after.All.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
                 yield return new PendingTrigger(encoded, new TriggeredAbility(new NamedEvent("Cipher"), new Optional(new KeywordAction([new KeywordInstance("Cipher")]), new PlayerSelector(PlayerKind.You))), null, host.Controller);
 
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.

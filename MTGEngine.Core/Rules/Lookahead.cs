@@ -97,6 +97,9 @@ public sealed partial class Game
         // A function the host gave (the card a name names) holds no game state: shared.
         if (typeof(Delegate).IsAssignableFrom(type))
             return null;
+        // (Which state was last found to have nothing left to do: answers hold for whoever has the state.)
+        if (type == typeof(StateAnswers))
+            return null;
         if (type.IsValueType || type == typeof(string) || type.Namespace == "System.Collections.Immutable" || IsRecord(type))
             return null;
         if (type.IsGenericType)

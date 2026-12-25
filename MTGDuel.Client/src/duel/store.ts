@@ -131,7 +131,7 @@ export function createDuelStore(transport: DuelTransport) {
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
       prompt: (prompt) => {
-        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null } })
+        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null, blocks: prompt?.declared ?? [] } })
         if (castAfterLand != null && prompt?.kind === 'action') {
           const card = castAfterLand
           castAfterLand = null
@@ -212,7 +212,12 @@ export function createDuelStore(transport: DuelTransport) {
     },
     openZone: (zone: UiState['zone']) => ui({ zone }),
     toggleLog: () => ui({ showLog: !get().ui.showLog }),
-    closeMenu: () => ui({ menu: null, focus: null }),
+    /** Puts a card's menu away; whether one was open. */
+    closeMenu: () => {
+      const open = !!get().ui.menu
+      ui({ menu: null, focus: null })
+      return open
+    },
     /** Closes a card's menu or an open zone; whether there was one. */
     closeOverlays: () => {
       const { menu, zone } = get().ui
@@ -327,12 +332,6 @@ export function createDuelStore(transport: DuelTransport) {
 
     /** "Change stack resolution order": back to where the triggers were ordered by default, to order them by hand. */
     reorder: () => void act(() => transport.reorder()),
-    /** A right-click on a card: the menu of what it can do when there's a choice (a two-halved card's halves, several abilities). */
-    menuFor: (object: ObjectView, at: { x: number; y: number }) => {
-      const { prompt } = get()
-      if (prompt?.kind !== 'action') return
-      if ((prompt.actions ?? []).filter((x) => x.object === object.id).length > 1) ui({ menu: { object: object.id, x: at.x, y: at.y } })
-    },
 
     clickPlayer: (player: PlayerView) => {
       const { prompt, ui: current } = get()

@@ -147,10 +147,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         var resumed = 0;
         foreach (var record in _store.All().Where(x => !x.Kept).ToList())
         {
-            var touched = record.UpdatedUtc;
-            if (record.CurrentLog is { } log && File.Exists(log) && File.GetLastWriteTimeUtc(log) > touched)
-                touched = File.GetLastWriteTimeUtc(log);
-            if (DateTime.UtcNow - touched > ResumeWithin || _matches.ContainsKey(record.Id))
+            if (MatchStore.LongAgo(record, DateTime.UtcNow, ResumeWithin) || _matches.ContainsKey(record.Id))
             {
                 _store.Delete(record.Id);
                 continue;
@@ -179,6 +176,8 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
             match.FlushLog();
             if (!Playing(match) && !Presence.JustLeft(match.Id, DateTime.UtcNow))
                 _store.Delete(match.Id);
+            else
+                _store.InPlayUntil(match.Id, DateTime.UtcNow);
         }
     }
 

@@ -10,6 +10,9 @@ using MTGDuel.Server.Hubs;
 // The duel server: plays matches between a human in the browser and a bot (or two of either), with the engine
 // authoritative here and each seat sent only what it may see. Serves the client (wwwroot, built from MTGDuel.Client),
 // the card art (the assets folder tools/sync_card_art.py fills) and the saved game logs. See DUEL-GUI.md.
+// (The tools below think as long as a match does: not on the efficiency cores alone, where Windows puts a process without a window.)
+if (args is ["rethink" or "unweighed" or "likeness", ..])
+    ConsoleUtility.FullSpeed.Request();
 // `audit`: read saved games for bugs and file reports (Audit/GameAuditor.cs), without starting the server.
 if (args is ["audit", ..])
 {
@@ -19,6 +22,16 @@ if (args is ["audit", ..])
 if (args is ["rethink", ..])
 {
     Environment.ExitCode = MTGDuel.Server.Audit.RethinkCommand.Run(args[1..]);
+    return;
+}
+if (args is ["unweighed", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.UnweighedCommand.Run(args[1..]);
+    return;
+}
+if (args is ["likeness", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.LikenessCommand.Run(args[1..]);
     return;
 }
 var builder = WebApplication.CreateBuilder(args);
@@ -42,6 +55,8 @@ builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddSingleton<CardPool>();
 builder.Services.AddSingleton(new Printings(settings.AssetsRoot));
 builder.Services.AddSingleton(x => DeckLibrary.FromDatabase(settings.LibraryConnectionString, x.GetRequiredService<CardPool>()));
+// The deck groups' file sits beside the decks' folder, not in it: every JSON file there is a deck.
+builder.Services.AddSingleton(_ => new DeckGroups(Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(settings.UserDecksFolder))) ?? ".", "deck-groups.json")));
 builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()) { Library = x.GetRequiredService<DeckLibrary>() });
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
@@ -162,8 +177,13 @@ app.MapGet("/api/pool", (CardPool pool) => pool.View());
 app.MapGet("/api/mydecks", (UserDecks mine, bool? bots) => mine.All(bots ?? false));
 app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is { } deck ? Results.Ok(new { deck, problems = mine.Problems(deck) }) : Results.NotFound());
 app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
-app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
+app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine, DeckGroups groups) => SaveDeck(mine, id, input, groups));
 app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
+// Named groups of the saved decks, which the setup screen narrows its lists and its random draws to.
+app.MapGet("/api/deckgroups", (DeckGroups groups) => groups.All());
+app.MapPost("/api/deckgroups", (DeckGroupInput input, DeckGroups groups) => SaveGroup(groups, null, input));
+app.MapPut("/api/deckgroups/{id}", (string id, DeckGroupInput input, DeckGroups groups) => SaveGroup(groups, id, input));
+app.MapDelete("/api/deckgroups/{id}", (string id, DeckGroups groups) => groups.Delete(id) ? Results.NoContent() : Results.NotFound());
 // The deck library (read only), filtered by tags: ?tag=precon&tag=year:1997 (all of them), ?any=commander&any=brawl (one
 // of them), ?playable=true (only decks the engine can run every card of), ?reload=true (read the database again).
 app.MapGet("/api/library", (HttpRequest request, DeckLibrary library) =>
@@ -410,11 +430,25 @@ static string SelfUrl(WebApplication app)
     return url?.Replace("://[::]", "://localhost").Replace("://+", "://localhost").Replace("://*", "://localhost").Replace("://0.0.0.0", "://localhost").TrimEnd('/');
 }
 
-static IResult SaveDeck(UserDecks mine, string id, UserDeckInput input)
+static IResult SaveGroup(DeckGroups groups, string id, DeckGroupInput input)
+{
+    try
+    {
+        return groups.Save(id, input) is { } group ? Results.Ok(group) : Results.NotFound(new { error = "That group is gone." });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}
+
+static IResult SaveDeck(UserDecks mine, string id, UserDeckInput input, DeckGroups groups = null)
 {
     try
     {
         var deck = mine.Save(id, input);
+        if (id is not null && deck.Id != id)
+            groups?.Renamed(id, deck.Id);
         return Results.Ok(new { deck, problems = mine.Problems(deck) });
     }
     catch (ArgumentException ex)

@@ -136,6 +136,16 @@ internal class Program
                 LookaheadCommands.Bench(args[1], int.TryParse(args.ElementAtOrDefault(2), out var benchGames) ? benchGames : 20, int.TryParse(args.ElementAtOrDefault(3), out var benchSeed) ? benchSeed : 1);
                 break;
 
+            // playouts rules.jsonl record=FILE.jsonl.gz [leaves=FILE.jsonl.gz] [decks=dsk] [games=1000] [study=2] [workers=1]: quick games in which every plan of a few decisions is played to the end, recorded for training.
+            case "playouts":
+                PlayoutCommands.Run(args[1], args.Skip(2));
+                break;
+
+            // strongplay rules.jsonl record=FILE.jsonl.gz leaf=C80.json judge=P96.json [ends=FILE endshare=0.1] [share=0.04] [deals=8] [cap=300] [workers=1]: the service bot's games, with every plan of a few decisions played on by search bots on both sides, recorded for training.
+            case "strongplay":
+                StrongCommands.Run(args[1], args.Skip(2));
+                break;
+
             // evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [out=weights.json]: how well the board evaluation predicts the winners of corpus games, against simpler evaluators, each term left out, and weights fitted to half the games; out saves weights fitted to all of them.
             case "evalcheck":
                 EvaluationCommands.Check(args[1], args.Skip(2));
@@ -166,10 +176,21 @@ internal class Program
                 ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // compared FILE: what an arena's compare=FILE holds so far, setting by setting.
+            case "compared":
+                foreach (var line in MTGEngine.Agents.Search.ComparedChoices.Summary(File.ReadLines(args[1])))
+                    Console.WriteLine(line);
+                break;
+
             // profilecheck rules.jsonl [decks=premodern]: each tournament deck's profile (what its cards do, and the kind of deck that makes it) beside its archetype.
             case "profilecheck":
                 ProfileCommands.Check(args[1], args.Skip(2));
                 break;
+
+            // policycheck model.json examples.jsonl: the same of a learned player written by tools/model/policyexport.py, on the examples it wrote beside it.
+            case "policycheck":
+                ModelCheck.Policy(args[1], args[2]);
+                return;
 
             // modelcheck model.json positions.jsonl: whether the engine reads a judge written by tools/model/export.py as it was trained (its examples are of that file), and how long an answer takes.
             case "modelcheck":

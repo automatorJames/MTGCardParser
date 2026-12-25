@@ -5,17 +5,18 @@ A judge can name the winner of a position well and still be of no use to a searc
 that is measured here, on the differences between the plans of one decision, the deals halved so that no luck is shared:
   follows  the correlation of the judged differences with the true ones, luck taken out of both (1: orders the plans as they are)
   gains    points of win chance over a plan picked at random, by the plan it likes best on `deals` deals (won on the other half)"""
+import gzip
 import json
 import sys
 
 import numpy as np
 
 MOST, ZONE = 96, {"B": 0, "H": 1, "G": 2, "X": 3}
-files = [a for a in sys.argv[1:] if a.endswith(".jsonl")]
+files = [a for a in sys.argv[1:] if a.endswith((".jsonl", ".jsonl.gz"))]
 models = [a for a in sys.argv[1:] if a.endswith(".pt")]
 deals = next((int(a.split("=")[1]) for a in sys.argv[1:] if a.startswith("deals=")), 8)
 
-decisions = [json.loads(line) for path in files for line in open(path, encoding="utf-8")]
+decisions = [json.loads(line) for path in files for line in (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8")]
 decisions = [d for d in decisions if len(d["plans"]) > 1 and len({len(p) for p in d["playouts"]}) == 1]
 
 
@@ -81,6 +82,8 @@ def by_model(path):
     return out
 
 
+if models and any(d.get("whole", 10**9) < len(d["playouts"][0]) for d in decisions):
+    sys.exit("this study keeps the positions of some deals only (whole=): a model has to be named when it is made (leaf=, value=)")
 for path in models:
     judged[path.replace("\\", "/").rsplit("/", 1)[-1] + ", after the next"] = by_model(path)
 judged["played to the end"] = won
