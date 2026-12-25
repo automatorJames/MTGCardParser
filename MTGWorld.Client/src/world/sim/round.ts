@@ -1,12 +1,12 @@
-import { GROWTH, groundAt, tileAt, WATER } from '../area.ts'
+import { GROWTH, groundAt, Hurdle, tileAt, WATER } from '../area.ts'
 import { findTiles, type Point } from '../path.ts'
 import { type Actor, turnTo } from './types.ts'
 import { barred, shut } from './body.ts'
 import type { Sim } from '../sim.ts'
 
 // Being led by a held button, the player goes straight for the cursor, and that is all there is to it in the open. Only once
-// they push against something and get nowhere are they taken round it, if there is a way round near by: never up a rise or over
-// a barrier, which are for the player to jump, and never far.
+// they push against something and get nowhere are they taken round it, if there is a way round near by: never up a rise,
+// never far, and not round a wall or a fence across the road, which is there to be jumped.
 
 /** After how many seconds of getting nowhere it is looked for, and how little of the way they meant to go counts as nowhere. */
 const STALL = 0.2, NOWHERE = 0.35
@@ -19,8 +19,8 @@ const AGAIN = 0.8
 
 /** The way round, in straight legs; which way the player was being led as it was found, and to where. */
 export interface Round { path: Point[]; led: number; to: Point }
-export interface Stall { from: Point; long: number; meant: number; rest: number; round: Round | null }
-export const noStall = (): Stall => ({ from: { x: 0, y: 0 }, long: 0, meant: 0, rest: 0, round: null })
+export interface Stall { /** Where they were a moment ago. */ was: Point; from: Point; long: number; meant: number; rest: number; round: Round | null }
+export const noStall = (): Stall => ({ was: { x: 0, y: 0 }, from: { x: 0, y: 0 }, long: 0, meant: 0, rest: 0, round: null })
 
 /** Whether the player gets from one spot to another in a straight line without a jump. */
 function straight(sim: Sim, a: Actor, x: number, y: number, tx: number, ty: number): boolean {
@@ -66,12 +66,21 @@ function wayRound(sim: Sim, a: Actor, to: Point): Point[] | null {
   return path
 }
 
+/** Whether it is a wall, a fence or a hole they are held up by, which is there to be jumped: whoever comes up to it square stays there until they do. */
+function atBarrier(sim: Sim, way: number): boolean {
+  const p = sim.player, h = sim.area.hurdle[tileAt(sim.area, p.x + Math.cos(way) * 0.62, p.y + Math.sin(way) * 0.62)]
+  return h !== Hurdle.None && h !== Hurdle.Low
+}
+
 /** Forgets that they were held up: they have jumped, let go or been sent somewhere. */
 export function unstall(s: Stall) { s.long = s.meant = s.rest = 0; s.round = null }
 
 /** Which way to push, given which way the player is led and how fast that ought to take them: that way, unless they are being taken round something. */
 export function round(sim: Sim, s: Stall, x: number, y: number, pace: number, to: Point | undefined, dt: number): [number, number] {
   const p = sim.player, led = Math.atan2(y, x), hard = Math.hypot(x, y)
+  // Whoever has been put down elsewhere begins afresh.
+  if (Math.hypot(p.x - s.was.x, p.y - s.was.y) > 1) unstall(s)
+  s.was = { x: p.x, y: p.y }
   if (s.round) {
     const { round: r } = s, next = () => Math.hypot(r.path[0].x - p.x, r.path[0].y - p.y) < 0.2
     while (r.path.length && next()) r.path.shift()
@@ -86,7 +95,7 @@ export function round(sim: Sim, s: Stall, x: number, y: number, pace: number, to
     const come = Math.hypot(p.x - s.from.x, p.y - s.from.y)
     if (come < s.meant * NOWHERE && s.rest <= 0) {
       // One who is held up on the way round as well is better left alone.
-      const lost = !!s.round, d = Math.max(NEAR, Math.min(FAR, to ? Math.hypot(to.x - p.x, to.y - p.y) : 6)), goal = { x: p.x + Math.cos(led) * d, y: p.y + Math.sin(led) * d }, path = lost ? null : wayRound(sim, p, goal)
+      const lost = !!s.round, d = Math.max(NEAR, Math.min(FAR, to ? Math.hypot(to.x - p.x, to.y - p.y) : 6)), goal = { x: p.x + Math.cos(led) * d, y: p.y + Math.sin(led) * d }, path = lost || atBarrier(sim, led) ? null : wayRound(sim, p, goal)
       s.round = path && { path, led, to: goal }
       if (!path) s.rest = AGAIN
     }
