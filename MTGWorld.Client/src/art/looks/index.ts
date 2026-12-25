@@ -1,4 +1,5 @@
 import type { Beast } from '../beasts/tools.ts'
+import { ROBBERS } from '../beasts/robbers.ts'
 import type { Build } from '../characters.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
@@ -13,6 +14,7 @@ export interface LookArt {
 }
 
 const LOOKS = (): LookArt[] => [
+  ...Object.entries(ROBBERS).map(([look, beast]) => ({ look, beast })),
 ]
 
 let known: Map<string, LookArt> | null = null

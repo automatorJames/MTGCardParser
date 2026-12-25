@@ -95,6 +95,7 @@ export class Game {
     this.pacer.cap = s.cap
     this.sound.apply(s)
     this.sim.peace(!s.mobs)
+    this.sim.held = s.day === 'passes' ? null : HELD[s.day]
   }
 
   private get span(): number { return this.spans[this.sim.area.kind === 'town' ? 'town' : 'world'] }
@@ -121,7 +122,7 @@ export class Game {
   private get pulse(): Pulse | null { return settings.get().beat ? this.sound.pulse : null }
 
   /** What time it is, or is held at. */
-  get hour(): number { const { day } = settings.get(); return day === 'passes' ? this.sim.hour : HELD[day] }
+  get hour(): number { return this.sim.hour }
 
   /** Holds the world still and stops listening to the player, or goes on. */
   hold(on: boolean) {

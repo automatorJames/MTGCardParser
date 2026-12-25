@@ -1,0 +1,21 @@
+.night-screen { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; text-align: center; background: #0b0a16; animation: night-falls .5s ease-out; transition: opacity .7s; cursor: pointer; }
+.night-screen.over { opacity: 0; }
+.night-screen > div { max-width: 460px; padding: 24px; animation: night-says 1.6s; }
+.night-screen h2 { margin: 0 0 14px; font-weight: 400; font-size: 34px; color: #ffd98a; }
+.night-screen p { margin: 0 0 10px; font-size: 19px; line-height: 1.5; }
+.night-screen .cost { font-size: 16px; color: #cfc3b4; }
+.night-screen .go { margin-top: 14px; }
+@keyframes night-falls { from { opacity: 0 } }
+@keyframes night-says { 0%, 35% { opacity: 0 } 100% { opacity: 1 } }
+
+.hearts { position: absolute; top: 58px; left: 16px; display: flex; gap: 5px; pointer-events: none; filter: drop-shadow(0 2px 0 #1d1426); }
+.hearts svg { width: 30px; height: 26px; shape-rendering: crispEdges; }
+.hearts.stung { animation: stung .45s; }
+.hearts .lost { animation: lost .5s; }
+@keyframes stung { 20% { transform: translateX(-7px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(3px) } }
+@keyframes lost { 0% { transform: scale(1.7) } }
+
+.evening { position: absolute; top: 96px; left: 14px; width: min(330px, calc(100vw - 28px)); background: #241b30f0; border: 1px solid #a48b5f; border-radius: 6px; padding: 14px 18px 16px; box-shadow: 0 8px 30px #0008; animation: night-falls .6s; }
+.evening h2 { margin: 0 0 6px; font-weight: 400; font-size: 21px; color: #ffd98a; }
+.evening p { margin: 0 0 9px; font-size: 15px; line-height: 1.45; }
+.evening button { background: #6a4f86; border: 1px solid #ffd98a; border-radius: 4px; padding: 6px 16px; font-size: 15px; }

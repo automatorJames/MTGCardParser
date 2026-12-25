@@ -365,7 +365,7 @@ export class Diorama {
       ;({ view, left } = TURN[(f.dir + this.gait.spin) % 8])
     }
     const beast = beastOf(a.look)
-    const step = (beast ? null : this.poise(a, f, trick)) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : beast?.flies ? Math.floor(this.clock * (Math.hypot(a.vx, a.vy) > 1.6 ? 9 : 5.5) + a.id * 1.7) % 4 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
+    const step = a.pose ?? (beast ? null : this.poise(a, f, trick)) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : beast?.flies ? Math.floor(this.clock * (Math.hypot(a.vx, a.vy) > 1.6 ? 9 : 5.5) + a.id * 1.7) % 4 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3 + (beast?.glow ?? 0)
     const sooty = eight && this.sooty
@@ -638,7 +638,7 @@ export class Diorama {
         const k = tileAt(this.area, h.x, h.y)
         if (this.stage.planted.has(k) && !this.shaken.has(k)) this.shaken.set(k, this.clock)
       }
-      if (h.kind === 'parry') this.shake = 0.35
+      if (h.kind === 'parry' || h.kind === 'ouch') this.shake = 0.35
       if (h.kind === 'die') {
         const f = this.folk.get(h.actor.id), a = h.actor
         if (!f) continue
@@ -732,7 +732,8 @@ export class Diorama {
       // The lower the light, the softer the edge of a shadow; by the moon it is softer still, and lets more through.
       this.air.update(m, this.eye, dt, sun, sky, new THREE.Vector3(lamp.x, lamp.up, lamp.y), lamp.moon ? 6 : 1 + (1 - lamp.up) * 2.4, lamp.moon ? 0.62 : 0.94)
     }
-    const posts = a.kind === 'town' && dark > 0.02 ? a.props.filter(p => p.type === 'lamp').sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y)) : []
+    // In the open it is whatever shows have a lamp lit.
+    const posts = dark > 0.02 ? (a.kind === 'town' ? a.props.filter(p => p.type === 'lamp') : a.kind === 'world' ? this.shows.flatMap(s => s.lamps?.(sim) ?? []) : []).sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y)) : []
     this.lamps.forEach((l, i) => {
       const p = posts[i]
       l.intensity = p ? 7 * dark * Math.max(0, Math.min(1, (13 - Math.hypot(p.x - me.x, p.y - me.y)) / 4)) : 0
