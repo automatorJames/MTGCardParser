@@ -198,13 +198,14 @@ public sealed partial class Game
             _ => false,
         };
 
-    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false)
+    /// <param name="lives">What each player starts at, where they don't all start at <paramref name="startingLife"/>.</param>
+    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false, IReadOnlyList<int> lives = null)
     {
         if (decks.Count != agents.Count || decks.Count < 2)
             throw new ArgumentException("A game needs at least two decks, one agent each.");
 
-        var players = decks.Select((deck, i) => new PlayerState(new PlayerId(i), deck.PlayerName, startingLife,
-            ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray();
+        var players = decks.Select((deck, i) => new PlayerState(new PlayerId(i), deck.PlayerName, lives?[i] ?? startingLife,
+            ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty, BeganWith: lives?[i])).ToImmutableArray();
 
         var state = new GameState(players, ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
             ImmutableList<TemporaryEffect>.Empty, 1, 1, StartingLife: startingLife);

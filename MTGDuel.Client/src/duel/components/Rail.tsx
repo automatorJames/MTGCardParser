@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { faceOf, scanOf, useCard } from '../cards'
+import { useCallback, useEffect, useState } from 'react'
+import { faceOf, pictures, scanOf, useCard } from '../cards'
 import { sameTarget, useDuel, useDuelActions, shown } from '../store'
 import { useBlockPreview } from '../useBlockPreview'
 import type { CardEntry, ClockView, ObjectView, PlayerView } from '../types'
@@ -94,16 +94,24 @@ export function Preview() {
   const name = object && !object.hidden ? object.cardName ?? object.name : hover?.cardName
   const entry = useCard(name)
   const face = faceOf(entry, hover?.face ?? object?.name ?? hover?.cardName, object?.backFace)
-  const scan = scanOf(entry, face, object?.printing)
+  const scan = pictures.scans ? scanOf(entry, face, object?.printing) : undefined
   const [failed, setFailed] = useState<string | null>(null)
+  // A card drawn in our frame is as large as the room there is for it, as a scan is.
+  const [frame, setFrame] = useState(250)
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setFrame(Math.max(120, Math.min(250, Math.floor((entry.contentRect.height - 34) / 1.4)))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   if (!hover || (!object && !hover.cardName) || object?.hidden) return <div className="preview empty" />
   return (
-    <div className="preview">
+    <div className="preview" ref={measure}>
       {scan && !object?.token && failed !== scan
         ? (halfOf(entry, hover.face) ?? -1) >= 0
           ? <HalfScan src={scan} half={halfOf(entry, hover.face)!} name={hover.face!} />
           : <img className="preview-scan" src={scan} alt={name} onError={() => setFailed(scan)} />
-        : <Card object={object} cardName={hover.cardName} width={250} />}
+        : <Card object={object} cardName={hover.cardName} width={frame} />}
       {object ? <LiveFacts object={object} /> : null}
       {face?.artist ? <div className="preview-credit">Illustrated by {face.artist}{entry ? ` · ${entry.setName}` : ''}</div> : null}
     </div>

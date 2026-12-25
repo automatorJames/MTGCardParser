@@ -7,6 +7,12 @@ namespace MTGWorld.Server;
 /// <summary>A saved game: who is playing, and with what money. <see cref="DeckId"/> is the deck they carry.</summary>
 public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played);
 
+/// <summary>
+/// What a duel is for, and how it went. While it is being played <see cref="Won"/> is null and <see cref="MatchId"/> is the match;
+/// with neither, it came to nothing and nobody lost a card.
+/// </summary>
+public sealed record WorldAnte(int AnteId, int PlayerId, string Rival, string Yours, string Theirs, bool? Won, string MatchId);
+
 /// <summary>A saved deck, as the deck builder has it.</summary>
 public sealed record WorldDeck(int DeckId, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard);
 
@@ -49,6 +55,7 @@ public sealed class WorldStore(string connectionString)
         if object_id('WorldAnte') is null create table WorldAnte (
             AnteId int identity not null constraint PK_WorldAnte primary key, PlayerId int not null constraint FK_WorldAnte_Player references WorldPlayer on delete cascade,
             Rival nvarchar(256) not null, Yours nvarchar(256) not null, Theirs nvarchar(256) not null, At datetime2 not null, Won bit null);
+        if col_length('WorldAnte', 'MatchId') is null alter table WorldAnte add MatchId varchar(32) null;
         """;
 
     readonly Lock _lock = new();
@@ -168,11 +175,40 @@ public sealed class WorldStore(string connectionString)
         return true;
     });
 
-    /// <summary>Writes down what a duel is for. Nothing changes hands until it is settled.</summary>
-    public int Stake(int player, string rival, string yours, string theirs)
+    /// <summary>Writes down what a duel is for, and which match it is. Nothing changes hands until it is settled.</summary>
+    public int Stake(int player, string rival, string yours, string theirs, string match = null)
     {
         using var db = Open();
-        return db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime())", new { player, rival, yours, theirs });
+        return db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At, MatchId) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime(), @match)", new { player, rival, yours, theirs, match });
+    }
+
+    const string AnteColumns = "select AnteId, PlayerId, Rival, Yours, Theirs, Won, MatchId from WorldAnte";
+
+    public WorldAnte Ante(int player, int id)
+    {
+        using var db = Open();
+        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where AnteId = @id and PlayerId = @player", new { player, id });
+    }
+
+    /// <summary>What a match is played for, or null if it is for nothing.</summary>
+    public WorldAnte Ante(string match)
+    {
+        using var db = Open();
+        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where MatchId = @match", new { match });
+    }
+
+    /// <summary>The duel the player is in the middle of, if any.</summary>
+    public WorldAnte Playing(int player)
+    {
+        using var db = Open();
+        return db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player });
+    }
+
+    /// <summary>A duel that came to nothing: both keep their cards.</summary>
+    public void Void(int ante)
+    {
+        using var db = Open();
+        db.Execute("update WorldAnte set MatchId = null where AnteId = @ante and Won is null", new { ante });
     }
 
     sealed record AnteRow(string Yours, string Theirs);

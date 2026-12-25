@@ -1,0 +1,259 @@
+using Microsoft.AspNetCore.SignalR;
+using MTGDuel.Server;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
+using MTGDuel.Server.Views;
+using MTGWorld.Server;
+using Xunit;
+
+namespace MTGWorld.Tests;
+
+/// <summary>Duels on real matches, for players in the real database who are deleted again, with the matches kept in a folder that is too.</summary>
+[Collection(WithCards.Name)]
+public sealed class DuelTests : IDisposable
+{
+    readonly Cards _cards;
+    readonly string _folder = Path.Combine(Path.GetTempPath(), "mtgworld-duels", Guid.NewGuid().ToString("N"));
+    readonly List<int> _begun = [];
+    readonly Hub _hub = new();
+    MatchRegistry _matches;
+    Duels _duels;
+
+    public DuelTests(Cards cards)
+    {
+        _cards = cards;
+        Start();
+    }
+
+    /// <summary>A server started, or started again on the same folder.</summary>
+    void Start()
+    {
+        var settings = new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 };
+        _matches = new MatchRegistry(_cards.Decks, settings, _hub, new EngineInfo("test"), null);
+        _duels = new Duels(_cards.Game, _cards.Store, _matches);
+        _duels.Restore();
+    }
+
+    public void Dispose()
+    {
+        foreach (var match in _matches.All.ToList())
+            _matches.Discard(match.Id);
+        foreach (var id in _begun)
+            _cards.Store.End(id);
+        try
+        {
+            Directory.Delete(_folder, true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    MTGWorld.Server.PlayerView Begin(int color = 4)
+    {
+        var x = _cards.Game.Begin(color, 7);
+        _begun.Add(x.Id);
+        return x;
+    }
+
+    int Has(int player, string name) => _cards.Game.Open(player).Cards.FirstOrDefault(c => c.Name == name)?.Count ?? 0;
+
+    static void Until(Func<bool> so, string what)
+    {
+        for (var i = 0; i < 6000; i++)
+        {
+            if (so())
+                return;
+            Thread.Sleep(10);
+        }
+        Assert.Fail(what);
+    }
+
+    SeatView Seen(DuelView duel)
+    {
+        SeatView view = null;
+        Until(() => (view = _matches.Get(duel.Match).Snapshot(0).View) is not null && _matches.Get(duel.Match).Snapshot(0).Prompt is not null, "nothing was asked");
+        return view;
+    }
+
+    [Fact]
+    public void Whoever_caught_the_player_sits_down_with_their_own_deck_and_life_and_a_card_of_each_deck_is_staked()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", "Gatekeeper", 4, 34));
+        Assert.Equal(("The Gatekeeper", 0), (duel.Foe, duel.Lands));
+        Assert.Contains(duel.Yours, x.Decks[0].Main.Where(c => c.Name != "Forest").Select(c => c.Name));
+        Assert.Contains(duel.Theirs, Rivals.Of("Juggernaut").Deck.Select(c => c.Name));
+        var view = Seen(duel);
+        Assert.Equal(20, view.Players.Single(p => p.Name == "You").Life);
+        Assert.Equal(34, view.Players.Single(p => p.Name == "The Gatekeeper").Life);
+        // Being asked to play costs nothing, and one duel at a time is enough.
+        Assert.Equal(x.Cards.OrderBy(c => c.Name), _cards.Game.Open(x.Id).Cards.OrderBy(c => c.Name));
+        Assert.Equal(duel.Id, _duels.Begin(x.Id, new Challenge("Serra Angel", "Serra Angel", 5, 20)).Id);
+        Assert.Throws<RefusedException>(() => _duels.Begin(x.Id, new Challenge("Nobody", "Nobody", 1, 20)));
+    }
+
+    [Fact]
+    public void Conceding_costs_the_card_staked_and_leaves_the_deck_a_land_in_its_place()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
+        Seen(duel);
+        var had = Has(x.Id, duel.Yours);
+        _matches.Get(duel.Match).Concede(0);
+        // Settled as the match ends, with no screen to ask for it.
+        Until(() => _cards.Store.Ante(x.Id, duel.Id).Won is not null, "the ante was never settled");
+        Assert.Equal(had - 1, Has(x.Id, duel.Yours));
+        var outcome = _duels.Leave(x.Id, duel.Id);
+        Assert.Equal((false, duel.Yours), (outcome.Won, outcome.Card));
+        Assert.Equal(had - 1, Has(x.Id, duel.Yours));
+        Assert.Null(_duels.Current(x.Id));
+        var next = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
+        Assert.Equal((1, "Forest"), (next.Lands, next.Land));
+        Assert.Equal(40, _matches.Get(next.Match).Status().Seats[0].Main.Sum(c => c.Count));
+    }
+
+    [Fact]
+    public void The_winner_takes_the_others_card()
+    {
+        var x = Begin(3);
+        // With one life they are soon beaten by anyone who plays all they can and attacks with everything; if not always at once.
+        for (var n = 1; ; n++)
+        {
+            var duel = _duels.Begin(x.Id, new Challenge("Sengir Vampire", "Sengir Vampire", 1, 1));
+            var match = _matches.Get(duel.Match);
+            var (mine, theirs) = (Has(x.Id, duel.Yours), Has(x.Id, duel.Theirs));
+            PromptView last = null;
+            Until(() =>
+            {
+                var prompt = match.Snapshot(0).Prompt;
+                if (prompt is not null && !ReferenceEquals(prompt, last))
+                    match.Human(0).Answer(Play(last = prompt));
+                return match.Status().Phase is "over" or "error";
+            }, "the duel was never over");
+            var status = match.Status();
+            Assert.Null(status.Error);
+            var won = status.Score[0] > status.Score[1];
+            var outcome = _duels.Leave(x.Id, duel.Id);
+            Assert.Equal((won, won ? duel.Theirs : duel.Yours), (outcome.Won, outcome.Card));
+            Assert.Equal(won ? (mine, theirs + 1) : (mine - 1, theirs), (Has(x.Id, duel.Yours), Has(x.Id, duel.Theirs)));
+            if (won)
+                return;
+            Assert.True(n < 6, "lost six times to someone with one life");
+        }
+    }
+
+    static PromptAnswer Play(PromptView p) => p.Kind switch
+    {
+        "action" => new PromptAnswer(p.Seq, Index: (p.Actions.FirstOrDefault(a => a.Kind == "land") ?? p.Actions.LastOrDefault(a => a is { Kind: "cast", Disabled: false }) ?? p.Actions.First(a => a.Kind == "pass")).Index),
+        "mulligan" or "yesno" => new PromptAnswer(p.Seq, Yes: true),
+        "targets" or "bottom" => new PromptAnswer(p.Seq, Targets: p.Candidates.OrderBy(t => t.Player is { } who && who != p.Player ? 0 : 1).Take(p.Kind == "targets" ? Math.Max(1, p.Min) : p.Min).ToList()),
+        "attackers" => new PromptAnswer(p.Seq, Objects: p.Attackers.ToList()),
+        "blockers" => new PromptAnswer(p.Seq, Blocks: []),
+        "number" => new PromptAnswer(p.Seq, Number: p.Min),
+        _ => new PromptAnswer(p.Seq, Index: 0),
+    };
+
+    [Fact]
+    public void Leaving_the_table_loses_and_a_card_changes_hands_once_only()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 5, 20));
+        Seen(duel);
+        var had = Has(x.Id, duel.Yours);
+        Assert.Throws<RefusedException>(() => _duels.Leave(x.Id + 1_000_000, duel.Id));
+        Assert.Equal(false, _duels.Leave(x.Id, duel.Id).Won);
+        Assert.Equal(false, _duels.Leave(x.Id, duel.Id).Won);
+        Assert.Equal(had - 1, Has(x.Id, duel.Yours));
+        Assert.False(_cards.Store.Settle(x.Id, duel.Id, true));
+    }
+
+    [Fact]
+    public void A_duel_walked_away_from_waits_for_the_player_also_through_a_restart()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
+        var before = Seen(duel);
+        var had = Has(x.Id, duel.Yours);
+        _duels.Tidy(DateTime.UtcNow);
+        Assert.Contains(_matches.All, m => m.Id == duel.Match);
+        _duels.Tidy(DateTime.UtcNow.AddHours(1));
+        Assert.Empty(_matches.All);
+        Thread.Sleep(300);
+        Assert.Null(_cards.Store.Ante(x.Id, duel.Id).Won);
+        Assert.Equal(had, Has(x.Id, duel.Yours));
+        Start();
+        var again = _duels.Current(x.Id);
+        Assert.Equal((duel.Id, duel.Match, duel.Yours, duel.Theirs, "The Juggernaut"), (again.Id, again.Match, again.Yours, again.Theirs, again.Foe));
+        static string Hand(SeatView v) => string.Join(",", v.Objects.Where(o => o.Zone == "Hand" && !o.Hidden).Select(o => o.Name).Order());
+        Assert.Equal(Hand(before), Hand(Seen(again)));
+        // The match gone for good, nobody has lost.
+        _matches.Discard(duel.Match);
+        Thread.Sleep(300);
+    }
+
+    [Fact]
+    public void A_forgotten_players_duel_is_not_kept()
+    {
+        var (x, y) = (Begin(), Begin());
+        Seen(_duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20)));
+        Seen(_duels.Begin(y.Id, new Challenge("Juggernaut", null, 1, 20)));
+        _cards.Store.End(x.Id);
+        _duels.Tidy(DateTime.UtcNow.AddHours(1));
+        Assert.Single(_matches.Saved());
+        _cards.Store.End(y.Id);
+        Start();
+        Assert.Empty(_matches.Saved());
+    }
+
+    [Fact]
+    public void A_duel_the_server_no_longer_has_comes_to_nothing()
+    {
+        var x = Begin();
+        var id = _cards.Store.Stake(x.Id, "Juggernaut", "Craw Wurm", "Juggernaut", "nosuchmatch");
+        Assert.Null(_duels.Current(x.Id));
+        Assert.Null(_duels.Leave(x.Id, id).Won);
+        Assert.Equal(x.Cards.OrderBy(c => c.Name), _cards.Game.Open(x.Id).Cards.OrderBy(c => c.Name));
+    }
+
+    [Fact]
+    public void Without_a_deck_there_is_no_duel_and_a_deck_of_cards_not_owned_is_played_without_them()
+    {
+        var x = Begin();
+        _cards.Game.Save(x.Id, x.Decks[0].Id, new DeckBody("Greed", [new("Black Lotus", 4), new("Craw Wurm", 4), new("Swamp", 3), new("Forest", 9)], [], ""));
+        var deck = _cards.Game.Carried(x.Id).Value;
+        var wurms = Has(x.Id, "Craw Wurm");
+        var lotus = Has(x.Id, "Black Lotus");
+        Assert.Equal((wurms, lotus, 3, 40), (Of(deck.Main, "Craw Wurm"), Of(deck.Main, "Black Lotus"), Of(deck.Main, "Swamp"), deck.Main.Sum(c => c.Count)));
+        Assert.Equal((40 - 12 - wurms - lotus, "Forest"), (deck.Short, deck.Land));
+        _cards.Store.Discard(x.Id, x.Decks[0].Id);
+        Assert.Contains("no deck", Assert.Throws<RefusedException>(() => _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20))).Message);
+
+        static int Of(IReadOnlyList<DeckEntry> deck, string name) => deck.Where(c => c.Name == name).Sum(c => c.Count);
+    }
+
+    [Fact]
+    public void The_bots_guess_among_the_decks_of_this_world()
+    {
+        var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);
+        Assert.Equal(Rivals.All.Count + 5, likely.Count);
+        Assert.Equal(["heuristic", "heuristic", "search", "search", "search"], Enumerable.Range(1, 5).Select(x => Duels.Player(x).Kind));
+    }
+
+    /// <summary>A hub with nobody on it.</summary>
+    sealed class Hub : IHubContext<DuelHub>, IHubClients, IClientProxy
+    {
+        public IHubClients Clients => this;
+        public IGroupManager Groups => throw new NotSupportedException();
+        public IClientProxy All => this;
+        public IClientProxy AllExcept(IReadOnlyList<string> excluded) => this;
+        public IClientProxy Client(string id) => this;
+        IClientProxy IHubClients<IClientProxy>.Clients(IReadOnlyList<string> ids) => this;
+        public IClientProxy Group(string name) => this;
+        public IClientProxy GroupExcept(string name, IReadOnlyList<string> excluded) => this;
+        IClientProxy IHubClients<IClientProxy>.Groups(IReadOnlyList<string> names) => this;
+        public IClientProxy User(string id) => this;
+        public IClientProxy Users(IReadOnlyList<string> ids) => this;
+        public Task SendCoreAsync(string method, object[] args, CancellationToken cancel = default) => Task.CompletedTask;
+    }
+}

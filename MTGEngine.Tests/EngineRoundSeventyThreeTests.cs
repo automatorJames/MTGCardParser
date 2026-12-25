@@ -39,6 +39,18 @@ public sealed class EngineRoundSeventyThreeTests
     }
 
     [Fact]
+    public void EachPlayerMayBeginWithALifeTotalOfTheirOwnAndIsRestoredToThat()
+    {
+        var game = Game.Start([Cards.DeckOf("A", (Cards.Basic("Plains"), 20)), Cards.DeckOf("B", (Cards.Basic("Plains"), 20))], [new GreedyAgent(attacks: false), new PassiveAgent()], lives: [34, 20]);
+        Assert.Equal((34, 20), (game.P0().Life, game.P1().Life));
+        game.ChangeLife(new PlayerId(0), -12, "test");
+        Put(game, Cards.Named("Resolute Archangel"), 0);
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
+        Assert.Equal(34, game.P0().Life);
+    }
+
+    [Fact]
     public void PaidFlashCastsASorceryOnTheOpponentsTurnForTwoMore()
     {
         // Rout, {3}{W}{W}: "you may cast this spell as though it had flash if you pay {2} more to cast it."

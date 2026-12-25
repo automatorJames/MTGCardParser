@@ -10,6 +10,7 @@
     /* The duel client's own files are read where they lie, and find their packages here. */
     "paths": {
       "@duel/*": ["../MTGDuel.Client/src/*"],
+      "@microsoft/signalr": ["./node_modules/@microsoft/signalr"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     },

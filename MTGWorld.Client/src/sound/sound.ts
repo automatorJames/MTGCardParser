@@ -50,6 +50,9 @@ export class Sound {
   private speech: Speech | null = null
   private met: Encounter | null = null
   private version = -1
+  /** How loud and how clear the music is where the player is, and whether they sit at a duel, where it goes on in the background. */
+  private where: [number, number] = [1, 16000]
+  private atTable = false
   private was = ''
 
   constructor() {
@@ -240,11 +243,27 @@ export class Sound {
     return g === Ground.Bridge ? 'boards' : g === Ground.Road ? 'road' : 'grass'
   }
 
+  private settle() {
+    const t = this.ctx.currentTime, [loud, clear] = this.where
+    this.far.gain.setTargetAtTime(loud * (this.atTable ? 0.45 : 1), t, 0.25)
+    this.wall.frequency.setTargetAtTime(Math.min(clear, this.atTable ? 2600 : Infinity), t, 0.25)
+  }
+
+  /** The player sits down to a duel, or gets up from one. */
+  table(on: boolean) {
+    if (this.atTable === on) return
+    this.atTable = on
+    this.settle()
+  }
+
+  /** How the duel went. */
+  outcome(won: boolean) { this.play(won ? 'loot' : 'trip') }
+
   private enter(sim: Sim) {
     const { kind } = sim.area, t = this.ctx.currentTime
     const [loud, clear, echo] = { world: [1, 16000, 0], town: [1, 16000, 0], room: [0.6, 1500, 0.05], dungeon: [0.5, 750, 0.4] }[kind]
-    this.far.gain.setTargetAtTime(loud, t, 0.25)
-    this.wall.frequency.setTargetAtTime(clear, t, 0.25)
+    this.where = [loud, clear]
+    this.settle()
     this.echo.gain.setTargetAtTime(echo, t, 0.1)
     if (this.was) this.play(kind === 'dungeon' ? 'descend' : kind === 'room' || this.was === 'room' ? 'door' : 'arrive')
     this.was = kind

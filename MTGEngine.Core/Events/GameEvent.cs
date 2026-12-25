@@ -1185,8 +1185,8 @@ public static class Reducer
 
             // Object ids go on from where they were, so nothing from before the restart is ever mistaken for a card after it.
             case GameRestarted restarted:
-                return new GameState(state.Players.Select(p => new PlayerState(p.Id, p.Name, state.StartingLife, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty,
-                        ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray(),
+                return new GameState(state.Players.Select(p => new PlayerState(p.Id, p.Name, p.BeganWith ?? state.StartingLife, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty,
+                        ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty, BeganWith: p.BeganWith)).ToImmutableArray(),
                     ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, restarted.Starter, Step.Untap, restarted.Starter,
                     ImmutableList<TemporaryEffect>.Empty, state.NextObjectId, state.NextStackId, StartingLife: state.StartingLife, Clock: state.Clock);
 

@@ -9,9 +9,9 @@ const server = 'http://localhost:5392'
 
 export default defineConfig({
   plugins: [react()],
-  // The deck builder is the duel client's own, used where it lies; it is to have the one React there is here.
-  resolve: { alias: { '@duel': fileURLToPath(new URL('../MTGDuel.Client/src', import.meta.url)) }, dedupe: ['react', 'react-dom'] },
-  server: { port: 5391, strictPort: true, fs: { allow: ['.', '../MTGDuel.Client/src'] }, proxy: { '/api': server, '/assets': server } },
+  // The deck builder and the duel's screen are the duel client's own, used where they lie; they are to have the one React there is here.
+  resolve: { alias: { '@duel': fileURLToPath(new URL('../MTGDuel.Client/src', import.meta.url)) }, dedupe: ['react', 'react-dom', '@microsoft/signalr'] },
+  server: { port: 5391, strictPort: true, fs: { allow: ['.', '../MTGDuel.Client/src'] }, proxy: { '/api': server, '/assets': server, '/hubs': { target: server, ws: true } } },
   // Not into /assets, which is where the server has the pictures.
   build: { chunkSizeWarningLimit: 1500, assetsDir: 'app' },
 })

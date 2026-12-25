@@ -1,6 +1,6 @@
 # Overworld
 
-The overworld of the Shandalar-style RPG: walking, mobs and places, and cards to find, trade and build decks of. There are no duels yet: one is to begin wherever a mob now catches the player and shows what the two would play for.
+The overworld of the Shandalar-style RPG: walking, mobs and places, cards to find, trade and build decks of, and duels for them with whoever catches the player.
 
 It is drawn as an HD-2D diorama: pixel-art sprites standing in a lit 3D scene (three.js). Two other styles were tried, a 2D pixel isometric and a low-poly isometric; they are in git at `9c966b87`.
 
@@ -13,10 +13,10 @@ npm run dev      # http://localhost:5391
 npm test
 
 cd ..
-dotnet run --project MTGWorld.Server      # http://localhost:5392, for the cards
+dotnet run --project MTGWorld.Server      # http://localhost:5392, for the cards and the duels
 ```
 
-The world can be walked without its server, but then there are no cards in it. The deck builder is the duel client's, read from `../MTGDuel.Client/src`. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green).
+The world can be walked without its server, but then there are no cards in it and no duels: whoever catches the player just goes. The deck builder and the duel's screen are the duel client's, read from `../MTGDuel.Client/src`. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green).
 
 The game is played with the mouse. Walking by keyboard or gamepad was taken out on purpose, to get the mouse right first; it is to come back.
 
@@ -41,9 +41,18 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 
 **On screen** (`src/cards`): `PixelCard` is the duel's own card, border, text and all, as one sees it in one's hand there (`Card` and `card.css` in `MTGDuel.Client/src/duel/components`), but with its art from `assets/pixel`; `Binder` is the collection, in nine pockets to a page (`binder.ts` says what lies where); `ShopScreen` is the counter; `Decks` is the duel client's deck builder with the player's cards in it ("Only my cards" can be unticked, to plan). Settings has a button for 500 coins, for trying things out.
 
-**Ante.** Every duel is for a card out of each deck, drawn at random by the server when the two meet (`WorldGame.Stake`): each copy is as likely as the next, but basic lands are left out, as they are free. It is written down in `WorldAnte`, and `WorldStore.Settle` gives the loser's card to the winner, once. Nothing calls that yet, as there are no duels to win: the two cards are shown at the edge of the screen for a moment, and everyone keeps their own.
+**Ante.** Every duel is for a card out of each deck, drawn at random by the server when the two meet (`WorldGame.Stakes`): each copy is as likely as the next, but basic lands are left out, as they are free. It is written down in `WorldAnte`, and `WorldStore.Settle` gives the loser's card to the winner, once.
 
-Not there yet: duels for cards or coins, and keeping where the player stood.
+**Duels.** Whoever catches the player, or is challenged, lays down the ante and plays (`Ante` in `Finds.tsx`, then `Table.tsx`, which is the duel client's `DuelView`). `Duels.cs` runs them on the duel server's own matches and hub, inside this server. The mob plays the deck of its name, starts at its own life total (the player at 20), and plays as well as it is strong: strengths 1 and 2 go by rule of thumb, 3 to 5 think ahead, each further than the last. They don't see the player's hand or deck, but guess among the decks of this world.
+
+- The card changes hands as the match ends, on the server, whatever the player's screen does. Conceding loses. A draw is played again once; if nobody wins that either, both keep their cards.
+- A mob that loses is no more. One that wins makes off with the card, and a guard stays at its door. The player is let be for a moment either way.
+- A deck that has lost a card is made up to forty with its commonest basic land until the player sees to it, so there is always something to play with (`WorldGame.Carried`). Without any deck there is no duel.
+- A duel is never lost by closing the page or by the server going down: it is kept, and opening that game from the menu goes back to the table.
+- Its matches and logs are in `%LOCALAPPDATA%/MTGDuel/world`. Never point this server at the duel server's own folders: a server takes up every match it finds there.
+- On the table the world isn't drawn, and its music goes on more quietly.
+
+Not there yet: duels for coins, and keeping where the player stood.
 
 ## Mobs
 
@@ -189,4 +198,4 @@ The Settings button, on the menu and in play, sets how loud the music and the ot
 - `src/render/`: the diorama. `src/overlay.ts` draws names, warnings and sparks flat over it.
 - `src/sound/`: the music and every other sound.
 - `src/art/`: palettes, sprites, tiles and models, all painted by code.
-- `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, so that the duel client's `DuelView` can be mounted here later.
+- `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, as is the duel client's `DuelView`.

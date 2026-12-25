@@ -114,6 +114,7 @@ let shared: Promise<signalR.HubConnection> | null = null
 
 /** The page's one connection to the duel hub, started on first use and reconnecting on its own. */
 export function hubConnection(): Promise<signalR.HubConnection> {
+  // One that couldn't be made is tried again by whoever asks next.
   shared ??= (async () => {
     const connection = new signalR.HubConnectionBuilder()
       .withUrl('/hubs/duel')
@@ -122,6 +123,6 @@ export function hubConnection(): Promise<signalR.HubConnection> {
       .build()
     await connection.start()
     return connection
-  })()
+  })().catch((e) => { shared = null; throw e })
   return shared
 }

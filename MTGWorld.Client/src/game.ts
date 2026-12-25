@@ -59,6 +59,7 @@ export class Game {
   private frames = 0
   private since = performance.now()
   private fps = 0
+  private covered = false
 
   constructor(host: HTMLElement, color: number, seed: number) {
     this.sim = new Sim(seed, color)
@@ -120,6 +121,21 @@ export class Game {
     this.held = on
     this.input.enabled = !on
     if (on) this.sim.stop()
+  }
+
+  /** The player sits down to a duel, over which nothing is seen of the world, so nothing of it is drawn; or gets up from it. */
+  table(on: boolean) {
+    this.covered = on
+    this.sound.table(on)
+  }
+
+  /** The two who have met are to have a duel, and the world waits for it. */
+  duel() { this.sim.duel() }
+
+  /** The duel is over, or came to nothing. */
+  dueled(won: boolean | null) {
+    this.sim.dismiss(won === true)
+    if (won !== null) this.sound.outcome(won)
   }
 
   private key(code: string) {
@@ -242,6 +258,7 @@ export class Game {
 
   private readonly loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop)
+    if (this.covered) { this.last = now; return }
     if (!this.pacer.ready(now)) return
     const dt = Math.min(0.05, (now - this.last) / 1000)
     this.last = now

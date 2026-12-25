@@ -6,8 +6,11 @@ namespace MTGWorld.Server;
 /// <summary>A saved game in the list of them.</summary>
 public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int Cards, int Worth, DateTime Played);
 
-/// <summary>A game as it is opened: everything the player has. <see cref="Extras"/> are the cards that came with the deck, for a new game only.</summary>
-public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, IReadOnlyList<StockCard> Cards, IReadOnlyList<DeckView> Decks, IReadOnlyList<string> Extras = null);
+/// <summary>
+/// A game as it is opened: everything the player has. <see cref="Extras"/> are the cards that came with the deck, for a new
+/// game only, and <see cref="Duel"/> the one they were in the middle of when they left.
+/// </summary>
+public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, IReadOnlyList<StockCard> Cards, IReadOnlyList<DeckView> Decks, IReadOnlyList<string> Extras = null, DuelView Duel = null);
 
 public sealed record DeckView(int Id, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, IReadOnlyList<string> Problems);
 
@@ -87,19 +90,46 @@ public sealed class WorldGame(WorldStore store, Market market, CardPool pool)
     }
 
     /// <summary>
+    /// The deck the player carries, as it can be played now: without the copies they no longer have, and made up to forty
+    /// with the basic land it has most of. <c>Short</c> is how many lands that took. Null when they carry none.
+    /// </summary>
+    public (IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, int Short, string Land)? Carried(int id)
+    {
+        var player = Need(id);
+        if (store.Decks(id).FirstOrDefault(x => x.DeckId == player.DeckId) is not { } deck)
+            return null;
+        var left = store.Cards(id).ToDictionary(x => x.Name, x => Math.Min(x.Count, pool.Card(x.Name)?.Limit ?? int.MaxValue));
+        List<DeckEntry> Have(IEnumerable<DeckEntry> entries)
+        {
+            var have = new List<DeckEntry>();
+            foreach (var x in entries)
+            {
+                if (Starters.IsFree(x.Name)) { have.Add(x); continue; }
+                var count = pool.Card(x.Name) is null ? 0 : Math.Min(x.Count, left.GetValueOrDefault(x.Name));
+                if (count == 0)
+                    continue;
+                left[x.Name] -= count;
+                have.Add(x with { Count = count });
+            }
+            return have;
+        }
+        var main = Have(deck.Main);
+        var side = Have(deck.Sideboard);
+        var lands = main.Where(x => Starters.IsFree(x.Name)).MaxBy(x => x.Count)?.Name ?? Starters.Basics[player.Color];
+        var needs = Math.Max(0, Least - main.Sum(x => x.Count));
+        if (needs > 0)
+            main = [.. main.Where(x => x.Name != lands), new DeckEntry(lands, main.Where(x => x.Name == lands).Sum(x => x.Count) + needs)];
+        return (main, side, needs, lands);
+    }
+
+    /// <summary>The fewest cards a duel is played with.</summary>
+    public const int Least = 40;
+
+    /// <summary>
     /// What a duel with one of the mobs is for: a card at random from the deck the player carries, and one from the mob's.
     /// Only cards the player really has can be lost.
     /// </summary>
-    public AnteView Stake(int id, string name)
-    {
-        var player = Need(id);
-        var rival = Rivals.Of(name) ?? throw new RefusedException("No one of that name plays.");
-        var owned = store.Cards(id).ToDictionary(x => x.Name, x => x.Count);
-        var deck = store.Decks(id).FirstOrDefault(x => x.DeckId == player.DeckId)?.Main ?? [];
-        var yours = Ante.Draw(_chance, [.. deck.Select(x => Starters.IsFree(x.Name) ? x : new DeckEntry(x.Name, Math.Min(x.Count, owned.GetValueOrDefault(x.Name)))).Where(x => x.Count > 0)]);
-        var theirs = Ante.Draw(_chance, rival.Deck);
-        return new AnteView(yours is null ? 0 : store.Stake(id, rival.Name, yours, theirs), rival.Name, rival.DeckName, yours, theirs);
-    }
+    public (string Yours, string Theirs) Stakes(IReadOnlyList<DeckEntry> deck, Rival rival) => (Ante.Draw(_chance, deck), Ante.Draw(_chance, rival.Deck));
 
     public PlayerView Grant(int id)
     {

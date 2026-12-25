@@ -46,38 +46,4 @@ public sealed class RivalTests(Cards cards)
         Assert.Equal("Giant Growth", Ante.Draw(chance, [new("Snow-Covered Forest", 39), new("Giant Growth", 1)]));
         Assert.Null(Ante.Draw(chance, []));
     }
-
-    [Fact]
-    public void The_winner_of_a_duel_takes_the_card_the_other_staked_and_only_once()
-    {
-        var x = cards.Game.Begin(4, 7);
-        try
-        {
-            int Has(string name) => cards.Game.Open(x.Id).Cards.FirstOrDefault(c => c.Name == name)?.Count ?? 0;
-            var ante = cards.Game.Stake(x.Id, "Sengir Vampire");
-            Assert.Contains(ante.Yours, x.Decks[0].Main.Select(c => c.Name));
-            Assert.Contains(ante.Theirs, Rivals.Of("Sengir Vampire").Deck.Select(c => c.Name));
-            var (mine, theirs) = (Has(ante.Yours), Has(ante.Theirs));
-            // Being asked to play costs nothing.
-            Assert.Equal(x.Cards.OrderBy(c => c.Name), cards.Game.Open(x.Id).Cards.OrderBy(c => c.Name));
-            Assert.True(cards.Store.Settle(x.Id, ante.Id, true));
-            Assert.False(cards.Store.Settle(x.Id, ante.Id, true));
-            Assert.False(cards.Store.Settle(x.Id, ante.Id, false));
-            Assert.Equal((mine, theirs + 1), (Has(ante.Yours), Has(ante.Theirs)));
-            var second = cards.Game.Stake(x.Id, "Juggernaut");
-            mine = Has(second.Yours);
-            Assert.False(cards.Store.Settle(x.Id + 1_000_000, second.Id, false));
-            Assert.True(cards.Store.Settle(x.Id, second.Id, false));
-            Assert.Equal(mine - 1, Has(second.Yours));
-            // The deck is a card short now, and says so.
-            Assert.NotEmpty(cards.Game.Open(x.Id).Decks[0].Problems);
-            Assert.Throws<RefusedException>(() => cards.Game.Stake(x.Id, "Nobody"));
-            cards.Store.Discard(x.Id, x.Decks[0].Id);
-            Assert.Null(cards.Game.Stake(x.Id, "Juggernaut").Yours);
-        }
-        finally
-        {
-            cards.Store.End(x.Id);
-        }
-    }
 }

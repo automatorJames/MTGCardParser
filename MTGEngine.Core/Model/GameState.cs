@@ -291,7 +291,9 @@ public sealed record PlayerState(
     int RingTempted = 0,
     ObjectId? RingBearer = null,
     int RingBearerZoneChanges = 0,
-    ImmutableDictionary<string, int> Counters = null)
+    ImmutableDictionary<string, int> Counters = null,
+    // The life this player began with, where it isn't the game's own (GameState.StartingLife).
+    int? BeganWith = null)
 {
     /// <summary>A player's counters of a kind other than poison and energy ("you get an experience counter", rad counters), by the kind's name; every kind together when it's null ("for each counter among players").</summary>
     public int CountersOf(string kind) =>

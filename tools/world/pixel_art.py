@@ -1,7 +1,8 @@
-"""The pixel art of the overworld's cards: assets/art/<id>.jpg -> assets/pixel/<id>.png, 112 by 82, one picture for every card.
+"""The pixel art of the overworld's cards: assets/art/<id>.jpg -> assets/pixel/<id>.png, 112 by 82, one picture for every card, and one for the back
+of a card that has a picture there.
 
 Each picture is gathered into cells that follow the drawing's own edges, given twenty colors of its own, cleaned of
-stray pixels and outlined where its strongest edges are. Those already made are left alone, so it can be stopped and
+stray pixels and outlined where its strongest edges are. The tokens a duel makes have theirs in a folder of their own. Those already made are left alone, so it can be stopped and
 started again, and run after new cards have come. All 32,000 take over an hour on twelve cores.
 
     python -X utf8 tools/world/pixel_art.py
@@ -76,9 +77,9 @@ def one(id):
         os.replace(OUT+id+'.part',OUT+id+'.png'); return id,None
     except Exception as e: return id,repr(e)
 if __name__=='__main__':
-    os.makedirs(OUT,exist_ok=True); have=set(os.listdir(OUT))
+    os.makedirs(OUT+'tokens',exist_ok=True); have=set(os.listdir(OUT))|{'tokens/'+f for f in os.listdir(OUT+'tokens')}
     cat=json.load(open(A+'catalog.json',encoding='utf-8'))
-    ids=list(dict.fromkeys(c['scryfallId'] for c in cat.values())); todo=[i for i in ids if i+'.png' not in have]
+    ids=list(dict.fromkeys([c['scryfallId'] for c in cat.values()]+[f['art'][4:-4] for c in cat.values() for f in c['faces'] if f.get('art')]))+['tokens/'+f[:-4] for f in os.listdir(A+'art/tokens') if f.endswith('.jpg')]; todo=[i for i in ids if i+'.png' not in have]
     print(len(ids),'pictures,',len(todo),'to do',flush=True); t=time.time(); bad=[]
     with Pool(12,low) as pool:
         for n,(id,e) in enumerate(pool.imap_unordered(one,todo,chunksize=4),1):

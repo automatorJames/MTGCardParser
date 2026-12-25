@@ -1,19 +1,39 @@
 using System.Diagnostics;
 using Microsoft.Extensions.FileProviders;
+using System.Text.Json.Serialization;
 using MTGDuel.Server;
+using MTGDuel.Server.Assistant;
 using MTGDuel.Server.Cards;
 using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
 using MTGWorld.Server;
 
 // The overworld game's server: who is playing, what cards and coins they have, their decks, and the shops. It keeps
 // these in the Magic database (WorldStore) and knows the cards by the duel server's own code: the same pool, catalog
-// and pictures. No duels are played here yet. The world itself, its map and its mobs, is the client's alone.
+// and pictures. The duels are played here too, on that server's matches and its hub (Duels). The world itself, its map
+// and its mobs, is the client's alone.
 var builder = WebApplication.CreateBuilder(args);
-var settings = builder.Configuration.GetSection("Duel").Get<DuelSettings>() ?? new DuelSettings();
+// The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
+// and the duel server's are somebody's games.
+var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "world");
+var settings = new DuelSettings
+{
+    MatchesFolder = Path.Combine(folder, "matches"),
+    LogsFolder = Path.Combine(folder, "games"),
+    ReportsFolder = Path.Combine(folder, "reports"),
+    AssistantFolder = Path.Combine(folder, "assistant"),
+    UserDecksFolder = Path.Combine(folder, "decks"),
+};
+builder.Configuration.GetSection("Duel").Bind(settings);
 settings.ResolveAgainst(builder.Environment.ContentRootPath);
 
 builder.Services.AddSingleton(settings);
-builder.Services.AddSingleton(_ => new DeckCatalog(settings.RulesPath, settings.DecksFolder));
+builder.Services.AddSingleton(_ =>
+{
+    var catalog = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
+    catalog.Add(Duels.Format, Duels.Decks);
+    return catalog;
+});
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddSingleton<CardPool>();
 builder.Services.AddSingleton(new WorldStore(settings.LibraryConnectionString));
@@ -24,9 +44,19 @@ builder.Services.AddSingleton(x =>
     return new Market(x.GetRequiredService<WorldStore>().Values().Where(v => pool.Card(v.Name) is not null));
 });
 builder.Services.AddSingleton<WorldGame>();
+builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCatalog>(), settings, x.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<DuelHub>>(), x.GetRequiredService<EngineInfo>(), null));
+// The hub asks after the assistant of a debug match. There are no debug matches here.
+builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
+builder.Services.AddSingleton<AssistantRegistry>();
+builder.Services.AddSingleton<Duels>();
+builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
 var app = builder.Build();
+app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Duels>().Stop());
+using var tidy = new Timer(_ => app.Services.GetRequiredService<Duels>().Tidy(DateTime.UtcNow), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 app.UseResponseCompression();
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -57,10 +87,11 @@ var world = app.MapGroup("/api/world");
 world.MapGet("/values", (Market market) => market.Values.Select(x => new object[] { x.Name, x.Rarity, x.Price }));
 world.MapGet("/players", (WorldGame game) => game.Players());
 world.MapPost("/players", (NewGame body, WorldGame game) => game.Begin(body.Color, body.Seed));
-world.MapGet("/players/{id:int}", (int id, WorldGame game) => game.Open(id));
+world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
-world.MapPost("/players/{id:int}/ante", (int id, Challenge body, WorldGame game) => game.Stake(id, body.Rival));
+world.MapPost("/players/{id:int}/duels", (int id, Challenge body, Duels duels) => duels.Begin(id, body));
+world.MapPost("/players/{id:int}/duels/{duel:int}/leave", (int id, int duel, Duels duels) => duels.Leave(id, duel));
 world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(id));
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
 world.MapPost("/players/{id:int}/shops/{shop:int}/buy", (int id, int shop, Deal body, WorldGame game) => game.Buy(id, shop, body));
@@ -71,10 +102,17 @@ world.MapPut("/players/{id:int}/decks/{deck:int}", (int id, int deck, DeckBody b
 world.MapDelete("/players/{id:int}/decks/{deck:int}", (int id, int deck, WorldStore store) => store.Discard(id, deck) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/decks/{deck:int}/carry", (int id, int deck, WorldStore store) => store.Carry(id, deck) ? Results.NoContent() : Results.NotFound());
 
-// Reading the rules takes some seconds: started at once, and not when the first page asks.
+app.MapHub<DuelHub>("/hubs/duel");
+
+// Reading the rules takes some seconds: started at once, and not when the first page asks. The duels being played when
+// the server last stopped are taken up where they were; whoever asks for one meanwhile waits for it.
+var matches = app.Services.GetRequiredService<MatchRegistry>();
+matches.ExpectRestore();
 app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
 {
     var watch = Stopwatch.StartNew();
+    if (app.Services.GetRequiredService<Duels>().Restore() is > 0 and var resumed)
+        Console.WriteLine($"{resumed} duels taken up again");
     var market = app.Services.GetRequiredService<Market>();
     Console.WriteLine($"{market.Values.Count:N0} cards on the market ({watch.Elapsed.TotalSeconds:F1}s)");
 }));
@@ -87,9 +125,6 @@ namespace MTGWorld.Server
 
     /// <summary>A card bought or sold, for how much as the player was told, and at which grade of shop.</summary>
     public sealed record Deal(string Name, int Count, int Price);
-
-    /// <summary>A duel about to begin, with whoever plays this mob's deck.</summary>
-    public sealed record Challenge(string Rival);
 
     /// <summary>Something found: how rare it is, and where, if it can only be found there once.</summary>
     public sealed record Found(int Rarity, string Place);

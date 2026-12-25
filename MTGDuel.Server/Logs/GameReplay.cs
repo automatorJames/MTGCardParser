@@ -68,7 +68,7 @@ public sealed class GameReplay
         var agents = decks.Select(_ => (IDecisionMaker)feed).ToList();
         try
         {
-            feed.Game = Game.Start(decks, agents, Header.Seed, startingLife: Header.StartingLife, handSize: Header.HandSize, mulligans: Header.Mulligans);
+            feed.Game = Game.Start(decks, agents, Header.Seed, startingLife: Header.StartingLife, handSize: Header.HandSize, mulligans: Header.Mulligans, lives: Header.Lives);
             feed.Game.TapsForManaByHand = (Header.TapsForManaByHand ?? []).Select(p => new PlayerId(p)).ToImmutableHashSet();
             feed.Game.Run(Header.MaxTurns);
         }

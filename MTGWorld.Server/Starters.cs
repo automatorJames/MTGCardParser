@@ -15,7 +15,7 @@ public static class Starters
     public static readonly int[] Extras = [8, 4, 2];
 
     public static readonly string[] Names = ["Order of the Lark", "Low Tide", "Things in the Fen", "Loud Neighbors", "Deep Woods"];
-    static readonly string[] Basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+    public static readonly string[] Basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
     static readonly string[] Spells =
     [

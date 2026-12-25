@@ -23,9 +23,6 @@ public static class Rivals
     public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "");
 }
 
-/// <summary>What a duel is played for: a card out of each deck. <see cref="Yours"/> is null for a player whose deck has none of their cards.</summary>
-public sealed record AnteView(int Id, string Rival, string DeckName, string Yours, string Theirs);
-
 public static class Ante
 {
     /// <summary>

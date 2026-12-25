@@ -119,6 +119,7 @@
 .snap-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 45; padding: 4px 14px; border-radius: 6px; background: #3a2e14ee; border: 1px solid #d8b24a; color: #f3e3b5; font-size: 13px; pointer-events: none; }
 .big-preview { position: fixed; z-index: 60; pointer-events: none; height: min(80vh, 900px); border-radius: 18px; box-shadow: 0 8px 40px #000; }
 .big-preview-wide { overflow: visible; }
+.big-preview-frame { height: auto; }
 .big-preview-wide img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); border-radius: 18px; }
 .settings-menu label.sub { padding-left: 22px; }
 .log-line { cursor: copy; }

@@ -45,7 +45,7 @@ test('a meeting asks what it is played for, once, and a courier caught does not'
   a.mood = 'chase'
   until(sim, () => !!sim.encounter, 2)
   until(sim, () => !sim.encounter, 1)
-  assert.deepEqual(sim.wants.splice(0), [{ kind: 'ante', foe: a.name, deck: a.traits!.deck }])
+  assert.deepEqual(sim.wants.splice(0), [{ kind: 'ante', foe: a.name, deck: a.traits!.deck, strength: a.traits!.strength, life: a.traits!.life }])
   const again = field(), c = again.spawn('flee', again.player.x + 0.5, again.player.y, 1)
   c.mood = 'trip'
   until(again, () => !!again.encounter, 2)

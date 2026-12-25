@@ -99,7 +99,7 @@ export interface Actor {
 }
 
 /** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
-export type Want = { kind: 'ante'; foe: string; deck: string } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
 
 /** Something the player can go up to and do something with. */
 export type Interest = Site | Actor
@@ -108,9 +108,9 @@ export const isActor = (o: Interest): o is Actor => 'mood' in o
 /** What someone is saying, or what the player sees in a thing, for as long as it takes to read. */
 export interface Speech { of: Interest; text: string; left: number }
 
-/** A meeting, where a duel will begin one day. For now it is over in a moment, by itself. */
-export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number }
-const MEETING = 0.5
+/** A meeting. It is over in a moment, by itself, unless whoever shows the world has the two sit down to a duel: then it lasts until that is settled. */
+export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number; dueling?: boolean }
+export const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
 export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
@@ -768,7 +768,7 @@ export class Sim {
     this.player.vx = this.player.vy = 0
     this.encounter = { foe, how, left: MEETING }
     if (how === 'loot') this.wants.push({ kind: 'found', rarity: foe.traits!.loot - 1, place: null })
-    else if (foe.traits!.deck) this.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck })
+    else if (foe.traits!.deck) this.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck, strength: foe.traits!.strength, life: foe.traits!.life })
   }
 
   private enterTown(site: Site) {
@@ -812,14 +812,26 @@ export class Sim {
     this.version++
   }
 
-  /** Ends a meeting. Until there are duels, the player is taken to have won it, and the mob is no more. */
-  dismiss() {
+  /** The two sit down to a duel, and the world waits for them. */
+  duel() { if (this.encounter) this.encounter.dueling = true }
+
+  /**
+   * Ends a meeting. A mob that was beaten is no more. One that wasn't makes off, card and all, and a guard stays where it
+   * is. A meeting with nothing to play for counts as won.
+   */
+  dismiss(won = true) {
     if (!this.encounter) return
     const foe = this.encounter.foe
     this.encounter = null
     this.shield = SHIELD
     this.away = true
-    this.kill(foe)
+    if (won) this.kill(foe)
+    else if (foe.traits!.behavior !== 'guard') {
+      foe.mood = 'bolt'
+      foe.timer = 6
+      foe.nerve = -1
+      this.happen('bolt', foe)
+    }
   }
 
   private happen(kind: Happening['kind'], actor: Actor, force = 0) {
@@ -832,7 +844,7 @@ export class Sim {
 
   step(dt: number, steer: Steer) {
     if (this.encounter) {
-      if ((this.encounter.left -= dt) <= 0) this.dismiss()
+      if (!this.encounter.dueling && (this.encounter.left -= dt) <= 0) this.dismiss()
       return
     }
     if (this.freeze > 0) { this.freeze -= dt; return }
@@ -1033,7 +1045,7 @@ export class Sim {
     const flees = t.behavior === 'flee', spared = !flees && (this.shield > 0 || this.away)
     const wary = this.grace <= 0 && p.mood !== 'fallen' && !spared
     if (spared && (a.mood === 'chase' || a.mood === 'notice' || a.mood === 'fume')) { a.mood = 'home'; a.timer = 2 }
-    if (this.away && !flees && a.mood !== 'hidden' && this.keepOff(a, toPlayer, dt)) return
+    if (this.away && !flees && a.mood !== 'hidden' && a.mood !== 'bolt' && a.mood !== 'squeeze' && this.keepOff(a, toPlayer, dt)) return
     if (!['chase', 'flee', 'peek', 'trip', 'bolt', 'squeeze'].includes(a.mood)) a.running = Math.max(0, a.running - dt * 1.5)
 
     switch (a.mood) {
@@ -1097,7 +1109,7 @@ export class Sim {
         if (this.touch(a, toPlayer)) return
         if (toPlayer > this.horizon || a.timer < 0) {
           this.happen('escape', a)
-          this.notice = `The ${a.name} got away.`
+          if (t.behavior === 'flee') this.notice = `The ${a.name} got away.`
           this.remove(a)
           return
         }
@@ -1265,6 +1277,8 @@ export class Sim {
   private touch(a: Actor, toPlayer: number): boolean {
     if (this.grace > 0 || this.away || (this.shield > 0 && a.traits!.behavior !== 'flee') || toPlayer > 0.36 + a.size * 0.26 || Math.abs(this.lift(a) - this.lift(this.player)) > HOLD) return false
     const b = a.traits!.behavior
+    // It has just been met, and is on its way.
+    if (b !== 'flee' && (a.mood === 'bolt' || a.mood === 'squeeze')) return false
     this.meet(a, b === 'flee' ? 'loot' : b === 'ambush' ? 'ambush' : 'caught')
     return true
   }

@@ -13,7 +13,9 @@ public sealed record PlayerHeader(int Player, int Seat, string Name, string Kind
 /// <summary>Everything needed to play the game again: engine version, rules, seed, settings, and each player's deck.</summary>
 public sealed record GameHeader(int Version, string MatchId, int GameNumber, int Seed, string EngineCommit, string RulesPath, DateTime StartedUtc, int StartingLife, int HandSize, bool Mulligans, int MaxTurns, IReadOnlyList<PlayerHeader> Players,
     // Players who were offered tapping for mana by hand (Game.TapsForManaByHand): their action lists are longer, so a replay needs the same.
-    IReadOnlyList<int> TapsForManaByHand = null);
+    IReadOnlyList<int> TapsForManaByHand = null,
+    // What each player started at, in the order of Players, where they didn't all start at StartingLife.
+    IReadOnlyList<int> Lives = null);
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
 public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null,

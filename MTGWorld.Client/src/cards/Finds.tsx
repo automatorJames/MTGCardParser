@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { type Ante, type Player, RARITY, usePlayer } from './world.ts'
+import { type Duel, type Player, RARITY, usePlayer } from './world.ts'
 
 export interface Find { n: number; card: string; coins: number }
 
@@ -17,26 +17,41 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   ) : null
 }
 
-export interface Stakes { n: number; foe: string; ante: Ante }
+export interface Foe { strength: number; life: number }
 
-/** What the duel with a mob would be for, shown for a moment at the edge of the screen while the world goes on. */
-export function Stake({ stakes: { n, foe, ante }, onGone }: { stakes: Stakes; onGone: () => void }) {
-  const { pool } = useCards(), ready = !!pool
-  useEffect(() => { if (!ready) return; const t = setTimeout(onGone, 5200); return () => clearTimeout(t) }, [ready, n, onGone])
-  if (!pool) return null
+/** What the duel is for, laid on the table before it begins. */
+export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
+  const { pool } = useCards()
   return (
-    <div className="found stake" role="status" key={n}>
-      <h3>{foe}</h3>
-      <p>plays “{ante.deckName}”</p>
-      <div>
-        {([['Your ante', ante.yours], ['Their ante', ante.theirs]] as const).map(([whose, name]) => {
-          const card = name && pool.byName.get(name)
-          return <figure key={whose}>{card ? <PixelCard card={card} width={150} /> : <p className="none">You carry no deck</p>}<figcaption>{whose}</figcaption></figure>
+    <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
+      <h2>{duel.foe}</h2>
+      <p className="pips" aria-label={`Strength ${foe.strength} of 5`}>{'\u25c6'.repeat(foe.strength)}{'\u25c7'.repeat(5 - foe.strength)}</p>
+      <p>{foe.life} life, and plays “{duel.deckName}”</p>
+      <div className="stakes">
+        {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
+          const card = pool?.byName.get(name)
+          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} /> : null}</div></figure>
         })}
       </div>
-      <p className="small">There are no duels yet: both of you keep your cards.</p>
+      <p>The winner keeps both.</p>
+      {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
+      <button className="go" autoFocus onClick={onBegin}>Duel</button>
     </div>
   )
+}
+
+export interface Settled { n: number; won: boolean; card: string; foe: string }
+
+/** The card that changed hands, shown for a moment at the edge of the screen while the world goes on. */
+export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settled: Settled; onGone: () => void }) {
+  const { pool } = useCards(), card = pool?.byName.get(name)
+  useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
+  return card ? (
+    <div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
+      <PixelCard card={card} width={190} />
+      <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
+    </div>
+  ) : null
 }
 
 /** What a new player finds in their pack: the deck, and the cards chance put with it. */

@@ -7,11 +7,14 @@ import type { BuilderGame } from '@duel/decks/DeckBuilder'
 export interface Pile { name: string; count: number }
 export interface Entry { name: string; count: number }
 export interface SavedDeck { id: number; name: string; notes: string; modified: string; main: Entry[]; sideboard: Entry[]; problems: string[] }
-export interface Player { id: number; color: number; seed: number; coins: number; worth: number; deckId: number | null; cards: Pile[]; decks: SavedDeck[]; extras?: string[] | null }
+export interface Player { id: number; color: number; seed: number; coins: number; worth: number; deckId: number | null; cards: Pile[]; decks: SavedDeck[]; extras?: string[] | null; duel?: Duel | null }
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
 export interface Ware { name: string; count: number; price: number }
 export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null }
-export interface Ante { id: number; rival: string; deckName: string; yours: string | null; theirs: string }
+/** A duel for a card out of each deck: the match, as the duel hub knows it, against whom, and how many lands the player's deck had to be made up with. */
+export interface Duel { id: number; match: string; foe: string; deckName: string; yours: string; theirs: string; lands: number; land: string | null }
+/** How a duel went, or null if nobody won it, and the card that changed hands. */
+export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
 export interface Value { rarity: number; price: number }
 
@@ -52,8 +55,14 @@ export const world = {
     keep(f.player)
     return f.card ? { card: f.card, coins: f.coins } : null
   },
-  /** What a duel with whoever plays that deck would be for: a card out of the player's deck, if they have one, and one out of the other's. */
-  ante: (rival: string) => ask<Ante>(mine('/ante'), 'POST', { rival }),
+  /** Sits down to a duel with whoever plays that deck. */
+  duel: (foe: { deck: string; foe: string; strength: number; life: number }) => ask<Duel>(mine('/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life }),
+  /** Gets up from a duel, which loses it unless it is over. */
+  async leave(duel: number): Promise<Outcome> {
+    const { won, card, player } = await ask<Outcome & { player: Player }>(mine(`/duels/${duel}/leave`), 'POST')
+    keep(player)
+    return { won, card }
+  },
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
   async trade(id: number, way: 'buy' | 'sell', name: string, price: number, count = 1): Promise<Shop> {

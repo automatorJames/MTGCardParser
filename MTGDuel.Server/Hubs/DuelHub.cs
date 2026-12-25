@@ -17,6 +17,12 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
 
     public MatchPresence Presence { get; } = new();
 
+    /// <summary>
+    /// Raised as a match is decided (or breaks down), before its players are told, on the match's own thread: for whoever has
+    /// something riding on it. Not for one closed to be gone on with later.
+    /// </summary>
+    public event Action<MatchStatus> Ended;
+
     /// <summary>Raised as a match ends for want of anyone at it.</summary>
     public event Action<string> Dropped;
 
@@ -75,7 +81,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
 
     void Take(MatchRecord record)
     {
-        var match = new Match(record.Setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store, record);
+        var match = new Match(record.Setup, catalog, settings, new HubSink(hub, this), engine.Commit, userDecks, _store, record);
         _matches[match.Id] = match;
         Presence.Began(match.Id, DateTime.UtcNow);
         match.Start();
@@ -107,7 +113,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         Match match;
         try
         {
-            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store);
+            match = new Match(setup, catalog, settings, new HubSink(hub, this), engine.Commit, userDecks, _store);
         }
         catch (ArgumentException ex)
         {
@@ -191,12 +197,17 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     }
 
     /// <summary>Sends a match's updates to the groups of connections watching each seat ("id:seat") and the match ("id").</summary>
-    sealed class HubSink(IHubContext<DuelHub> hub) : IMatchSink
+    sealed class HubSink(IHubContext<DuelHub> hub, MatchRegistry registry) : IMatchSink
     {
         public void View(Match match, int seat, SeatView view) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("view", view);
         public void Prompt(Match match, int seat, PromptView prompt) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("prompt", prompt);
         public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("log", lines);
-        public void Status(Match match, MatchStatus status) => _ = hub.Clients.Group(match.Id).SendAsync("status", status);
+        public void Status(Match match, MatchStatus status)
+        {
+            if (status.Phase is "over" or "error" && !match.Kept)
+                registry.Ended?.Invoke(status);
+            _ = hub.Clients.Group(match.Id).SendAsync("status", status);
+        }
     }
 }
 

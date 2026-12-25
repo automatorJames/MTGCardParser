@@ -11,6 +11,15 @@ const listeners = new Set<() => void>()
 const wanted = new Set<string>()
 let timer: number | undefined
 
+/** How whoever puts a duel on screen has its cards pictured. */
+export interface Pictures {
+  /** Which picture to show for one of the assets' art (its path there, and the path to use). */
+  art: (path: string) => string
+  /** Whether a card looked at closely is shown as printed, or else in the frame it has everywhere. */
+  scans: boolean
+}
+export const pictures: Pictures = { art: (path) => path, scans: true }
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -72,7 +81,7 @@ function imageIndex(entry: CardEntry | null | undefined, face: CardFace | undefi
 export function artOf(entry: CardEntry | null | undefined, face: CardFace | undefined, printing?: string | null): string | undefined {
   if (printing && entry) return printingUrl(printing, 'art', imageIndex(entry, face))
   const art = face?.art ?? entry?.faces[0]?.art
-  return art ? `/assets/${art}` : undefined
+  return art ? `/assets/${pictures.art(art)}` : undefined
 }
 
 export function scanOf(entry: CardEntry | null | undefined, face: CardFace | undefined, printing?: string | null): string | undefined {
@@ -104,5 +113,5 @@ export function useTokenArt(token: Parameters<typeof tokenArtFor>[1] | null | un
   if (!token) return null
   if (index === undefined) loadTokens()
   const art = index ? tokenArtFor(index, token) : null
-  return art ? `/assets/${art}` : null
+  return art ? `/assets/${pictures.art(art)}` : null
 }

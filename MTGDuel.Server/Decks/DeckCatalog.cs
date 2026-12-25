@@ -33,7 +33,7 @@ public sealed class DeckCatalog
     readonly Dictionary<string, CardDefinition> _definitions = new();
     readonly Lock _lock = new();
 
-    public IReadOnlyList<DeckList> NetDecks { get; }
+    public IReadOnlyList<DeckList> NetDecks { get; private set; }
 
     public DeckCatalog(string rulesPath, string decksFolder)
     {
@@ -66,6 +66,13 @@ public sealed class DeckCatalog
             }
         NetDecks = decks;
     }
+
+    /// <summary>
+    /// Adds decks that come from no file, as a format of their own: played by id ("format/name"), and what a searching bot
+    /// playing one of them takes its opponent to be playing one of.
+    /// </summary>
+    public void Add(string format, IEnumerable<(string Name, IReadOnlyList<DeckEntry> Main)> decks) =>
+        NetDecks = [.. NetDecks, .. decks.Select(x => new DeckList($"{format}/{x.Name}", format, x.Name, null, x.Main, [], x.Main.Where(c => Definition(c.Name) is null).Select(c => c.Name).ToList()))];
 
     public int CardCount => _known.Count;
 

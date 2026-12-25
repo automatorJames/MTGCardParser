@@ -3,17 +3,19 @@ import '@fontsource/jersey-10/latin-400.css'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Binder } from '../cards/Binder.tsx'
 import '../cards/cards.css'
-import { type Find, Found, Pack, Stake, type Stakes } from '../cards/Finds.tsx'
+import { Ante, type Find, type Foe, Found, Pack, type Settled, Spoils } from '../cards/Finds.tsx'
 import { Coins } from '../cards/PixelCard.tsx'
 import { ShopScreen } from '../cards/ShopScreen.tsx'
-import { ASLEEP, current, type Player, type Summary, usePlayer, world } from '../cards/world.ts'
+import { ASLEEP, current, type Duel, type Player, type Summary, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
-import type { Want } from '../world/sim.ts'
+import { MEETING, type Want } from '../world/sim.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 // The deck builder is large, and only fetched when it is opened.
 const Decks = lazy(() => import('../cards/Decks.tsx'))
+// So is the duel, which is fetched while the ante is looked at.
+const table = () => import('../cards/Table.tsx'), Table = lazy(table)
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
 const params = new URLSearchParams(location.search)
@@ -91,6 +93,8 @@ function SavedGame({ game: g, busy, onOpen, onForget }: { game: Summary; busy: b
 }
 
 type Panel = { is: 'binder' } | { is: 'decks' } | { is: 'shop'; with: Extract<Want, { kind: 'trade' }> }
+/** A duel, from the laying down of the ante on. Without a foe it is one that was left, and is gone on with. */
+interface Dueling { duel: Duel; foe: Foe | null }
 
 function Play({ color, world: seed, onLeave }: { color: number; world: number; onLeave: () => void }) {
   const host = useRef<HTMLDivElement>(null)
@@ -102,8 +106,9 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
-  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [stakes, setStakes] = useState<Stakes | null>(null)
-  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unstake = useCallback(() => setStakes(null), [])
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
+  const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
+  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
     const g = new Game(host.current!, color, seed)
@@ -116,7 +121,13 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
     let found = 0
     g.onWant = w => {
       if (w.kind === 'trade') { if (current()) setPanel({ is: 'shop', with: w }); else g.onSay('There are no cards in this game. They need the game\u2019s server, and a game begun from the menu.') }
-      else if (w.kind === 'ante') { if (current()) world.ante(w.deck).then(ante => setStakes({ n: ++found, foe: w.foe, ante }), e => g.onSay((e as Error).message)) }
+      else if (w.kind === 'ante') {
+        if (!current()) return
+        // They are made to sit down together at once, but the player sees for a moment who it is.
+        g.duel()
+        void table()
+        Promise.all([world.duel(w), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+      }
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
@@ -136,7 +147,22 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
   }, [said])
 
   // The world waits while one looks at the settings, and shows each change as it is made.
-  useEffect(() => { game.current?.hold(tuning || !!panel) }, [tuning, panel])
+  useEffect(() => { game.current?.hold(tuning || !!panel || !!dueling) }, [tuning, panel, dueling])
+  const playing = !!dueling && !dueling.foe
+  useEffect(() => { game.current?.table(playing) }, [playing])
+  const over = async () => {
+    if (!dueling) return
+    const { id, foe } = dueling.duel
+    let won: boolean | null = null
+    try {
+      const o = await world.leave(id)
+      won = o.won
+      if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
+      else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
+    } catch (e) { game.current?.onSay((e as Error).message) }
+    game.current?.dueled(won)
+    setDueling(null)
+  }
   const foe = hud?.encounter?.foe
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
@@ -161,12 +187,14 @@ function Play({ color, world: seed, onLeave }: { color: number; world: number; o
       )}
       {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
-      {finds[0] ? <Found find={finds[0]} onGone={gone} /> : stakes && <Stake stakes={stakes} onGone={unstake} />}
+      {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
+      {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} /></Suspense>}
       {panel?.is === 'binder' && <Binder onClose={shut} />}
       {panel?.is === 'decks' && <Suspense fallback={<div className="sheet"><p className="trouble">Clearing the table…</p></div>}><Decks onClose={shut} /></Suspense>}
       {panel?.is === 'shop' && <ShopScreen with={panel.with} onClose={shut} />}
       {said && <div className="said" key={said.n}>{said.text}</div>}
-      {foe?.traits && (
+      {foe?.traits && !dueling && (
         <div className="meet" role="status">
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>

@@ -1,6 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelActions } from './store'
-import { faceOf, scanOf, useCard } from './cards'
+import { faceOf, pictures, scanOf, useCard } from './cards'
+import { Card } from './components/Card'
 import type { DuelTransport } from './transport'
 import { BlockAlignment, Battlefield, Hand, ZonePiles } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
@@ -20,13 +21,17 @@ export interface DuelViewProps {
   onExit?: () => void
   /** Leave with the match kept for later (none: it can't be). */
   onSave?: () => void
+  /** What the button that leaves a finished match says. */
+  exitLabel?: string
+  /** Something rides on this match: it's left by finishing or conceding it, and nobody looks at hidden cards. */
+  staked?: boolean
 }
 
 /**
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit, onSave }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -40,13 +45,13 @@ export function DuelView({ transport, seat, onExit, onSave }: DuelViewProps) {
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} onSave={onSave} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; onSave?: () => void }) {
+function Table({ seat, onExit, onSave, exitLabel, staked }: Omit<DuelViewProps, 'transport'>) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
@@ -55,6 +60,7 @@ function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; on
   const debug = useDuel((s) => s.status?.debug ?? false) && actions.transport.interactive
   const [reporting, setReporting] = useState(false)
   const [reported, setReported] = useState<string | null>(null)
+  const over = useDuel((s) => s.status?.phase === 'over' || s.status?.phase === 'error')
   const matBrightness = useDuel((s) => s.matBrightness)
   useHotkeys()
   useBigPreview()
@@ -67,7 +73,13 @@ function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; on
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [debug])
-  if (!view) return <div className="duel loading">Waiting for the game…</div>
+  if (!view)
+    return error || over ? (
+      <div className="duel loading"><div className="modal">
+        <div className="modal-title">{error ?? 'This match is over.'}</div>
+        {onExit ? <button className="primary" onClick={onExit}>{exitLabel ?? 'Back to setup'}</button> : null}
+      </div></div>
+    ) : <div className="duel loading">Waiting for the game…</div>
   const me = view.players.find((p) => p.id === view.viewer) ?? view.players[0]
   const opponent = view.players.find((p) => p.id !== me.id) ?? view.players[1]
   return (
@@ -82,7 +94,7 @@ function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; on
         <RememberedChoices />
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
-        <RailFooter onExit={onExit} onSave={onSave} onReport={debug ? () => setReporting(true) : undefined} />
+        <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} onReport={debug ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
       {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
@@ -91,7 +103,7 @@ function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; on
       <ActionMenu />
       <ZoneViewer />
       <BigPreview />
-      <MatchOverlay seat={seat} onExit={onExit} />
+      <MatchOverlay seat={seat} onExit={onExit} exitLabel={exitLabel} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
       {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
       {reported ? <div className="toast note" onClick={() => setReported(null)}>Bug report saved: {reported}</div> : null}
@@ -153,7 +165,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
   )
 }
 
-function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?: () => void; onReport?: () => void }) {
+function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void; onSave?: () => void; onReport?: () => void; staked?: boolean }) {
   const actions = useDuelActions()
   const reveal = useDuel((s) => s.view?.revealAll ?? false)
   const stops = useDuel((s) => s.stops)
@@ -203,7 +215,7 @@ function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?
           <label>Playmat brightness {matBrightness}%
             <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />
           </label>
-          <label className="debug"><input type="checkbox" checked={reveal} onChange={(e) => void actions.setRevealAll(e.target.checked)} /> Debug: reveal all hidden cards</label>
+          {staked ? null : <label className="debug"><input type="checkbox" checked={reveal} onChange={(e) => void actions.setRevealAll(e.target.checked)} /> Debug: reveal all hidden cards</label>}
         </div>
       ) : null}
     </div>
@@ -290,9 +302,9 @@ function BigPreview() {
   const entry = useCard(name)
   const face = faceOf(entry, object?.name ?? big?.cardName, object?.backFace)
   const scan = scanOf(entry, face, object?.printing)
-  if (!big || !scan || object?.hidden) return null
+  if (!big || !(pictures.scans ? scan : name) || object?.hidden) return null
   // A split card or Room lies sideways, the way its halves read: the scan turned a quarter clockwise.
-  const wide = entry?.layout === 'split'
+  const wide = pictures.scans && entry?.layout === 'split'
   const height = wide ? Math.min(window.innerHeight * 0.6, window.innerWidth * 0.45 * 0.716, 650) : Math.min(window.innerHeight * 0.8, 900)
   const width = wide ? height / 0.716 : height * 0.716
   // Beside the pointer, on whichever side has room, and within the window.
@@ -304,6 +316,8 @@ function BigPreview() {
         <img src={scan} alt={name} style={{ width: height, height: width }} />
       </div>
     )
+  if (!pictures.scans)
+    return <div className="big-preview big-preview-frame" style={{ left, top, width }}><Card cardName={name} width={width} /></div>
   return <img className="big-preview" src={scan} alt={name} style={{ left, top }} />
 }
 

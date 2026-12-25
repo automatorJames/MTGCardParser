@@ -87,14 +87,19 @@ button.pocket:hover { background: #3b3448; }
 @keyframes dealt { from { transform: translateY(40px) rotate(4deg); opacity: 0 } }
 .found { position: absolute; right: 22px; top: 70px; z-index: 3; text-align: center; pointer-events: none; animation: found 4.2s forwards; text-shadow: 0 1px 3px #000; }
 .found > p { margin: 8px 0 0; }
-.found.stake { animation-duration: 5.2s; }
-.stake h3 { margin: 0; font-weight: 400; font-size: 26px; line-height: 1; }
-.stake > p { margin: 2px 0 8px; }
-.stake > div { display: flex; gap: 10px; justify-content: center; }
-.stake figure { margin: 0; width: 150px; }
-.stake figcaption { margin-top: 4px; }
-.stake .none { display: grid; place-content: center; height: 209px; margin: 0; border: 1px dashed #fff8; border-radius: 6px; }
-.stake .small { margin-top: 6px; opacity: .85; }
+.found.lost .pixel-card { filter: saturate(.35) brightness(.8); }
+.ante { align-items: center; justify-content: center; gap: 8px; background: radial-gradient(ellipse at 50% 40%, #3a2d4dfa, #17131ffa 75%); text-align: center; overflow-y: auto; padding: 20px; }
+.ante h2 { font-size: 38px; line-height: 1; }
+.ante > p { margin: 0; font-size: 19px; }
+.ante .pips { color: #ff8a5a; letter-spacing: .25em; }
+.ante .short { color: #ffd98a; }
+.stakes { display: flex; gap: 46px; margin: 8px 0 4px; }
+.stakes figure { margin: 0; width: 230px; }
+.stakes figure > div { min-height: 321px; }
+.stakes figure:first-child > div { animation: dealt .3s both ease-out; }
+.stakes figure:last-child > div { animation: dealt .3s .12s both ease-out; }
+.stakes figcaption { margin-bottom: 6px; font-size: 19px; }
+.sheet.ante button.go { margin-top: 6px; padding: 12px 44px; font-size: 22px; }
 @keyframes found { 0% { transform: translateY(26px) scale(.7); opacity: 0 } 7% { transform: scale(1.05); opacity: 1 } 11%, 90% { transform: none; opacity: 1 } 100% { transform: translateY(-14px); opacity: 0 } }
 
 /* The duel's deck builder brings its own look with it, which is to stay inside. */
@@ -114,5 +119,8 @@ button.pocket:hover { background: #3b3448; }
 .duel-ui .modal-back { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 50; }
 .duel-ui .tip-wrap { display: inline-flex; }
 .duel-ui .carried { color: var(--accent); }
+.duel-ui button.on { border-color: var(--accent); color: var(--accent); }
+.duel-ui .error-text { color: var(--bad); white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; }
+.at-table { z-index: 6; }
 
 @media (prefers-reduced-motion: reduce) { .leaf.turning, .spread > div, .found, .sheet { animation-duration: 1ms; } .found { animation: none; } }

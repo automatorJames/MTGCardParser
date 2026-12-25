@@ -241,7 +241,7 @@ export function TriggerOrderTray() {
 }
 
 /** Between games and at the end: the score, how each game ended, and sideboarding. */
-export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => void }) {
+export function MatchOverlay({ seat, onExit, exitLabel }: { seat: number; onExit?: () => void; exitLabel?: string }) {
   const status = useDuel((s) => s.status)
   const view = useDuel((s) => s.view)
   const [dismissed, setDismissed] = useState<number | null>(null)
@@ -254,7 +254,7 @@ export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => vo
       <div className="modal-backdrop"><div className="modal">
         <div className="modal-title">The match stopped with an error</div>
         <pre className="error-text">{status.error}</pre>
-        {onExit ? <button onClick={onExit}>Back to setup</button> : null}
+        {onExit ? <button onClick={onExit}>{exitLabel ?? 'Back to setup'}</button> : null}
       </div></div>
     )
   }
@@ -262,13 +262,13 @@ export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => vo
   if (!gameOver || !last || dismissed === status.games.length) return null
   return (
     <div className="modal-backdrop"><div className="modal match-over">
-      <div className="modal-title">{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Draw' : 'You lost'} game {last.gameNumber}</div>
+      <div className="modal-title">{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Draw' : 'You lost'}{status.bestOf > 1 || status.games.length > 1 ? ` game ${last.gameNumber}` : ''}</div>
       <div>{name(last.winnerSeat)} won: {last.reason} (turn {last.turns})</div>
       {status.bestOf > 1 ? <div className="score">Match score: {status.seats.map((s) => `${s.name} ${status.score[s.index]}`).join(' – ')}</div> : null}
       {last.winnerSeat != null && status.games.some((g) => g.reason.startsWith('engine error')) ? <pre className="error-text">{status.error}</pre> : null}
       <div className="modal-buttons">
         <button onClick={() => setDismissed(status.games.length)}>Look at the board</button>
-        {status.phase === 'over' && onExit ? <button className="primary" onClick={onExit}>New match</button> : null}
+        {status.phase === 'over' && onExit ? <button className="primary" onClick={onExit}>{exitLabel ?? 'New match'}</button> : null}
       </div>
       {status.phase !== 'over' ? <div className="hint">Next game starting…</div> : null}
     </div></div>

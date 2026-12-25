@@ -35,7 +35,8 @@ public sealed record MatchStatus(string Id, string Phase, int GameNumber, int Be
 }
 
 /// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
-public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null);
+/// <param name="Life">What this seat starts at, where it isn't the match's starting life.</param>
+public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null, int? Life = null);
 
 /// <summary><see cref="Debug"/>: playtesting — the log keeps the whole game state at each human decision, and the screen offers bug reports.</summary>
 /// <summary>A decision a bot made: the decision's number in the game's log, the prompt, the answer in words, and the plans a searching bot weighed (best first).</summary>
@@ -190,6 +191,9 @@ public sealed class Match
     }
 
     volatile bool _kept;
+
+    /// <summary>Closed to be gone on with later (<see cref="SaveForLater"/>), and so not over, whatever its status says.</summary>
+    public bool Kept => _kept;
 
     /// <summary>When the match last asked a decision: an agent's match is over once it's long ago.</summary>
     public DateTime ActiveUtc { get; private set; } = DateTime.UtcNow;
@@ -371,7 +375,8 @@ public sealed class Match
         GameStartedUtc = started;
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, started, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList(), decks[p].Sideboard?.Select(c => c.Name).ToList())).ToList(),
-            order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
+            order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList(),
+            _setup.Seats.Any(x => x.Life is not null) ? order.Select(s => _setup.Seats[s.Index].Life ?? _setup.StartingLife).ToList() : null);
         lock (_writerLock)
         {
             _writer = new GameLogWriter(_settings.LogsFolder, header);
@@ -390,7 +395,7 @@ public sealed class Match
                 try
                 {
                     // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
-                    _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
+                    _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans, lives: header.Lives);
                     // "Name a nonland card": any card the server knows may be named, not only those seen.
                     _game.CardNamed = _catalog.Definition;
                     _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();

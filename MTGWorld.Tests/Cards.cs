@@ -10,6 +10,7 @@ namespace MTGWorld.Tests;
 public sealed class Cards
 {
     public WorldStore Store { get; }
+    public DeckCatalog Decks { get; }
     public CardPool Pool { get; }
     public Market Market { get; }
     public WorldGame Game { get; }
@@ -22,7 +23,9 @@ public sealed class Cards
             root = Path.GetDirectoryName(root);
         settings.ResolveAgainst(Path.Combine(root, "MTGWorld.Server"));
         Store = new WorldStore(settings.LibraryConnectionString);
-        Pool = new CardPool(new DeckCatalog(settings.RulesPath, settings.DecksFolder), new CardCatalog(settings.AssetsRoot));
+        Decks = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
+        Decks.Add(Duels.Format, Duels.Decks);
+        Pool = new CardPool(Decks, new CardCatalog(settings.AssetsRoot));
         Market = new Market(Store.Values().Where(x => Pool.Card(x.Name) is not null));
         Game = new WorldGame(Store, Market, Pool);
     }

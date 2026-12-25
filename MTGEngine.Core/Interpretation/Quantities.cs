@@ -545,7 +545,7 @@ public static class Quantities
             case Special { Kind: "TimesRingTempted" }:
                 return ctx.State.Player(ctx.Controller).RingTempted;
             case Special { Kind: "StartingLifeTotal" }:
-                return ctx.State.StartingLife;
+                return ctx.State.Player(ctx.Controller).BeganWith ?? ctx.State.StartingLife;
             // "If this ability has been activated four or more times this turn": the most any one ability of the source was.
             // "If 4 or more damage was dealt to it this turn": to the source, on the battlefield or since it left.
             case Special { Kind: "DamageDealtToThisThisTurn" }:
