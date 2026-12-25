@@ -13,13 +13,13 @@ pool={}
 for c in json.load(open(W+'/pool.json',encoding='utf-8'))['cards']:
     pool[c['name']]=c['name']
     for f in c['faces']: pool.setdefault(f,c['name'])
-# A card the client would show from another set gets this set's printing: its regular one, the lowest number.
+# Every card in the printing of the set drafted: its regular one, the lowest number.
 import gzip
-elsewhere={c['name'] for c in json.load(open(W+'/pool.json',encoding='utf-8'))['cards'] if c['set']!=SET}; ours={}
+ours={}
 for l in gzip.open(os.environ['LOCALAPPDATA']+'/MTGDuel/assets/bulk/default-cards.jsonl.gz','rt',encoding='utf-8'):
     if f'"set":"{SET}"' in l.replace(' ',''):
         c=json.loads(l.strip().rstrip(','))
-        if c['set']==SET and c['name'] in elsewhere and c['collector_number'].isdigit(): ours[c['name']]=min(ours.get(c['name'],10**6),int(c['collector_number']))
+        if c['set']==SET and c['collector_number'].isdigit(): ours[c['name']]=min(ours.get(c['name'],10**6),int(c['collector_number']))
 for n,k in ours.items(): pr.setdefault(n,f'{SET}:{k}')
 out=[]; allc=set()
 for p,(row,nm) in pick.items():
