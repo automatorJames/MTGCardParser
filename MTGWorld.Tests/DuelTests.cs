@@ -271,7 +271,7 @@ public sealed class DuelTests : IDisposable
     public void The_bots_guess_among_the_decks_of_this_world()
     {
         var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);
-        Assert.Equal(Rivals.All.Count + 5, likely.Count);
+        Assert.Equal(Rivals.All.Count + Young.All.Count + 5, likely.Count);
         Assert.Equal(["heuristic", "heuristic", "search", "search", "search"], Enumerable.Range(1, 5).Select(x => Duels.Player(x).Kind));
     }
 }

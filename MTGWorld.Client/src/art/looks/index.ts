@@ -1,6 +1,7 @@
 import type { Beast } from '../beasts/tools.ts'
 import type { Build } from '../characters.ts'
 import { markedLook } from './bounties.ts'
+import { fennel } from './fennel.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
 // (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
@@ -14,6 +15,7 @@ export interface LookArt {
 }
 
 const LOOKS = (): LookArt[] => [
+  { look: 'fennel', dressed: fennel },
 ]
 
 let known: Map<string, LookArt> | null = null

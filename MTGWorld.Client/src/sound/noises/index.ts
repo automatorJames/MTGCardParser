@@ -1,4 +1,5 @@
 import { fetched } from './bounties.ts'
+import { snip } from './first.ts'
 import type { Happening } from '../../world/sim.ts'
 import type { Synth } from '../synth.ts'
 
@@ -9,4 +10,5 @@ export type Noises = Record<string, (s: Synth, h: Happening) => void>
 
 export const NOISES: Noises = {
   fetched,
+  snip,
 }

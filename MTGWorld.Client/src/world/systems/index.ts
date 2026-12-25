@@ -2,6 +2,7 @@ import { bounties } from './bounties.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
+import { first } from './first.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
 
@@ -13,4 +14,5 @@ export const makeSystems = (): System[] => [
   comeback(),
   travels(),
   bounties(),
+  first(),
 ]
