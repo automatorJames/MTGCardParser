@@ -25,6 +25,9 @@ public static class Balance
     /// <summary>How many basic lands of their own library both sides have in play as a duel on the road begins.</summary>
     public const int RoadLands = 2;
 
+    /// <summary>What towns do for whoever goes to a guardian: with links to so many of them there is a card more in hand, and with so many a land out already.</summary>
+    public const int CardLinks = 2, LandLinks = 4;
+
     /// <summary>The life of a whole game, as guardians, tournaments and drafts are played.</summary>
     public const int TableLife = 20;
 
@@ -37,7 +40,7 @@ public static class Balance
     {
         var (lands, cards, inPlay) = (with.Ahead?.Lands ?? 0, with.Ahead?.Cards ?? 0, with.Ahead?.InPlay ?? []);
         return with.Kind == Guardian
-            ? (new(TableLife, 0, 0, []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
+            ? (new(TableLife, links >= LandLinks ? 1 : 0, links >= CardLinks ? 1 : 0, []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
             : (new(with.Carried ?? RoadLife + Math.Clamp(links, 0, MostLinks), RoadLands, 0, []), new(CreatureLife(with.Life) + Math.Clamp(with.More, 0, 40), RoadLands + lands, cards, inPlay));
     }
 }

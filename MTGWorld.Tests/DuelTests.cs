@@ -152,6 +152,17 @@ public sealed class DuelTests : IDisposable
         Assert.Equal((yours, theirs, 2, 2), (you.Life, them.Life, you.Lands, them.Lands));
     }
 
+    [Theory]
+    [InlineData(1, 0, 0)]
+    [InlineData(2, 1, 0)]
+    [InlineData(4, 1, 1)]
+    public void Towns_help_whoever_goes_to_a_guardian(int links, int cards, int lands)
+    {
+        var (you, them) = Balance.Sides(new Challenge("Juggernaut", null, 5, 20, Balance.Guardian), links);
+        Assert.Equal((20, cards, lands), (you.Life, you.Cards, you.Lands));
+        Assert.Equal((20, 0, 0), (them.Life, them.Cards, them.Lands));
+    }
+
     [Fact]
     public void Conceding_costs_the_card_staked_and_leaves_the_deck_a_land_in_its_place()
     {

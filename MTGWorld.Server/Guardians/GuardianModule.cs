@@ -62,7 +62,7 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
         var x = Guardians.Of(key);
         var (beaten, released) = store.Together(w => (Beaten(w, player), w.Released(player)));
         var with = Guardians.Challenge(x, released, null);
-        var (you, them) = Balance.Sides(with, 0);
+        var (you, them) = Balance.Sides(with, Links.Count(store, player));
         return new(key, Guardians.Stage(released), Guardians.At(x, released).DeckName, you, them, with.House ?? [], Coins(beaten.Count), released + 1 < calendar.Sets.Count ? calendar.Sets[released + 1].Name : null, beaten.Any(b => b.Guardian == key));
     }
 
