@@ -11,13 +11,12 @@ export const MARVEL_ASKS: Record<string, Ask> = {
   async smashed(with_, { game: { sim }, say, found }) {
     const { kind, x, y } = with_ as { kind: SmashKind; x: number; y: number }, it = served() ? await marvels.smashed(kind).catch(() => NOTHING) : NOTHING
     smashOn(sim).spill(sim, it, x, y)
-    if (it.card) { say(it.says); found(it.card, 0) } else if (it.what === 'junk') say(`${it.name}. ${it.says}`)
+    if (it.card) found(it.card, 0); else if (it.what === 'junk') say(`${it.name}. ${it.says}`)
   },
   /** One of the bird's feathers has been picked up. The first brings something with it. */
-  async feather(_, { say, found }) {
+  async feather(_, { found }) {
     const c = served() ? await marvels.feather().catch(() => null) : null
     if (!c?.card) return
-    say('There is a card under the feather. It’s as if somebody had put it there.')
     found(c.card, 0)
   },
 }

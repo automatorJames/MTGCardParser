@@ -3,7 +3,7 @@ import { COLOR_ACCENT } from '../art/palette.ts'
 import { Arrival } from '../cards/Arrival.tsx'
 import { type Coming, queue } from '../cards/arriving.ts'
 import { Ante, type Foe, type Settled } from '../cards/Finds.tsx'
-import { foundCard, STILL } from '../cards/found.ts'
+import { STILL } from '../cards/found.ts'
 import { useEscape } from '../cards/hooks.ts'
 import { Coins } from '../cards/PixelCard.tsx'
 import { insist } from '../cards/insist.ts'
@@ -86,8 +86,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       }
       else if (current()) {
         // What was in a chest is told as it gets to the player; and if the server doesn't answer, it is in there still.
-        const { chest } = w, flown = new Promise(f => setTimeout(f, chest ? FLIGHT * 1000 : 0))
-        world.find(w.rarity, w.place).then(async f => { await flown; if (chest) sayOfChest(g.sim, f ? foundCard(f.card, f.coins) : EMPTIED); if (f) setFinds(all => [...all, { n: ++found, ...f }]); else if (!chest) g.onSay('There is nothing left here. You have already taken it.') },
+        const { chest } = w, foe = g.sim.encounter?.foe, at = foe ? { x: foe.x, y: foe.y } : null, flown = new Promise(f => setTimeout(f, chest ? FLIGHT * 1000 : 0))
+        world.find(w.rarity, w.place).then(async f => { await flown; if (chest) sayOfChest(g.sim, f ? '' : EMPTIED); if (f) { const one = { n: ++found, at, ...f }; setFinds(all => queue(all, one)) } else if (!chest) g.onSay('There is nothing left here. You have already taken it.') },
           e => { if (chest) unopen(g.sim, chest); g.onSay(`${(e as Error).message}${chest ? ` ${STILL}` : ''}`) })
       }
     }
@@ -202,8 +202,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       </div>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
-      {/* A card that comes is seen to come: not under a screen that is open, but after it. */}
-      {shaded || !game.current ? null : finds[0] ? <Arrival key={finds[0].n} of={finds[0]} game={game.current} onGone={gone} /> : settled && <Arrival key={settled.n} of={{ n: settled.n, card: settled.card, coins: 0 }} foe={settled.foe} lost={!settled.won} game={game.current} onGone={unsettle} />}
+      {/* A card that comes is seen to come: not under a screen that is open or while two meet, but after it. */}
+      {shaded || hud?.encounter || !game.current ? null : finds[0] ? <Arrival key={finds[0].n} of={finds[0]} game={game.current} onGone={gone} /> : settled && <Arrival key={settled.n} of={{ n: settled.n, card: settled.card, coins: 0 }} foe={settled.foe} lost={!settled.won} game={game.current} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} onPay={payOff} />}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {dueling && silent && <Silent onLeave={onLeave} />}
