@@ -155,8 +155,9 @@ public sealed class DuelTests : IDisposable
     [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(1, 1, 0)]
-    [InlineData(4, 1, 0)]
-    [InlineData(5, 1, 1)]
+    [InlineData(2, 1, 0)]
+    [InlineData(3, 2, 0)]
+    [InlineData(5, 2, 1)]
     public void Towns_help_whoever_goes_to_a_guardian(int links, int cards, int lands)
     {
         var (you, them) = Balance.Sides(new Challenge("Juggernaut", null, 5, 20, Balance.Guardian), links);

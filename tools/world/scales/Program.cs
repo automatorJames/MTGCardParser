@@ -99,7 +99,8 @@ if (waylayers is { } released)
 {
     // Some guards have a life of their own, for a deck that is better or worse than the others'.
     var lives = Regex.Matches(File.ReadAllText(Path.Combine(root, "MTGWorld.Client/src/world/waylayers.ts")), @"name: '([^']*)', girth: \[[^\]]*\], life: \[(\d+), (\d+)\]").ToDictionary(x => x.Groups[1].Value, x => (Least: int.Parse(x.Groups[2].Value), Most: int.Parse(x.Groups[3].Value)));
-    foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? 4 : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Least : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Most : Waylayers.Couriers.Contains(x) ? 12 : 24)));
+    var hard = Regex.Matches(File.ReadAllText(Path.Combine(root, "MTGWorld.Client/src/world/waylayers.ts")), @"name: '([^']*)', girth: [^}]*strength: 5").Select(x => x.Groups[1].Value).ToHashSet();
+    foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? (hard.Contains(x.Name) ? 5 : 4) : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Least : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Most : Waylayers.Couriers.Contains(x) ? 12 : 24)));
 }
 else foreach (var x in Rivals.All)
 {

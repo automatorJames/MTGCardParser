@@ -4,19 +4,19 @@ import type { Girth } from './mobs.ts'
 // whatever lies in wait. And the couriers, from the commonest to the best. Their pictures are in art/beasts/waylayers.ts, what they say in
 // foe/words.ts, and their decks, by the same names, on the server (MTGWorld.Server/Waylayers.cs).
 
-/** life is for a guard whose deck is better or worse than the others' (tools/world/scales --waylayers 0); the rest have GUARD_LIFE. */
-export interface Waylayer { look: string; name: string; girth: Girth; life?: [number, number] }
+/** life is for a guard whose deck is better or worse than the others' (tools/world/scales --waylayers 0); the rest have GUARD_LIFE. Under 27 one would be drawn smaller than the player. strength is the least such a guard has, 4 for the rest. */
+export interface Waylayer { look: string; name: string; girth: Girth; life?: [number, number]; strength?: number }
 
 export const GUARD_LIFE: [number, number] = [30, 40]
 
 export const GUARDS: Waylayer[] = [
   { look: 'honkingWarden', name: 'Honking Warden', girth: [0.66, 0.63, 2.8] },
-  { look: 'lampkeeper', name: 'Lampkeeper', girth: [1, 0.9, 3.3], life: [16, 24] },
+  { look: 'lampkeeper', name: 'Lampkeeper', girth: [1, 0.9, 3.3], life: [27, 30], strength: 5 },
   { look: 'nightPorter', name: 'Night Porter', girth: [0.4, 0.36, 2.37] },
   { look: 'furnaceBouncer', name: 'Furnace Bouncer', girth: [0.74, 0.55, 2.6] },
   { look: 'hedgeSergeant', name: 'Hedge Sergeant', girth: [0.78, 0.52, 2.81], life: [48, 56] },
   { look: 'tollCow', name: 'Toll Cow', girth: [0.75, 1.33, 2.58] },
-  { look: 'saltSphinx', name: 'Salt Sphinx', girth: [0.8, 0.99, 2.72], life: [16, 24] },
+  { look: 'saltSphinx', name: 'Salt Sphinx', girth: [0.8, 0.99, 2.72], life: [27, 30], strength: 5 },
   { look: 'turnstile', name: 'Turnstile', girth: [0.68, 0.53, 2.6] },
   { look: 'standingDoor', name: 'Standing Door', girth: [0.66, 0.36, 3.01], life: [52, 60] },
 ]
