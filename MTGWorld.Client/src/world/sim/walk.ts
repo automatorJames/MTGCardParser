@@ -2,7 +2,7 @@ import { tileAt, WATER } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import { findPath } from '../path.ts'
 import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WALK } from './types.ts'
-import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place } from './body.ts'
+import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place, shut } from './body.ts'
 import { TOO_BIG } from '../props.ts'
 import { round, unstall } from './round.ts'
 import type { Sim } from '../sim.ts'
@@ -121,9 +121,45 @@ export function teleport(sim: Sim, x: number, y: number): boolean {
   return true
 }
 
+/** Whether the player stands with any part of them in something solid, however they got there: out of it there is no walking. */
+export function wedged(sim: Sim): boolean {
+  const { w, h } = sim.area, p = sim.player
+  for (const u of [-BODY, BODY]) for (const v of [-BODY, BODY]) {
+    const i = Math.floor(p.x + u), j = Math.floor(p.y + v)
+    if (i >= 0 && j >= 0 && i < w && j < h && shut(sim, p, j * w + i)) return true
+  }
+  return false
+}
+const BODY = 0.24
+
+/** Sets a player who is wedged into something free, on the nearest ground from which there is somewhere to go. */
+export function setFree(sim: Sim) {
+  if (!wedged(sim)) return
+  const { w, h, hurdle } = sim.area, p = sim.player, { x, y } = p
+  /** Whether one can walk on from a tile, and it is no hole between walls. */
+  const leads = (from: number) => {
+    const seen = new Set([from])
+    for (const k of seen) { if (seen.size > 60) return true; for (const n of [k - 1, k + 1, k - w, k + w]) if (n >= 0 && n < w * h && !shut(sim, p, n)) seen.add(n) }
+    // A small room may have no more than this.
+    return sim.area.kind === 'room' && seen.size > 12
+  }
+  for (let far = 0.05; far < 30; far += far < 1.5 ? 0.05 : 0.25) for (let i = 0; i < 24; i++) {
+    // Straight up, down and to the sides are tried first, so that one is moved no more than there is need.
+    const a = ((i % 4) * Math.PI) / 2 + (Math.floor(i / 4) * Math.PI) / 12, u = x + Math.cos(a) * far, v = y + Math.sin(a) * far
+    if (u < 1 || v < 1 || u > w - 1 || v > h - 1 || hurdle[tileAt(sim.area, u, v)]) continue
+    p.x = u; p.y = v
+    if (wedged(sim) || !leads(tileAt(sim.area, u, v))) continue
+    p.safeX = u; p.safeY = v
+    p.vx = p.vy = p.kx = p.ky = 0
+    return
+  }
+  p.x = x; p.y = y
+}
+
 export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   const p = sim.player
   if (sim.blown) { fly(sim, dt); return }
+  if (p.mood !== 'fallen' && grounded(sim, p)) setFree(sim)
   if (p.mood === 'fallen') { sim.oof = null; climbOut(sim, p, dt); return }
   if (sim.oof !== null) { recover(sim, dt); return }
   let { x, y } = steer
