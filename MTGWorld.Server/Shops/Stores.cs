@@ -267,7 +267,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
                 w.Take(id, c.Id, "swapped", shop);
                 w.Execute("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) values (@id, @shop, @Name, @Set, @Foil, @Wear)", new { id, shop, c.Name, c.Set, c.Foil, c.Wear });
             }
-            w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId = @Id", new { id, shop, one.Id });
+            w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId = @ware", new { id, shop, ware = one.Id });
             w.Gain(id, new NewCopy(one.Name, "swapped", deal.Where, one.Set, one.Foil, one.Wear), shop);
             w.Deed(id, "swapped", one.Name, 1, new { shop, gave = given.Select(c => c.Name) });
         });

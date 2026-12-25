@@ -45,7 +45,7 @@ function have(p: Player | null) { player = p; for (const f of heard) f() }
 export const current = (): Player | null => player
 export const usePlayer = (): Player | null => useSyncExternalStore(f => { heard.add(f); return () => { heard.delete(f) } }, current)
 
-async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let answer: Response
   try { answer = await fetch(`/api/world/${path}`, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: body !== undefined ? JSON.stringify(body) : undefined }) } catch { throw new Error(ASLEEP) }
   if (answer.status === 409) throw new Error(((await answer.json()) as { error: string }).error)
@@ -55,9 +55,9 @@ async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 }
 export const ASLEEP = 'The game\u2019s server isn\u2019t answering.'
 
-const mine = (rest: string) => { if (!player) throw new Error('No game is open.'); return `players/${player.id}${rest}` }
+export const mine = (rest: string) => { if (!player) throw new Error('No game is open.'); return `players/${player.id}${rest}` }
 // The state comes only as a game is opened, and is the same until this page changes it.
-const keep = (p: Player): Player => { const state = p.state ?? (player?.id === p.id ? player.state : null); have({ ...p, state }); return p }
+export const keep = (p: Player): Player => { const state = p.state ?? (player?.id === p.id ? player.state : null); have({ ...p, state }); return p }
 
 export const world = {
   players: () => ask<Summary[]>('players'),
