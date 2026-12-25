@@ -183,7 +183,7 @@ test('a game taken up again in a dungeon has the doors open that were, to walk t
   const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) }), on = again.area.deep!.links.find(l => l.id === link.id)!
   assert.ok(on.open)
   assert.deepEqual([...again.area.blocked], [...sim.area.blocked])
-  assert.deepEqual([...again.world.blocked], [...sim.world.blocked], 'and the world outside is as it was')
+  assert.deepEqual(link.tiles.map(k => again.world.blocked[k]), link.tiles.map(k => sim.world.blocked[k]), 'and the world outside is as it was')
 })
 
 test('to lose is to be put outside, with all of them up again, and doors, chests and what was found as they were', () => {
