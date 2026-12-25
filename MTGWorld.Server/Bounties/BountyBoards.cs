@@ -7,6 +7,8 @@ namespace MTGWorld.Server;
 public sealed class BountyBoards(ICalendar calendar, Printings printings, Market market, CardPool pool, CardCatalog catalog)
 {
     public const string Hunt = "hunt", Fetch = "fetch", Collect = "collect";
+    /// <summary>What is paid for cards that are sought, in hundredths of their worth: more than any store gives (<see cref="Terms.Best"/>), and less than any asks for one.</summary>
+    public const int Share = 80;
     static readonly string[] Kinds = [Hunt, Fetch, Collect];
     static readonly string[] Places = ["dungeon", "house", "wreck", "courier", "castle"];
     static readonly (string Letter, string Word)[] Colors = [("W", "white"), ("U", "blue"), ("B", "black"), ("R", "red"), ("G", "green")];
@@ -29,10 +31,13 @@ public sealed class BountyBoards(ICalendar calendar, Printings printings, Market
         var left = Book.Written.Where(x => x.Kind == kind && x.From <= released && !gone.Contains(x.Id) && (kind != Hunt || AtHome(Book.Of(x.Creature), land))).ToList();
         var made = left.Count == 0 || chance.NextDouble() < Made ? Make(chance, kind, land, released, done) : null;
         var bounty = made ?? (left.Count > 0 ? left[chance.Next(left.Count)] : null);
-        return bounty is null ? null : new Posted(made is null ? bounty.Id : $"{bounty.Id}-{Guid.NewGuid().ToString("N")[..8]}", bounty, Settle(chance, bounty.Reward, released));
+        return bounty is null ? null : new Posted(made is null ? bounty.Id : $"{bounty.Id}-{Guid.NewGuid().ToString("N")[..8]}", bounty, Sought(Settle(chance, bounty.Reward, released), bounty));
     }).Where(x => x is not null)];
 
     static bool AtHome(Creature x, int land) => x is not null && (Anyones(land) || x.Home.Contains(land));
+
+    /// <summary>Pinned up before cards were paid for by their worth, it is paid like the others.</summary>
+    public static BountyPrize Sought(BountyPrize prize, Bounty bounty) => bounty.Kind == Collect ? prize with { Share = Share } : prize;
 
     /// <summary>Settles on the very card and pack a reward is to be.</summary>
     public BountyPrize Settle(Random chance, BountyReward reward, int released)

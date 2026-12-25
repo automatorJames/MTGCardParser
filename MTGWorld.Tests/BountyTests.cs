@@ -230,6 +230,24 @@ public sealed class BountyTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void Cards_that_are_sought_are_paid_for_by_their_worth_and_better_than_in_any_store()
+    {
+        var player = Begin();
+        var bounty = First("collect") with { Id = "test", Wants = new Wants(4, Card: "Lightning Bolt") };
+        // As they were posted before: so many coins, whatever the cards were worth.
+        var held = Take(player, bounty, new BountyPrize(30));
+        Assert.Equal(BountyBoards.Share, held.Prize.Share);
+        var bolts = cards.Store.Together(w => Enumerable.Range(0, 4).Select(n => w.Gain(player, new NewCopy("Lightning Bolt", "found", Wear: n * 20))).ToList());
+        var worth = cards.Store.Together(w => w.Copies(player).Where(x => bolts.Contains(x.Id)).Sum(cards.Market.Worth));
+        var before = Coins(player);
+        Bounties.Hand(player, held.Id, new HandOver(bolts));
+        Assert.Equal(before + 30 + worth * BountyBoards.Share / 100, Coins(player));
+        // Better than a keeper who is after them pays, and no reason to buy them for it.
+        Assert.InRange(BountyBoards.Share, Terms.Best + 1, Terms.Least - 1);
+        Assert.All(BountyBook.Book.Written.Where(x => x.Kind == "collect").Select(x => x.Reward.Coins).Concat(BountyBook.Book.MadeCollections.Select(x => x.Coins)), x => Assert.InRange(x, 20, 45));
+    }
+
+    [Fact]
     public void Cards_are_told_apart_by_painter_and_by_kind()
     {
         Copy Of(string name) => new(1, name, null, false, false, 0, false, 0, 0, default, "shop", null, 0, 0);

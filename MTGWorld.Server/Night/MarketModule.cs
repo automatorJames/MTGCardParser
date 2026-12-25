@@ -51,7 +51,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
         """;
 
     sealed record Row(int Night, string Stock);
-    sealed record Stock(IReadOnlyList<MarketWare> Pawned, IReadOnlyList<MarketWare> Doubtful, IReadOnlyList<string> Odd);
+    public sealed record Stock(IReadOnlyList<MarketWare> Pawned, IReadOnlyList<MarketWare> Doubtful, IReadOnlyList<string> Odd);
 
     public void Map(RouteGroupBuilder world)
     {
@@ -77,7 +77,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
         var row = w.Single<Row>(Sql, new { player });
         if (row?.Night >= night)
             return (row.Night, JsonSerializer.Deserialize<Stock>(row.Stock, WorldStore.Json));
-        var stock = Draw(w.Released(player), [.. w.Query<string>("select [Key] from WorldSwag where PlayerId = @player and Count > 0", new { player })]);
+        var stock = Draw(_chance, w.Released(player), [.. w.Query<string>("select [Key] from WorldSwag where PlayerId = @player and Count > 0", new { player })]);
         Lay(w, player, night, stock, row is null);
         return (night, stock);
     }
@@ -85,7 +85,8 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
     static void Lay(Work w, int player, int night, Stock stock, bool first = false) =>
         w.Execute(first ? "insert WorldNightMarket (PlayerId, Night, Stock) values (@player, @night, @json)" : "update WorldNightMarket set Night = @night, Stock = @json where PlayerId = @player", new { player, night, json = JsonSerializer.Serialize(stock, WorldStore.Json) });
 
-    Stock Draw(int released, HashSet<string> had)
+    /// <summary>What is brought to the stalls for a night.</summary>
+    public Stock Draw(Random _chance, int released, HashSet<string> had)
     {
         var there = new HashSet<string>();
         List<MarketWare> Wares(int count, int dearest, Func<int, int> rarity, Func<string, string, bool, int, int, MarketWare> make)

@@ -25,9 +25,10 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
     {
         public int Id; public Terms Terms; public Place Place; public List<Ware> Shelf; public string Missing; public int Given = -1;
         public Collector Who; public List<SwapOffer> Folder;
+        public List<Lot> Lots; public List<Doubt> Tray; public Posted Sought;
     }
 
-    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade)
+    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null)
     {
         readonly Random _chance = new(seed * 31 + 7);
         readonly List<Town> _towns = [.. Lands.Select((land, i) => new Town { Id = 18 + i, Terms = Terms.Of(seed, 18 + i, land), Who = i is 1 or 3 or 5 or 8 ? Collectors.All[(i + seed) % Collectors.All.Count] : null })];
@@ -36,6 +37,9 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         public int Coins { get; private set; } = coins;
         public int Deals { get; private set; }
         public readonly Dictionary<string, int> From = [];
+        /// <summary>Bounties for cards that have been taken, and those written ones that are done.</summary>
+        readonly List<Posted> _taken = [];
+        readonly HashSet<string> _done = [];
 
         Market Market => cards.Market;
         bool Likes(Town t, string name) => t.Terms.Taste.Likes(cards.Pool.Card(name));
@@ -61,7 +65,14 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                 t.Shelf = [.. stores.Stock(_chance, t.Place, grade, [.. _towns.Where(o => o != t).OrderBy(o => Math.Abs(o.Id - t.Id)).Take(4).Select(o => o.Id)]).SelectMany(x => Enumerable.Repeat(x with { Count = 1 }, x.Count))];
                 t.Missing = t.Given == Market.Spell(t.Place) || Market.Missing(t.Place) is not { } name || t.Shelf.Any(x => x.Name == name) ? null : name;
                 t.Folder = t.Who is null ? null : [.. collectors.Draw(_chance, t.Who, day / 2, released)];
+                if (boards is null)
+                    continue;
+                t.Lots = t.Terms.Land == Terms.Blue ? [.. stores.Lots(_chance, grade, t.Place)] : [];
+                t.Tray = t.Terms.Land == Terms.Black ? [.. stores.Tray(_chance, grade, t.Place)] : [];
+                t.Sought = boards.Draw(_chance, t.Terms.Land, released, _done.Concat(_towns.Where(o => o != t && o.Sought is not null).Select(o => o.Sought.Bounty.Id)).ToHashSet(), _done).FirstOrDefault(x => x.Bounty.Kind == BountyBoards.Collect);
             }
+            if (night is not null && _chance.Next(3) == 0)
+                Night();
             Town here = null;
             for (var n = 0; n < Visits; n++)
             {
@@ -104,6 +115,80 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             else
                 Buy(t);
             Folder(t);
+            if (boards is null)
+                return;
+            foreach (var lot in t.Lots.ToList())
+                Bid(t, lot);
+            foreach (var x in t.Tray.ToList())
+            {
+                var real = new Held(x.Name, x.Set, false, x.Wear);
+                if (x.Price > Coins || (Best(real, t) + Math.Clamp(Market.Worth(x.Name, x.Wear, false) * 4 / 100, 1, MarketModule.Paper)) / 2 <= x.Price)
+                    continue;
+                Earn("tray", -x.Price);
+                t.Tray.Remove(x);
+                if (x.Fake)
+                    Earn("tray", Math.Clamp(Market.Worth(x.Name, x.Wear, false) * 4 / 100, 1, MarketModule.Paper));
+                else
+                    Bag(real, t, x.Price);
+            }
+            if (t.Sought is not null)
+            {
+                // The oldest is given up for a new one.
+                if (_taken.Count == BountyModule.Most)
+                    _taken.RemoveAt(0);
+                _taken.Add(t.Sought);
+                t.Sought = null;
+            }
+            foreach (var x in _taken.ToList())
+                HandIn(t, x);
+        }
+
+        void Bag(Held x, Town t, int paid) { x.Paid[t.Id] = paid; _held.Add(x); }
+
+        /// <summary>As long as it would still bring more elsewhere, one goes on.</summary>
+        void Bid(Town t, Lot lot)
+        {
+            var got = new Held(lot.Name, lot.Set, lot.Foil, 0);
+            t.Lots.Remove(lot);
+            while (lot.Won is null && lot.Next < Best(got, t) && lot.Next <= Coins)
+                (lot, _) = Stalls.Bid(lot, lot.Next, _chance);
+            if (lot.Won != true)
+                return;
+            Earn("auction", -lot.Bid);
+            Bag(got, t, lot.Bid);
+        }
+
+        /// <summary>For a bounty that asks for cards, those that cost least beside what is paid for them: out of the bag, or off this very shelf.</summary>
+        void HandIn(Town t, Posted x)
+        {
+            var wants = x.Bounty.Wants;
+            int Worth(Held h) => Market.Worth(h.Name, h.Wear, h.Foil);
+            var fit = _held.Select(h => (Held: h, Costs: Best(h), Ware: (Ware)null)).Concat(t.Terms.Land == Terms.Green ? [] : t.Shelf.Select(w => (Held: One(w), Costs: t.Terms.Asks(Here(t, One(w))), Ware: w)))
+                .Where(h => boards.Fits(wants, h.Held.As(1))).OrderBy(h => h.Costs - Worth(h.Held) * x.Prize.Share / 100).ToList();
+            if (wants.Different)
+                fit = [.. fit.DistinctBy(h => h.Held.Name)];
+            fit = [.. fit.Take(wants.Count)];
+            var prize = (x.Prize.Card is { } card ? Best(new Held(card, x.Prize.Set, x.Prize.Foil, 0)) : 0) + (x.Prize.Pack is { } pack ? (int)Pack.Worth(((Calendar)cards.Calendar).Set(pack), Market) / 2 : 0);
+            var (spent, pays) = (fit.Where(h => h.Ware is not null).Sum(h => h.Costs), x.Prize.For(fit.Sum(h => Worth(h.Held))));
+            if (fit.Count < wants.Count || spent > Coins || pays + prize <= fit.Sum(h => h.Costs))
+                return;
+            foreach (var h in fit)
+                if (h.Ware is null) _held.Remove(h.Held); else t.Shelf.Remove(h.Ware);
+            Earn("bounties", pays + prize - spent);
+            _taken.Remove(x);
+            _done.Add(x.Bounty.Id);
+        }
+
+        /// <summary>The stalls of the night market, with an eye that no flaw escapes.</summary>
+        void Night()
+        {
+            var stock = night.Draw(_chance, released, []);
+            foreach (var x in stock.Pawned.Concat(stock.Doubtful.Where(x => x.Flaw is null)))
+                if (new Held(x.Name, x.Set, x.Foil, x.Wear) is var got && x.Price <= Coins && Best(got) > x.Price)
+                {
+                    Earn("night", -x.Price);
+                    _held.Add(got);
+                }
         }
 
         void Buy(Town t)
@@ -182,6 +267,34 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
 
         /// <summary>The purse, with what is still in the bag at what it would bring.</summary>
         public int Worth => Coins + _held.Sum(x => Best(x));
+    }
+
+    /// <summary>
+    /// Every counter, block, tray, board and stall there is, by somebody who knows it all and does the best that can be done each day. What they
+    /// make is held against somebody who duels four times in a day and wins three of them, and never sells a card.
+    /// </summary>
+    [Theory]
+    [InlineData(200, 0, 0)]
+    [InlineData(2000, 8, 1)]
+    [InlineData(10000, 20, 2)]
+    public void Playing_pays_better_than_the_sharpest_trader_lives(int coins, int released, int grade)
+    {
+        var stores = ((StoresModule)cards.Services.GetService(typeof(StoresModule))).Stores;
+        var collectors = (Collectors)cards.Services.GetService(typeof(Collectors));
+        var boards = ((BountyModule)cards.Services.GetService(typeof(BountyModule))).Boards;
+        var night = (MarketModule)cards.Services.GetService(typeof(MarketModule));
+        const int days = 40;
+        var made = new List<double>();
+        for (var seed = 1; seed <= 4; seed++)
+        {
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night);
+            for (var day = 0; day < days; day++)
+                trader.Day(day);
+            made.Add((trader.Worth - coins) / (double)days);
+            output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {made[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))}");
+        }
+        output.WriteLine($"{made.Average():0} a day");
+        Assert.InRange(made.Average(), 1, 3 * PayModule.For(3, false));
     }
 
     [Theory]

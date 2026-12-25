@@ -80,7 +80,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             {
                 // Dice that were on the anvil overnight are still on it.
                 if (kept is null || kept.Stocked != stocked.Ticks)
-                    kept = (kept ?? new(0, null, null, null)) with { Stocked = stocked.Ticks, Lots = where == Terms.Blue ? Lots(kind, place) : [], Tray = where == Terms.Black ? Tray(kind, place) : [] };
+                    kept = (kept ?? new(0, null, null, null)) with { Stocked = stocked.Ticks, Lots = where == Terms.Blue ? Lots(_chance, kind, place) : [], Tray = where == Terms.Black ? Tray(_chance, kind, place) : [] };
                 kept = kept with { Day = now, Near = near, Glass = kept.Glass is null || kept.Glass.Sold && now >= kept.Glass.Day + EmptyDays ? Display(_chance, now, released) : kept.Glass };
                 if (json is null)
                     w.Execute("insert WorldTownStore (PlayerId, ShopId, Land, Json) values (@id, @shop, @where, @json)", new { id, shop, where, json = JsonSerializer.Serialize(kept, WorldStore.Json) });
@@ -134,7 +134,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     }
 
     /// <summary>Three cards for the block, better than what is in the boats.</summary>
-    IReadOnlyList<Lot> Lots(int grade, Place at)
+    public IReadOnlyList<Lot> Lots(Random _chance, int grade, Place at)
     {
         var (released, missing) = (at.Released, market.Missing(at));
         var lots = new List<Lot>();
@@ -148,7 +148,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     }
 
     /// <summary>Six cards that look a good deal better than they cost. Every other one is just that.</summary>
-    IReadOnlyList<Doubt> Tray(int grade, Place at)
+    public IReadOnlyList<Doubt> Tray(Random _chance, int grade, Place at)
     {
         var (released, missing) = (at.Released, market.Missing(at));
         var tray = new List<Doubt>();
@@ -190,7 +190,8 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         return new StoreView(x.Shop, x.Grade, x.Terms.Land, Market.Grades[x.Grade].Name, x.Terms.Percent, x.Terms.Taste.Words, wares, copies.ToDictionary(c => c.Id, Give),
             x.Terms.Land == Terms.White ? copies.GroupBy(c => c.Name).Where(c => c.Count() >= 4).SelectMany(c => c).ToDictionary(c => c.Id, c => Gives(x, c, true, slips, paid)) : [],
             Math.Max(1, (int)Math.Ceiling((x.Stocked.AddMinutes(Day) - DateTime.UtcNow).TotalMinutes)), Locked(x, worth) ? Market.Grades[x.Grade].Worth : null,
-            [.. Condition.Sleeves.Select((s, kind) => new SleeveView(kind, s.Name, s.Price, s.Duels)).Skip(1)],
+            // Those to be won aren't for sale.
+            [.. Condition.Sleeves.Select((s, kind) => (Of: s, Kind: kind)).Where(s => s.Kind > 0 && s.Of.From == Swag.Shop).Select(s => new SleeveView(s.Kind, s.Of.Name, s.Of.Price, s.Of.Duels))],
             [.. x.Kept.Lots.Select(l => new LotView(l.Name, l.Set, l.Foil, l.Worth, l.Bid, l.Next, l.Leader, l.Won))], [.. x.Kept.Tray.Select(t => new DoubtView(t.Id, t.Name, t.Set, t.Price))],
             x.Terms.Land == Terms.Red ? new DiceView(Prizes(x.Released), x.Kept.Throw) : null, Slip, x.Terms.Land == Terms.Middle ? Mystery(x.Released) : 0,
             new SignsView(Locked(x, worth) ? new Dictionary<int, Sign>() : Only(wares.Select(c => (c.Id, SignOf(x, x.Shelf.First(s => s.Id == c.Id))))), Only(copies.Select(c => (c.Id, SignOf(x, c, Well(x.Terms, c, slips), paid))))),

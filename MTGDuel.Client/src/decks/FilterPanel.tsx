@@ -1,7 +1,7 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { ManaSymbol } from '../duel/components/Symbols'
 import { COLOR_NAMES, COLORS, MANA_VALUES, NO_FILTERS, RARITIES, SUPERTYPES, TYPES, isFiltered, type ColorMode, type Filters, type SortKey } from './filters'
-import type { Pool } from './pool'
+import type { Pool, PoolCard } from './pool'
 import { SetPicker } from './SetPicker'
 
 interface FilterPanelProps {
@@ -11,6 +11,10 @@ interface FilterPanelProps {
   shown: number
   /** Whether the player has cards of their own to keep to. */
   owns?: boolean
+  /** The player's own cards, while the list keeps to those: only what one of them is can be chosen then. */
+  own?: PoolCard[]
+  /** The sets their copies are from. */
+  ownSets?: string[]
 }
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value])
@@ -32,9 +36,12 @@ const SORTS: { key: SortKey; label: string }[] = [
 ]
 
 /** Search and filters for the collection: name (as you type), colors, types, rarity, mana value, set; and the order. */
-export function FilterPanel({ pool, filters, onChange, shown, owns }: FilterPanelProps) {
+export function FilterPanel({ pool, filters, onChange, shown, owns, own, ownSets }: FilterPanelProps) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const search = useRef<HTMLInputElement>(null)
+  const kinds = useMemo(() => own && new Set(own.flatMap((c) => [...c.types, c.rarity])), [own])
+  // One that is chosen stays, or it couldn't be taken off.
+  const has = <T extends string>(all: readonly T[], chosen: readonly string[]) => (kinds ? all.filter((x) => kinds.has(x) || chosen.includes(x)) : all)
   return (
     <div className="filters">
       <input
@@ -47,7 +54,7 @@ export function FilterPanel({ pool, filters, onChange, shown, owns }: FilterPane
         onChange={(e) => set({ text: e.target.value })}
         onKeyDown={(e) => { if (e.key === 'Escape') set({ text: '' }) }}
       />
-      <div className="filter-count">{shown.toLocaleString()} of {pool.cards.length.toLocaleString()} cards
+      <div className="filter-count">{shown.toLocaleString()} of {(own ?? pool.cards).length.toLocaleString()} cards
         {isFiltered(filters) ? <button className="link" onClick={() => { onChange({ ...NO_FILTERS, sort: filters.sort, mine: filters.mine }); search.current?.focus() }}>Clear</button> : null}
       </div>
 
@@ -72,17 +79,17 @@ export function FilterPanel({ pool, filters, onChange, shown, owns }: FilterPane
       <section>
         <h3>Type</h3>
         <div className="chips">
-          {TYPES.map((t) => <button key={t} className={`chip ${filters.types.includes(t) ? 'on' : ''}`} onClick={() => set({ types: toggle(filters.types, t) })}>{t}</button>)}
+          {has(TYPES, filters.types).map((t) => <button key={t} className={`chip ${filters.types.includes(t) ? 'on' : ''}`} onClick={() => set({ types: toggle(filters.types, t) })}>{t}</button>)}
         </div>
         <div className="chips small">
-          {SUPERTYPES.map((t) => <button key={t} className={`chip ${filters.supertypes.includes(t) ? 'on' : ''}`} onClick={() => set({ supertypes: toggle(filters.supertypes, t) })}>{t}</button>)}
+          {has(SUPERTYPES, filters.supertypes).map((t) => <button key={t} className={`chip ${filters.supertypes.includes(t) ? 'on' : ''}`} onClick={() => set({ supertypes: toggle(filters.supertypes, t) })}>{t}</button>)}
         </div>
       </section>
 
       <section>
         <h3>Rarity</h3>
         <div className="chips">
-          {RARITIES.map((r) => (
+          {has(RARITIES, filters.rarities).map((r) => (
             <button key={r} className={`chip rarity-chip rarity-${r} ${filters.rarities.includes(r) ? 'on' : ''}`} onClick={() => set({ rarities: toggle(filters.rarities, r) })}>{r[0].toUpperCase() + r.slice(1)}</button>
           ))}
         </div>
@@ -99,7 +106,7 @@ export function FilterPanel({ pool, filters, onChange, shown, owns }: FilterPane
 
       <section>
         <h3>Set</h3>
-        <SetPicker pool={pool} value={filters.sets} onChange={(sets) => set({ sets })} />
+        <SetPicker pool={pool} only={own && ownSets} value={filters.sets} onChange={(sets) => set({ sets })} />
       </section>
 
       <section>
