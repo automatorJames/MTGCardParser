@@ -11,8 +11,9 @@ public enum Intent { Unknown, Harm, Help }
 /// What a target is chosen for: harm or help, and for damage, how much (when it's a fixed amount). <paramref name="Saves"/>:
 /// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
 /// the harm is tapping it, which does nothing to what's tapped already. <paramref name="Weakens"/>: the harm is power lost, no toughness.
+/// <paramref name="Brief"/>: the help is a pump, over with the turn; <paramref name="Hastes"/>: with haste.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false, bool Weakens = false, int? Shrinks = null)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false, bool Weakens = false, int? Shrinks = null, bool Brief = false, bool Hastes = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -364,7 +365,7 @@ public static class TargetIntent
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             // "+3/-3" (Spatial Contortion, Nameless Inversion and 14 more): toughness lost can kill, whatever power comes with it
             // (Search killed its own Eldrazi Scion with it).
-            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help, Weakens: !pump.Remove && Sign(pump.Power) < 0 && Sign(pump.Toughness) == 0,
+            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help, Brief: !pump.Remove, Hastes: !pump.Remove && (pump.Keywords?.Any(k => k.Keyword == "Haste") ?? false), Weakens: !pump.Remove && Sign(pump.Power) < 0 && Sign(pump.Toughness) == 0,
                 Shrinks: !pump.Remove && pump.PerEach is null && pump.Toughness is Fixed { Value: < 0 and var less } ? -less : null),
             // "When this equipment enters, attach it to target creature you control" (Embercleave): its own creature, the best one.
             Attach { Attachment: Self, To: ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.You } } } => new(Intent.Help),

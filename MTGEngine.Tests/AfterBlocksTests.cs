@@ -114,11 +114,11 @@ public sealed class AfterBlocksTests
         Assert.All(Ten(seed => Play(Bot(seed, false), new PassiveAgent(), true, "Shardmage's Rescue", "Plains", 4, ["Hill Giant"], "Grizzly Bears")), x => Assert.Contains(x.Cast, Early));
     }
 
-    // Flying changes what can block, a tapped creature can't, and what a trigger does shows at once: those are weighed before the blocks as they were.
+    // Flying changes what can block, a tapped creature can't: those are weighed before the blocks as they were. What only fills its own hand waits.
     [Theory]
     [InlineData("Jump Scare", "Plains", "Hill Giant", true), InlineData("Giant Growth", "Forest", "Hill Giant", false)]
     [InlineData("Floodpits Drowner", "Island", "Hill Giant", true)]
-    [InlineData("Shardmage's Rescue", "Plains", "Entity Tracker", true)]
+    [InlineData("Shardmage's Rescue", "Plains", "Entity Tracker", false)] // draws a card, as good after the blocks (a user's report, of Cache Grab)
     public void What_changes_the_blocks_or_sets_something_off_is_weighed_before_them(string card, string land, string attacker, bool weighed)
     {
         string[] mine = attacker == "Hill Giant" ? ["Hill Giant"] : ["Hill Giant", attacker];

@@ -274,7 +274,11 @@ app.MapPost("/api/reports/{name}/status", (string name, MTGDuel.Server.ReportSta
     }
 });
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
-app.MapGet("/api/matches", (MatchRegistry matches) => matches.Statuses());
+app.MapGet("/api/matches", (MatchRegistry matches) =>
+{
+    matches.AwaitRestored();
+    return matches.Statuses();
+});
 // The matches their players left with "Save and leave", to go on with or delete.
 app.MapGet("/api/saved-matches", (MatchRegistry matches) => matches.Saved().Select(x => new
 {

@@ -124,7 +124,8 @@ public static partial class CombatPlans
         var gifted = attackers.Select(x => sent ? x : Gifted(state, x)).ToList();
         var sum = attackers.Sum(x => Dealt(x.Traits));
         var more = Enumerable.Range(0, attackers.Count).Select(i => Dealt(gifted[i].Traits) - Dealt(attackers[i].Traits)).ToList();
-        if (sum + Math.Max(0, more.Max()) < life)
+        // (Nobody to attack with, all of them just arrived: asked of an equipment, it threw in two games of 2,000.)
+        if (sum + more.Append(0).Max() < life)
             return false;
         // What the attack itself taps: each time the blocker whose loss lets the most through.
         if (!sent)

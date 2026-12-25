@@ -1467,7 +1467,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>
     /// Whether the plan, the player's attackers declared and nothing on the stack, is as good after the blocks: carried out, it leaves every creature of the opponent's as it is, each able to
-    /// block the same attackers as before and no more of them needed for it, and no life or card came or went but the card itself. What gives an attacker flying or menace, taps or removes
+    /// block the same attackers as before and no more of them needed for it, and took no life or card of theirs. Cards drawn or milled for itself, or life gained, are as good then too: Cache Grab, cast
+    /// between the attack and the blocks, told the opponent there was no trick to fear with that mana. What gives an attacker flying or menace, taps or removes
     /// a blocker, or sets off anything else that shows is for the rollouts to weigh.
     /// </summary>
     static bool AsGoodAfterBlocks(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
@@ -1476,7 +1477,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (actions[plan.Action] is not (CastSpell or ActivateAbility or TurnFaceUp) || After(game, me, plan) is not { } after || after.Turn != state.Turn || after.Step != state.Step)
             return false;
         var cast = actions[plan.Action] is CastSpell { Card: var id } && state.Object(id) is { Zone: Zone.Hand } ? 1 : 0;
-        return state.Players.All(p => after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count - (p.Id == me ? cast : 0) && after.Player(p.Id).Library.Count == p.Library.Count)
+        return state.Players.All(p => p.Id == me ? after.Player(me).Life >= p.Life && after.Player(me).Hand.Count >= p.Hand.Count - cast
+                : after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count && after.Player(p.Id).Library.Count == p.Library.Count)
             && state.Battlefield.All(x => after.Object(x.Id) is { Zone: Zone.Battlefield } now && now.Controller == x.Controller && (x.Controller == me ? now.Attacking == x.Attacking : Seen(state, x) == Seen(after, now)))
             && after.Battlefield.All(x => x.Controller == me || state.Object(x.Id) is { Zone: Zone.Battlefield })
             && CombatPlans.WaysToBlock(state, me) == CombatPlans.WaysToBlock(after, me);

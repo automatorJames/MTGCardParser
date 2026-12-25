@@ -653,6 +653,44 @@ public sealed class BotJudgementTests3
         Assert.Equal(6, Sent(true));
     }
 
+    // Two games of the match of 2,000 with "kills" on threw here.
+    [Fact]
+    public void With_nobody_able_to_attack_no_equipment_wins()
+    {
+        var game = Board(null, null, "Plains", 5, ("Baseball Bat", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        // (Near enough to dead that a small attack could do it.)
+        game.Emit(new LifeChanged(P1, -19, "test"));
+        Assert.Null(CombatPlans.WinningBearer(game.State, P0, game.State.Object(The(game, "Baseball Bat"))));
+    }
+
+    // The user's report: Treeguard Duo ("when this creature enters, until end of turn, target creature you control gains vigilance and gets +X/+X") was cast after the attack, and pumped itself.
+    [Fact]
+    public void A_creature_that_pumps_an_attacker_as_it_enters_is_cast_before_the_attack() =>
+        // Nobody blocks: 3 of Hill Giant's own and one for each of the two creatures.
+        Assert.Equal(6, Count(6, seed =>
+        {
+            var game = Board(Bot(seed), new PassiveAgent(), "Forest", 5, ("Hill Giant", P0, Zone.Battlefield), ("Treeguard Duo", P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield));
+            game.PlayTurn(P0);
+            return game.State.Player(P1).Life == 15;
+        }));
+
+    // The user's report: Cache Grab, which can't change a combat, was cast once the attack was declared and before the blocks, and told the opponent the mana was no trick.
+    [Fact]
+    public void What_is_for_its_own_hand_only_waits_for_the_blocks()
+    {
+        bool Weighed(string land, string card, bool blocked)
+        {
+            var said = new List<bool>();
+            var game = Board(new AskedAfterAttacking(blocked, said), new PassiveAgent(), land, 3, ("Hill Giant", P0, Zone.Battlefield), (card, P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield));
+            game.PlayTurn(P0);
+            return said.Single();
+        }
+        Assert.True(Weighed("Forest", "Cache Grab", false));
+        Assert.False(Weighed("Forest", "Cache Grab", true));
+        // What takes the blocker away is for the rollouts to weigh.
+        Assert.True(Weighed("Mountain", "Lightning Bolt", true));
+    }
+
     // The user's report: Ravine Raider, a 1/1 with "{1}{B}: this creature gets +1/+1", let a 1/1 through with two lands open (47.1% for no block, 46.5% for it; played out by good players the block won 13 points more, +-9.5).
     [Theory]
     [InlineData("Ravine Raider", "Brave-Kin Duo", 2, true)]
@@ -918,6 +956,21 @@ public sealed class BotJudgementTests3
         (with, without) = (Tried(true, false, blocks), Tried(false, false, blocks));
         Assert.Equal((4, 6), (with.Count, without.Count));
         Assert.Equal(without.Distinct(), with.Distinct());
+    }
+
+    /// <summary>Attacks with everything, and notes whether the bot would weigh a spell before the blocks.</summary>
+    sealed class AskedAfterAttacking(bool blocked, List<bool> said) : IGameDecisionMaker
+    {
+        readonly AttacksWithAll _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => _rest.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose && game.State is { Step: Step.DeclareAttackers, StackIsEmpty: true })
+                said.Add(Bot(1, x => x with { Blocked = blocked }).LeftOut(game, choose, 10, []).Weighed.Any(x => choose.Options[x.Action] is CastSpell));
+            return _rest.Decide(game.State, decision);
+        }
     }
 
     /// <summary>Notes the plans of the first search the bot makes.</summary>

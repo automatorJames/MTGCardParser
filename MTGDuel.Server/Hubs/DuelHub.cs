@@ -97,6 +97,12 @@ public sealed class MatchRegistry(Lazy<DeckCatalog> catalog, DuelSettings settin
         throw new HubException($"No match {id}");
     }
 
+    /// <summary>
+    /// Waits until the matches being played when the server stopped are taken up again. The page asks which matches there are as soon as the new
+    /// build answers, a second after a publish; the rules load for ten more, and it took its own match for gone and showed the setup screen.
+    /// </summary>
+    public void AwaitRestored() => _restored.Wait(TimeSpan.FromMinutes(5));
+
     /// <summary>Says matches are about to be resumed (<see cref="Restore"/>): until then, <see cref="Get"/> waits for a saved one.</summary>
     public void ExpectRestore() => _restored.Reset();
 

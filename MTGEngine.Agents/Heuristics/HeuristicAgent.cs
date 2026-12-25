@@ -1093,6 +1093,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (!harm)
             return ours ? 1 + worth + (combat && Fighting(state, target)
                 || state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Object(target.Object.Value) is { } fighter && (fighter.Attacking || fighter.Blocking is not null) ? 5 : 0)
+                // Before its attack, a pump that ends with the turn goes to what can attack: Treeguard Duo pumped itself as it came, not the Sunshower Druid beside it.
+                + (purpose.Brief && state.ActivePlayer == me && state.Step < Step.DeclareAttackers && state.Object(target.Object.Value) is { } sent
+                    && CombatPlans.CanAttack(state, sent, Characteristics.Of(state, sent), later: purpose.Hastes && !sent.Tapped) ? 5 : 0)
                 + (CombatPlans.MadeSafe(state, me, source, slot, target.Object.Value) ? 10 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
         if (ours)
