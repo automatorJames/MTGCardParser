@@ -44,7 +44,7 @@ export function ownshop(): OwnShops {
 
   function make(sim: Sim, c: Caller): Actor {
     const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, region = sim.area.region[0]
-    const one = townsfolk(rng(c.seed), c.seed % 5, sim.town?.name ?? 'here', 'the next town', 1)[0]
+    const one = townsfolk(rng(c.seed), c.seed % 5, 1)[0]
     const a = beast ? Object.assign(actor(sim, beast.look, beast.home[0] ?? region, beast.name, null, DOOR.x, DOOR.y), { size: Math.min(1.25, sizeOf((beast.life[0] + beast.life[1]) / 2)) })
       : Object.assign(actor(sim, 'villager', c.seed % 5, one.name, null, DOOR.x, DOOR.y), { variant: one.variant, size: one.size })
     return Object.assign(a, { facing: -Math.PI / 2, lines: [greeting(c)], serves: sim.area.sites.find(s => s.piece === 'own counter'), mind })

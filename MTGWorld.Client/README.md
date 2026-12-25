@@ -463,6 +463,13 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 - **Lost things in the open** have somebody small sitting with them (`world/systems/fans.ts`), who fights nobody and sees the thing off for a way.
 - **The life over a creature's head** is the duel's own: the server is asked as they meet, and until it answers there is none.
 
+### What must not go wrong
+
+- **Work on the database** (`WorldStore.Together`) may be done over: the database undoes it now and then. So nothing loaded outside may be changed inside it (load it in there, or afresh), and what must not be lost with a deed belongs in a module's `With`, which is in the same work, and not in `On`, which only hears of it afterwards (a guardian's fall and a dungeon lord's are in `With`).
+- **A duel already on** when another is asked for comes back with `older`: the page goes on with it and leaves whoever was met meanwhile out of it.
+- **A saved world** that lacks something, as an older version's does, still opens: a place or system whose `load` throws begins anew (`recalled` in `sim/snapshot.ts`). `tests/memory.test.ts` takes away each part of what is remembered in turn, also of systems yet to be written.
+- **AuditTests** has what goes wrong now and then: the database away, work done over, two requests at once, a file held open, a match gone. `Probe.Trouble` gets in the way of the next deed's own work.
+
 ## Settings
 
 The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps and jumps keep to it, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once. The part marked Developer is for working on the game: it sends the mobs away, all of them and wherever they were until they are wanted back, and holds the time of day. It can also have a click on the map, small or large, take one there at once. The wheel over the small map zooms it, apart from the world.

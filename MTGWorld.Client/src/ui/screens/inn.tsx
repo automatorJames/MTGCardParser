@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEscape } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type Player, ask, keep, mine, usePlayer } from '../../cards/world.ts'
-import { HOST_SAYS, ROOM_COSTS, type Room } from '../../world/rooms/inn.ts'
+import { overCounter } from '../../world/systems/voices.ts'
+import { ROOM_COSTS, type Room } from '../../world/rooms/inn.ts'
 import { slept as restAtInn } from '../../world/robbers/inn.ts'
 import { Keeper } from '../shop/Keeper.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
-const any = (of: string[]) => of[Math.floor(Math.random() * of.length)]
-
 /** A room for the night: five coins, or the hay for nothing. The night passes in the dark, and it is morning. */
 function Inn({ with: at, onClose, open, game }: ScreenProps) {
   const { town, inn: name, region, look, keeper } = at as Room, player = usePlayer(), poor = !!player && player.coins < ROOM_COSTS
-  const [says, setSays] = useState(() => any(HOST_SAYS)), [dark, setDark] = useState(false)
+  const [says, setSays] = useState(''), [dark, setDark] = useState(false)
+  // Once only, as whatever is said has been said.
+  const begun = useRef(false)
+  useEffect(() => { if (!begun.current) { begun.current = true; setSays(overCounter(game.sim, 'inn')) } }, [game])
   useEscape(() => { if (!dark) onClose() })
   const sleep = async () => {
     setDark(true)
@@ -34,7 +36,7 @@ function Inn({ with: at, onClose, open, game }: ScreenProps) {
           <p>{poor ? 'A room is more than you have. There is always the hay.' : 'A bed, a bowl of soup, and nobody to wake you before the sun does.'}</p>
           <div className="moves">
             <button className="go" onClick={sleep}>{poor ? 'Sleep in the hay' : <>Sleep till morning for <Coins n={ROOM_COSTS} /></>}</button>
-            <button onClick={() => setSays(s => any(HOST_SAYS.filter(o => o !== s)))}>Talk</button>
+            <button onClick={() => setSays(overCounter(game.sim, 'inn'))}>Talk</button>
           </div>
         </div>
       </div>

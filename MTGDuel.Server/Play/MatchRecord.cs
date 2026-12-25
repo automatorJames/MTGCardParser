@@ -109,24 +109,34 @@ public sealed class MatchStore(string folder)
             }
     }
 
-    /// <summary>The records saved, each with its file's path; one that can't be read is skipped (and left for a look).</summary>
+    /// <summary>The records saved; one that can't be read is skipped (and left for a look), though not for something else having it open for a moment.</summary>
     public IEnumerable<MatchRecord> All()
     {
         if (!Directory.Exists(folder))
             yield break;
         foreach (var path in Directory.GetFiles(folder, "*.json"))
         {
-            MatchRecord record;
+            if (Read(path) is { Id: not null } record)
+                yield return record;
+        }
+    }
+
+    static MatchRecord Read(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
             try
             {
-                record = JsonSerializer.Deserialize<MatchRecord>(File.ReadAllText(path), Json);
+                return JsonSerializer.Deserialize<MatchRecord>(File.ReadAllText(path), Json);
             }
-            catch (Exception ex) when (ex is JsonException or IOException)
+            catch (Exception ex) when (ex is JsonException or FileNotFoundException || attempt == 5 && ex is IOException or UnauthorizedAccessException)
             {
-                continue;
+                return null;
             }
-            if (record?.Id is not null)
-                yield return record;
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(50 * attempt);
+            }
         }
     }
 
