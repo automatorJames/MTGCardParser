@@ -16,8 +16,8 @@ export const TALENTS: Record<Talent, { is: string; says: string[] }> = {
   light: { is: 'shines. After dark you will be able to see where you put your feet', says: ['clears its throat, and is a lamp', 'has been saving this up all day'] },
   hush: { is: 'has a fog of its own, and there is room in it for two. You will be noticed from half as far', says: ['says you were never here', 'puts the fog on'] },
   gallop: { is: 'knows what a road is for, and will race you down it. You go faster on roads', says: ['is on a road! A ROAD!', 'was built for this', 'says last one there is a mule'] },
-  awe: { is: 'has kept its old shadow. Anyone weaker than it used to be will run, which is quiet, but you will meet fewer of them', says: ['growled. It came out rather large.', 'has let its shadow off the lead'] },
-  ping: { is: 'pokes whoever runs after you, once, from where it sits. Then it needs a moment', says: ['tapped.', 'poked them. For one.'] },
+  awe: { is: 'has kept its old shadow. Anyone weaker than it used to be will run, which is quiet, but you will meet fewer of them', says: ['growled at that creature. It came out rather large.', 'has let its shadow off the lead'] },
+  ping: { is: 'pokes whoever runs after you, once, from where it sits. Then it needs a moment', says: ['tapped.', 'poked whoever was chasing you, and is very pleased'] },
   woods: { is: 'asks the trees, and they make room. You can walk through a wood, if slowly', says: ['had a word with the trees', 'is related to that one, on the bark side'] },
 }
 
