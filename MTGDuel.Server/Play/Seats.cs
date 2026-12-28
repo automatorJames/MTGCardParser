@@ -49,7 +49,8 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
 }
 
 /// <summary>A bot: the agent decides, with the game itself when it looks ahead.</summary>
-public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec) : Seat(index, name)
+/// <param name="idle">With it, the bot's close choices are played out only while its opponent, a person, is thinking: what makes the bot that guesses their plays.</param>
+public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec, Func<IDecisionMaker> idle = null) : Seat(index, name)
 {
     // Each search sets a new list, so a list that's still the one from before means this decision wasn't searched.
     object Searched() => _agent switch
@@ -64,13 +65,67 @@ public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create,
     public override bool IsHuman => false;
 
     /// <summary>A fresh agent for each game, so nothing it learned carries over.</summary>
-    public void NewGame() => _agent = create();
+    public void NewGame()
+    {
+        GameOver();
+        _agent = create();
+        if (idle is not null && _agent is MTGEngine.Agents.Search.SearchAgent search)
+            search.Idle = new(Seen, Math.Max(1, Environment.ProcessorCount - 4));
+    }
+
+    /// <summary>A position as this seat may see it, by what a browser at it would be sent.</summary>
+    static string Seen(GameState state, PlayerId player) =>
+        System.Text.Json.JsonSerializer.Serialize(ViewProjector.Project(state, player, new("", 0, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>())));
+
+    /// <summary>The longest it thinks ahead over one choice of the player's: a page left open doesn't keep the computer busy.</summary>
+    static readonly TimeSpan _longest = TimeSpan.FromSeconds(60);
+
+    CancellationTokenSource _thinking;
+
+    /// <summary>What was played out ahead in this game, for the tests; null where the bot doesn't think ahead.</summary>
+    public MTGEngine.Agents.Search.IdlePlayouts Idle => (_agent as MTGEngine.Agents.Search.SearchAgent)?.Idle;
+
+    /// <summary>What went wrong thinking ahead last, if anything: the bot plays on without.</summary>
+    public string ThinkingError { get; private set; }
+
+    /// <summary>The opponent has been asked for an action: until this seat is asked for something, its close choices to come are played out (<see cref="MTGEngine.Agents.Search.SearchAgent.ThinkAhead"/>). Called on the game's thread.</summary>
+    public void ThinkWhile(Game game, ChooseAction asked)
+    {
+        StopThinking();
+        if (idle is null || _agent is not MTGEngine.Agents.Search.SearchAgent { Idle: not null } bot || !game.CanCopy)
+            return;
+        var copy = game.Copy([.. game.State.Players.Select(_ => (IDecisionMaker)new MTGEngine.Agents.PassiveAgent())]);
+        var thinking = _thinking = new CancellationTokenSource(_longest);
+        new Thread(() =>
+        {
+            try
+            {
+                bot.ThinkAhead(copy, asked, () => (MTGEngine.Agents.Search.SearchAgent)create(), () => (MTGEngine.Agents.Search.SearchAgent)idle(), thinking.Token);
+            }
+            // (Only a head start: whatever goes wrong with it, the game itself goes on.)
+            catch (Exception ex)
+            {
+                ThinkingError = ex.ToString();
+            }
+        }, 64 << 20) { IsBackground = true, Name = "thinking ahead", Priority = ThreadPriority.BelowNormal }.Start();
+    }
+
+    /// <summary>The game is over: nothing of it is thought of any more.</summary>
+    public void GameOver()
+    {
+        StopThinking();
+        Idle?.Close();
+    }
+
+    /// <summary>Stops thinking ahead: nothing more is begun. (Playouts under way are seen through, behind everything else: the player will often be asked again before the bot comes to that choice.)</summary>
+    public void StopThinking() => Interlocked.Exchange(ref _thinking, null)?.Cancel();
 
     /// <summary>What a searching bot weighed for its last decision, best first; null when it didn't search for it.</summary>
     public IReadOnlyList<PlanScore> LastPlans { get; private set; }
 
     protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
     {
+        StopThinking();
         Clock?.Start();
         try
         {
@@ -192,6 +247,8 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             prompt = prompt with { Reorder = true };
         Pending = prompt;
         Match.SendPrompt(this, prompt);
+        if (decision is ChooseAction { Paying: null } thinkingOver)
+            Match.ThinkWhile(game, thinkingOver);
         Clock?.Start();
         try
         {

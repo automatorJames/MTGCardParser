@@ -159,7 +159,9 @@ public sealed class Match
         var seed = setup.Seed ?? Random.Shared.Next();
         _seats = setup.Seats.Select((s, i) => s.Human
             ? (Seat)new HumanSeat(i, s.Name)
-            : new BotSeat(i, s.Name, () => Bots.BotFactory.Create(s.Bot, seed + 7919 * (i + 1) + _gameNumber, _botDeckModel), s.Bot.ToString()))
+            : new BotSeat(i, s.Name, () => Bots.BotFactory.Create(s.Bot, seed + 7919 * (i + 1) + _gameNumber, _botDeckModel), s.Bot.ToString(),
+                // (Its close choices only while a person at the other seat thinks: against another bot there is no such time.)
+                setup.Seats[1 - i].Human && Bots.BotFactory.OnlyWhileIdle(s.Bot) ? () => Bots.BotFactory.Create(new("search", new Dictionary<string, string> { ["closedeals"] = "0" }), seed + _gameNumber, _botDeckModel) : null))
             .ToArray();
         foreach (var seat in _seats)
             seat.Match = this;
@@ -465,7 +467,10 @@ public sealed class Match
             _writer.Dispose();
         }
         foreach (var seat in _seats)
+        {
             seat.Clock?.Stop();
+            (seat as BotSeat)?.GameOver();
+        }
         return new GameResult(_gameNumber, winnerSeat, reason, _game?.State.Turn ?? 0, _writer.Path);
     }
 
@@ -666,6 +671,13 @@ public sealed class Match
 
     /// <summary>The invariant checks of a playtested match (Playtest/Invariants.cs), run at each decision; null otherwise.</summary>
     public MTGDuel.Server.Playtest.InvariantMonitor Invariants { get; set; }
+
+    /// <summary>A person has been asked for an action: a bot at the other seat may think ahead meanwhile.</summary>
+    internal void ThinkWhile(Game game, ChooseAction asked)
+    {
+        foreach (var seat in _seats)
+            (seat as BotSeat)?.ThinkWhile(game, asked);
+    }
 
     internal void BeforeDecision(Game game, Seat seat, Decision decision)
     {
@@ -962,6 +974,8 @@ public sealed class Match
     }
 
     public HumanSeat Human(int seat) => _seats.ElementAtOrDefault(seat) as HumanSeat;
+
+    public BotSeat Bot(int seat) => _seats.ElementAtOrDefault(seat) as BotSeat;
 
     // What the debug assistant reads (Assistant/DuelAssistantTools.cs): the match as the player can't see it.
 

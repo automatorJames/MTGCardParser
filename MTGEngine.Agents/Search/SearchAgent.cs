@@ -921,6 +921,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var near = _weighed.Where((x, i) => i != at && x.Mean >= own - strong.Within && !worse(x.Plan)).OrderByDescending(x => x.Mean).Take(strong.Plans - 1).Select(x => (x.Plan, Mean: x.Mean.Value)).Prepend((Plan: best, Mean: own)).ToList();
         if (near.Count < 2 || !game.CanCopy)
             return best;
+        // (Idle: nothing is played out while the game waits, only looked up.)
+        if (Idle is not null)
+            return ByIdleWords(game, me, best, near);
         var clock = Stopwatch.StartNew();
         var (turn, decision, jobs) = (game.State.Turn, Stats.Decisions, near.Count * strong.Deals);
         var words = new double?[jobs];
@@ -2044,7 +2047,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     /// <param name="most">A playout that has taken longer is given up, as one that failed is: its <see cref="StudiedPlayout.Leaf"/> is null.</param>
     /// <param name="passing">Told each of <see cref="StudiedPlayout.At"/>'s positions as the playout comes to it, with the turns gone by.</param>
-    public StudiedPlayout PlayOn(Game game, PlayerId me, Plan plan, int decision, int deal, int horizon, bool whole, Func<int, IDecisionMaker> players = null, TimeSpan? most = null, Action<int, GameState> passing = null)
+    /// <param name="stop">With <paramref name="most"/>, gives the playout up at its next decision.</param>
+    public StudiedPlayout PlayOn(Game game, PlayerId me, Plan plan, int decision, int deal, int horizon, bool whole, Func<int, IDecisionMaker> players = null, TimeSpan? most = null, Action<int, GameState> passing = null, CancellationToken stop = default)
     {
         var clock = Stopwatch.StartNew();
         // Apart from the search's own deals: it isn't to be judged on what it has seen.
@@ -2053,7 +2057,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         Game copy;
         try
         {
-            copy = CopyFor(game, me, plan, Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried, most is { } limit ? () => clock.Elapsed > limit : null, passing), players);
+            copy = CopyFor(game, me, plan, Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried, most is { } limit ? () => clock.Elapsed > limit || stop.IsCancellationRequested : null, passing), players);
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);

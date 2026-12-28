@@ -39,6 +39,10 @@ public static class BotFactory
         ["closedeals"] = "8", ["closewithin"] = "0.04", ["closeplans"] = "4", ["closeturns"] = "2", ["closerolls"] = "8", ["closeweight"] = "0.4", ["closeplain"] = "1", ["closeseconds"] = "5",
     };
 
+    /// <summary>Whether a bot plays its close choices out only while its opponent is thinking (<c>closeidle</c>, on unless 0), where that is a person (<see cref="Play.BotSeat"/>).</summary>
+    public static bool OnlyWhileIdle(BotSpec spec) =>
+        spec.Kind == "search" && !(spec.Settings?.GetValueOrDefault("closeidle") is { } given && double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out var x) && x == 0);
+
     static readonly BotSetting[] Heuristic =
     [
         new("instants", "Chance to hold instants", "real", 0.25),
@@ -53,7 +57,8 @@ public static class BotFactory
         new("horizon", "Horizon (turns)", "int", 2),
         new("threads", "Threads (0: all cores)", "int", 0),
         new("closedeals", "Close choices played out (deals, 0: off)", "int", int.Parse(Close["closedeals"])),
-        new("closeseconds", "Seconds for a close choice at most", "real", double.Parse(Close["closeseconds"], CultureInfo.InvariantCulture)),
+        new("closeidle", "Close choices played out only while you think (0: on its own time too)", "int", 1),
+        new("closeseconds", "Seconds for a close choice at most, on its own time", "real", double.Parse(Close["closeseconds"], CultureInfo.InvariantCulture)),
         .. PolicyWorth > 0 ? [new("policy", "Trained advice (worth so many rollouts, 0: none)", "int", PolicyWorth)] : Array.Empty<BotSetting>(),
     ];
 
