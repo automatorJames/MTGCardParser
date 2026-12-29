@@ -143,16 +143,20 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Theory]
-    [InlineData(true), InlineData(false)]
-    public void The_opponents_spell_stops_them_only_at_a_marked_step(bool marked)
+    [InlineData(true, true), InlineData(false, true), InlineData(false, false), InlineData(true, false)]
+    public void The_opponents_spell_stops_them_whatever_the_step_when_they_can_answer_it(bool marked, bool bolt)
     {
-        var game = At(Step.Main1, P1);
+        var game = At(Step.Main1, P1, bolt);
         Put(game, corpus.Catalog.Definition("Mountain"), Zone.Battlefield, P1);
         Put(game, corpus.Catalog.Definition("Lightning Bolt"), Zone.Hand, P1);
         game.Take(game.LegalActions(P1).OfType<CastSpell>().First(), P1);
         Assert.NotEmpty(game.State.Stack);
-        Assert.Equal(!marked, Fast(marked ? [Step.Main1] : []).AutoPass(game.State, Asked(game)));
-        // Passing the turn, not even there.
+        var policy = Fast(marked ? [Step.Main1] : []);
+        Assert.Equal(!bolt, policy.AutoPass(game.State, Asked(game)));
+        // Asked once for each spell.
+        policy.Answered(game.State, new PassPriority());
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        // Passing the turn, not even then.
         var passing = Fast(Step.Main1);
         passing.SetMode(PassMode.PassTurn, game.State.Turn);
         Assert.True(passing.AutoPass(game.State, Asked(game)));

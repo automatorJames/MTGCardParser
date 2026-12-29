@@ -164,7 +164,7 @@ public sealed class StopPolicy
         options.All(x => x is PassPriority or TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
     /// <summary>
-    /// Fast mode: asked at the steps marked on the phase bar (there, for the opponent's spells too), once the opponent has
+    /// Fast mode: asked for each of the opponent's spells they could answer, at the steps marked on the phase bar (there, for the opponent's abilities too), once the opponent has
     /// blocked their attack when there's something they could do (a combat trick; an attack nobody blocked goes on), and for what the player
     /// puts on the stack with Ctrl held; everything else is passed, their own spells and triggers included.
     /// </summary>
@@ -176,6 +176,9 @@ public sealed class StopPolicy
             return false;
         if (top is not null && newTop && top.Controller == me)
             return true;
+        // The opponent's spell, whatever the step, when they have something to answer it with.
+        if (top is { Kind: StackKind.Spell } && newTop && !onlyPass)
+            return false;
         // In the middle of something (a land tapped by hand, a land played): priority stays while there's more to do.
         if (_justActed && !newTop)
             return Settings.SkipWhenNothingToDo && onlyPass && state.Player(me).Pool.Total == 0;
