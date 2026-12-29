@@ -35,7 +35,7 @@ export type Tiding =
 /** Days: how long a patch is left alone once taken, how long a side makes ready, how long hunted-out ground is empty, and how long whoever moves in is stronger. */
 const SETTLED = 4, READY = 2, EMPTY = 2, STAY = 4
 /** The most patches a color may have, and the machines; and what a side can push at the most. */
-const MOST = 5, MOST_MACHINES = 2, FULL = 9
+const MOST = 7, MOST_MACHINES = 3, FULL = 9
 /** How many have to be beaten to turn a campaign back. */
 export const TURN_BACK = 3
 
@@ -123,7 +123,7 @@ export function dawn(b: Board, list: readonly Territory[], day: number, r: Rng):
   let changed = false
   b.day = day
   // Whoever has little is hungrier.
-  LANDS.forEach((s, i) => { b.push[i] = Math.max(0, Math.min(FULL, b.push[i] + (s === Colorless ? 0.35 + r() * 0.3 : 0.45 + r() * 0.5 + 0.35 * (2 - held(b, s))))) })
+  LANDS.forEach((s, i) => { b.push[i] = Math.max(0, Math.min(FULL, b.push[i] + (s === Colorless ? 0.35 + r() * 0.3 : 0.45 + r() * 0.5 + 0.35 * (3 - held(b, s))))) })
   for (const id of Object.keys(b.hunted).map(Number)) if ((b.hunted[id] *= 0.6) < 0.5) delete b.hunted[id]
 
   const take = (id: number, by: number, how: 'campaign' | 'hunted' | 'castle') => {

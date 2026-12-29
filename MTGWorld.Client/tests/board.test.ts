@@ -27,9 +27,9 @@ test('a hundred days in thirty worlds: the borders move, one patch at a time, an
         assert.ok(!list[t.at - 1].heart, 'a heart never changes hands')
         assert.ok(reach(list, t.at).some(o => holder(b, list[o - 1]) === t.by), 'whoever takes it can get there')
       }
-      for (const c of COLORS) assert.ok(held(b, c) >= 1 && held(b, c) <= 5, `color ${c} has ${held(b, c)} in world ${seed} on day ${day}`)
-      assert.ok(held(b, Colorless) <= 2)
-      assert.equal(LANDS.reduce((sum, l) => sum + held(b, l), 0), 12)
+      for (const c of COLORS) assert.ok(held(b, c) >= 1 && held(b, c) <= 7, `color ${c} has ${held(b, c)} in world ${seed} on day ${day}`)
+      assert.ok(held(b, Colorless) <= 3)
+      assert.equal(LANDS.reduce((sum, l) => sum + held(b, l), 0), 18)
     }
     moves.push(n)
     if (ever.size < 6) stuck++

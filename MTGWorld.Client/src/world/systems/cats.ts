@@ -1,5 +1,5 @@
 import type { Area, Site } from '../area.ts'
-import { tileAt } from '../area.ts'
+import { Ground, tileAt } from '../area.ts'
 import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { drive } from '../sim/body.ts'
@@ -87,7 +87,8 @@ export function cats(): Cats {
       const r = rng(town.id * 53 + 5)
       for (const is of townCats(town)) for (let tries = 0; tries < 200; tries++) {
         const x = 9 + r() * (area.w - 18), y = 11 + r() * (area.h - 20), k = tileAt(area, x, y)
-        if (area.blocked[k] || area.hurdle[k] || sim.actors.some(a => Math.hypot(a.x - x, a.y - y) < 1.5)) continue
+        // Nor on a pier, where nobody would get past it.
+        if (area.blocked[k] || area.hurdle[k] || area.ground[k] === Ground.Bridge || sim.actors.some(a => Math.hypot(a.x - x, a.y - y) < 1.5)) continue
         const c = put(sim, area, is, x, y, me.here.length)
         sim.actors.push(c.who)
         me.here.push(c)

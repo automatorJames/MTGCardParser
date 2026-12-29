@@ -187,6 +187,8 @@ export class DeepInside implements Inside {
     stage.light(f.x, 1.1, f.y + 0.5, 9, style.fountain.water, () => (d.fountain.drunk ? 0.15 : 1))
     this.fit = style.fit(stage)
     if (d.castle) dress(stage, r)
+    // Gates that want a key, with a big gold lock on them, whatever the place is made of.
+    for (const t of d.turnkeys) if (t.link) { const { link } = t; stage.gate(link, locked()); stage.light(link.x, 1.3, link.y + 0.8, 8, '#ffc85a', () => (link.open ? 0 : 1)) }
     this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open, seen: () => b.n !== 2 || d.secret.found }))
     kit.add(stage.still)
     this.mouse = stage.sheet(mouse(), 0.36, 0.24, { alphaTest: 0.5 })
@@ -316,5 +318,11 @@ export function bars(c: RGB, tip: RGB, tall = 1.85): Model {
   const m = new Model()
   for (let i = 0; i < 10; i++) { const x = 0.15 + i * 0.3; m.box(x - 0.035, 0, -0.035, 0.07, tall - 0.2, 0.07, c); m.tube([x, tall - 0.2, 0], [x, tall + 0.05, 0], 0.07, 0, 4, tip) }
   for (const y of [0.35, 0.95, 1.5]) m.box(0, y, -0.055, 3, 0.09, 0.11, lit(c, 0.85))
+  return m
+}
+/** The same with a lock on them as large as a loaf. */
+function locked(): Model {
+  const m = bars(hex('#4a4658'), hex('#e8b84a')), gold = hex('#e8b84a')
+  for (const s of [-1, 1]) { const z = s > 0 ? 0.07 : -0.15; m.box(1.12, 0.62, z, 0.76, 0.66, 0.08, gold); m.box(1.17, 0.67, z + (s > 0 ? 0.08 : -0.012), 0.66, 0.56, 0.012, lit(gold, 1.18)); m.box(1.44, 0.92, z + (s > 0 ? 0.09 : -0.024), 0.12, 0.14, 0.014, hex('#20182a')); m.box(1.47, 0.78, z + (s > 0 ? 0.09 : -0.024), 0.06, 0.16, 0.014, hex('#20182a')) }
   return m
 }

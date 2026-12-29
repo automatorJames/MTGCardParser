@@ -61,15 +61,16 @@ function clear(a: Area, x: number, y: number): boolean {
   return true
 }
 
-const apart = (a: Area, x: number, y: number) => a.sites.every(s => s.kind === 'thing' || Math.hypot(s.x - x, s.y - y) > 5)
+/** Whether a tile is clear of every place, of those there are about a spot. */
+const apartFrom = (a: Area, at: { x: number; y: number }, within: number) => { const near = a.sites.filter(s => s.kind !== 'thing' && Math.abs(s.x - at.x) < within + 6 && Math.abs(s.y - at.y) < within + 6); return (x: number, y: number) => near.every(s => Math.hypot(s.x - x, s.y - y) > 5) }
 
 /** A tile picked by chance from all that will do, so far from a spot at the least and at the most; or null. */
 function openGround(sim: Sim, r: () => number, at: { x: number; y: number }, least: number, most: number, here: (s: { x: number; y: number }) => boolean): { x: number; y: number } | null {
-  const a = withoutNooks(sim.world), found: number[] = []
+  const a = withoutNooks(sim.world), found: number[] = [], apart = apartFrom(a, at, most)
   for (let y = Math.max(3, Math.floor(at.y - most)); y < Math.min(a.h - 3, at.y + most); y++)
     for (let x = Math.max(3, Math.floor(at.x - most)); x < Math.min(a.w - 3, at.x + most); x++) {
       const d = Math.hypot(x - at.x, y - at.y), k = y * a.w + x
-      if (d < least || d > most || !sim.reached[k] || a.ground[k] !== Ground.Natural || !clear(a, x, y) || !here({ x, y }) || !apart(a, x, y)) continue
+      if (d < least || d > most || !sim.reached[k] || a.ground[k] !== Ground.Natural || !clear(a, x, y) || !here({ x, y }) || !apart(x, y)) continue
       found.push(k)
     }
   if (!found.length) return null
@@ -79,14 +80,14 @@ function openGround(sim: Sim, r: () => number, at: { x: number; y: number }, lea
 
 /** A dry spot with open water along the north of it, where a ship may have come to grief; the nearest few of them to the town. */
 function shore(sim: Sim, r: () => number, town: { x: number; y: number }, here: (s: { x: number; y: number }) => boolean): { x: number; y: number } | null {
-  const a = withoutNooks(sim.world), found: { x: number; y: number; d: number }[] = []
+  const a = withoutNooks(sim.world), found: { x: number; y: number; d: number }[] = [], apart = apartFrom(a, town, Infinity)
   for (let y = 6; y < a.h - 4; y++) for (let x = 4; x < a.w - 4; x++) {
     const k = y * a.w + x
     if (!sim.reached[k] || a.level[k] !== 1 || a.blocked[k] || a.hurdle[k] || a.ground[k] === Ground.Bridge || a.ground[k] === Ground.Road) continue
-    let good = here({ x, y }) && apart(a, x, y)
+    let good = !a.level[k - a.w]
     // Water three wide and two deep to the north, and dry land to the south that one can stand on.
     for (let u = -1; good && u <= 1; u++) good = !a.level[k - a.w + u] && !a.level[k - a.w * 2 + u] && a.ground[k - a.w + u] !== Ground.Bridge && !a.barrier?.[k - a.w + u] && !!a.level[k + a.w + u] && !a.blocked[k + a.w + u]
-    if (good) found.push({ x: x + 0.5, y: y + 0.5, d: Math.hypot(x - town.x, y - town.y) })
+    if (good && here({ x, y }) && apart(x, y)) found.push({ x: x + 0.5, y: y + 0.5, d: Math.hypot(x - town.x, y - town.y) })
   }
   const some = found.filter(s => s.d > 12).sort((p, q) => p.d - q.d).slice(0, 12)
   return some.length ? (({ x, y }) => ({ x, y }))(pick(r, some)) : null

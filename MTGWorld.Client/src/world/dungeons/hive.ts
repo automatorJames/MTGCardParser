@@ -6,8 +6,8 @@ import type { Actor } from '../sim/types.ts'
 import { type Deep, every, type Kind, type Laid, pit, put, type Room, stand, within } from './deep.ts'
 import { lay } from './layout.ts'
 
-// The hive, where what is done to one is done to all of its kind. There is a chasm in it with shells to cross on: stand on one,
-// and every other of its make goes down with it. In the other chasm they are all asleep below, until somebody pokes a bud of
+// The hive, where what is done to one is done to all of its kind. There are chasms in it with shells to cross on: stand on one,
+// and every other of its make goes down with it. In every other chasm they are all asleep below, until somebody pokes a bud of
 // their make. The slivers themselves are no different: strike one, and they all see stars. It is the one place of its sort, and
 // is shut until the set is out that has its queen in it.
 
@@ -40,7 +40,7 @@ export const hive: Kind = {
     about: 'Her Majesty the Sliver Queen, who has never had a thought to herself, and would like to share this one: go away.',
     hail: 'We are pleased. We are hungry. We are eleven hundred, and one of us has your boot. Do sit.', beaten: 'Ow. Ow. Ow. Ow. No, let us finish, there are a great many of us. Ow.',
   },
-  // One goes through both its chasms from the south to the north. It is always as deep as it is.
+  // One goes through all its chasms from the south to the north. It is always as deep as it is.
   layout(_: number, r: Rng): Laid {
     for (;;) {
       const laid = lay(4, false, r), tricks = laid.rooms.filter(o => o.role === 'trick')
@@ -51,7 +51,7 @@ export const hive: Kind = {
     const t: Hive = { chasms: [], buds: [], safe: { ...area.start }, felt: -9, many: 0 }
     d.trick = t
     d.rooms.filter(o => o.role === 'trick').forEach((o: Room, n) => {
-      const c: Chasm = { room: o.id, how: n ? 'sleep' : 'sink', x0: o.x0, y0: o.y0 + 1, x1: o.x1, y1: o.y1 - 1, under: Array(MAKES).fill(n ? 1 : 0), down: Array(MAKES).fill(false), woken: Array(MAKES).fill(-99), shells: [] }
+      const c: Chasm = { room: o.id, how: n % 2 ? 'sleep' : 'sink', x0: o.x0, y0: o.y0 + 1, x1: o.x1, y1: o.y1 - 1, under: Array(MAKES).fill(n % 2 ? 1 : 0), down: Array(MAKES).fill(false), woken: Array(MAKES).fill(-99), shells: [] }
       const mid = Math.floor(o.x), makes = shuffled(r, [0, 1, 2])
       // Two rows of three, each two tiles by two. Straight on lies one of the same make, which is no good to anyone; or of the other make that is asleep.
       for (const [row, y] of [[0, o.y1 - 3], [1, o.y0 + 2]] as const) for (const i of [-1, 0, 1]) {
@@ -89,7 +89,7 @@ export const hive: Kind = {
         t.felt = sim.time
         for (const o of others(d, sim, a)) { o.stun = Math.max(o.stun, a.stun); sim.happen('ow', o) }
       }
-      if (a.mood === 'chase' && w.mood !== 'chase') for (const o of others(d, sim, a)) if (o.mood === 'idle' && Math.hypot(o.x - a.x, o.y - a.y) < 9) { o.mood = 'chase'; o.timer = a.timer; sim.happen('chitter', o) }
+      if (a.mood === 'chase' && w.mood !== 'chase') for (const o of others(d, sim, a)) if (o.mood === 'idle' && o.traits!.behavior !== 'guard' && Math.hypot(o.x - a.x, o.y - a.y) < 9) { o.mood = 'chase'; o.timer = a.timer; sim.happen('chitter', o) }
       was.set(a, { stun: 0, mood: a.mood })
     }
     // And when there is one fewer of them, the rest have to sit down.

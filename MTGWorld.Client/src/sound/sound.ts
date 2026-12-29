@@ -35,8 +35,8 @@ const STING = 2
 
 /** Who sits down with the player: whose deck they play, how strong they are, what they look like if that is known, and which of a kind they are, or where on the server the duel is begun, if it is somebody in particular. */
 export interface Opponent { deck: string; strength: number; look?: string; name?: string; place?: string; by?: string }
-/** Whether they hold a pass, a keep or the end of a dungeon. */
-const holds = (o: Opponent) => !!o.by?.startsWith('/guardians/') || !!o.place?.endsWith('/boss')
+/** Whether they hold a pass, a keep, the end of a dungeon or a key in one. */
+const holds = (o: Opponent) => !!o.by?.startsWith('/guardians/') || /\/(boss|turnkey\d)$/.test(o.place ?? '')
 
 export class Sound {
   private readonly ctx = new AudioContext()

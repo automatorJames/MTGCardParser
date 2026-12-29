@@ -1,20 +1,20 @@
 import { pick, type Rng } from '../rng.ts'
 import { type Laid, type Link, middle, type Role, type Room } from './deep.ts'
 
-// Lays a dungeon out by chance: a chain of rooms from the way in to the boss, winding as it goes north, with a room or two to
-// the side of it and a hidden one. Everything lies on a grid of cells, so that ways between rooms are always straight.
+// Lays a dungeon out by chance: a chain of rooms from the way in to the boss, winding as it goes north, with rooms to
+// the side of it, some behind one another, and a hidden one. Everything lies on a grid of cells, so that ways between rooms are always straight.
 
 const CELL_W = 17, CELL_H = 15
 const WIDTHS = [9, 11, 11, 13], HEIGHTS = [7, 9]
 
 /** How many rooms there are one after another, and how many to the side. */
 export const measure = (depth: number, castle: boolean): { main: number; sides: number } =>
-  castle ? { main: 4, sides: 1 } : { main: [4, 5, 5, 6, 7][depth - 1], sides: [1, 1, 2, 2, 2][depth - 1] }
+  castle ? { main: 7, sides: 3 } : { main: [7, 8, 9, 10, 11][depth - 1], sides: [2, 3, 3, 4, 4][depth - 1] }
 
-/** What each room of the chain is for. The fountain is halfway. */
+/** What each room of the chain is for. The fountain is halfway, and the longer it is the more often the kind plays its trick. */
 export function roles(main: number): Role[] {
   const halfway = Math.floor(main / 2)
-  return Array.from({ length: main }, (_, i): Role => (i === 0 ? 'entry' : i === main - 1 ? 'boss' : i === halfway ? 'fountain' : i === 1 || i === main - 2 ? 'trick' : 'hall'))
+  return Array.from({ length: main }, (_, i): Role => (i === 0 ? 'entry' : i === main - 1 ? 'boss' : i === halfway ? 'fountain' : i === 1 || i === main - 2 || (i % 3 === 1 && i < main - 3) ? 'trick' : 'hall'))
 }
 
 export function lay(depth: number, castle: boolean, r: Rng): Laid {
@@ -40,9 +40,11 @@ function attempt({ main, sides }: { main: number; sides: number }, r: Rng): Laid
   const beside = (from: number[]) => { const all = from.flatMap(i => [1, -1].filter(s => free(cells[i].c + s, cells[i].r)).map(s => ({ i, s: s as 1 | -1 }))); return all.length ? pick(r, all) : null }
   const inner = Array.from({ length: main - 2 }, (_, i) => i + 1)
   for (let n = 0; n < sides; n++) {
-    const used = cells.slice(main).map(o => o.from), b = beside(inner.filter(i => !used.includes(i)))
+    // The third and what comes after may lie behind another, but no further out than that.
+    const used = cells.slice(main).map(o => o.from), behind = n < 2 ? [] : cells.slice(main).map((_, i) => main + i).filter(i => Math.abs(cells[i].c) < 2)
+    const b = beside([...inner, ...behind].filter(i => !used.includes(i)))
     if (!b) return null
-    cells.push({ c: cells[b.i].c + b.s, r: cells[b.i].r, role: 'side', step: b.i, from: b.i })
+    cells.push({ c: cells[b.i].c + b.s, r: cells[b.i].r, role: 'side', step: cells[b.i].step, from: b.i })
   }
   const hides = beside([...inner, ...cells.slice(main).map((_, i) => main + i)])
   if (!hides) return null

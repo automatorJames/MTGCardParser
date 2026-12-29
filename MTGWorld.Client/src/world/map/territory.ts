@@ -2,7 +2,7 @@ import { Black, Blue, Colorless, Green, LANDS, Red, type Territory, White } from
 import { fbm, pick, type Rng } from '../rng.ts'
 import type { Cells, Home } from './cells.ts'
 
-// Whose land it is. Each of the six has a heart about its keep, and two patches that belong to its allies, to begin with.
+// Whose land it is. Each of the six has a heart about its keep, and three patches that belong to its allies, to begin with.
 
 export const HEARTS: Record<number, string> = { [White]: 'The Shining Acres', [Blue]: 'The Long Blue', [Black]: 'Gravemarch', [Red]: 'Cinderreach', [Green]: 'The Green Deep', [Colorless]: 'The Quiet Plate' }
 /** What patches are called, by the color they had to begin with. */
@@ -17,19 +17,19 @@ export const ALLIES: Record<number, readonly [number, number]> = { [White]: [Blu
 
 export interface Patch { land: number; native: number; x: number; y: number; name: string }
 
-/** Finds room for two patches in each land, each on the side of the ally it takes after, and marks them. region is changed to match. */
+/** Finds room for three patches in each land, each on the side of the ally it takes after, and marks them. region is changed to match. */
 export function patches(n: number, homes: readonly Home[], { cell }: Cells, region: Uint8Array, territory: Uint8Array, seed: number, r: Rng, land: (x: number, y: number) => number): Patch[] {
   const found: Patch[] = [], used = new Set<string>()
   // Hearts first: whatever has the color of its cell.
   for (let k = 0; k < n * n; k++) if (region[k] === cell[k]) territory[k] = LANDS.indexOf(region[k] as (typeof LANDS)[number]) + 1
   for (const h of homes) {
-    const middle = h.region === Colorless, first = Math.floor(r() * 5), colors = middle ? [first, (first + 2 + Math.floor(r() * 2)) % 5] : ALLIES[h.region]
+    const middle = h.region === Colorless, first = Math.floor(r() * 5), colors = middle ? [first, (first + 1 + Math.floor(r() * 2)) % 5, (first + 3 + Math.floor(r() * 2)) % 5] : [...ALLIES[h.region], (h.region + 1) % 5]
     for (const native of colors) {
-      const to = homes.find(o => o.region === native)!, way = Math.atan2(to.y - h.y, to.x - h.x), size = middle ? 17.5 + r() * 2.5 : 20 + r() * 6
+      const to = homes.find(o => o.region === native)!, way = Math.atan2(to.y - h.y, to.x - h.x), size = middle ? 20 + r() * 3 : 23 + r() * 7
       const mine = LANDS.indexOf(h.region as (typeof LANDS)[number]) + 1
       let best = { x: 0, y: 0, score: -1 }
-      for (let i = 0; i < 90; i++) {
-        const a = way + (r() - 0.5) * 1.7, d = size + (middle ? 9 : 12) + r() * (middle ? 16 : 40), x = Math.round(h.x + Math.cos(a) * d), y = Math.round(h.y + Math.sin(a) * d)
+      for (let i = 0; i < 160; i++) {
+        const a = way + (r() - 0.5) * 2, d = size + (middle ? 9 : 12) + r() * (middle ? 28 : 58), x = Math.round(h.x + Math.cos(a) * d), y = Math.round(h.y + Math.sin(a) * d)
         let room = 0
         for (let v = -size; v <= size; v += 3) for (let u = -size; u <= size; u += 3) {
           const p = Math.round(x + u), q = Math.round(y + v)

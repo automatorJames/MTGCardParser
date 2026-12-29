@@ -28,7 +28,7 @@ export const HALF = 3, SPEED = 4.2
 const EVERY = 11, WEST = 6, SIDE = 9
 
 const layout = (depth: number, r: () => number): Laid => {
-  const sides = [3, 3, 4, 5, 6][depth - 1], stops = 1 + Math.ceil(sides / 2), w = WEST * 2 + SIDE * 2 + 4 + HALF * 2 + 1, mx = w >> 1
+  const sides = [5, 6, 7, 8, 10][depth - 1], stops = 1 + Math.ceil(sides / 2), w = WEST * 2 + SIDE * 2 + 4 + HALF * 2 + 1, mx = w >> 1
   const top = 1 + 9 + 3, h = top + stops * EVERY + 10, rock = new Uint8Array(w * h).fill(1), rooms: Room[] = [], links: Link[] = []
   const stopAt = (s: number) => top + (stops - 1 - s) * EVERY + HALF + 1
   const dig = (b: { x0: number; y0: number; x1: number; y1: number }, as = 0) => { for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) rock[y * w + x] = as }
@@ -36,7 +36,8 @@ const layout = (depth: number, r: () => number): Laid => {
   // The shaft, and what it runs between.
   dig({ x0: mx - HALF, y0: stopAt(stops - 1) - HALF, x1: mx + HALF, y1: stopAt(0) + HALF }, 2)
   const low = stopAt(0) + HALF + 3, entry = add('entry', mx - 5, low, mx + 5, low + 6, 0)
-  const roles: Role[] = ['fountain', 'side', 'side', 'hall', 'side', 'hall']
+  // The fountain is halfway, on its own side of the shaft.
+  const basin = 2 * ((stops - 2) >> 1), roles = Array.from({ length: sides }, (_, n): Role => (n === basin ? 'fountain' : n % 3 === 2 ? 'hall' : 'side'))
   const at: Room[][] = Array.from({ length: stops }, () => [])
   const wests = at.map(() => r() < 0.5)
   for (let n = 0; n < sides; n++) {
@@ -56,6 +57,9 @@ const layout = (depth: number, r: () => number): Laid => {
   const hides = at.flat()[Math.floor(r() * sides)]
   return { w, h, rock, rooms, links, secret: hidden(hides, hides.x < mx ? -1 : 1, w, r) }
 }
+
+/** The room at a stop that is worth going into, for the drawer in it. */
+function drawerRoom(d: Deep, stop: number): Room { const all = d.rooms.filter(o => o.step === stop && o.role !== 'boss' && o.role !== 'entry'); return all.find(o => o.role !== 'fountain') ?? all[0] }
 
 /** Puts the car's floor and walls where it stands, or takes them away. Its doors are open only on what there is to go into. */
 function park(d: Deep, area: Area, on: boolean) {
@@ -86,6 +90,8 @@ export const archive: Kind = {
     hail: 'You do not fit under D for Duelist. Nor V for Visitor. I know just the drawer for you.', beaten: 'Out of order. I am out of ORDER. Do you know, it is rather restful.',
   },
   layout: (depth, r) => layout(depth, r),
+  // The turnkeys mind drawers here, the last of them the last one.
+  keeps(d, many) { const last = Math.max(...d.rooms.filter(o => o.role !== 'boss').map(o => o.step)); return Array.from({ length: many }, (_, n) => drawerRoom(d, Math.max(1, Math.round(((n + 1) * last) / many)))) },
   build(d, area, r) {
     const stops: Car['stops'] = [], mx = Math.floor(area.w / 2) + 0.5
     for (let y = d.links[0].y - HALF; y > d.rooms.at(-1)!.y1 + 2; y -= EVERY) stops.push({ x: mx, y })
@@ -99,11 +105,12 @@ export const archive: Kind = {
     }
     // One drawer to a stop, in the room there that is worth going into.
     for (let s = 1; s < stops.length; s++) {
-      const rooms = d.rooms.filter(o => o.step === s && o.role !== 'boss' && o.role !== 'entry'), room = rooms.find(o => o.role !== 'fountain') ?? rooms[0], drawer = { stop: s, pulled: false } as Car['drawers'][number]
+      const room = drawerRoom(d, s), keeper = d.turnkeys.find(t => t.room === room.id), drawer = { stop: s, pulled: false } as Car['drawers'][number]
       drawer.site = put(area, 'Drawer', room.x + (room.x < mx ? -2 : 2), room.y0 + 0.5, { piece: 'drawer', reach: 1.6, tall: 1.6, lines: ['It is full of cards about you. Some of them are flattering.', 'Your card is in order. You check it again anyway.'] })
       drawer.site.prompt = () => (drawer.pulled ? undefined : 'Pull out the drawer')
       drawer.site.act = (sim, o) => {
         if (drawer.pulled) { say(sim, o, o.lines![Math.floor(sim.random() * 2)]); return }
+        if (keeper && sim.actors.some(a => a.post === keeper.post)) { say(sim, o, `This drawer is locked. The ${keeper.name} has the key, and is standing in front of it. Win a duel against them to open it.`); return }
         drawer.pulled = true
         c.filed = Math.max(c.filed, s + 1)
         sim.happenAt('stamped', o)

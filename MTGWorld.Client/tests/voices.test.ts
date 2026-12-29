@@ -115,7 +115,7 @@ test('what goes on is told as it stands: a gate, a threat, a fallen guardian', (
   const fell = facts(sim, me).find(f => f.key === `deed/${postOf(holder)}`)!
   assert.equal(fell.b.guardian, holder.name)
   linksOf(sim).threat = { key: `attacker/${t.id}/9`, town: t.id, due: sim.day + 1, side: 1, name: 'Overdue Grizzly Bears', deck: 'Grizzly Bears', strength: 1, life: 20 }
-  const threat = facts(sim, me)[0]
+  const threat = facts(sim, me).find(f => f.key.startsWith('threat/'))!
   assert.deepEqual([threat.lines, threat.b.foe, threat.b.days], [LINES.threatHere, 'the Overdue Grizzly Bear', 'one day'])
   const far = towns(sim).find(o => o !== t)!
   assert.ok(facts(sim, soulsIn(sim.world, far.id)[1].id).some(f => f.lines === LINES.threatThere && f.b.town === t.name))

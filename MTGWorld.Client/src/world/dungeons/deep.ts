@@ -33,8 +33,23 @@ export interface Link {
   /** A way with no door in it is always open. */
   open: boolean
 }
-/** A chest: 0 and 1 lie about, 2 is hidden, and 3 is what one came for. */
+/** A chest: 0 and 1 lie about, 2 is hidden, 3 is what one came for, and from 4 on they are the turnkeys', one each. */
 export interface Box { n: number; site: Site; open: boolean }
+/**
+ * Somebody with a key: until they are beaten the way on stays shut, and so does their chest. Once they are, both stay open for good,
+ * however often one is put out or goes home.
+ */
+export interface Turnkey {
+  n: number
+  /** What they are remembered by (Actor.post), and what they are called, once they are there. */
+  post: string
+  name: string
+  room: number
+  x: number; y: number
+  /** The gate they have the key to, and the lock on it; or null where the kind has something else for them to mind (Kind.keeps). */
+  link: Link | null
+  lock: Site | null
+}
 export interface Deep {
   kind: KindName
   /** The land in whose manner it is built, which for a castle is that of whoever has it now. */
@@ -52,7 +67,10 @@ export interface Deep {
   fountain: { site: Site; drunk: boolean }
   /** A wall that isn't one: its tile, the little room behind it, and which way that lies. */
   secret: { x: number; y: number; k: number; way: 1 | -1; x0: number; y0: number; x1: number; y1: number; found: boolean }
+  /** Where those stand who stay in their rooms, and where those begin who go from one room to another. */
   foes: [number, number][]
+  wanderers: [number, number][]
+  turnkeys: Turnkey[]
   boss: [number, number]
   /** Tiles with something on them that is only to be seen, for the kind to say what. */
   stands: { what: string; x: number; y: number; v: number }[]
@@ -85,6 +103,8 @@ export interface Kind {
   brood?: string
   /** Lays it out in a way of its own, if not as the others are. */
   layout?(depth: number, r: Rng): Laid
+  /** The rooms in which so many turnkeys stand, if it has something of its own that they mind, and not a gate. */
+  keeps?(d: Deep, many: number): Room[]
   /** Fits it out: doors shut, things to do put up. sites and floors may be added to. */
   build(d: Deep, area: Area, r: Rng): void
   step?(d: Deep, sim: Sim, dt: number): void
@@ -136,6 +156,14 @@ export function stand(d: Deep, area: Area, room: Room, what: string, i: number, 
 
 export function shutLink(area: Area, l: Link) { l.open = false; for (const k of l.tiles) area.blocked[k] = SOLID }
 export function freeLink(area: Area, l: Link) { l.open = true; for (const k of l.tiles) area.blocked[k] = 0 }
+/** A turnkey's gate stands open, and its lock is gone. */
+export function unlock(area: Area, t: Turnkey) {
+  if (!t.link || t.link.open) return
+  freeLink(area, t.link)
+  area.sites = area.sites.filter(s => s !== t.lock)
+}
+/** Whether a turnkey has been beaten, or the one at the end, after whom nobody is left. */
+export const passed = (sim: Sim, d: Deep, t: Turnkey): boolean => sim.beaten.has(t.post) || sim.beaten.has(`${d.key}/boss`)
 /** A door opens, which is heard and felt. */
 export function openLink(sim: Sim, l: Link, how = 'gate') {
   if (l.open) return

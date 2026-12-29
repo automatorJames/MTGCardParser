@@ -105,9 +105,9 @@ public sealed class DungeonTests : IDisposable
         }
         var x = Begin();
         var seen = _dungeons.Look(x, Crypt);
-        Assert.Equal(("Big Agnes", 20, false), (seen.Boss, seen.Life, seen.Done));
+        Assert.Equal(("Big Agnes", 26, false), (seen.Boss, seen.Life, seen.Done));
         Assert.Equal(seen.Prize, _dungeons.Look(x, Crypt).Prize);
-        Assert.Equal("Captain Kaboom\u2019s Nephew", _dungeons.Look(x, Fort).Boss);
+        Assert.Equal(("Captain Kaboom\u2019s Nephew", 24), (_dungeons.Look(x, Fort).Boss, _dungeons.Look(x, Fort).Life));
         Assert.Throws<RefusedException>(() => _dungeons.Look(x, Crypt with { Kind = "ballroom" }));
     }
 
@@ -135,9 +135,9 @@ public sealed class DungeonTests : IDisposable
         End(x, road, true);
         _dungeons.Enter(x, Crypt);
         var first = Meet(x, "0");
-        Assert.Equal((20, 9), (first.You.Life, first.Them.Life));
+        Assert.Equal((26, 9), (first.You.Life, first.Them.Life));
         End(x, first, true);
-        Assert.Equal(20, Run(x).Life);
+        Assert.Equal(26, Run(x).Life);
         // Nobody drinks it for nothing.
         Assert.Throws<RefusedException>(() => _dungeons.Drink(x));
         Assert.False(Run(x).Drunk);
@@ -153,6 +153,56 @@ public sealed class DungeonTests : IDisposable
         // To lose is to be out of it.
         End(x, Meet(x, "2"), false);
         Assert.Null(Run(x));
+    }
+
+    [Fact]
+    public void Whoever_has_a_key_is_harder_and_their_chest_is_for_whoever_beats_them()
+    {
+        var x = Begin();
+        _dungeons.Enter(x, Crypt);
+        Assert.Contains("locked", Assert.Throws<RefusedException>(() => _dungeons.Open(x, new("dungeon/3", 4))).Message);
+        Assert.Throws<RefusedException>(() => _dungeons.Open(x, new("dungeon/3", 7)));
+        var duel = Meet(x, "turnkey0");
+        // Six more than another there, and a card more.
+        Assert.Equal((26, 15, 1), (duel.You.Life, duel.Them.Life, duel.Them.Cards));
+        End(x, duel, true);
+        Assert.NotNull(_dungeons.Open(x, new("dungeon/3", 4)).Card);
+        Assert.Null(_dungeons.Open(x, new("dungeon/3", 4)).Card);
+        Assert.Throws<RefusedException>(() => _dungeons.Open(x, new("dungeon/3", 5)));
+        // One that is no turnkey's name is nobody much.
+        Assert.False(Dungeons.IsTurnkey("dungeon/3", "dungeon/3/turnkey3") || Dungeons.IsTurnkey("dungeon/3", "dungeon/4/turnkey0") || Dungeons.IsTurnkey("dungeon/3", "dungeon/3/w0"));
+    }
+
+    [Fact]
+    public void Beating_a_turnkey_gives_back_some_life_and_never_more_than_one_came_with()
+    {
+        var x = Begin();
+        for (var n = 0; n < 8; n++)
+        {
+            _dungeons.Enter(x, Crypt);
+            _cards.Store.Together(w => w.Execute("update WorldDungeonRun set Life = @life where PlayerId = @x", new { x, life = n % 2 == 0 ? 12 : 26 }));
+            var duel = _duels.Begin(x, _cards.Store.Met(x, new Challenge("Grizzly Bears", "Grizzly Bears", 1, 1, Place: "dungeon/3/turnkey0")));
+            var match = _matches.Get(duel.Match);
+            PlayOut(match);
+            var left = match.Snapshot(0).View.Players.Single(p => p.Seat == 0).Life;
+            if (_duels.Leave(x, duel.Id).Won != true)
+                continue;
+            Assert.Equal(Math.Min(26, left + Dungeons.Relief), Run(x).Life);
+            return;
+        }
+        Assert.Fail("lost eight times");
+    }
+
+    static void PlayOut(Match match)
+    {
+        PromptView last = null;
+        Until(() =>
+        {
+            var prompt = match.Snapshot(0).Prompt;
+            if (prompt is not null && !ReferenceEquals(prompt, last))
+                match.Human(0).Answer(DuelTests.Play(last = prompt));
+            return match.Status().Phase is "over" or "error";
+        }, "the duel was never over");
     }
 
     [Fact]
@@ -197,7 +247,7 @@ public sealed class DungeonTests : IDisposable
         Assert.Contains("Big Agnes", Assert.Throws<RefusedException>(() => _dungeons.Open(x, new("dungeon/3", 3))).Message);
         // Whatever the page says of them, they are who they are.
         var duel = Meet(x, "boss", "Grizzly Bears");
-        Assert.Equal(("Big Agnes", "For Whom", 18, 1, 20), (duel.Foe, duel.DeckName, duel.Them.Life, duel.Them.Cards, duel.You.Life));
+        Assert.Equal(("Big Agnes", "For Whom", 18, 1, 26), (duel.Foe, duel.DeckName, duel.Them.Life, duel.Them.Cards, duel.You.Life));
         Assert.Equal("For Whom", _duels.Current(x).DeckName);
         End(x, duel, true);
         Assert.True(_dungeons.Look(x, Crypt).Done);

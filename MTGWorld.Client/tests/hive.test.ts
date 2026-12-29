@@ -92,7 +92,7 @@ test('the shells that sleep come up all together when a bud of their make is pok
 })
 
 test('what one of them feels they all feel', () => {
-  const sim = below(false), all = sim.actors.filter(a => a.post && a.post !== 'dungeon/hive/boss')
+  const sim = below(false), all = sim.actors.filter(a => a.post && a.post !== 'dungeon/hive/boss' && !a.post.includes('/turnkey'))
   assert.ok(all.length >= 4)
   assert.ok(all.every(a => a.name === 'Muscle Sliver'))
   sim.grace = 9; sim.step(DT, { x: 0, y: 0 })

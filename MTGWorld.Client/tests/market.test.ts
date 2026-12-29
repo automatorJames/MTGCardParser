@@ -58,7 +58,7 @@ test('one is heard of wherever in the first land one is, woods and hills or not'
       m.next = null
       m.dawn!(sim, day)
       assert.ok(m.next, `seed ${seed}: nothing from ${town.name}`)
-      assert.ok(Math.hypot(m.next.x - town.x, m.next.y - town.y) < 150)
+      assert.ok(Math.hypot(m.next.x - town.x, m.next.y - town.y) < 260, `seed ${seed}: ${Math.hypot(m.next.x - town.x, m.next.y - town.y)} from ${town.name}`)
     }
   }
 })

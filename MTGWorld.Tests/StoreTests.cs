@@ -466,11 +466,11 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
                 Assert.Throws<RefusedException>(() => them.Swap(id, "sprig", new SwapDeal(after.Collector.Offers[0].Id, given)));
         }
         Assert.Equal(Collectors.Friend, ((Dictionary<string, int>)them.View(id))["sprig"]);
-        // The fourth copy is the one they like best.
+        // The fourth copy is the one they like best. It is of a card that no deck begins with, or all of these might be past the fourth.
         for (var i = 0; i < 4; i++)
-            Give(id, "Giant Growth");
+            Give(id, "Lure");
         var counts = them.View(id, "sprig", 30, 9).Counts;
-        var four = cards.Game.Now(id).Cards.First(c => c.Name == "Giant Growth").Copies.Where(c => c.Wear == 0).Select(c => counts[c.Id]).ToList();
+        var four = cards.Game.Now(id).Cards.First(c => c.Name == "Lure").Copies.Where(c => c.Wear == 0).Select(c => counts[c.Id]).ToList();
         Assert.True(four.Max() > four.Min());
     }
 

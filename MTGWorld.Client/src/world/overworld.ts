@@ -8,17 +8,17 @@ import { patches, territories } from './map/territory.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
 
-const N = 448
-const TOWNS = 46
-const DUNGEONS = 20
-const SHRINES = 18
-const BARRIERS = 120
+const N = 640
+const TOWNS = 92
+const DUNGEONS = 40
+const SHRINES = 36
+const BARRIERS = 245
 /** How far a home region reaches beyond the stretches that are nobody's, and about how wide the land between two colors is, in tiles. */
-const HOME = 62, GAP = 25
+const HOME = 88, GAP = 30
 /** And how far the land with no color reaches, which has the middle of the map. */
-const MIDDLE = 52
+const MIDDLE = 74
 /** How far apart the points of those stretches lie, and from those of the home regions. */
-const WILD = { apart: 58, home: 108 }
+const WILD = { apart: 80, home: 154 }
 /** Sights to each land, and how far they are from any road at the least. */
 const SIGHTS = 3, OFF_ROAD = 8
 
@@ -50,7 +50,7 @@ let last: Area | null = null
 /**
  * One continent, in six cells: one about each color's keep and one about the land in the middle, which has no color. Between
  * two cells lies no-man's land, of three kinds, and along the midst of that a barrier with a gate in it here and there.
- * Within each land lie two patches of other colors, each with a castle. owners says who has them now, by the ids of their
+ * Within each land lie three patches of other colors, each with a castle. owners says who has them now, by the ids of their
  * territories; without it, those who had them to begin with. All gates are shut.
  */
 export function makeOverworld(seed: number, owners: Readonly<Record<number, number>> = {}): Area {
@@ -85,7 +85,7 @@ function shape(seed: number): Area {
   }
   // Which kind of no-man's land it is goes by a pattern of its own, in wide patches.
   const wilds: Seed[] = []
-  for (let tries = 0; tries < 4000 && wilds.length < 15; tries++) {
+  for (let tries = 0; tries < 4000 && wilds.length < 24; tries++) {
     const x = r() * w, y = r() * h
     if (wilds.every(s => Math.hypot(s.x - x, s.y - y) > 95)) wilds.push({ x, y, region: Heath + (wilds.length % 3), reach: 0 })
   }
@@ -97,8 +97,10 @@ function shape(seed: number): Area {
       bendX[k] = (fbm(x / 34, y / 34, seed + 1) - 0.5) * 50
       bendY[k] = (fbm(x / 34, y / 34, seed + 2) - 0.5) * 50
       // The sea keeps its distance from the keeps, so that every land is a good size.
-      const near = Math.max(0, 1 - Math.min(...homes.map(s => Math.hypot(s.x - x, s.y - y))) / 85)
-      high[k] = 1.04 - d * d * 1.05 + (fbm(x / 62, y / 62, seed + 3, 5) - 0.5) * 1.25 + near * 0.35
+      let least = Infinity
+      for (const s of homes) least = Math.min(least, (s.x - x) ** 2 + (s.y - y) ** 2)
+      const near = Math.max(0, 1 - Math.sqrt(least) / 120)
+      high[k] = 1.04 - d * d * 1.05 + (fbm(x / 80, y / 80, seed + 3, 5) - 0.5) * 1.25 + near * 0.35
     }
   const land = (x: number, y: number) => high[y * w + x]
   const cells = divide(N, homes, seed, Math.floor(r() * 5), (x, y) => [x + bendX[y * w + x], y + bendY[y * w + x]], land), { cell, lean, barrier, gates } = cells
@@ -106,10 +108,12 @@ function shape(seed: number): Area {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const k = y * w + x, wx = x + bendX[k] + (hash2(x, y, seed) - 0.5) * 1.6, wy = y + bendY[k] + (hash2(y, x, seed) - 0.5) * 1.6
-      const mine = homes.find(s => s.region === cell[k])!, d = Math.hypot(mine.x - wx, mine.y - wy) - mine.reach
+      const mine = homes.find(s => s.region === cell[k])!, d = Math.sqrt((mine.x - wx) ** 2 + (mine.y - wy) ** 2) - mine.reach
       // Where one cell comes near another, neither color has the land between.
       const strip = GAP * (0.75 + fbm(x / 36, y / 36, seed + 8) * 0.7) + (hash2(x, y, seed + 9) - 0.5) * 2
-      region[k] = lean[k] < strip || seeds.some(s => Math.hypot(s.x - wx, s.y - wy) - d < strip) ? nearest(wilds, wx, wy) : cell[k]
+      let wild = lean[k] < strip
+      for (let i = 0; !wild && i < seeds.length; i++) wild = (seeds[i].x - wx) ** 2 + (seeds[i].y - wy) ** 2 < Math.max(0, d + strip) ** 2
+      region[k] = wild ? nearest(wilds, wx, wy) : cell[k]
     }
   tidy()
   const found = patches(N, homes, cells, region, territory, seed, r, land)
@@ -190,9 +194,13 @@ function shape(seed: number): Area {
   }
   // And a dungeon and a ring of stones, so that there is plenty to do before the first gate.
   let dungeons = 0, shrines = 0
-  const dungeon = (x: number, y: number) => settle('dungeon', x, y, region[y * w + x], dungeonName(dungeons++, region[y * w + x], sites.filter(s => s.kind === 'dungeon' && s.region === region[y * w + x]).length))
+  const dungeon = (x: number, y: number) => {
+    const reg = region[y * w + x]
+    settle('dungeon', x, y, reg, dungeonName(reg, sites.filter(s => s.kind === 'dungeon' && (s.region === reg || (isNeutral(s.region) && isNeutral(reg)))).length))
+    dungeons++
+  }
   const shrine = (x: number, y: number) => settle('shrine', x, y, region[y * w + x], shrineName(shrines++))
-  for (const s of homes) for (const [build, from, to] of [[dungeon, 26, 62], [shrine, 20, 58]] as const)
+  for (const s of homes) for (const [build, from, to] of [[dungeon, 26, 70], [shrine, 20, 66]] as const)
     for (let tries = 0; tries < 3000; tries++) {
       const a = r() * Math.PI * 2, d = from + r() * (to - from), x = Math.round(s.x + Math.cos(a) * d), y = Math.round(s.y + Math.sin(a) * d)
       if (!roomy(x, y, tries < 2000 ? 14 : 8) || cell[y * w + x] !== s.region) continue
@@ -270,7 +278,7 @@ function shape(seed: number): Area {
       lay(bj, s)
       joined.push(s)
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       const p = stops[Math.floor(r() * stops.length)]
       const near = stops.filter(o => o !== p && gap(o, p) < 75).sort((x, y) => gap(x, p) - gap(y, p))
       if (near.length > 2) lay(p, near[1 + Math.floor(r() * 2)])
@@ -329,19 +337,21 @@ function shape(seed: number): Area {
 
   // What grows and stands on the land.
   const props: Prop[] = area.props
-  const nearSite = (x: number, y: number) =>
-    sites.some(s => {
-      if (s.pass) return false
-      if (s.kind === 'sign') return Math.abs(s.x - x) < 1.1 && y > s.y - 1 && y < s.y + 2
-      const r = s.kind === 'keep' ? 4 : wide(s.kind) ? 3.1 : 2.6
+  const taken = new Uint8Array(w * h)
+  for (const s of sites) {
+    if (s.pass) continue
+    const r = s.kind === 'keep' ? 4 : wide(s.kind) ? 3.1 : 2.6
+    for (let j = Math.max(0, Math.floor(s.y) - 6); j < Math.min(h, s.y + 6); j++) for (let i = Math.max(0, Math.floor(s.x) - 6); i < Math.min(w, s.x + 6); i++) {
+      const x = i + 0.5, y = j + 0.5
       // Nor does anything hide the way in to a castle.
-      return Math.abs(s.x - x) < r && Math.abs(s.y - y) < (s.kind === 'castle' && y > s.y ? 5.1 : r)
-    })
+      if (s.kind === 'sign' ? Math.abs(s.x - x) < 1.1 && y > s.y - 1 && y < s.y + 2 : Math.abs(s.x - x) < r && Math.abs(s.y - y) < (s.kind === 'castle' && y > s.y ? 5.1 : r)) taken[j * w + i] = 1
+    }
+  }
   for (let y = 2; y < h - 2; y++)
     for (let x = 2; x < w - 2; x++) {
       const k = y * w + x
       if (level[k] === 0 || barrier[k] || within[k] || ground[k] === Ground.Road || ground[k] === Ground.Bridge) continue
-      if (hurdle[k] || nearSite(x + 0.5, y + 0.5)) continue
+      if (hurdle[k] || taken[k]) continue
       // Nothing tall stands right in front of a road, where it would hide whoever walks there.
       const hidesRoad = [k - 1, k - w, k - w - 1].some(n => ground[n] === Ground.Road) && r() < 0.8
       // Nor in front of what has to be jumped, which must be seen to be jumped.

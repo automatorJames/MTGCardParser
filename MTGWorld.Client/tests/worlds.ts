@@ -48,7 +48,7 @@ export function checkWorlds(first: number, last: number) {
       for (let k = 0; k < any.length; k++) if (any[k] && a.cell![k] !== land) assert.fail(`${said}${REGIONS[land]} lead to ${REGIONS[a.cell![k]]} at ${k % a.w}, ${(k / a.w) | 0}`)
       const here = a.sites.filter(s => cellOf(s) === land && !s.pass)
       for (const s of here) if (s.kind !== 'sign') assert.ok(dry[tileAt(a, s.ex, s.ey)], `${said}${s.name} can't be reached`)
-      for (const [kind, least] of [['town', 2], ['dungeon', 1], ['shrine', 1], ['castle', 2], ['landmark', 3]] as const) assert.ok(here.filter(s => s.kind === kind).length >= least, `${said}too few of ${kind} in ${REGIONS[land]}`)
+      for (const [kind, least] of [['town', 2], ['dungeon', 1], ['shrine', 1], ['castle', 3], ['landmark', 3]] as const) assert.ok(here.filter(s => s.kind === kind).length >= least, `${said}too few of ${kind} in ${REGIONS[land]}`)
       assert.ok(here.some(s => s.kind === 'town' && s.region === land && Math.hypot(s.x - keep.x, s.y - keep.y) < 36), `${said}no town near the keep of ${REGIONS[land]}`)
       assert.deepEqual(here.filter(s => s.kind === 'landmark').map(s => s.which), [0, 1, 2].map(i => LANDS.indexOf(land as 0) * 3 + i))
       for (const s of passes) { const at = s.pass!.joins.indexOf(land); if (at >= 0) { const p = s.pass!.posts[at]; assert.ok(dry[tileAt(a, p.x, p.y)], `${said}no way to ${s.name}`) } }
@@ -67,6 +67,8 @@ export function checkWorlds(first: number, last: number) {
     }
     const seen = reach(a, start.ex, start.ey)
     for (const s of a.sites) if (s.kind !== 'sign') assert.ok(seen[tileAt(a, s.ex, s.ey)], `${said}${s.name} can't be reached at last`)
+    // No two places are called the same, or nobody could say which is meant.
+    for (const kind of ['town', 'dungeon', 'shrine', 'castle']) { const names = a.sites.filter(s => s.kind === kind).map(s => s.name), twice = names.filter((n, i) => names.indexOf(n) !== i); assert.deepEqual(twice, [], `${said}two called ${twice[0]}`) }
     checkGates(a, seed)
     checkLands(a, seed)
     checkOwners(seed)
@@ -97,7 +99,7 @@ function checkOwners(seed: number) {
   assert.ok(b.props.some((p, i) => p.type !== a.props[i].type))
 }
 
-/** Every land has a great heart and two patches in the colors of its allies; there is some of each kind of no-man's land, and no two colors touch but within one land. */
+/** Every land has a great heart and three patches in the colors of its allies; there is some of each kind of no-man's land, and no two colors touch but within one land. */
 function checkLands(a: Area, seed: number) {
   const said = `seed ${seed}: `, wild = REGIONS.map(() => 0)
   for (let k = 0; k < a.w * a.h; k++) {
@@ -107,11 +109,11 @@ function checkLands(a: Area, seed: number) {
   }
   for (const c of [5, 6, 7]) assert.ok(wild[c] > 400, `${said}only ${wild[c]} tiles of ${REGIONS[c]}`)
   const list = a.territories!
-  assert.equal(list.length, 18)
-  assert.equal(new Set(list.map(t => t.name)).size, 18)
+  assert.equal(list.length, 24)
+  assert.equal(new Set(list.map(t => t.name)).size, 24)
   for (const t of list) {
     assert.equal(list[t.id - 1], t)
-    assert.ok(t.heart ? t.size > (t.land < COLORS ? 5000 : 3300) : t.size > 600 && t.size < 3200, `${said}${t.name} has ${t.size} tiles`)
+    assert.ok(t.heart ? t.size > (t.land < COLORS ? 10000 : 6000) : t.size > 700 && t.size < 4200, `${said}${t.name} has ${t.size} tiles`)
     assert.equal(a.sites[t.seat].kind, t.heart ? 'keep' : 'castle')
     assert.equal(a.sites[t.seat].territory, t.id)
     assert.ok(t.neighbors.length && t.neighbors.every(n => list[n - 1].neighbors.includes(t.id)))

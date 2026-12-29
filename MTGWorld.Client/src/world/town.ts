@@ -39,7 +39,7 @@ export function makeTown(site: Site): Area {
   plan.last?.(pen)
 
   // The town is ringed by whatever grows there, with a gap where the street leaves it.
-  const used = new Set(props.map(p => tileAt(area, p.x, p.y))), tree = () => plan.tall[Math.floor(r() * plan.tall.length)]
+  const used = new Set([...props.map(p => tileAt(area, p.x, p.y)), ...area.sites.flatMap(s => [-1, 0, 1].map(u => tileAt(area, s.ex + u, s.ey)))]), tree = () => plan.tall[Math.floor(r() * plan.tall.length)]
   const put = (type: Area['props'][number]['type'], x: number, y: number, block: boolean) => { props.push({ type, x, y, v: r(), region: site.region }); if (block) blocked[tileAt(area, x, y)] = SOLID }
   for (let y = 0; y < area.h; y++)
     for (let x = 0; x < w; x++) {

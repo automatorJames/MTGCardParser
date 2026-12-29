@@ -29,7 +29,8 @@ const DUNGEONS = ['Sunken Vault', 'Whispering Crypt', 'Shattered Mine', 'Drowned
 
 const SHRINES = ['The Standing Stones', 'The Oathring', 'The Moonwell Circle', 'The Old Judges', 'The Duelists\u2019 Ring', 'The Silent Nine', 'The Sundered Ring',
   'The Patient Stones', 'The Seven and Two', 'The Leaning Court', 'The Quiet Bench', 'The Traveler\u2019s Ring', 'The Nine Aunts',
-  'The Waiting Room', 'The Stone Supper', 'The Held Breath', 'The Late Dancers', 'The Shy Giants', 'The Committee', 'The Broken Crown', 'The Hen and Chicks', 'The Long Pause', 'The Gray Choir', 'The Toothless Grin', 'The Unlit Candles', 'The Old Argument', 'The Sunday Hats', 'The Almost Circle']
+  'The Waiting Room', 'The Stone Supper', 'The Held Breath', 'The Late Dancers', 'The Shy Giants', 'The Committee', 'The Broken Crown', 'The Hen and Chicks', 'The Long Pause', 'The Gray Choir', 'The Toothless Grin', 'The Unlit Candles', 'The Old Argument', 'The Sunday Hats', 'The Almost Circle',
+  'The Tall Listeners', 'The Nodding Ring', 'The Six and a Half', 'The Borrowed Stones', 'The Moss Parliament', 'The Early Guests', 'The Standing Ovation', 'The Long Table']
 export const shrineName = (n: number) => SHRINES[n % SHRINES.length]
 
 export function townName(r: Rng, region: number, used: Set<string>): string {
@@ -41,23 +42,23 @@ export function townName(r: Rng, region: number, used: Set<string>): string {
 
 /** What lies under a land is named for what is down there (dungeons/); under no-man's land it is anybody's guess. */
 const BELOW: Partial<Record<number, string[]>> = {
-  0: ['Belfry Below', 'Chapel of Second Chimes', 'Crypt of the Unrung Bell', 'Quiet Carillon', 'Vesper Vault'],
-  1: ['Sunken Stacks', 'Drowned Reading Room', 'Library of Overdue Tides', 'Waterlogged Wing', 'Damp Annex'],
-  2: ['One-Candle Catacomb', 'Guttering Dark', 'Ossuary of Good Company', 'Waxworks', 'Snuffed Chapel'],
-  3: ['Works That Never Stopped', 'Red-Hot Cellar', 'Hammer and Tongs', 'Overtime Foundry', 'Slag Heap Below'],
-  4: ['Snoring Cellar', 'Root Pantry', 'Turnip Vault', 'Hibernation Hall', 'Mossy Larder'],
-  8: ['Archive of Everything Else', 'Hall of Filed Rooms', 'Index', 'Department of Lost Rooms', 'Pending Tray'],
+  0: ['Belfry Below', 'Chapel of Second Chimes', 'Crypt of the Unrung Bell', 'Quiet Carillon', 'Vesper Vault', 'Undercroft of Good Intentions', 'Saints\u2019 Cellar', 'Hall of Held Notes', 'Candlemas Crypt', 'Nave Downstairs', 'Sexton\u2019s Rest', 'Bell Founder\u2019s Tomb', 'Cloister of Echoes', 'Second Ringing'],
+  1: ['Sunken Stacks', 'Drowned Reading Room', 'Library of Overdue Tides', 'Waterlogged Wing', 'Damp Annex', 'Lending Depths', 'Hall of Wet Paper', 'Submerged Index', 'Quiet Room Under the Lake', 'Tidal Reference Section', 'Shelves of the Deep', 'Bookworm\u2019s Reef', 'Ink-Dark Lagoon', 'Returns Desk Below'],
+  2: ['One-Candle Catacomb', 'Guttering Dark', 'Ossuary of Good Company', 'Waxworks', 'Snuffed Chapel', 'Long Dark Corridor', 'Bone Pantry', 'Last Wick', 'Charnel Parlor', 'Wick\u2019s End', 'Grave Pantry', 'Hall of Patient Skulls', 'Tallow Tunnels', 'Lightless Lane'],
+  3: ['Works That Never Stopped', 'Red-Hot Cellar', 'Hammer and Tongs', 'Overtime Foundry', 'Slag Heap Below', 'Night Shift', 'Boiler Room of the World', 'Anvil Galleries', 'Unattended Furnace', 'Clinker Pits', 'Bellows Hall', 'Ingot Vault', 'Crucible Yard', 'Molten Annex'],
+  4: ['Snoring Cellar', 'Root Pantry', 'Turnip Vault', 'Hibernation Hall', 'Mossy Larder', 'Acorn Reserve', 'Burrow of Long Naps', 'Radish Galleries', 'Undergrove', 'Beet Barracks', 'Dormouse Deeps', 'Tuber Tunnels', 'Compost Cathedral', 'Winter Larder'],
+  8: ['Archive of Everything Else', 'Hall of Filed Rooms', 'Index', 'Department of Lost Rooms', 'Pending Tray', 'Second Basement', 'Lost Property Office', 'Shelves Without End', 'Hall of Duplicates'],
 }
-/** n counts them all, and nth those of the same land. */
-export const dungeonName = (n: number, region: number, nth: number) => { const own = BELOW[region] ?? DUNGEONS; return 'The ' + own[(BELOW[region] ? nth : n) % own.length] }
+/** nth counts those of the same land before it, or under no-man's land those under all of that. */
+export const dungeonName = (region: number, nth: number) => { const own = BELOW[region] ?? DUNGEONS; return 'The ' + own[nth % own.length] }
 
-/** The castles of the patches, by the color that built them. No color has more than three. */
+/** The castles of the patches, by the color that built them. No color has more than four. */
 const CASTLES = [
-  ['Castle Goodmorning', 'Fort Pardon', 'Bannerhall'],
-  ['Castle Ebb', 'The Soggy Turret', 'Quillwater'],
-  ['Castle Lament', 'The Crooked Crown', 'Fort Overdue'],
-  ['Castle Kaboom', 'Fort Shortfuse', 'The Scorched Teapot'],
-  ['Castle Acorn', 'Mosswick Tower', 'Fort Hedgehog'],
+  ['Castle Goodmorning', 'Fort Pardon', 'Bannerhall', 'Castle Forthright'],
+  ['Castle Ebb', 'The Soggy Turret', 'Quillwater', 'Fort Undertow'],
+  ['Castle Lament', 'The Crooked Crown', 'Fort Overdue', 'Castle Goodnight'],
+  ['Castle Kaboom', 'Fort Shortfuse', 'The Scorched Teapot', 'Castle Cinderblock'],
+  ['Castle Acorn', 'Mosswick Tower', 'Fort Hedgehog', 'Castle Knothole'],
 ]
 export const castleName = (color: number, n: number) => CASTLES[color][n % CASTLES[color].length]
 

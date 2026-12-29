@@ -85,7 +85,7 @@ test('one goes in at every door of a town in each of twelve worlds and comes out
 })
 
 test('whoever is found in something solid is set free on the nearest ground from which there is a way', () => {
-  const sim = inTown(7, s => s.world.sites.find(o => o.name === 'Havenfield')!), a = sim.area, p = sim.player, SQUARE = squareOf(a), d = a.sites.find(s => s.kind === 'door' && s.id === 2)!
+  const sim = inTown(7, s => s.world.sites.find(o => o.kind === 'town' && o.region === 0)!), a = sim.area, p = sim.player, SQUARE = squareOf(a), d = a.sites.find(s => s.kind === 'door' && s.id === 2)!
   // A lamp straight before a door, and a game saved there.
   a.blocked[tileAt(a, d.ex, d.ey + 1)] = 1
   putDown(sim, d.ex, d.ey + 0.35)

@@ -65,6 +65,8 @@ const SCENES: readonly Scene[] = [
 ]
 /** How far from any place, and from one another, scenes are at the least. */
 const CLEAR = 6, APART = 15
+/** Each land has so many times as many of a scene as is said there. */
+const TIMES = 2
 
 /** Sets every scene down, and what grew there underfoot makes way. */
 export function layOut(a: Area, reached: Uint8Array): Thing[] {
@@ -73,7 +75,7 @@ export function layOut(a: Area, reached: Uint8Array): Thing[] {
   const open = (k: number, high: number) => !blocked[k] && !hurdle[k] && level[k] === high && !!reached[k]
   const near = (x: number, y: number, far: number, so: (k: number) => boolean) => { for (let v = -far; v <= far; v++) for (let u = -far; u <= far; u++) if (so((y + v) * w + x + u)) return true; return false }
   SCENES.forEach((s, n) => {
-    for (const [land, many] of Object.entries(s.lands) as unknown as [string, number][]) for (let i = 0, tries = 0; i < many && tries < 60000; tries++) {
+    for (const [land, many] of Object.entries(s.lands) as unknown as [string, number][]) for (let i = 0, tries = 0; i < many * TIMES && tries < 60000; tries++) {
       const x = 5 + Math.floor(r() * (w - 10)), y = 5 + Math.floor(r() * (h - 10)), k = y * w + x
       if (region[k] !== Number(land) || !level[k]) continue
       if (s.hangs ? grows.get(k) !== s.by || blocked[k] !== GROWTH || !open(k + w, level[k]) || !open(k + w * 2, level[k]) : !open(k, level[k]) || ground[k] !== (s.sand ? Ground.Sand : Ground.Natural)) continue

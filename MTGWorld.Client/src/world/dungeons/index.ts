@@ -4,7 +4,7 @@ import type { Sim } from '../sim.ts'
 import { archive } from './archive.ts'
 import { catacomb } from './catacomb.ts'
 import { crypt } from './crypt.ts'
-import { type Box, type Deep, type Kind, KIND_OF, type KindName, put, type Room } from './deep.ts'
+import { type Box, type Deep, type Kind, KIND_OF, type KindName, type Link, put, type Room, shutLink } from './deep.ts'
 import { foundry } from './foundry.ts'
 import { lay } from './layout.ts'
 import { library } from './library.ts'
@@ -47,8 +47,10 @@ export const CHAMPIONS = [
 /** Who is at the end of it. */
 export const lordOf = (w: { kind: KindName; land: number; castle: boolean }) => (w.castle ? { ...CHAMPIONS[w.land], life: 28, size: 1.4, girth: [0.4, 0.4, 1.6] as [number, number, number] } : kindOf(w.kind).boss)
 
-/** How many creatures stand in the way. */
-export const many = (depth: number, castle: boolean): number => (castle ? 2 : Math.min(5, depth + 1))
+/** How many creatures stand in the way, how many more go about from room to room, and how many have a key without which one gets no further. */
+export const many = (depth: number, castle: boolean): number => (castle ? 3 : Math.min(6, depth + 2))
+export const about = (depth: number, castle: boolean): number => (castle ? 2 : 2 + (depth >> 1))
+export const keyed = (depth: number, castle: boolean): number => (castle ? 2 : [1, 2, 2, 3, 3][depth - 1])
 
 /** Makes a dungeon as it is when no one has been there: always the same for one world and one place. */
 export function makeDeep(way: Way, name: string, seed: number): Area {
@@ -62,7 +64,7 @@ function attempt(way: Way, kind: Kind, name: string, r: Rng): Area | null {
     kind: 'dungeon', name, seed: 1, w, h, region: new Uint8Array(w * h).fill(way.land), level: new Uint8Array(w * h).fill(1), ground: new Uint8Array(w * h),
     blocked: rock.map(v => (v ? 1 : 0)), hurdle: new Uint8Array(w * h), props: [], houses: [], sites: [], start: { x: entry.x, y: entry.y1 + 2.5 },
   }
-  const d: Deep = { ...way, rooms, links, rock, secret, boxes: [], foes: [], stands: [], trick: null, boss: [last.x, last.y0 + 4.5], fountain: null as unknown as Deep['fountain'] }
+  const d: Deep = { ...way, rooms, links, rock, secret, boxes: [], foes: [], wanderers: [], turnkeys: [], stands: [], trick: null, boss: [last.x, last.y0 + 4.5], fountain: null as unknown as Deep['fountain'] }
   area.deep = d
   area.sites.push({ id: 0, kind: 'exit', name: 'Daylight', region: way.land, x: entry.x, y: h - 0.5, ex: entry.x, ey: h - 0.8, v: 0 })
   // The hidden room is as good as rock until somebody finds it.
@@ -75,18 +77,49 @@ function attempt(way: Way, kind: Kind, name: string, r: Rng): Area | null {
   const basin = Math.floor(half.y) * w + Math.floor(half.x)
   d.fountain = { drunk: false, site: put(area, 'Fountain', half.x, half.y, { piece: 'fountain', reach: 2.1, tall: 2.2, ey: half.y + 1.7 }) }
   for (const k of [basin - 1, basin + 1, basin - w, basin + w]) area.blocked[k] = 1
+  const keys = keyed(way.depth, way.castle), minded = kind.keeps?.(d, keys).map(room => ({ room, link: null as Link | null })) ?? gates(d, keys)
+  if (minded.length < keys) return null
+  minded.forEach(({ room, link }, n) => {
+    const [x, y] = !link || link.from !== room.id ? [room.x, room.y0 + 3.5] : link.ns ? [room.x, room.y0 + 2.5] : [link.x < room.x ? room.x0 + 2.5 : room.x1 - 1.5, room.y]
+    let lock: Site | null = null
+    if (link) {
+      const back = rooms[link.from].x < link.x ? -1.4 : 1.4
+      shutLink(area, link)
+      lock = put(area, 'Locked Gate', link.x, link.y, { piece: 'lock', reach: 2.1, tall: 2, ...(link.ns ? { ex: link.x, ey: link.y + 1.4 } : { ex: link.x + back, ey: link.y }) }, false)
+    }
+    d.turnkeys.push({ n, post: `${way.key}/turnkey${n}`, name: 'Turnkey', room: room.id, x, y, link, lock })
+    box(4 + n, room.x + (kind.keeps && room.x < w / 2 ? 2 : -2), room.y0 + 1.5, 'Turnkey\u2019s Chest')
+  })
   kind.build(d, area, r)
-  d.foes = posts(d, area, many(way.depth, way.castle))
+  const stay = many(way.depth, way.castle), all = posts(d, area, stay + about(way.depth, way.castle))
+  d.foes = all.slice(0, stay)
+  d.wanderers = all.slice(stay)
   for (let y = secret.y0; y <= secret.y1; y++) for (let x = secret.x0; x <= secret.x1; x++) area.blocked[y * w + x] = 1
-  return d.foes.length >= 2 ? area : null
+  return d.foes.length >= stay ? area : null
+}
+
+/**
+ * Which ways on are shut by a gate, and in which room whoever has the key to each is to be found: in a room to the side that one can
+ * have been to by then, or, where there is none, in a hall. No gate is where the kind plays its trick, nor before the last room.
+ */
+function gates(d: Deep, n: number): { room: Room; link: Link }[] {
+  const ways = d.links.filter(l => ['hall', 'fountain'].includes(d.rooms[l.from].role) && !['side', 'boss'].includes(d.rooms[l.to].role)).sort((a, b) => d.rooms[a.from].step - d.rooms[b.from].step)
+  const found: { room: Room; link: Link }[] = []
+  for (let i = 0; i < n && ways.length >= n; i++) {
+    const link = ways[Math.floor(((i + 0.5) * ways.length) / n)], till = d.rooms[link.from].step, free = d.rooms.filter(o => o.step <= till && !found.some(f => f.room === o)), last = (role: string) => free.filter(o => o.role === role).sort((a, b) => b.step - a.step || b.id - a.id)[0]
+    const room = last('side') ?? last('hall')
+    if (room) found.push({ room, link })
+  }
+  return found
 }
 
 /** Where those in the way stand: in the halls first, over the chests, and by the fountain; in the rooms with a trick to them only if they must. */
 function posts(d: Deep, area: Area, n: number): [number, number][] {
-  const order = ['hall', 'side', 'fountain', 'trick'], rooms = d.rooms.filter(o => order.includes(o.role)).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)), all: [number, number][] = []
-  const fits = (x: number, y: number) => { const k = Math.floor(y) * area.w + Math.floor(x); return !area.blocked[k] && !area.hurdle[k] && !area.sites.some(s => Math.hypot(s.x - x, s.y - y) < 1.1) && !all.some(o => Math.hypot(o[0] - x, o[1] - y) < 2.5) }
+  const order = ['hall', 'side', 'fountain'], all: [number, number][] = [], rooms = d.rooms.filter(o => order.includes(o.role)).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role))
+  const fits = (x: number, y: number) => { const k = Math.floor(y) * area.w + Math.floor(x); return !area.blocked[k] && !area.hurdle[k] && !area.sites.some(s => Math.hypot(s.x - x, s.y - y) < 1.1) && ![...all, ...d.turnkeys.map(t => [t.x, t.y])].some(o => Math.hypot(o[0] - x, o[1] - y) < 2.5) }
   const spot = (o: Room): [number, number] | undefined => ([[0, 1], [0, -2], [2, 0], [-2, 0], [2, 2], [-2, 2], [3, -1], [-3, -1]] as const).map(([u, v]) => [o.x + u, o.y + v] as [number, number]).find(p => fits(...p))
-  for (let turn = 0; turn < 2 && all.length < n; turn++) for (const o of rooms) { if (all.length >= n) break; const p = spot(o); if (p) all.push(p) }
+  // Whoever has a key has the room to themselves, as long as there are others.
+  for (const some of [rooms.filter(o => !d.turnkeys.some(t => t.room === o.id)), rooms, d.rooms.filter(o => o.role === 'trick'), rooms]) for (const o of some) { if (all.length >= n) break; const p = spot(o); if (p) all.push(p) }
   return all
 }
 

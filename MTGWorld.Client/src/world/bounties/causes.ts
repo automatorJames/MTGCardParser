@@ -148,8 +148,8 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
   if (!next) return []
   const site = (id: number) => world.sites.find(s => s.id === id)!, home = { town: town.name, next: next.name }, way = `way/${town.id}/${next.id}`
 
-  // Three sets of people, so that no two notices of a board are from the same hand: twice as many out in the street as indoors.
-  const all = asking(sim, town.id), out = mixed(all.filter(s => s.spot === 'street')), within = mixed(all.filter(s => s.spot !== 'street'))
+  // Three sets of people, so that no two notices of a board are from the same hand: twice as many out in the street as indoors, and somebody grown-up in each.
+  const all = asking(sim, town.id), dealt = (l: readonly Soul[]) => { const some = mixed(l); return [...some.filter(s => !s.child), ...some.filter(s => s.child)] }, out = dealt(all.filter(s => s.spot === 'street')), within = dealt(all.filter(s => s.spot !== 'street'))
   const hands = [0, 1, 2].map(i => [...out.filter((_, n) => n % 3 === i), ...within.filter((_, n) => n % 3 === i).slice(0, 2)])
   const grown = (n: number) => hands[n].filter(s => !s.child)
   /** Somebody of a set of people, with a tie to somebody elsewhere that fits, if that is wanted. */
@@ -215,7 +215,8 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
     const about = sim.mobs.filter(a => a.traits?.behavior === 'roam' && !a.post && a.traits.deck && !unique(a.traits.deck) && far(a, town) < 62 && a.traits.strength <= most && cellAt(sim, a) === cell).map(a => a.traits!.deck!), seen = about.filter(k => known.has(k))
     const k = one(seen.length && r() < 0.6 ? seen : about), kind = ROSTER.find(x => x.name === k)
     if (kind) return kind
-    const land = rivalsOut(sim.released)[town.region] ?? []
+    // On ground of no one's any color's it is those of the land it is part of.
+    const out = rivalsOut(sim.released), land = out[town.region]?.length ? out[town.region] : out[cell ?? 0] ?? []
     return one(land.filter(k => !unique(k.name) && k.strength <= 2)) ?? one(land.filter(k => !unique(k.name)))
   }
 

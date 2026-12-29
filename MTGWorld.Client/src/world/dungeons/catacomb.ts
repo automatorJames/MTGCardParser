@@ -1,7 +1,7 @@
 import { type Area, Black } from '../area.ts'
 import type { Rng } from '../rng.ts'
 import { say } from '../sim/places.ts'
-import { type Deep, type Kind, onward, pit, type Room, stand, waysOf } from './deep.ts'
+import { type Deep, type Kind, onward, passed, pit, type Room, stand, waysOf } from './deep.ts'
 
 // The black catacomb, where there is no light but one, and that goes ahead: a small flame off somebody's candle, which knows the
 // way and would like to be followed. Where it leads there is a floor, and beside that there may not be. The candles on the skulls
@@ -82,8 +82,8 @@ export const catacomb: Kind = {
   entered(d, sim) { const f = of(d).flame, p = sim.player; Object.assign(f, { x: p.x, y: p.y - 1.2, way: [], look: 0, spoke: false }) },
   step(d, sim, dt) {
     const t = of(d), f = t.flame, p = sim.player, { w } = sim.area, tile = (x: number, y: number) => Math.floor(y) * w + Math.floor(x)
-    // It is for the boss's door, and once there is no boss there, for what stood behind them, and then for the way out.
-    const prize = d.boxes.find(b => b.n === 3)!, goal: [number, number] = sim.actors.some(a => a.post === `${d.key}/boss`) ? [d.boss[0], d.boss[1] + 2] : !prize.open ? [prize.site.ex, prize.site.ey] : [d.rooms[0].x, d.rooms[0].y1 + 1.5]
+    // It is for whoever has the key to a gate that is shut, then for the boss's door, and once there is no boss there, for what stood behind them, and then for the way out.
+    const prize = d.boxes.find(b => b.n === 3)!, key = d.turnkeys.find(k => !k.link!.open && !passed(sim, d, k)), goal: [number, number] = key ? [key.x, key.y + 1] : sim.actors.some(a => a.post === `${d.key}/boss`) ? [d.boss[0], d.boss[1] + 2] : !prize.open ? [prize.site.ex, prize.site.ey] : [d.rooms[0].x, d.rooms[0].y1 + 1.5]
     if ((f.look -= dt) < 0) { f.look = 0.25; if (p.mood !== 'fallen' && !sim.area.hurdle[tile(p.x, p.y)]) f.way = footpath(sim.area, tile(p.x, p.y), tile(...goal)) }
     let to = f.way[Math.min(AHEAD, f.way.length) - 1] ?? [p.x + Math.cos(sim.time) * 0.9, p.y + Math.sin(sim.time) * 0.7]
     const { secret } = d

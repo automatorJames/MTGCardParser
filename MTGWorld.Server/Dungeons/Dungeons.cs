@@ -32,10 +32,24 @@ public sealed record DungeonBoxed(string Key, int Box);
 public static class Dungeons
 {
     /// <summary>
-    /// The life one goes down with, which has to do for everyone there, and how much of it the fountain gives back. Those in the way have the
+    /// The life one goes down with, which has to do for everyone there: the deeper, the more of them there are. Those in the way have the
     /// short life of the road, where the player would have eight.
     /// </summary>
-    public const int Life = 20, Draught = 10;
+    public static int Life(DungeonDoor at) => at.Castle ? 24 : 20 + 2 * at.Depth;
+
+    /// <summary>How much of it the fountain gives back, and how much beating a turnkey does.</summary>
+    public const int Draught = 10, Relief = 8;
+
+    /// <summary>How many there can be who have a key, each with a chest: those are the ones from <see cref="FirstKeyed"/> on.</summary>
+    public const int Turnkeys = 3, FirstKeyed = 4;
+
+    /// <summary>What a turnkey is known by, of that number in that place.</summary>
+    public static string Turnkey(string key, int n) => $"{key}/turnkey{n}";
+    public static bool IsTurnkey(string key, string place) => Enumerable.Range(0, Turnkeys).Any(n => place == Turnkey(key, n));
+
+    /// <summary>One who has a key: more life than others there, and from the third depth on a card more.</summary>
+    public static Challenge Keyed(DungeonDoor at, Challenge with) =>
+        with with { Kind = Balance.Road, More = 3 + at.Depth, Ahead = at.Depth < 3 ? null : new SeatAhead(0, 1), House = null };
 
     public static readonly string[] Kinds = ["crypt", "library", "catacomb", "foundry", "cellar", "archive", "hive"];
 
@@ -71,6 +85,6 @@ public static class Dungeons
         _ => new(Coins: 60 + 40 * at.Depth + 5 * chance.Next(9)),
     };
 
-    /// <summary>How rare the card is in a chest: 0 and 1 lie about, and 2 is hidden.</summary>
-    public static int Rarity(int box, int depth) => box == 2 ? 2 : Math.Min(2, (box + depth) / 2);
+    /// <summary>How rare the card is in a chest: 0 and 1 lie about, 2 is hidden, and from 4 on they are the turnkeys'.</summary>
+    public static int Rarity(int box, int depth) => box >= FirstKeyed ? depth > 3 ? 2 : 1 : box == 2 ? 2 : Math.Min(2, (box + depth) / 2);
 }

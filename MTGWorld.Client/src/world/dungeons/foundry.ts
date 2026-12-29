@@ -40,7 +40,7 @@ export const foundry: Kind = {
     const t: Forge = { floors: [], safe: { ...area.start }, singed: -9, told: false }
     d.trick = t
     const first = Math.floor(r() * 2)
-    d.rooms.filter(o => o.role === 'trick' || (o.role === 'hall' && d.depth > 3)).forEach((o, n) => t.floors.push({ room: o.id, how: PATTERNS[(first + n) % 4], x0: o.x0, y0: o.y0 + 1, x1: o.x1, y1: o.y1 - 1 }))
+    d.rooms.filter(o => o.role === 'trick' || (o.role === 'hall' && d.depth > 3 && !d.turnkeys.some(k => k.room === o.id))).forEach((o, n) => t.floors.push({ room: o.id, how: PATTERNS[(first + n) % 4], x0: o.x0, y0: o.y0 + 1, x1: o.x1, y1: o.y1 - 1 }))
     const plate = (o: Room) => t.floors.some(f => f.room === o.id)
     for (const room of d.rooms) {
       if (plate(room)) continue

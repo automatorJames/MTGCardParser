@@ -120,10 +120,12 @@ test('those who pass by come, are seen, and go again, each of them, and none to 
     }
     assert.ok(sent, `${key} never came`)
     if (key === 'dragon') { const o = me.now!; sim.teleport(o.x, o.y + 3) }
+    // It goes by somewhat further north or less: here it is as near as it comes.
+    if (key === 'balloon') me.now!.y = sim.player.y - 1
     run(sim, 14)
     assert.ok(me.seen[key], `${key} wasn’t seen`)
     if (key !== 'wisp') { run(sim, 60, { x: 0, y: 1 }); run(sim, 30, { x: 1, y: 0 }) }
-    if (key === 'wisp' || key === 'dragon' || key === 'snails' || key === 'plane') sim.teleport(sim.player.x > 224 ? sim.player.x - 60 : sim.player.x + 60, sim.player.y)
+    if (key === 'wisp' || key === 'dragon' || key === 'snails' || key === 'plane') sim.teleport(sim.player.x > sim.world.w / 2 ? sim.player.x - 60 : sim.player.x + 60, sim.player.y)
     run(sim, 1)
     assert.equal(me.now, null, `${key} is still there`)
   }

@@ -64,6 +64,9 @@ public sealed class DungeonModule : IWorldModule
         return Known(w, player, at.Key);
     }
 
+    static bool HasBeaten(Work w, int player, string place) =>
+        w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'duel' and json_value(Detail, '$.won') = 'true' and json_value(Detail, '$.place') = @place", new { player, place }) > 0;
+
     string Named(string pack) => pack is null ? null : _calendar.Set(pack)?.Name;
 
     public DungeonView Look(int player, DungeonDoor at)
@@ -71,7 +74,7 @@ public sealed class DungeonModule : IWorldModule
         at = Dungeons.Checked(at);
         var (row, released) = _store.Together(w => (Settled(w, player, at), w.Released(player)));
         var with = Dungeons.Boss(row.Door, released);
-        return new(row.Key, with.Foe, with.Own.DeckName, Balance.Sides(with, 0).Theirs, Dungeons.Life, row.What, Named(row.What.Pack), row.Beaten is not null);
+        return new(row.Key, with.Foe, with.Own.DeckName, Balance.Sides(with, 0).Theirs, Dungeons.Life(row.Door), row.What, Named(row.What.Pack), row.Beaten is not null);
     }
 
     /// <summary>The player goes down: with all their life, whatever was before.</summary>
@@ -80,8 +83,8 @@ public sealed class DungeonModule : IWorldModule
         at = Dungeons.Checked(at);
         _store.Together(w =>
         {
-            Settled(w, player, at);
-            return w.Execute("delete WorldDungeonRun where PlayerId = @player; insert WorldDungeonRun (PlayerId, [Key], Life, Most, Drunk, Dueling) values (@player, @Key, @life, @life, 0, 0)", new { player, at.Key, life = Dungeons.Life });
+            var row = Settled(w, player, at);
+            return w.Execute("delete WorldDungeonRun where PlayerId = @player; insert WorldDungeonRun (PlayerId, [Key], Life, Most, Drunk, Dueling) values (@player, @Key, @life, @life, 0, 0)", new { player, at.Key, life = Dungeons.Life(row.Door) });
         });
         return _game.Now(player);
     }
@@ -102,15 +105,17 @@ public sealed class DungeonModule : IWorldModule
         return _game.Now(player);
     }
 
-    /// <summary>Opens a chest in the dungeon the player is in. The great one, which is 3, is only to be had once whoever stands before it is beaten.</summary>
+    /// <summary>Opens a chest in the dungeon the player is in. The great one, which is 3, is only to be had once whoever stands before it is beaten, and a turnkey's once they are.</summary>
     public DungeonBox Open(int player, DungeonBoxed what)
     {
-        if (what.Box is < 0 or > 3)
+        if (what.Box is < 0 or >= Dungeons.FirstKeyed + Dungeons.Turnkeys)
             throw new RefusedException("There is no such chest.");
         var (row, run) = _store.Together(w => (Known(w, player, what.Key ?? ""), Running(w, player)));
         if (row is null || run?.Key != row.Key)
             throw new RefusedException("You aren\u2019t in there.");
-        if (what.Box < 3)
+        if (what.Box >= Dungeons.FirstKeyed && !_store.Together(w => HasBeaten(w, player, Dungeons.Turnkey(row.Key, what.Box - Dungeons.FirstKeyed))))
+            throw new RefusedException("This chest is locked. Win the duel against whoever has the key first.");
+        if (what.Box != 3)
         {
             var found = _game.Find(player, new Found(Dungeons.Rarity(what.Box, row.Depth), $"{row.Key}/box/{what.Box}", row.Door.Castle ? "a castle\u2019s chest" : "a dungeon\u2019s chest"));
             return new(found.Card, null, 0, found.Coins, found.Player);
@@ -144,18 +149,24 @@ public sealed class DungeonModule : IWorldModule
             if (Running(w, player) is not { } run || !place.StartsWith($"{run.Key}/"))
                 return null;
             w.Execute("update WorldDungeonRun set Dueling = 1 where PlayerId = @player", new { player });
-            var who = place == $"{run.Key}/boss" ? Dungeons.Boss(Known(w, player, run.Key).Door, w.Released(player)) : with with { Kind = Balance.Road, More = 0, Ahead = null, House = null };
+            var who = place == $"{run.Key}/boss" ? Dungeons.Boss(Known(w, player, run.Key).Door, w.Released(player))
+                : Dungeons.IsTurnkey(run.Key, place) ? Dungeons.Keyed(Known(w, player, run.Key).Door, with)
+                : with with { Kind = Balance.Road, More = 0, Ahead = null, House = null };
             return who with { Carried = run.Life };
         });
     }
 
-    /// <summary>A match has ended: what life the player has left of it is what they go on with.</summary>
+    /// <summary>A match has ended: what life the player has left of it is what they go on with, and some more if it was a turnkey they beat.</summary>
     public void Over(MatchRegistry matches, MatchStatus status)
     {
         try
         {
             if (_store.Ante(status.Id) is { } ante && matches.Get(status.Id).Snapshot(0).View?.Players.FirstOrDefault(x => x.Seat == 0) is { } you)
-                _store.Together(w => w.Execute("update WorldDungeonRun set Life = @life, Dueling = 0 where PlayerId = @player and Dueling = 1", new { player = ante.PlayerId, life = Math.Max(1, you.Life) }));
+                _store.Together(w =>
+                {
+                    var relief = status.Score[0] > status.Score[1] && Running(w, ante.PlayerId) is { } run && Dungeons.IsTurnkey(run.Key, w.Scalar<string>("select json_value(Detail, '$.place') from WorldAnte where AnteId = @AnteId", new { ante.AnteId })) ? Dungeons.Relief : 0;
+                    return w.Execute("update WorldDungeonRun set Life = iif(@life + @relief > Most, iif(@life > Most, @life, Most), @life + @relief), Dueling = 0 where PlayerId = @player and Dueling = 1", new { player = ante.PlayerId, life = Math.Max(1, you.Life), relief });
+                });
         }
         catch (Exception ex)
         {

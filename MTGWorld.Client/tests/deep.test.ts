@@ -5,9 +5,9 @@ import { type Car, HALF } from '../src/world/dungeons/archive.ts'
 import { footpath } from '../src/world/dungeons/catacomb.ts'
 import type { Sleepers } from '../src/world/dungeons/cellar.ts'
 import type { Bells } from '../src/world/dungeons/crypt.ts'
-import { type Deep, freeLink, KIND_OF, type KindName } from '../src/world/dungeons/deep.ts'
+import { type Deep, freeLink, KIND_OF, type KindName, unlock, within } from '../src/world/dungeons/deep.ts'
 import { beat, heat, type Forge } from '../src/world/dungeons/foundry.ts'
-import { depthOf, makeDeep, restingPlaces, reveal, wayInto } from '../src/world/dungeons/index.ts'
+import { about, depthOf, keyed, makeDeep, many, restingPlaces, reveal, wayInto } from '../src/world/dungeons/index.ts'
 import type { Waters } from '../src/world/dungeons/library.ts'
 import { goInside } from '../src/world/sim/places.ts'
 import { Sim, type Steer } from '../src/world/sim.ts'
@@ -41,9 +41,9 @@ test('every dungeon that chance lays out is whole: all of it can be got to, and 
   for (const [kind, land] of [...LAND, ['hive', Colorless] as [KindName, number]]) for (let depth = 1; depth <= 5; depth++) for (let seed = 0; seed < 12; seed++) for (const castle of depth < 3 ? [false, true] : [false]) {
     if (castle && land === Colorless) continue
     const area = make(kind, land, depth, castle, seed), d = area.deep!, what = `${kind} ${depth} ${seed}${castle ? ' castle' : ''}`
-    assert.ok(d.rooms.length >= 4 && d.rooms.length <= 9, `${what}: ${d.rooms.length} rooms`)
-    assert.ok(d.foes.length >= 2 && d.foes.length <= 5, `${what}: ${d.foes.length} in the way`)
-    assert.equal(d.boxes.length, 4, what)
+    assert.ok(d.rooms.length >= 7 && d.rooms.length <= 15, `${what}: ${d.rooms.length} rooms`)
+    assert.deepEqual([d.foes.length, d.wanderers.length, d.turnkeys.length], [many(d.depth, castle), about(d.depth, castle), keyed(d.depth, castle)], what)
+    assert.deepEqual(d.boxes.map(b => b.n), [0, 1, 2, 3, ...d.turnkeys.map(t => 4 + t.n)], what)
     assert.equal(area.blocked[d.secret.k], 1)
     // As it stands once every door is open.
     reveal(area)
@@ -56,9 +56,73 @@ test('every dungeon that chance lays out is whole: all of it can be got to, and 
     for (const k of reach(area)) all.add(k)
     const near = (x: number, y: number) => [[0, 1], [1, 0], [-1, 0], [0, -1]].some(([u, v]) => all.has(tileAt(area, x + u, y + v)))
     for (const s of area.sites) assert.ok(near(s.x, s.y) || all.has(tileAt(area, s.ex, s.ey)), `${what}: no way to ${s.name}`)
-    for (const [x, y] of [...d.foes, d.boss]) assert.ok(all.has(tileAt(area, x, y)), `${what}: nobody can get to whoever is at ${x}, ${y}`)
+    for (const [x, y] of [...d.foes, ...d.wanderers, ...d.turnkeys.map(t => [t.x, t.y]), d.boss]) assert.ok(all.has(tileAt(area, x, y)), `${what}: nobody can get to whoever is at ${x}, ${y}`)
     for (const k of all) assert.ok(d.rock[k] !== 1 || k === d.secret.k || (k % area.w >= d.secret.x0 && k % area.w <= d.secret.x1), `${what}: a hole in the wall at ${k % area.w}, ${Math.floor(k / area.w)}`)
     assert.ok(restingPlaces(area).length >= 2, `${what}: places to lay things`)
+  }
+})
+
+test('whoever has a key can be got to before the gate it is for, and nobody gets to the end but by all of them', () => {
+  for (const [kind, land] of [...LAND, ['hive', Colorless] as [KindName, number]]) for (let depth = 1; depth <= 5; depth++) for (let seed = 0; seed < 12; seed++) for (const castle of depth < 3 && land !== Colorless ? [false, true] : [false]) {
+    if (kind === 'archive') continue
+    const area = make(kind, land, depth, castle, seed), d = area.deep!, what = `${kind} ${depth} ${seed}${castle ? ' castle' : ''}`, own = new Set(d.turnkeys.map(t => t.link))
+    // With all the kind's own tricks done, and only the gates still shut.
+    if (kind !== 'catacomb') area.hurdle.fill(0)
+    for (const l of d.links) if (!own.has(l)) for (const k of l.tiles) area.blocked[k] = 0
+    for (const t of d.turnkeys) {
+      const got = reach(area)
+      assert.ok(got.has(tileAt(area, t.x, t.y)), `${what}: no way to turnkey ${t.n}`)
+      assert.ok(!got.has(tileAt(area, d.boss[0], d.boss[1])), `${what}: a way round gate ${t.n}`)
+      assert.ok(!t.link!.open && got.has(tileAt(area, t.lock!.ex, t.lock!.ey)), `${what}: no way to lock ${t.n}`)
+      unlock(area, t)
+      assert.ok(!area.sites.includes(t.lock!))
+    }
+    assert.ok(reach(area).has(tileAt(area, d.boss[0], d.boss[1])), what)
+  }
+})
+
+/** Whoever is at a post is met and dueled. */
+const fight = (sim: Sim, post: string, won: boolean) => { const a = sim.actors.find(o => o.post === post)!; at(sim, a.x, a.y + 1); sim.encounter = { foe: a, how: 'challenge', left: 1, dueling: true }; sim.dismiss(won); until(sim, () => false, 0.1) }
+
+test('a turnkey beaten opens their gate and their chest for good, however often one is put out', () => {
+  const sim = below('crypt', false), d = sim.area.deep!, [t] = d.turnkeys, chest = d.boxes.find(b => b.n === 4)!, door = sim.world.sites.find(s => s.kind === 'dungeon' && s.region === 0)!
+  assert.ok(sim.actors.find(a => a.post === t.post)!.name.startsWith('Turnkey ') && t.name.startsWith('Turnkey '))
+  use(sim, t.lock!); assert.match(sim.speech!.text, new RegExp(t.name))
+  use(sim, chest.site); assert.ok(!chest.open)
+  fight(sim, t.post, true)
+  assert.ok(t.link!.open && t.link!.tiles.every(k => !sim.area.blocked[k]) && !sim.area.sites.includes(t.lock!))
+  use(sim, chest.site); assert.ok(chest.open)
+  assert.ok(sim.wants.some(w => w.kind === 'ask' && w.ask === 'deep-box' && (w.with as { box: number }).box === 4))
+  fight(sim, `${d.key}/0`, true); fight(sim, `${d.key}/1`, false)
+  assert.equal(sim.area.kind, 'world')
+  assert.ok(sim.beaten.has(t.post) && !sim.beaten.has(`${d.key}/0`))
+  const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) })
+  goInside(again, door)
+  const e = again.area.deep!
+  assert.ok(e.turnkeys[0].link!.open && e.turnkeys[0].link!.tiles.every(k => !again.area.blocked[k]) && e.boxes.find(b => b.n === 4)!.open)
+  assert.ok(!again.actors.some(a => a.post === t.post) && again.actors.some(a => a.post === `${d.key}/0`))
+})
+
+test('a turnkey whose duel is skipped is gone, and their gate open', () => {
+  const sim = below('crypt', false), d = sim.area.deep!, [t] = d.turnkeys, a = sim.actors.find(o => o.post === t.post)!
+  at(sim, a.x, a.y + 1); sim.encounter = { foe: a, how: 'challenge', left: 1, dueling: true }; sim.skip()
+  until(sim, () => false, 0.1)
+  assert.ok(t.link!.open && !sim.actors.includes(a))
+})
+
+test('the drawer a turnkey minds stays shut until they are beaten', () => {
+  const sim = below('archive', false), d = sim.area.deep!, c = d.trick as Car, [t] = d.turnkeys, drawer = c.drawers.find(o => within(d.rooms[t.room], o.site.x, o.site.y))!
+  use(sim, drawer.site); assert.ok(!drawer.pulled)
+  fight(sim, t.post, true)
+  use(sim, drawer.site); assert.ok(drawer.pulled)
+})
+
+test('those who go about get from room to room, over sound floor, and never to the door', () => {
+  for (const kind of ['crypt', 'catacomb', 'foundry', 'cellar', 'library'] as KindName[]) {
+    const sim = below(kind, false), d = sim.area.deep!, who = sim.actors.filter(a => a.post?.startsWith(`${d.key}/w`)), been = who.map(() => new Set<number>())
+    assert.equal(who.length, d.wanderers.length)
+    until(sim, () => { sim.grace = 9; who.forEach((a, i) => { assert.ok(a.mood !== 'fallen', `${kind}: fell`); for (const o of d.rooms) if (within(o, a.x, a.y)) { been[i].add(o.id); assert.ok(o.role !== 'entry' && o.role !== 'boss') } }); return false }, 120)
+    assert.ok(been.some(b => b.size > 1), `${kind}: ${been.map(b => b.size)}`)
   }
 })
 
@@ -92,6 +156,7 @@ test('bells rung back in the order they were heard open the door, and in any oth
 test('no turn of the wheels shuts anyone in: there is a wheel wherever one can be left standing', () => {
   for (let depth = 1; depth <= 5; depth++) for (let seed = 0; seed < 8; seed++) {
     const sim = below('library'), area = make('library', 1, depth, false, seed), d = area.deep!, t = d.trick as Waters
+    for (const k of d.turnkeys) unlock(area, k)
     sim.area = area
     // From each side of the water, by what can be walked to and the wheels in it, everything is to be had.
     const full = new Set<string>(), turn = (n: number) => { t.level = t.high ? 1 : 0; t.wheels[n].site.act!(sim, t.wheels[n].site); t.level = t.high ? 1 : 0 }
@@ -106,13 +171,16 @@ test('no turn of the wheels shuts anyone in: there is a wheel wherever one can b
 
 test('the small flame goes ahead to the end by floor that holds, and never out of reach of whoever follows', () => {
   const sim = below('catacomb', false), d = sim.area.deep!, boss = d.boss, f = (d.trick as { flame: { x: number; y: number; way: [number, number][] } }).flame
+  const key = d.turnkeys[0], first = f.way.at(-1)!
+  assert.ok(Math.hypot(first[0] - key.x, first[1] - key.y) < 2, 'to whoever has the key first')
   sim.actors = sim.actors.filter(a => a.post === `${d.key}/boss`)
+  until(sim, () => false, 0.5)
   assert.ok(footpath(sim.area, tileAt(sim.area, sim.player.x, sim.player.y), tileAt(sim.area, boss[0], boss[1] + 2)).length > 20)
   const p = sim.player
   let fell = 0
   const steer = (): Steer => { const to = f.way[0] ?? [p.x, p.y - 1], x = to[0] - p.x, y = to[1] - p.y, l = Math.hypot(x, y) || 1; return { x: (x / l) * 0.8, y: (y / l) * 0.8 } }
-  const took = until(sim, () => { fell += +(p.mood === 'fallen'); assert.ok(Math.hypot(f.x - p.x, f.y - p.y) < 9); return !!sim.encounter || Math.hypot(p.x - boss[0], p.y - boss[1]) < 3.5 }, 90, steer)
-  assert.ok(took < 90, `at ${p.x}, ${p.y}`)
+  const took = until(sim, () => { fell += +(p.mood === 'fallen'); assert.ok(Math.hypot(f.x - p.x, f.y - p.y) < 9); return !!sim.encounter || Math.hypot(p.x - boss[0], p.y - boss[1]) < 3.5 }, 200, steer)
+  assert.ok(took < 200, `at ${p.x}, ${p.y}`)
   assert.equal(fell, 0)
 })
 
@@ -178,7 +246,7 @@ test('the car takes one along, stops where there are rooms, and goes no further 
 })
 
 test('a game taken up again in a dungeon has the doors open that were, to walk through as well as to look at', () => {
-  const sim = below('crypt'), d = sim.area.deep!, link = (d.trick as Bells).cantors[0].link
+  const sim = below('crypt', false), d = sim.area.deep!, link = (d.trick as Bells).cantors[0].link
   freeLink(sim.area, link)
   const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) }), on = again.area.deep!.links.find(l => l.id === link.id)!
   assert.ok(on.open)
@@ -201,7 +269,7 @@ test('to lose is to be put outside, with all of them up again, and doors, chests
   const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) })
   goInside(again, again.world.sites.find(s => s.kind === 'dungeon' && s.region === 0)!)
   assert.ok(again.area.deep!.boxes[0].open && again.area.deep!.secret.found)
-  assert.equal(again.actors.length, d.foes.length + 1)
+  assert.equal(again.actors.length, d.foes.length + d.wanderers.length + d.turnkeys.length + 1)
   // Beaten, the one at the end stays so, and the great chest can be opened.
   const boss = again.actors.find(a => a.post?.endsWith('/boss'))!, chest = again.area.deep!.boxes.find(b => b.n === 3)!
   use(again, chest.site); assert.ok(!chest.open)
