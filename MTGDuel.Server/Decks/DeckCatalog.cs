@@ -38,14 +38,17 @@ public sealed class DeckCatalog
     public DeckCatalog(string rulesPath, string decksFolder)
     {
         var vanilla = Path.Combine(decksFolder, "vanilla.jsonl");
-        foreach (var line in File.ReadLines(rulesPath).Concat(File.Exists(vanilla) ? File.ReadLines(vanilla) : []))
+        // Each card is read and judged by itself, on all processors: one after the other they kept a server from answering for a quarter of
+        // a minute. They are taken up in the file's order, as the first of a name counts.
+        var cards = File.ReadLines(rulesPath).Concat(File.Exists(vanilla) ? File.ReadLines(vanilla) : []).Where(x => !string.IsNullOrWhiteSpace(x)).AsParallel().AsOrdered().Select(line =>
         {
-            if (string.IsNullOrWhiteSpace(line))
-                continue;
             var rules = IrJson.Deserialize<CardRules>(line);
             // The engine's own judgment of a card it runs (the lowering report's executable count): it reads a line the way
             // the card definition will, so a sorcery's bare "manifest dread" counts as the keyword action it is.
-            var runnable = InterpretReport.BlockersOf(rules).Count == 0;
+            return (Rules: rules, Runnable: InterpretReport.BlockersOf(rules).Count == 0);
+        });
+        foreach (var (rules, runnable) in cards)
+        {
             foreach (var key in Keys(rules.Name))
             {
                 _known.TryAdd(key, (rules, runnable));

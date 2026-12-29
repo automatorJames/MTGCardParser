@@ -24,7 +24,7 @@ What was left on 2026-12-25 at three in the afternoon. Everything that was built
 - Creatures drawn on screens keep time with the music; people standing about in towns and rooms, and the faces in a draft, don't yet (`onBeat` in `src/beat.ts` is there for it).
 - After a duel there were gaps of half a second to three seconds for some seven seconds, once, on a full machine. Not explained.
 - Frame cost of the new houses, cottages and things to smash was not measured apart (91 to 142 frames a second in three towns and a cottage).
-- `StoreTests.What_the_keeper_is_missing...` fails now and then: a new game's random cards may hold the very one the keeper is missing.
+- `StoreTests.What_the_keeper_is_missing...` fails now and then: a new game's random cards may hold the very one the keeper is missing. So does `A_collector_swaps_once...` (about one run in four), where the new game's cards may include a Giant Growth.
 
 ## Never played by hand
 
