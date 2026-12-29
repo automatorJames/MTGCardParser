@@ -21,8 +21,10 @@
 .battlefield.mine { background: linear-gradient(var(--mat-overlay), var(--mat-overlay)), radial-gradient(ellipse at center, #2c3642 0%, #1e252e 100%); }
 /* The half whose player has priority: a quiet frame. */
 .battlefield.has-priority { box-shadow: inset 0 0 0 2px rgba(120, 190, 255, 0.45); }
-/* The half's middle edge leaves room for a card stepping forward to attack or block (14px), with its outline and glow. */
-.battlefield.opponent { padding-bottom: 28px; } .battlefield.mine { padding-top: 28px; }
+/* The half's middle edge leaves room for a card stepping forward to attack or block, right up to that edge: all of the
+   room but its outline's 3px and the priority frame's 2px. */
+.battlefield { --combat-room: clamp(32px, 4vh, 64px); --combat-step: calc(var(--combat-room) - 5px); }
+.battlefield.opponent { padding-bottom: var(--combat-room); } .battlefield.mine { padding-top: var(--combat-room); }
 /* Each player's graveyard and exile sit side by side in the rail: the opponent's under their panel, yours over yours. */
 .rail-room.rail-graveyards { flex-direction: row; justify-content: center; align-items: flex-end; gap: 10px; overflow: hidden; padding-bottom: 5px; }
 .rail-room.rail-graveyards.top { align-items: flex-start; padding-bottom: 0; padding-top: 2px; }
@@ -233,8 +235,11 @@
 .card.hl-dim { filter: brightness(0.42) saturate(0.55); }
 .card.hl-source { outline: 2px dashed #f2f2f2; outline-offset: 2px; box-shadow: none; }
 .card-source-tag { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); background: #f2f2f2; color: #111; font-size: 7cqw; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 2cqw; padding: 0.3cqw 2.4cqw; pointer-events: none; }
-.battlefield.mine .card-slot:has(.attacking) { transform: translateY(-14px); }
-.battlefield.opponent .card-slot:has(.attacking) { transform: translateY(14px); }
+/* Attacking or blocking, or chosen to: forward to the middle, with what's attached to it. (translate, not transform: BlockAlignment
+   moves a blocker sideways with that.) */
+.bf-host { transition: translate 0.15s ease-out; }
+.battlefield.mine .bf-host:has(> .card-slot > :is(.attacking, .blocking, .hl-attacker, .hl-blocker)) { translate: 0 calc(-1 * var(--combat-step)); }
+.battlefield.opponent .bf-host:has(> .card-slot > :is(.attacking, .blocking, .hl-attacker, .hl-blocker)) { translate: 0 var(--combat-step); }
 
 /* ---- Left rail ------------------------------------------------------------------------------------------- */
 
