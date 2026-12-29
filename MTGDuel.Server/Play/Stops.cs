@@ -164,7 +164,8 @@ public sealed class StopPolicy
         options.All(x => x is PassPriority or TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
     /// <summary>
-    /// Fast mode: asked at the steps marked on the phase bar (there, for the opponent's spells too), and for what the player
+    /// Fast mode: asked at the steps marked on the phase bar (there, for the opponent's spells too), once the opponent has
+    /// declared blockers against their attack when there's something they could do (a combat trick), and for what the player
     /// puts on the stack with Ctrl held; everything else is passed, their own spells and triggers included.
     /// </summary>
     bool FastPass(GameState state, PlayerId me, StackItem top, bool newTop, bool onlyPass)
@@ -180,6 +181,8 @@ public sealed class StopPolicy
             return Settings.SkipWhenNothingToDo && onlyPass && state.Player(me).Pool.Total == 0;
         if (top is not null && !newTop)
             return true;
+        if (top is null && !onlyPass && state.Step == Step.DeclareBlockers && state.ActivePlayer == me && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
+            return false;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
     }
 

@@ -47,7 +47,7 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
     static ChooseAction Asked(Game game) => new(P0, game.LegalActions(P0));
 
     [Theory]
-    [InlineData(Step.DeclareBlockers, true), InlineData(Step.DeclareBlockers, false), InlineData(Step.DeclareAttackers, true)]
+    [InlineData(Step.DeclareBlockers, false), InlineData(Step.DeclareAttackers, true)]
     public void Only_marked_steps_stop_even_in_combat(Step step, bool mine)
     {
         var game = At(step, mine ? P0 : P1);
@@ -56,6 +56,19 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
         var marked = Fast();
         marked.Settings = marked.Settings with { MyTurn = [step.ToString()], TheirTurn = [step.ToString()] };
         Assert.False(marked.AutoPass(game.State, Asked(game)));
+    }
+
+    // The user's wish: the moment for combat tricks, the one stop fast mode makes of its own.
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void After_the_bot_blocks_they_are_asked_when_they_have_something_to_play(bool bolt)
+    {
+        var game = At(Step.DeclareBlockers, P0, bolt);
+        var policy = Fast();
+        Assert.Equal(!bolt, policy.AutoPass(game.State, Asked(game)));
+        // With the turn passed (numpad +), not even then.
+        policy.SetMode(PassMode.PassTurn, game.State.Turn);
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
     }
 
     [Fact]
