@@ -74,7 +74,7 @@ $running = @(Get-CimInstance Win32_Process -Filter "Name='MTGDuel.Server.exe'" |
 $wasRunning = ($service -and $service.Status -ne 'Stopped') -or $running.Count -gt 0
 $live = 0
 if ($service -and $service.Status -eq 'Running') {
-    $port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://localhost:(\d+)') { [int]$Matches[1] }
+    $port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://(?:localhost|\*):(\d+)') { [int]$Matches[1] }
     if ($port) {
         try { $live = @((Invoke-RestMethod "http://localhost:$port/api/matches" -TimeoutSec 5) | Where-Object { $_.here -and $_.phase -in 'playing', 'sideboarding' }).Count } catch { }
     }
@@ -156,7 +156,7 @@ for ($try = 1; $try -le 4; $try++) {
 }
 $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
 # Until it answers (the rules load before it serves): an open page reloads then.
-$port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://localhost:(\d+)') { [int]$Matches[1] }
+$port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://(?:localhost|\*):(\d+)') { [int]$Matches[1] }
 if ($port) {
     $serving = $false
     while (-not $serving -and $startwatch.Elapsed.TotalSeconds -lt 90) {

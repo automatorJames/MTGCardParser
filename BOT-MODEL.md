@@ -122,6 +122,7 @@ quantize.
 - **In the search bot this judge gains little (24 December).** 400 games against itself with the hand-made evaluation, 24 rollouts each: 218 to 182 (54.5%, 95% interval 49.6% to 59.3%); of the deck pairs one side took both games of, 43 to 25 (63%, 51.4% to 73.7%). No slower (964 ms a decision). Repeated on top of the first mends below, 500 games: 252 to 247 (50.5%, 46.1% to 54.9%; pairs 40 to 38). Both together 470 to 429 (52.3%, about 49% to 55.5%): a small gain at the most, so it isn't in the live bot. Naming winners better doesn't by itself choose plays better.
 - **The search bot's own misplays (24 December).** Twenty of its games read turn by turn (`selfplay`) gave 73, 40 of them clear. The widest: it never weighed an attack by some of its creatures, every such plan being built empty. Each mend is an arena switch (`subsets`, `declare`, `moreblocks`, `patient`, `holdmana`, `doors`, `equiponce`, `careful`, `discards`; =0 turns it off). All of them together against none, 500 games: 259 to 241 (51.8%, 95% interval 47.4% to 56.1%; deck pairs 37 to 28): no worse, and not shown to be better. A second reading of twenty games (67, 19 clear) gave `scaled`, `thrift`, `fuller`, `timely`, `unforced`, `gangs`, `wards`, `already`: 162 to 138 in its reader's own match, 266 to 234 in a longer one: together 428 to 372 (53.5%, 95% interval 50% to 57%). What can be tried in the simple bot is measured there in minutes: opening Rooms' second doors wins it 54.4% of 4,000 games, discarding by worth makes no difference, and blocking with two creatures (`pairs`) loses (48.4% of 4,000), so it's off. The duel service's bot is `search,rollouts=64,holdtricks=1,holdinstants=1,restrain=1`.
 - **A person's reports are worth most (24 December).** The user, playing the bot, found in an hour what forty games read turn by turn had not: a creature cast before the attack it couldn't help (`later`), a removal enchantment cast on an empty table, a trick cast in answer to a harmless trigger. `MTGDuel.Server rethink LOG turn=N [step=Main2] [seeds=16]` plays a report's log up to that turn and puts the bot's own choices there to today's bot, with what its search made of each: the check that a reported misplay is mended, and on what margin. With both players on decks of their own the bot had also been given no lists to guess from, and so dealt the player's hand from their real deck; it now guesses among the format its own cards point to (`BotFactory.LikelyDecks`). `later` against none, 500 games: 251 to 248, one draw: sound play, but no stronger.
+- **The bot's own idea of the rules is checked by machine (24 December, `shorthand`).** The plans and the rollouts' player judge combat by a shorthand, and what it had wrong no comparison of plays would show, for both sides had it wrong alike. Over 200 games with the Duskmourn decks, each fight played out on a copy with nothing cast: what an unblocked attacker deals was wrong in 839 of 6240, who dies in 824 of 12144, who can block whom in 179 of 18054, who can attack in 65 of 10731. Five in six came from what an attack triggers (Most Valuable Slayer, Hospital Room, Defaced Gallery, Tunnel of Hate, Widow's Walk, Hand That Feeds), the rest from damage already marked, "can't be blocked by", "can't attack or block alone", delirium and deathtouch with trample. Now none, 61, 58 and none are: a dying creature's own trigger (Fear of Lost Teeth's damage), what an attack taps (Baseball Bat, which the plans do count) and impending counters. Two of the same kind beside it: the simple player cast removal told by toughness (561 of the 2,136 removal spells, in seven of the ten decks) at creatures it doesn't kill, and now waits for one it does; and the search no longer weighs a trick after blocks that leaves the turn's end as it was (chosen once in 120 games, so nothing is won by it). None of this has been in a match yet: it changes the rollouts on both sides, so it needs the old build against the new.
 - **Most mends change few choices, so a match hardly sees them (24 December).** Twelve of the hunters' switches against none, 120 games: 57 to 63 (47.5%, 95% interval 39% to 56%). Asked at every choice of sixteen lost games what the bot without them would have done, four games held no difference at all, and there were 11 in the rest that lasted over eight seeds. `arena … compare=FILE a=search b=search,dear=0,open=0` does this over ordinary games: the bot plays both seats, and each lasting difference, also in what is discarded, found or targeted, is played on by the search bot on both sides and laid to the setting behind it; `compared FILE` sums up by setting. (The simple bot is no judge of a play that waits: Spineseeker Centipede kept face down cost 16 points by its playouts, and 3 when it was made to turn it up in the opponent's turn, as the search did.)
 - **All 23 together win (24 December).** The live bot against itself with the 23 switches that no match had proven at 0 (`trades`, `safer`, `pinned`, `returns`, `gives`, `open`, `used`, `wiselands`, `wisecosts`, `held`, `exiled`, `reveals`, `hidden`, `doubled`, `unhurried`, `valued`, `dear`, `picks`, `spared`, `twins`, `level`, `clean`, `mirrors`), 1,200 pairs at 24 rollouts, seed 83000000: 1279 to 1120, 53.3% ±1.6 by pairs; of the pairs one side took both games of, 225 to 146. So they stay on as a set. It doesn't say which of them do it, and some may still cost something: that same day three reports from the user were each a rule of ours overruling a play the rollouts had ahead with every seed (a blocker the attack itself would tap, an instant held while the damage on its target wore off, removal of the one blocker kept for after combat). Each got a narrow exception, not the rule's removal. The first player took 51.5% ±2.4 of the games.
 - **Tried and taken out (24 December):** passing kept to the search's last round in the bot's own main phases (`staying`), since the margins that favour it count only what lasted so long. At 64 rollouts it changed 12 of 666 choices, as many as another seed does, 8 of them towards passing, and a search of 1,600 rollouts found no gain (-0.3 ±0.7 points of win chance each).
@@ -220,7 +221,7 @@ Read on 24 December 2026 from all 22,107 decisions of n1, with the first 4,014 o
 
 - **Attacks that only two blockers together stop.** The one clear misplay: the simple player never puts two blockers on one attacker. Such an attack (858 plans, taken 0.47 times a game) is worth 3.6 points less against staying home than the rollouts say by the hand-made judge (1.1 either way) and 5.7 by the learned ones (1.5), other attacks about 0.3 and 1.0; on n2 4.0 and 5.2 against 0.8 and 1.7. At most 0.6 points a game are at stake, and a flat charge gains nothing, as most of these attacks are still right: the rollouts have to play the block (`ganged`, built and off).
 - **Dead by the next turn with another plan that lives.** 0.11 choices a game, but about ten points each: 1.1 points a game (0.7 either way), and as much on n2. The simple player attacks with everything only where that is lethal past one block each. A charge on attacks that leave the player open to it loses 0.2 to 0.8 points a game, as most of them are right. Not tried: a strong playout only where the opponent's whole power reaches the player's life. A better count of the swing back doesn't help either: with what attack triggers do added (Arabella, Defaced Gallery and the like) it saves 3 of n1's 161 such choices and is worth -0.1 points a game as a rule (0.2 either way); with an unseen attacker of 2 power more, 20 of them, and -0.3 (0.5). Only 45 of the 161 are attacks chosen where another attack, or none, lives; the rest are spells, passes and attacks not made.
-- **Equipment** is worth 1 to 2 points more to its owner in strong hands (hand-made judge only): equipping has no role for the simple player, which does it at random, one time in twelve. Not shown to change a choice.
+- **Equipment** is worth 1 to 2 points more to its owner in strong hands (hand-made judge only): equipping has no role for the simple player, which does it at random, one time in twelve. Not shown to change a choice. Since tried: with a simple player that equips its best attacker with mana left over (`equips`, built and off) the bot chooses otherwise 0.45 times a game with an equipment on the battlefield, and by strong play to the end those choices are no better (-0.5 points each, 1.6 either way, 156 positions of 350 games). Where the two part over equipping, it is mostly the live bot that equips now and the other that doesn't (49 against 12). Mended for the live bot: before combat an equipment is tried first on a creature that can attack, no longer on the most valuable three whether they can or not.
 - **No misplay found** behind removal (the hand-made judge likes it better cast than the learned ones do), even trades, single blocks or attacks into open mana. Rooms in the first main phase are overrated by one to two points, but making them wait gains 0.1 (0.3 either way); the land before a spell within four points gains 0.1 (0.6) on n1 and 1.2 (1.0) on n2.
 
 Most of the 10.9 points fit no pattern found, and little of it is the luck of few rollouts, as the next section shows.
@@ -289,9 +290,57 @@ Written on 24 December 2026 at 21:15, before the first game of either.
 
 **What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
 
-## One build against another: the overhauled bot against the one before it, fixed before its first game
+### The result: both arms say yes
 
-Written on 24 December 2026, before any game of the match. It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
+Read once each on 25 December 2026, with every game in and none thrown.
+
+| | Arm A | Arm B |
+|---|---|---|
+| Games | 2,000 | 600 |
+| Score of the side that plays out | **54.8%** | **57.8%** |
+| 95% interval by pairs | 53.1 to 56.4 | 55.1 to 60.6 |
+| Pairs won both ways, lost both ways, neither | 186, 91, 723 | 63, 16, 221 |
+| Time a searched decision, two threads, on the workers | 2.16 s | 6.83 s |
+
+- **By the rule,** both intervals lie wholly above 50%: strong play wins when the bot uses it directly. Neither lies below 53%.
+- **What follows:** playing the close choices out is worth a form that fits the service, and that form a match of its own. Nothing goes live from these two.
+- **What doesn't follow:** that B's form is the better one. The intervals overlap, and the arms differ in turns, deals and judge at once, and were played on different machines.
+- **What policies taught by strong play still have to show** is unchanged: here the bot plays the choice out each time it comes up, a policy has to know it beforehand.
+
+## One build against another: the overhauled bot against the live one, fixed before its first game
+
+Written on 25 December 2026, before any game of the match, and in place of the plan below it. The new side is now `bfa6730f`: what `bca78f5a` had, and the simple player's blocks mended (facing a lethal attack it makes its good blocks first and chump blocks only as far as it must; what it kills for nothing it blocks before it trades). The old side is `fe3b22db`, live since the night of the 24th; the new side has it merged in, so only the overhaul differs.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,080,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader (`build=`) and play on the engine of `bfa6730f`, whose changes only add to the old one's. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match2/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks. On one free machine alone: `start.sh OMEN only=0-499`, then the rest on all, `only=500-1999`. `python C:/tmp/ag/m1/pairs.py 1000 1080000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `b2/new/MTGEngine.Agents.dll`, clean checkout of bfa6730f | `bf8c233f5ead43afe443bdd358320c359bdce6b34ada73243bcbd46237f1ab68` |
+| Old side, `b2/old/MTGEngine.Agents.dll`, clean checkout of fe3b22db | `c8b974dfb9500060a1b4bcb380dad54ece92d9b04352827c054c76aaedfc26ea` |
+| Engine, `match2/MTGEngine.Core.dll`, bfa6730f | `ca6b360e8a91003594ab737caf51bb82a41685776b1e0e39d5a87cda182d7957` |
+| Program, `match2/ConsoleUtility.dll`, bfa6730f with one line of the comparison moved out of `Run`, without which the old side doesn't load | `d57dfb36af72a983d394eea3513cf1481e5136c24bb19da6fdae48f4ce6d2d12` |
+| Rules, `match2/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%.
+- **Worse:** wholly below 50%. Then the parts want measuring one by one.
+- **No harm worth minding:** 50% is inside and the lower end is above 48%.
+- **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+
+**Checked before,** by each game's `moves`, on 12 games of seed 975,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the loader leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from old against old in 10 and from new against new in 12.
+
+On the four machines eight games of new against old (seed 976,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 85 seconds on FROST, 94 on OMEN, 136 on SURFACE and 170 on BAMBU. That was a copy of the program that asks a busy worker again after a second in place of a minute; the start command itself played two of the games on OMEN, the same. All six test groups pass on `bfa6730f`, as its author reports.
+
+### The plan before it, not played
+
+Written on 24 December 2026 for `bca78f5a` against `13fc0582`, and kept in case the choice-by-choice comparison speaks clearly against the mended blocks; then this one is played as it stands here.
+
+It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
 
 **The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,010,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader and play on the engine of `bca78f5a`, whose changes only add to the old one's. No early stop and no look at the score on the way.
 
@@ -314,6 +363,164 @@ The folder holds the program, the rules file and the decks, so nothing built or 
 - **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
 - It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
 
-**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 10 of 12, so the two really are two bots.
+**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 8 of 12 and from new against new in 6, so the two really are two bots.
 
 On the four machines, eight games of new against old (seed 971,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 60 seconds on FROST, 78 on OMEN, 153 on SURFACE and 176 on BAMBU. OMEN played them with the match's own program, the other three with a copy that only asks a busy worker again after a second in place of a minute. The whole match should take an hour to an hour and a half on all four; the last ordinary one of 2,000 games took 158 minutes on FROST and BAMBU.
+
+**The result,** read once on 25 December 2026 at 07:03. The match was played with a later new side, bfa6730f (with the blocks against a lethal attack and the good blocks shared out), against fe3b22db, seed 1,080,000,000: 1,040 won, 959 lost, 1 drawn of 2,000 games, 52.0% (50.4 to 53.6 by pairs). Better, by the rule; it is live from this day.
+
+## Two turns ahead against one, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. It asks whether the live bot plays better when its rollouts go on through the end of the turn after the next one (`horizon=2`) instead of the next (`horizon=1`).
+
+**Why ask again.** On the bot's own turn the look ahead of today ends before its next turn, so what it holds, or what pays off then, counts for little. In two reported misplays that strong play bears out (120 deals each by search bots, for up to 15 more turns; 48 and 94 of the 240 games weren't over by then and count as the evaluation has them), horizon 2 chose the better play with nothing else changed: a counterspell kept instead of drawing (7 of 8 seeds, before 0 of 8; +15.6 points ±8.3) and Overlord of the Floodpits for its impending cost instead of Meat Locker (a pass to cast it after combat, 8 of 8, before 0 of 8; +15.5 ±9.7). In a third (Meat Locker instead of Slimy Aquarium, 073226 T22, +35 ±12) it changed nothing, 0 of 8 either way. Those positions were picked for having gone wrong. Against it: an older bot with other decks scored 42.2% of 200 games with horizon 2 (`BOT-ROADMAP.md`). For it: +0.28 ±0.20 points a decision by the strong words, above.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,100,000,000 (no match used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`, with `arriving=0`, and `flow` off as it is by default. Both sides are the same build, a10535657, so only the horizon differs. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m3/match-h2/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks. A part of the games: a second word such as `only=0-499`. `python C:/tmp/ag/m1/pairs.py 1000 1100000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-h2/MTGEngine.Agents.dll`, clean checkout of a10535657 | `fcd079a33f630ba7710c1f97302266f73caa62093a10ab9da9fca273ad764c35` |
+| Engine, `match-h2/MTGEngine.Core.dll` | `d9ca0e229fdd4ddae9b361675b98a84faefcf139408a7cf94c559db2908210e3` |
+| Program, `match-h2/ConsoleUtility.dll` | `f0a5efae39c1d847ae38586e25551f88c5b8542fc2b2ca70d900238af9be9c03` |
+| Rules, `match-h2/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: horizon 2's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%. Horizon 2 is then proposed for the live bot, if its time allows (below).
+- **Worse:** wholly below 50%. Horizon 1 stays, and the two misplays are mended by `arriving` and `flow`, each by its own match.
+- **Otherwise open,** also when 50% is inside and the lower end is above 48%: horizon 1 stays, being the faster. It is told as it is, not made up for with more pairs of the same match.
+- **Time:** twice the time a decision is bearable; a single wait beyond ten seconds, at 64 rollouts on two threads, isn't. That is judged on games of their own on one machine, not on the workers, which play many games at once.
+- **Time, measured before the match:** 24 games of seed 978,000,000 (not in the match) on an i9-13900K half busy with other work: 650 ms a searched decision with horizon 2 (655 decisions), 405 ms with horizon 1 (692), so 1.6 times; the longest single one 2.05 seconds against 1.31. Both are within the bounds there; a slower machine has not been timed.
+- A look through the bot's own next turn only (two turns on its own turn, one on the opponent's) is another bot and wants a match of its own. This one says nothing sure about it.
+
+### The result: better
+
+Read once on 25 December 2026, with all 2,000 games in and none thrown. Horizon 2 won 1,044, lost 954 and drew 2: **52.2%, 95% interval 50.6 to 53.9**. Of the 1,000 pairs it won both games in 169, neither in 125, and 706 were split.
+
+- **By the rule:** better, the interval lies wholly above 50%. Horizon 2 is proposed for the live bot, if its time allows.
+- **Its time on the workers,** which play many games at once and so don't decide it: 907 ms a searched decision against 562, 1.6 times, as in the games before the match. The longest single answer was 6.9 seconds against 5.5, over 5 seconds in 4 games of 2,000 against 1.
+- **What it doesn't say:** what horizon 2 adds to a bot that also plays its close choices out. Both mend the same short sight.
+
+## The night's mends against the bot before them, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. Opus agents played to win against the bot in the night to the 25th, and what they found was mended on four branches. It asks whether the bot with all of it plays at least as well as `bfa6730f`, the one those agents played against.
+
+**The new side** is 1c25c4f8d with three switches on that are off by default: `arriving=1` (an impending creature counts as part of the creature it will be), `opens=1` (the rollouts' player takes the one blocker before a win out of the way by any means) and `within=1` (choices on the way of a play are weighed too). The rest is on by default, the changes to what every rollout does included: creatures held down don't count for the swing back, what wins now comes first, surveil and scry send away what can't be cast for want of land. **The old side** is `bfa6730f` as it is, with none of these switches.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,140,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. The old bot comes through the loader (`build=`), made by its own program, and both play on the engine of 1c25c4f8d. That engine is itself mended in one thing for both: of cards "with different powers" every one is offered, two alike as well. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match3/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks; the old side is in `C:/tmp/ag/m1/b3/old`. A part of the games: a second word such as `only=0-499`. `python C:/tmp/ag/m1/pairs.py 1000 1140000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `match3/MTGEngine.Agents.dll`, clean checkout of 1c25c4f8d | `7a39d0f8bedf8133c2882dfb67326ffa7cca4fe6699e9444eb5a99f2fa72ea8a` |
+| Old side, `b3/old/MTGEngine.Agents.dll`, clean checkout of bfa6730f | `ee42cb726c57ba3fe09c443208bd437b0f46bd37491a729e276d9a49178e8ed6` |
+| What makes the old side, `b3/old/ConsoleUtility.dll`, bfa6730f | `e7ce2bc45f75eef1059cf527736c25c0930797fd6d07534148cd2477d60c5fd9` |
+| Engine, `match3/MTGEngine.Core.dll` | `853df20e324b2fea94c2574b15181571273a2545448c0c468cefc53f66106d90` |
+| Program, `match3/ConsoleUtility.dll` | `47029dd1b68112c309be4fa6a63f6655c88a28a11e35c6a68ede0e2516afdfe3` |
+| Rules, `match3/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%. It ships.
+- **Worse:** wholly below 50%. It doesn't ship as it is, and the parts want measuring one by one, the switches and the changes to every rollout first.
+- **No harm:** 50% is inside and the lower end is above 48%. It ships then too, since each mend cures a mistake that was seen.
+- **Otherwise open:** told as it is, not made up for with more pairs of the same match, and not shipped on this match's word.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+- **Time:** the run's log has each side's searched decisions and seconds, and the longest answer of each in every game (`slowestOfA` for the new side, `slowestOfB` for the old, both timed from outside). `python C:/tmp/ag/m1/b3/times.py 1140000000` tells them without the score. The workers play many games at once, so those are no measure of what a person waits; for that, the games below.
+
+**Checked before,** by each game's `moves`, on 12 games of seed 979,500,000, one thread a game: old loaded into the new program plays the same moves as by its own program and engine, 12 of 12; new loaded the same as not loaded, 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from new against new in 11. A tip built before the last merge played those twelve games as this one does. Two games of seed 979,000,003, not in the match, came out move for move on FROST as here, beside the match running there; the other three machines haven't been tried with this folder. No game threw. A switch the new side doesn't know stops the run before its first game.
+
+**Time, measured before the match:** 24 games of seed 978,500,000 (not in the match) on an i9-13900K shared with other work, three games at once, two threads each: 295 ms a searched decision for the new side (761 decisions), 302 for the old (729); the longest single answer 1.6 seconds against 1.3. Those games were played by the build before the last merge, which changes no play.
+
+### The result: better
+
+Read once on 25 December 2026, with all 2,000 games in: the mends won 1,085, lost 914 and drew 1, **54.3% (95% interval by pairs 52.7% to 55.9%)**. They went live the same morning (6e9e6af0c, `arriving`, `opens` and `within` on by default), together with `horizon=2` (52.2% in its own match) and two mends of the user's reports that no match has measured.
+
+**The second round of agents playing to win** (20 games, the ten decks, Opus at high effort, the same draw of decks as the first round): the bot won 12 of 20, where the live bot of the night had won 5 of 20 (Fisher's exact test, two-sided: 0.054). It had all of this on and close choices played out as well (`closeseconds=15`), so the round doesn't tell the parts from one another. The reviewer filed 29 reports of poor play instead of 42.
+
+## Close choices played out, in the form for the service, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. The two matches above say that strong play wins when the bot uses it directly, the stronger arm by 57.8% of 600 games. This one asks it again of the bot as it is now, with all of the night's mends, and in the form that would go live.
+
+**The new side** plays its close choices out: `closedeals=8,closewithin=0.04,closeplans=4,closeturns=2,closerolls=8,closeweight=0.4,closeplain=1`, half by the hand-made word and half by the trained one (`bot-models/close-judge.json`, the same file as in arm B). **The old side** is the same bot without it. Both sides are one build, 52af48019, with 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1,arriving=1,opens=1,within=1` and `horizon=2`.
+
+**The good players are kept plain** (`closeplain=1`): one turn ahead, without weighing choices on the way of a play or the order of two plays, as those of arms A and B were. On six close choices timed side by side (a bot with horizon 2, 16 threads of an i9-13900K on which somebody was playing) a choice took 2.9 seconds with them and 6.4 with good players that think as the bot itself does; the slowest took 4.7 and 9.8. The two chose differently in three of the six, and which of them plays better isn't known.
+
+**The match.** 300 pairs of games with the ten Duskmourn decks, seed 1,120,000,000 (no run used it before). No early stop and no look at the score on the way. 600 games are what the four workers play of this form in about four hours, going by arm B's pace; 2,000 would take them about 14.
+
+`bash C:/tmp/ag/m3/match-c/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file, the decks and the judge. A part of the games: a second word such as `only=0-199`. `python C:/tmp/ag/m1/pairs.py 300 1120000000` puts the runs together and tells only how many games are in until all 600 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-c/MTGEngine.Agents.dll`, clean checkout of 52af48019 | `507404193e9cb7c8b3a8ee1090e42bdca4ea8daef4a18f670d424f1da02d1350` |
+| Engine, `match-c/MTGEngine.Core.dll` | `4e2e5aca24ec2e444f7196e766e5dac8da74ef2ffbd725299ea7dac1837e2d9a` |
+| Program, `match-c/ConsoleUtility.dll` | `1e0ecb95e6668ed4d2124c066c69d6d157cbe109e45db01cac22fe6f446f5e43` |
+| Rules, `match-c/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+| Judge, `match-c/close-judge.json` | `d2a8c9ee7be8424de5f230da762e16b099a088137e1c30f6d9396eeecca55382` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs. 600 games show it to about 2.7 points either way, so a gain of 5 or more will nearly always show as one, a gain of 3 a little more often than not, and a gain of 2 about three times in ten.
+- **Better:** the interval lies wholly above 50%. The form goes live, with `closeseconds=5`.
+- **Worse:** wholly below 50%. It stays off.
+- **Otherwise open:** it stays off, being the slower. It is told as it is, not made up for with more pairs of the same match; a longer match would be a new one, from another seed.
+- **Less of a gain than arm B's is to be expected:** both sides look two turns ahead here, which mends the same short sight, and the old side has all of the night's mends. No gain here would not say that arms A and B were luck.
+- It weighs the bot only against itself with these decks.
+
+**What the match has not of the live form:** the limit. The workers play many games at once on two threads each, where 5 seconds would cut nearly every choice, so the full form plays there. On this machine, by the choices timed before the match, 5 seconds would have cut none of 52: 46 with the bot at horizon 1 and before the night's mends (32 threads, mean 1.6 seconds, slowest 4.7), and the six above. None of 52 still allows about one in 17. Where the limit does cut, deals not played through count by the hand-made word after one turn, and those that hadn't got that far don't count.
+
+**Checked before:** four games of seed 5,220,000 (not in the match), played by the start command on this machine alone, twice, with three games at once and with two: the same moves both times, 4 of 4, and none threw. The new side took 7.9 and 9.6 seconds a searched decision there, the old 0.43 and 0.49, on efficiency cores shared with other work; the longest single answer was 53 seconds against 1.6. No worker has been tried with this folder.
+
+### The result: better, and live from the evening of 25 December 2026
+
+Read once on 25 December 2026, with all 600 games in and none thrown: playing close choices out won 343 and lost 257, **57.2% (95% interval by pairs 53.9% to 60.5%)**. By the rule above it goes live with `closeseconds=5`. That is still to be done: the settings of the new side as defaults of `search` in `BotFactory` (`closedeals=0` for none), then the six test groups and a publish.
+
+**What 5 seconds cut on eight cores**, reckoned from choices timed on 16 to 32 threads, not measured: 14 to 28% of 50 choices of a bot at horizon 1, and 3 to 5 of 7 in the match's form, with 6.0 to 7.6 of the 8 deals still counting. With 8 seconds it is 8 to 10%, and none to 2 of the 7. The "none of 52" above holds for 16 to 32 threads only. If the first live games show most double checks running into the limit, 8 seconds is the better value.
+
+**Switched on** as the default of `search` in `BotFactory` (`Close`; `closedeals=0` for none, both on the setup screen). On the machine the service runs on, nine turns of four saved games: 25 of 42 searched decisions were played out, 3.5 seconds on average; the limit cut 9, of which 7 kept 7 or 8 deals, one 3 and one none (the rollouts' choice stands then). One thing was added since the match: the worse of two targets for the same play isn't played out against the better one (`AtWorse`), which eight deals had preferred against a user's report. The trained judge has its say only among the Duskmourn draft decks, whose cards it knows; with other decks, the Bloomburrow ones too, the evaluation judges alone, and that form has not been matched.
+
+**Only while the player thinks, from 28 December 2026** (`closeidle`, on; 0 for as before; `Search/IdleThinking.cs`). The user found the bot three to five times as slow as before, which was this: against a person nothing is played out any more while they wait. While they think over an action, their likeliest plays are guessed (by a search bot in their seat, which sees their hand), the game is played on after each, and the bot's close choices on the way are played out, at low priority. When the bot comes to a choice it looks up what is there, and without that its rollouts decide alone, as with `closedeals=0`.
+- *What it may know:* a word is kept by the position as the bot may see it (`ViewProjector` for its seat) and by the plan, and was found with the hidden cards dealt again, as ever. The guesses, the hand they came from and whether they were right never reach it. A test deals the hidden cards again and asks for the same key.
+- *What it costs:* many close choices are still made without. Five saved games played again with the time their player had taken over each action (drawn from their usual times where the log had none): 14 of 35 close choices had an answer, 12 of them on all eight deals, and 6 were changed by it; the bot itself took 0.1 to 0.3 seconds a searched decision, 0.7 at most. The 57.2% above are of a bot that plays all of them out, and say nothing about this one, which lies somewhere between that and the bot without.
+- Bots against bots, the arena and `rethink` play out as before.
+
+## Kills and ambushes in the rollouts, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. The player of the rollouts seldom killed where strong play did: on 42 positions of new games in which the bot was near death (2,420 deals each played by all three, none of them seen while the changes were written) strong opponents killed it by the end of their next turn in 57.4%, the rollouts' player in 45.3%. So the search thought itself safer than it was, and its own kills further off.
+
+**The new side** has `kills=1` and `ambush=1`, both for the player of its rollouts, on both sides of a rollout, and `kills` for the bot's own fallback too:
+- `kills`: it attacks with all it has when that wins this turn however the untapped creatures block (evasion, menace, trample, what the attack taps, and what attack triggers give or take are counted), casts nothing before such an attack, and first does what makes one: the one blocker in the way taken out, an equipment on the attacker with which it wins. On the 42 positions it killed in 51.6%, 6.0 points more often than without, each position counted once (95% interval by games 1.2 to 12.9).
+- `ambush`: it casts a creature it can cast at that time once the opponent's attackers are declared, when by the block an attacker dies, the creature lives or the player does; without it, only at the end of the turn. What it does to the picture of the rollouts wasn't counted on the 42 positions.
+
+**The old side** is the same bot without the two. Both sides are one build, caa9ec28f (f25ad200e, which stands on the live bot's ab660a967, and the arena's word for `kills`), with 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1,arriving=1,opens=1,within=1` and `horizon=2`.
+
+**The match can't part them.** `kills` and `ambush` are tested together: whatever comes out is said of the two, not of either.
+
+**The match.** 1,000 pairs of games, 2,000 games, with the ten Duskmourn decks, seed 1,160,000,000 (no arena run used it before). No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/h2/match-g/start.sh SURFACE,OMEN`
+
+By the pace of the last two matches the two take about three and a half hours for it, all four workers about an hour and three quarters. The folder holds the program, the rules file and the decks. A part of the games: a second word such as `only=0-999`. `python C:/tmp/ag/m1/pairs.py 1000 1160000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-g/MTGEngine.Agents.dll`, clean checkout of caa9ec28f | `f4df9653d4132455583cec96541823dd5796cf22ae8b42577fb16738c63d2aee` |
+| Engine, `match-g/MTGEngine.Core.dll` | `102e40a59dc77e28fa6c5a7d144bbc26c55781e95314f66cb3217436ae3b7fad` |
+| Program, `match-g/ConsoleUtility.dll` | `673b08355c2a96023baddb8d7003ab23b38b23999a991a8f715891a7bfc4265a` |
+| Rules, `match-g/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 1.6 points either way.
+- **Better:** the interval lies wholly above 50%. Both go on in the live bot.
+- **Worse:** wholly below 50%. Both stay off.
+- **Otherwise** both stay off as well. This changes every rollout and cures no reported blunder by itself, so that it does no harm isn't enough. It isn't made up for with more pairs of the same match; a longer match, or one of either alone, would be a new one from another seed.
+- **No more than a small gain is to be expected:** put side by side with the live bot over 966 choices of 39 saved games, `kills` alone changed 16 (1.7%). Played out by strong players from there, 16 deals each, they came out 5 for it, 4 against it and 7 level (mean -0.02 of a game, 95% interval by games -0.07 to +0.03). The worst, an attacker it held back in the saved game 20261224-123810 at decision 403, was worse again when played out anew (7 wins of 48 against 25). `ambush` wasn't in that comparison.
+- It weighs the bot only against itself with these decks.
+
+**Checked before:** four games of seed 5,240,000 (not in the match), played with the start command twice on this machine, with three games at once and with two, and once each on SURFACE, OMEN and BAMBU: the same moves, turns and rollouts everywhere, 4 of 4, and none threw. On FROST, which was busy with the match of close choices, only two of the four were played before the check was stopped, both with the same moves. The switches reach the rollouts: with both sides the old one, two of the four games went otherwise. The new side is as fast as the old: 0.67 against 0.70 seconds a searched decision on OMEN, 1.03 against 1.04 on SURFACE, and over 228 choices of 7 saved games `kills` alone played 1.013 times as many rollouts a second (1.006 to 1.020).
+
+**The result,** read once on 25 December 2026 at 17:01 with all 2,000 games in: the new side won 1,008, lost 984 and drew 6, and 2 threw (counted half): 50.6%, 95% interval by pairs 48.9 to 52.3; both games of a pair went to it 148 times, to the old side 137 times. The interval holds 50%, so by the rule above **both stay off**.

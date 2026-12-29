@@ -77,7 +77,7 @@ public static class RethinkCommand
             foreach (var plan in tracing.Plans(game, choose))
             {
                 Console.WriteLine($"    after {plan.Describe(game.State, choose.Options)}:");
-                foreach (var (did, count) in tracing.Trace(game, choose, plan, rollouts).Take(14))
+                foreach (var (did, count) in tracing.Trace(game, choose, plan, rollouts).Take(24))
                     Console.WriteLine($"      {count}/{rollouts}  {did}");
             }
         }
@@ -96,8 +96,8 @@ public static class RethinkCommand
         }
 
         // Two bots at every choice of the game: where they part, both plays to the end on the same deals, by the players each looks ahead with.
-        // (plays=…: two plays named, whatever the bots would do.)
-        var named = options.GetValueOrDefault("plays")?.Split('/').Select(x => x.Trim()).ToList();
+        // (plays=ONE|OTHER: two plays named, whatever the bots would do; a / between them does where neither names a Room.)
+        var named = (options.GetValueOrDefault("plays") is { } both ? both.Split(both.Contains('|') ? '|' : '/').Select(x => x.Trim()).ToList() : null);
         if (named is not null and not { Count: 2 })
             return Failed(2, "plays=pass/cast Shock at Hill Giant: two plays, in the words the bot's plans have");
         if ((args.FirstOrDefault(x => x.StartsWith("against=", StringComparison.Ordinal)) ?? (named is null ? null : "against=search")) is { } rival)
@@ -187,10 +187,49 @@ public static class RethinkCommand
                 return Failed(1, $"the replay stopped: {ex.Message}");
             }
         }
+        // A choice asked for while something resolves (at=443, with the turn): what the bot answers, and with within=1 what its rollouts make of each answer.
+        var onTheWay = options.GetValueOrDefault("at")?.Split(',').Select(int.Parse).ToHashSet();
+        void OnTheWay(Game game, int index, Decision decision)
+        {
+            var asked = Enumerable.Range(1, seeds).Select(seed =>
+            {
+                var agent = Bot(seed * 7919);
+                var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
+                return (Told: ComparedChoices.Told(game, decision, null, response), (agent as SearchAgent)?.LastWithin, (agent as SearchAgent)?.Stats);
+            }).ToList();
+            shown++;
+            Console.WriteLine();
+            Console.WriteLine($"decision {index}, turn {game.State.Turn} {game.State.Step}, {decision.Prompt?.Split('\n')[0]}: then {ComparedChoices.Told(game, decision, null, replay.Answers[index].Response.ToResponse())}; now {string.Join(", ", asked.GroupBy(x => x.Told).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
+            foreach (var answer in asked.SelectMany(x => x.LastWithin?.Answers ?? []).GroupBy(x => x.Answer).OrderByDescending(x => x.Average(y => y.WinChance)))
+                Console.WriteLine($"    {answer.Average(x => x.WinChance):P1}  {answer.Average(x => x.Rollouts),5:F1} rollouts  taken {asked.Count(x => x.LastWithin?.Taken == answer.Key),2}  {answer.Key}");
+            if (asked[0].Stats is { } stats)
+            {
+                // (strong=80: each answer weighed, played on that many times by the search bot on both sides, against the first of them.)
+                if (Number("strong", 0) is > 0 and var deals && game.Way is { } way && asked.SelectMany(x => x.LastWithin?.Answers ?? []).GroupBy(x => x.Answer).OrderByDescending(x => x.Average(y => y.WinChance)).ToList() is { Count: > 1 } weighed)
+                    foreach (var judged in (options.GetValueOrDefault("strongbot") ?? "search,rollouts=8").Split(';'))
+                    {
+                        var judge = Spec(judged + ",threads=1");
+                        var (ends, why) = ComparedChoices.PlayedOn((SearchAgent)Bot(7919), s => (SearchAgent)Bot(s), way.From, [.. way.Answers.Select(x => x.Answer)], decision, [.. weighed.Select(x => x.First().Response)], deals, index, Number("strongturns", 15), s => Bots.BotFactory.Create(judge, s, decks));
+                        Console.WriteLine($"    strong play ({judged}, {deals} deals): {(ends is null ? why : string.Join("; ", weighed.Select((x, i) =>
+                        {
+                            var apart = ends[i].Zip(ends[0], (y, z) => 100 * (y.Worth - z.Worth)).ToList();
+                            var mean = apart.Average();
+                            return $"{x.Key} {100 * ends[i].Average(y => y.Worth):F1}{(i == 0 ? "" : $" ({mean:+0.0;-0.0} ±{1.96 * Math.Sqrt(apart.Sum(y => (y - mean) * (y - mean)) / Math.Max(1, deals - 1) / deals):F1})")}";
+                        })))}");
+                    }
+                Console.WriteLine($"    thrown away {asked.Sum(x => x.Stats.WithinThrown)} of {asked.Sum(x => x.Stats.WithinRollouts)}, given up {asked.Sum(x => x.Stats.WithinGivenUp)}, {asked.Average(x => x.Stats.WithinSeconds):F2} s");
+            }
+        }
         try
         {
             replay.Run(catalog, (game, index, decision) =>
             {
+                game.Remember();
+                if (onTheWay?.Contains(index) == true && decision is not ChooseAction)
+                {
+                    OnTheWay(game, index, decision);
+                    return;
+                }
                 if (decision is ChooseAction { Paying: null } && decision.Player.Value == bot.Player)
                     met.Add((game.State.Turn, game.State.Step));
                 if (game.State.Turn > turn)
@@ -205,7 +244,7 @@ public static class RethinkCommand
                     if (seed == 1 && search is not null)
                         search.StudyPlayouts = Number("study", 0);
                     var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
-                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? [], search?.Studied);
+                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? [], search?.Studied, PlayedOut: search?.LastPlayedOut);
                 }).ToList();
                 if (asked.All(x => x.Search.Count == 0) && asked.All(x => x.Choice == Named(replay.Answers[index].Response.Index)))
                 {
@@ -217,13 +256,32 @@ public static class RethinkCommand
                 Console.WriteLine($"decision {index}, turn {turn} {game.State.Step}: then {Named(replay.Answers[index].Response.Index)}; now {string.Join(", ", asked.GroupBy(x => x.Choice).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
                 foreach (var plan in asked.SelectMany(x => x.Search).GroupBy(x => x.Plan).OrderByDescending(x => x.Average(y => y.WinChance)))
                     Console.WriteLine($"    {plan.Average(x => x.WinChance):P1}  {plan.Average(x => x.Rollouts),5:F1} rollouts  best {asked.Count(x => x.Search.Count > 0 && x.Search[0].Plan == plan.Key),2}  {plan.Key}");
+                // Close choices played out by good players: each plan's word, and what it took (deals that reached the end of it, and those cut short).
+                if (asked.Select(x => x.PlayedOut).Where(x => x is not null).Select(x => x.Value).ToList() is { Count: > 0 } outs)
+                    Console.WriteLine($"    played out {outs.Count} of {seeds} times, {outs.Average(x => x.Seconds):F1} s, {outs.Average(x => x.Deals):F1} deals ({outs.Average(x => x.Early):F1} cut short), changed {outs.Count(x => x.Changed)}: "
+                        + string.Join("; ", outs.SelectMany(x => x.Plans).GroupBy(x => x.Plan.Describe(game.State, choose.Options)).Select(g => (g.Key, Word: g.Average(x => x.Strong))).OrderByDescending(x => x.Word).Select(x => $"{x.Word:P1} {x.Key}")));
                 if (Number("each", 0) > 0)
                     foreach (var one in asked)
                         Console.WriteLine($"    {one.Choice} <= {string.Join(" | ", one.Search.Take(4).Select(x => $"{x.Plan} {x.WinChance:P1}/{x.Rollouts}"))}");
                 foreach (var (plan, share, count) in (asked[0].Studied is { } studied ? studied.Plans.Zip(studied.Playouts, (plan, played) => (plan, Share: played.Average(x => x.Won is { } won ? won ? 1 : 0 : 0.5), played.Count)) : []).OrderByDescending(x => x.Share))
                     Console.WriteLine($"    played to the end: {share:P1} ±{1.96 * Math.Sqrt(share * (1 - share) / count):P1}  {plan}");
                 Trace(game, choose);
-                if (Number("onward", 0) > 0)
+                // onward=N, with N above 1: that many bots play the turn on against the simple bot, and what's told is how each came out of it.
+                if (Number("onward", 0) is > 1 and var many)
+                {
+                    var ends = Enumerable.Range(1, many).Select(seed =>
+                    {
+                        var did = new List<string>();
+                        var on = game.Copy(game.State.Players.Select(p => p.Id == choose.Player ? new Onward(Bot(seed * 7919), null, did) : (IDecisionMaker)new MTGEngine.Agents.Heuristics.HeuristicAgent(seed)).ToList(), seed: seed);
+                        on.Continue(maxTurns: int.MaxValue, throughTurn: turn);
+                        var lives = on.State.Players.Select(p => p.Life).ToList();
+                        return (Won: on.State.Players.Any(p => p.Id != choose.Player && p.Life <= 0) && on.State.Player(choose.Player).Life > 0, Did: string.Join(" > ", did), Life: string.Join("/", lives));
+                    }).ToList();
+                    Console.WriteLine($"  won this turn: {ends.Count(x => x.Won)} of {many}");
+                    foreach (var end in ends.GroupBy(x => x).OrderByDescending(x => x.Count()))
+                        Console.WriteLine($"    {end.Count(),2}  {(end.Key.Won ? "won" : "   ")}  life {end.Key.Life}  {end.Key.Did}");
+                }
+                else if (Number("onward", 0) > 0)
                     try
                     {
                         // (The other player does nothing: only what the bot goes on to do with its own turn is looked at.)
@@ -252,7 +310,7 @@ public static class RethinkCommand
     }
 
     /// <summary>Plays a bot's turn on from a decision and prints each action it searches for.</summary>
-    sealed class Onward(IDecisionMaker bot, Action<Game, ChooseAction> trace) : IGameDecisionMaker
+    sealed class Onward(IDecisionMaker bot, Action<Game, ChooseAction> trace, List<string> did = null) : IGameDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
 
@@ -260,7 +318,14 @@ public static class RethinkCommand
         {
             var before = (bot as SearchAgent)?.LastSearch;
             var response = bot is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : bot.Decide(game.State, decision);
-            if (decision is ChooseAction { Paying: null } choose && bot is SearchAgent { LastSearch: { Count: > 0 } search } searching && !ReferenceEquals(before, search))
+            if (did is not null)
+            {
+                if (decision is ChooseAction { Paying: null } chosen && response.Index >= 0 && response.Index < chosen.Options.Count && chosen.Options[response.Index] is not PassPriority)
+                    did.Add($"{game.State.Step}: {new Plan(response.Index).Describe(game.State, chosen.Options)}");
+                else if (decision is ChooseAttackers && (response.Attacks?.Count ?? response.Objects?.Count ?? 0) is > 0 and var sent)
+                    did.Add($"attack with {sent}");
+            }
+            else if (decision is ChooseAction { Paying: null } choose && bot is SearchAgent { LastSearch: { Count: > 0 } search } searching && !ReferenceEquals(before, search))
             {
                 Console.WriteLine($"  onward, {game.State.Step}: {searching.LastTaken}");
                 foreach (var plan in search)

@@ -37,7 +37,7 @@ public sealed class ComparedChoicesTests
         new(new Discarding(seed, dearest), new SearchOptions(Rollouts: 6, Seed: seed, Parallelism: 1, Combat: combat, RolloutPolicy: s => new HeuristicAgent(s)));
 
     static ComparedChoices.Setup Setup(Func<int, SearchAgent> a, Func<int, SearchAgent> b, Func<IReadOnlyList<string>, int, SearchAgent> less, params string[] settings) =>
-        new(a, b, less, s => new HeuristicAgent(s), settings, Votes: 3, Deals: 6, Turns: 4);
+        new(a, s => b(s), (off, s) => less(off, s), s => new HeuristicAgent(s), settings, Votes: 3, Deals: 6, Turns: 4);
 
     static Game Board(IDecisionMaker first, IDecisionMaker second, params (string Card, PlayerId Owner, Zone Zone)[] cards)
     {
@@ -95,6 +95,24 @@ public sealed class ComparedChoicesTests
         Assert.NotEmpty(found);
         Assert.All(found, x => Assert.Equal(["combat"], x.By));
         Assert.All(found, x => Assert.NotNull(x.Points));
+    }
+
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(3, true)]
+    public void Asked_only_near_a_lethal_attack_and_judged_by_two(int life, bool near)
+    {
+        var thread = new ComparedChoices.Thread();
+        var setup = Setup(s => Bot(s), s => Bot(s, combat: false), (off, s) => Bot(s, combat: !off.Contains("combat")), "combat") with { Near = true, Others = [s => new HeuristicAgent(s)] };
+        var player = new ComparedChoices(setup, thread, Bot(1), Bot(1, combat: false), 0, "mine", "theirs");
+        var game = Board(player, Same(setup, thread), [.. Enumerable.Repeat(("Mountain", P0, Zone.Battlefield), 4), ("Hill Giant", P0, Zone.Battlefield), ("Raging Goblin", P1, Zone.Battlefield)]);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        game.PlayTurn(P0);
+        Assert.NotEqual(0, player.Choices);
+        Assert.Equal(near, player.Near > 0);
+        Assert.Equal(near, thread.Lines.Count > 0);
+        // (The same judge twice says the same twice.)
+        Assert.All(Differences(thread).Where(x => x.Lasts), x => Assert.Equal([x.Points.Value, x.Error], Assert.Single(x.Others)));
     }
 
     [Fact]

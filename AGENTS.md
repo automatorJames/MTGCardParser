@@ -13,11 +13,11 @@ This repository holds several projects (a generic parsing engine and its Magic: 
 | Rules IR and engine architecture | `HANDOFF.md` (its first sections) | The three layers, their projects and metrics. Long: read the top, not the whole file. |
 | Computer opponent | `BOT-SUMMARY.md`, then `BOT-HANDOFF.md` | `SEARCH.md`, `EVALUATION.md`, `LOOKAHEAD.md` and `BOT-ROADMAP.md` for detail; `BOT-MODEL.md` for the learned bot, in training since 24 December 2026 (its section "Training under way" is the current state). |
 | Duel GUI and service | `DUEL-GUI.md` | The browser duel screen and the local service it runs on. |
-| Overworld (the RPG) | `MTGWorld.Client/README.md`, then `MTGWorld.Client/ROADMAP.md` | Lives on the `overworld` branch, not master. The README says what the game is and what is decided; the roadmap has the units to build next. |
+| Overworld (the RPG) | `MTGWorld.Client/README.md`, then `MTGWorld.Client/ROADMAP.md` | On master like the rest since 2026-12-29 (the `overworld` branch is retired). Its duels are the duel client and server themselves. The README says what the game is and what is decided; the roadmap has the units to build next. |
 
 ## Rules for every workstream
 
-- **Git:** commit straight to master, one unwrapped paragraph per commit message, and push. Never commit `.agents/`, `.codex/`, `MTGBotWorker/Properties/` or a stray `ProbeTests.cs`, and never leave anything staged.
+- **Git:** commit straight to master, one unwrapped paragraph per commit message, and push. Then publish what the change is part of: the duel service (`MTGDuel.Server/Service/publish.ps1`), the overworld (`MTGWorld.Server/Service/publish.ps1`), or both where they share it (the engine, the bots, `MTGDuel.*`). Never commit `.agents/`, `.codex/`, `MTGBotWorker/Properties/` or a stray `ProbeTests.cs`, and never leave anything staged.
 - **Secrets:** never read or print `%LOCALAPPDATA%\ClaudeHarness\appsettings.Local.json` (an API key).
 - **Leave alone:** the user's decks in `%LocalAppData%/MTGDuel/decks`, the user's in-progress duel matches, port 5380 (the user's Visual Studio debug server), and any process you didn't start.
 - **Glyphotype stays corpus-generic:** no MTG references in the parsing engine or its tooling, comments and examples included.

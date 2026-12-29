@@ -8,7 +8,7 @@
     your %LOCALAPPDATA%\MTGDuel, reads the rules from your forge-study folder and the decks from this repository, and
     its debug assistant drives Claude Code with your Claude sign-in (%USERPROFILE%\.claude). That account is given the
     right to log on as a service, and may then start and stop MTGDuel without elevation (so publish.ps1 can, after
-    every change). It serves http://localhost:<Port> only, never the network.
+    every change). It serves http://localhost:<Port> only, until open-to-network.ps1 opens it to the local network.
 
 .PARAMETER Root
     Where the published server lives (default C:\MTGDuel).

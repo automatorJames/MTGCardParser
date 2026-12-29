@@ -244,6 +244,17 @@ all, so games are the likely limit. That speaks for one base and few specialists
 plays best, specialists or LoRA-like layers for archetypes, combos or decks included; the goal is better than most skilled humans. The
 first test: a specialist for one combo deck and one aggressive deck against the base playing the same decks.
 
+### Where it stands: stopped on 25 December 2026, 15:10, at the user's word
+
+Model training is on hold (the user's wish). In its place Opus agents play to win against the bot, a second agent reviews the games, and what holds up under strong play is mended; the user's own F8 reports come first. Live is a0ed8e633. To pick up, in this order:
+
+1. **Close choices played out** won their match (57.2%; `BOT-MODEL.md`) and are live since the evening of 25 December. Not known: their worth with decks the trained judge doesn't know (Bloomburrow's), where the evaluation judges alone.
+2. **`hasty`** in its new form is measured harmless in 60 fresh games: on by default again (`SearchOptions`, the arena and `BotFactory`).
+3. **Done 25 December, evening:** the user's reports on Vengeful Possession (`h2-targets` merged, `better`; a borrowed creature goes along, `lent`), Baseball Bat's taps, blocks won by a pump (`pumps`), a pump on entering before the attack, and draws between the attack and the blocks. All but the last two were live by 16:53.
+4. **The match of `kills` and `ambush`** is read: 50.6% (48.9 to 52.3) of 2,000 games. Both stay off (`BOT-MODEL.md`).
+5. **A third round of agents** (20 games) with all of that in.
+6. **Checks broken off:** `blocked` over 64 deals, 4 of 5 games in and no harm seen (`bash /c/tmp/ag/h1/queue5.sh "B/G Delirium"` plays the last); how often `lurks`, which is live, and `ambush` act in fresh games, not begun (`bash /c/tmp/ag/h1/lurks.sh`, after merging master into `h1-removal`). The report 154433 needs `lends` and `kills` both. Also whether four more deals should settle a double check with a small lead, and how often `partial=1` finds an attack that was never weighed (the report 151326): `C:/tmp/ag/m3/over/plan.txt` says how to go on, and the verdicts on the attack reports are on the local branch `m3-attacks` (fa2665df3, documentation only).
+
 ## Decisions
 
 - 2026-12-22: the order above is agreed. The Scryfall rulings file may be used; it is at `%LocalAppData%/MTGDuel/assets/bulk/rulings.jsonl.gz`,

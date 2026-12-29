@@ -39,7 +39,7 @@ public sealed class DraftHallTests : IDisposable
     {
         _module?.Dispose();
         var settings = new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 };
-        _matches = new MatchRegistry(_cards.Decks, settings, new NoHub(), new EngineInfo("test"), null);
+        _matches = new MatchRegistry(new(_cards.Decks), settings, new NoHub(), new EngineInfo("test"), null);
         _module = new DraftModule(_cards.Store, _cards.Services.GetRequiredService<Calendar>(), _cards.Market, _cards.Pool, _cards.Services.GetRequiredService<CardCatalog>(), _cards.Decks, _matches);
         _matches.Restore();
     }

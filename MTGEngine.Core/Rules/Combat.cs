@@ -742,18 +742,32 @@ public sealed partial class Game
     }
 
     /// <summary>The combat rules of the blocker and the attacker: "can't block creatures with power 2 or greater", "can't be blocked by walls", conditional "can't block".</summary>
-    bool RulesAllowBlock(Characteristics blockerTraits, GameObject blocker, Characteristics attackerTraits, GameObject attacker)
+    bool RulesAllowBlock(Characteristics blockerTraits, GameObject blocker, Characteristics attackerTraits, GameObject attacker) =>
+        BlockAllowed(this, State, blockerTraits, blocker, attackerTraits, attacker);
+
+    /// <summary>
+    /// Whether the rules let this creature, untapped, block that one if it attacked: everything about the two (evasion, protection, "can't be blocked by glimmers"), nothing about
+    /// how many block (<see cref="FewestBlockers"/>), what else attacks or what blocking costs. For the bots, which weigh attacks before there are any.
+    /// </summary>
+    /// <param name="attackerTraits">The attacker as it will be, where that isn't as it is (what its attack gives it).</param>
+    public static bool CouldBlock(GameState state, GameObject blocker, GameObject attacker, Characteristics blockerTraits = null, Characteristics attackerTraits = null)
+    {
+        (blockerTraits, attackerTraits) = (blockerTraits ?? Characteristics.Of(state, blocker), attackerTraits ?? Characteristics.Of(state, attacker));
+        return CanBlock(blockerTraits, attackerTraits, blocker, attacker) && BlockAllowed(null, state, blockerTraits, blocker, attackerTraits, attacker);
+    }
+
+    static bool BlockAllowed(Game game, GameState state, Characteristics blockerTraits, GameObject blocker, Characteristics attackerTraits, GameObject attacker)
     {
         // "Creatures in each sector can be blocked this turn only by creatures in the same sector" (Space Beleren).
-        if (attacker.Chosen(Sector) is { } sector && blocker.Chosen(Sector) != sector && State.PlayRestrictionList.Any(x => x.Verb == SectorBlocks))
+        if (attacker.Chosen(Sector) is { } sector && blocker.Chosen(Sector) != sector && state.PlayRestrictionList.Any(x => x.Verb == SectorBlocks))
             return false;
         // Protection: creatures with the quality can't block it.
-        if (Keywords.ProtectedFrom(State, attacker, attackerTraits, blocker))
+        if (Keywords.ProtectedFrom(state, attacker, attackerTraits, blocker))
             return false;
         // Landwalk: unblockable while the defending player controls a land of the type.
         foreach (var keyword in attackerTraits.Keywords)
             if (Keywords.Landwalk(keyword) is { } landType && !attackerTraits.Cant("Landwalk") && !blockerTraits.Cant("BlockLandwalk")
-                && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x) is var land && (land.Subtypes.Contains(landType)
+                && state.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(state, x) is var land && (land.Subtypes.Contains(landType)
                     // "Legendary landwalk", "nonbasic landwalk": a land of the supertype, or a land without the basic one; "artifact landwalk": an artifact land.
                     || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || land.Types.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic"))
                     // "Snow swampwalk": a land of the type with the supertype ("SnowSwamp").
@@ -761,22 +775,22 @@ public sealed partial class Game
                 return false;
         // "Can block Dragons as though it had reach": only the fliers the rule names.
         if (attackerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Reach")
-            && !blockerTraits.Rules.Any(r => r.Cant == Characteristics.BlockAsThoughReach && (r.By is null || RuleNames(r, attacker))))
+            && !blockerTraits.Rules.Any(r => r.Cant == Characteristics.BlockAsThoughReach && (r.By is null || RuleNames(state, r, attacker))))
             return false;
         // "Can block only creatures with flying."
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "BlockOnly"))
-            if (!RuleNames(rule, attacker))
+            if (!RuleNames(state, rule, attacker))
                 return false;
         // A rule about the other blockers ("unless a creature with greater power also blocks") waits for the blocks to be declared (SettleBlockers).
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "Block" && r.Modifiers is not { Count: > 0 } && !AboutThisCombat(r.If)))
-            if ((rule.By is null || RuleNames(rule, attacker, blocker.Id)) && RuleHolds(rule, blocker.Id))
+            if ((rule.By is null || RuleNames(state, rule, attacker, blocker.Id)) && RuleHolds(game, state, rule, blocker.Id))
                 return false;
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers is not { Count: > 0 }))
-            if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker, attacker.Id)) && RuleHolds(rule, attacker.Id))
+            if ((rule.By is null || rule.LimitsWhich && RuleNames(state, rule, blocker, attacker.Id)) && RuleHolds(game, state, rule, attacker.Id))
                 return false;
         // "Can't be blocked except by walls."
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers?.Contains("Except") == true && r.LimitsWhich))
-            if (!RuleNames(rule, blocker, attacker.Id) && RuleHolds(rule, attacker.Id))
+            if (!RuleNames(state, rule, blocker, attacker.Id) && RuleHolds(game, state, rule, attacker.Id))
                 return false;
         return true;
     }
@@ -877,7 +891,7 @@ public sealed partial class Game
     /// What a creature assigns as combat damage: its power, or its toughness under the Doran rule; "if its power is negative,
     /// it assigns combat damage as though its power were positive": that much.
     /// </summary>
-    static int CombatDamageOf(Characteristics traits) =>
+    public static int CombatDamageOf(Characteristics traits) =>
         traits.Has("AssignsDamageByToughness") ? traits.Toughness
         : traits.Power < 0 && traits.Has("AssignsDamageAsThoughPowerPositive") ? -traits.Power
         : traits.Power;

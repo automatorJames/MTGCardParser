@@ -11,8 +11,9 @@ public enum Intent { Unknown, Harm, Help }
 /// What a target is chosen for: harm or help, and for damage, how much (when it's a fixed amount). <paramref name="Saves"/>:
 /// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
 /// the harm is tapping it, which does nothing to what's tapped already. <paramref name="Weakens"/>: the harm is power lost, no toughness.
+/// <paramref name="Brief"/>: the help is a pump, over with the turn; <paramref name="Hastes"/>: with haste.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false, bool Weakens = false)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false, bool Weakens = false, int? Shrinks = null, bool Brief = false, bool Hastes = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -193,6 +194,60 @@ public static class TargetIntent
         decision.Source is { } source && state.Object(source) is { AttachedTo: { } host } && target.Object == host
         && EffectOf(state, decision) is Attach { Attachment: Self };
 
+    /// <summary>
+    /// Whether a card exiled from a graveyard is one more towards what the source counts ("three or more cards exiled with this creature",
+    /// Veteran Survivor, whose survival left its player's Terramorphic Expanse, the only card in any graveyard, where it was).
+    /// </summary>
+    public static bool CountsExiled(GameState state, ChooseTargets decision) =>
+        decision.Slot is ObjectSelector { Filter.Zone.Zone: "Graveyard" } && decision.Source is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Battlefield } source && EffectOf(state, decision) is Exile
+        && Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>().Any(x => x.While is not null && NodeWalker.Nodes(x.While).Any(n => n is Related { Relation: Relation.ExiledWith, To: Self }));
+
+    /// <summary>
+    /// Whether what is done to it leaves the opponent's creature unable to block this turn: it dies (of damage by a creature of the player's or a fight that one
+    /// survives, too), leaves, changes sides, is tapped or can't block; or, where all that could attack flies, loses what lets it block a flier.
+    /// </summary>
+    public static bool TakesOut(GameState state, ChooseTargets decision, GameObject creature)
+    {
+        var purpose = Of(state, decision);
+        if (purpose.Intent != Intent.Harm || Restraint.WardUnaffordable(state, decision.Player, TargetRef.Of(creature.Id), decision.Source, decision.Slot, true))
+            return false;
+        var traits = Characteristics.Of(state, creature);
+        var mine = state.Battlefield.Where(x => x.Controller == decision.Player).Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature).ToList();
+        bool Kills(int damage) => !traits.HasKeyword("Indestructible") && Search.CombatPlans.Finishes(state, creature, traits, damage);
+        static bool Stops(IEnumerable<IrNode> nodes) => nodes.Any(x => x is CombatRestriction { Cant: { } cant } && cant.Contains("Block"));
+        if (EffectOf(state, decision) is not { } effect)
+        {
+            if (decision.Source is not { } source || state.Object(source) is not { Card: { IsAura: true } aura })
+                return false;
+            var says = aura.Abilities.SelectMany(NodeWalker.Nodes).ToList();
+            return Stops(says) || says.Any(x => x is GainControl) || Restraint.Arrivals(aura).SelectMany(NodeWalker.Nodes).Any(x => x is Tap or TapOrUntap)
+                || says.Any(x => x is LoseAllAbilities) && (traits.HasKeyword("Flying") || traits.HasKeyword("Reach"))
+                    && mine.Where(x => Search.CombatPlans.CanAttack(state, x.Object, x.Traits)).All(x => x.Traits.HasKeyword("Flying"));
+        }
+        return (purpose.Damage ?? purpose.Shrinks) is { } amount ? Kills(amount)
+            : effect switch
+            {
+                Destroy => !traits.HasKeyword("Indestructible"),
+                Exile or ChangeZone or GainControl or ExchangeControl or ShuffleInto => true,
+                CombatRestriction => Stops([effect]),
+                DealDamage => mine.Any(x => Kills(x.Traits.Power)),
+                Fight => mine.Any(x => Kills(x.Traits.Power) && !Search.CombatPlans.Finishes(state, x.Object, x.Traits, traits.Power)),
+                _ => purpose.Taps,
+            };
+    }
+
+    /// <summary>
+    /// Whether what is done to the opponent's permanent ends what its static abilities do for the others: it dies, leaves, changes sides or loses its abilities.
+    /// Not when it's only tapped, shrunk or kept from fighting, nor under an aura that destroys it in time ("when enchanted creature is dealt damage, destroy it").
+    /// </summary>
+    public static bool Ends(GameState state, ChooseTargets decision, GameObject permanent)
+    {
+        if (EffectOf(state, decision) is not { } effect)
+            return decision.Source is { } source && state.Object(source) is { Card: { IsAura: true } aura }
+                && aura.Abilities.SelectMany(NodeWalker.Nodes).Any(x => x is LoseAllAbilities or GainControl);
+        return effect is LoseAllAbilities || Of(state, decision) is { Taps: false } && effect is not CombatRestriction && TakesOut(state, decision, permanent);
+    }
+
     // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).
     static readonly HashSet<string> NoMoreOfIt = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -207,8 +262,12 @@ public static class TargetIntent
     {
         if (decision.Source is not { } id || state.Object(id) is not { } source || target.Object is not { } on || state.Object(on) is not { Zone: MTGEngine.Core.Zone.Battlefield } held)
             return false;
+        // (Or will have, from a spell or ability of its player's waiting to resolve: two Tunnels of Hate trigger together, and the second double
+        // strike went to the creature the first was given to.)
+        var coming = state.Stack.Where(x => x.Controller == decision.Player && x.Targets.Contains(target)).SelectMany(x => x.Effects).SelectMany(NodeWalker.Nodes).OfType<Pump>()
+            .Where(x => x is { Remove: false, ChoiceOf: null, Keywords: not null }).SelectMany(x => x.Keywords).Select(x => x.Keyword).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Has(IReadOnlyList<KeywordInstance> keywords) => Characteristics.Of(state, held) is var traits
-            && keywords.All(k => k is { Amount: null, Cost: null, Parameter: null, Stats: null } && NoMoreOfIt.Contains(k.Keyword) && traits.HasKeyword(k.Keyword));
+            && keywords.All(k => k is { Amount: null, Cost: null, Parameter: null, Stats: null } && NoMoreOfIt.Contains(k.Keyword) && (traits.HasKeyword(k.Keyword) || coming.Contains(k.Keyword)));
         // What it gives what it's attached to; its other abilities do nothing for that, but one that watches ("whenever equipped creature attacks").
         bool OnlyGives(IEnumerable<Ability> abilities, bool arriving) => abilities.ToList() is var all && all.OfType<StaticAbility>().Any() && all.All(a => a switch
         {
@@ -225,7 +284,7 @@ public static class TargetIntent
             return source.Zone == MTGEngine.Core.Zone.Battlefield && OnlyGives(Characteristics.AbilitiesOf(state, source), false);
         // The whole of what the spell or ability does.
         if (effect is null || !(source.Zone == MTGEngine.Core.Zone.Battlefield ? Characteristics.AbilitiesOf(state, source) : source.Card.Abilities)
-                .Any(a => ReferenceEquals(effect, a switch { SpellAbility spell => spell.Effect, ActivatedAbility activated => activated.Effect, _ => null })))
+                .Any(a => ReferenceEquals(effect, a switch { SpellAbility spell => spell.Effect, ActivatedAbility activated => activated.Effect, TriggeredAbility triggered => triggered.Effect, _ => null })))
             return false;
         if (source.Zone != MTGEngine.Core.Zone.Battlefield && source.Card.Abilities.Any(a => a is not (SpellAbility or KeywordLine) || a is SpellAbility spell && !ReferenceEquals(spell.Effect, effect)))
             return false;
@@ -240,7 +299,7 @@ public static class TargetIntent
         };
     }
 
-    static Effect EffectOf(GameState state, ChooseTargets decision)
+    internal static Effect EffectOf(GameState state, ChooseTargets decision)
     {
         if (decision.Slot is not { } slot || decision.Source is not { } source)
             return null;
@@ -250,6 +309,10 @@ public static class TargetIntent
         IEnumerable<IrNode> roots = obj.Card.Abilities;
         if (obj.Card.Back is { } back)
             roots = roots.Concat(back.Abilities);
+        // (A room whose second door was opened first is its second half, and its first still to be opened is told by neither: Glassworks was
+        // unlocked with Shattered Yard open and no creature across the table, nothing knowing what its 4 damage was for.)
+        if (obj.FrontFace is { } front && !ReferenceEquals(front, obj.Card))
+            roots = roots.Concat(front.Abilities);
         // (And the text it's cast with cleaved, without its bracketed words: Parasitic Grasp's "target creature" had no intent,
         // so Search aimed its 3 damage at its own Fearsome Werewolf.)
         if (obj.Card.Cleaved is { } cleaved)
@@ -302,7 +365,8 @@ public static class TargetIntent
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             // "+3/-3" (Spatial Contortion, Nameless Inversion and 14 more): toughness lost can kill, whatever power comes with it
             // (Search killed its own Eldrazi Scion with it).
-            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help, Weakens: !pump.Remove && Sign(pump.Power) < 0 && Sign(pump.Toughness) == 0),
+            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help, Brief: !pump.Remove, Hastes: !pump.Remove && (pump.Keywords?.Any(k => k.Keyword == "Haste") ?? false), Weakens: !pump.Remove && Sign(pump.Power) < 0 && Sign(pump.Toughness) == 0,
+                Shrinks: !pump.Remove && pump.PerEach is null && pump.Toughness is Fixed { Value: < 0 and var less } ? -less : null),
             // "When this equipment enters, attach it to target creature you control" (Embercleave): its own creature, the best one.
             Attach { Attachment: Self, To: ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.You } } } => new(Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),

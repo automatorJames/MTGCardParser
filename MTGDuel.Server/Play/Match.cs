@@ -186,7 +186,9 @@ public sealed class Match
         var seed = setup.Seed ?? Random.Shared.Next();
         _seats = setup.Seats.Select((s, i) => s.Human
             ? (Seat)new HumanSeat(i, s.Name)
-            : new BotSeat(i, s.Name, () => Bots.BotFactory.Create(s.Bot, seed + 7919 * (i + 1) + _gameNumber, _botDeckModel), s.Bot.ToString()))
+            : new BotSeat(i, s.Name, () => Bots.BotFactory.Create(s.Bot, seed + 7919 * (i + 1) + _gameNumber, _botDeckModel), s.Bot.ToString(),
+                // (Its close choices only while a person at the other seat thinks: against another bot there is no such time.)
+                setup.Seats[1 - i].Human && Bots.BotFactory.OnlyWhileIdle(s.Bot) ? () => Bots.BotFactory.Create(new("search", new Dictionary<string, string> { ["closedeals"] = "0" }), seed + _gameNumber, _botDeckModel) : null))
             .ToArray();
         foreach (var seat in _seats)
             seat.Match = this;
@@ -379,6 +381,7 @@ public sealed class Match
         {
             (seat as BotSeat)?.NewGame();
             (seat as HumanSeat)?.NewGame();
+            (seat as HumanSeat)?.Stops.Rewound();
             seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
         }
         _resumed.Clear();
@@ -501,7 +504,10 @@ public sealed class Match
             _writer.Dispose();
         }
         foreach (var seat in _seats)
+        {
             seat.Clock?.Stop();
+            (seat as BotSeat)?.GameOver();
+        }
         return new GameResult(_gameNumber, winnerSeat, reason, _game?.State.Turn ?? 0, _writer.Path);
     }
 
@@ -513,6 +519,7 @@ public sealed class Match
         _step = null;
         _skipped.Clear();
         _stackSources.Clear();
+        _unheld.Clear();
         lock (_lines)
         {
             _lines.Clear();
@@ -535,7 +542,7 @@ public sealed class Match
         lock (_answered)
             if (!_answered.Any(x => x.Seat == seat && !x.Automatic))
                 return false;
-        human.Rewind();
+        human.Rewind(askAgain: true);
         return true;
     }
 
@@ -759,6 +766,13 @@ public sealed class Match
     /// <summary>The invariant checks of a playtested match (Playtest/Invariants.cs), run at each decision; null otherwise.</summary>
     public MTGDuel.Server.Playtest.InvariantMonitor Invariants { get; set; }
 
+    /// <summary>A person has been asked for an action: a bot at the other seat may think ahead meanwhile.</summary>
+    internal void ThinkWhile(Game game, ChooseAction asked)
+    {
+        foreach (var seat in _seats)
+            (seat as BotSeat)?.ThinkWhile(game, asked);
+    }
+
     internal void BeforeDecision(Game game, Seat seat, Decision decision)
     {
         _game = game;
@@ -826,6 +840,9 @@ public sealed class Match
     /// <summary>Whether a bot decides for this player, in its own seat or sitting in for somebody: what it does is given a moment on the screen.</summary>
     bool ByBot(PlayerId player) => _seats[_seatOfPlayer[player.Value]] is not HumanSeat { Piloted: false };
 
+    /// <summary>Fast mode: the bot's permanent spells on the stack the screen didn't hold on, to be pointed out as they enter.</summary>
+    readonly HashSet<ObjectId> _unheld = [];
+
     /// <summary>The game to the humans: the log lines since last time and their views. When a bot did something they should see, the screen holds a moment.</summary>
     void Publish(Game game, Seat deciding, bool final = false)
     {
@@ -839,6 +856,10 @@ public sealed class Match
         var botStacked = false;
         var botActed = false;
         var humans = _seats.OfType<HumanSeat>().ToList();
+        // Fast mode: a permanent spell none of the humans can answer now goes straight onto the battlefield.
+        bool? straight = null;
+        bool Straight() => straight ??= humans.Count > 0 && humans.All(h => h.Stops.Settings.FastMode
+            && StopPolicy.OnlyPass(state, PlayerOf(h.Index), game.LegalActions(PlayerOf(h.Index))));
         var newLines = humans.ToDictionary(h => h.Index, _ => new List<LogLine>());
         for (var i = _published; i < log.Count; i++)
         {
@@ -851,7 +872,9 @@ public sealed class Match
                 Triggered t => t.Item.Targets.Count > 0 && ByBot(t.Item.Controller),
                 _ => false,
             };
-            if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
+            if (bots && e is SpellCast { Item.Spell: { } cast } && state.Object(cast) is { Zone: Zone.Stack, Card.IsPermanentCard: true } && Straight())
+                _unheld.Add(cast);
+            else if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
                 botPermanent = true;
             else
                 botStacked |= bots;
@@ -870,6 +893,8 @@ public sealed class Match
         // The whole log again after a rewind (Ctrl+Z): what the bot did there was seen already, so the screen doesn't hold.
         var republished = _republished;
         _republished = false;
+        var entered = _unheld.Where(x => state.Object(x)?.Zone == Zone.Battlefield).Select(x => x.Value).ToList();
+        _unheld.RemoveWhere(x => state.Object(x)?.Zone != Zone.Stack);
         foreach (var human in humans)
         {
             var view = ViewProjector.Project(state, PlayerOf(human.Index), Context(), human.RevealAll);
@@ -882,7 +907,8 @@ public sealed class Match
             }
             if (newLines[human.Index].Count > 0)
                 _sink.Log(this, human.Index, newLines[human.Index]);
-            _sink.View(this, human.Index, view);
+            // (Only as it's sent now: a page that reconnects isn't shown it again.)
+            _sink.View(this, human.Index, entered.Count > 0 ? view with { Entered = entered } : view);
         }
         if (!final && !republished && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
             Thread.Sleep(pause);
@@ -1060,6 +1086,8 @@ public sealed class Match
 
     public HumanSeat Human(int seat) => _seats.ElementAtOrDefault(seat) as HumanSeat;
 
+    public BotSeat Bot(int seat) => _seats.ElementAtOrDefault(seat) as BotSeat;
+
     // What the debug assistant reads (Assistant/DuelAssistantTools.cs): the match as the player can't see it.
 
     readonly List<BotDecision> _botDecisions = [];
@@ -1072,6 +1100,9 @@ public sealed class Match
         lock (_botDecisions)
             return _botDecisions.ToList();
     }
+
+    /// <summary>What the seat's player would have drawn next, the top card first, once the game is over (as MTGO shows it), a concession included; nothing before.</summary>
+    public IReadOnlyList<ObjectView> NextCards(int seat) => _game?.State is { } state && (state.Over || _games.Count >= _gameNumber) ? ViewProjector.Library(state, PlayerOf(seat), Context()) : [];
 
     /// <summary>The game as it is now with nothing hidden, from the seat's side; null between games.</summary>
     /// <summary>What the seat's player may see: their hand, not the opponent's (a playtester plays from this).</summary>

@@ -42,7 +42,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddWorld(settings.LibraryConnectionString);
 builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
-builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCatalog>(), settings, x.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<DuelHub>>(), x.GetRequiredService<EngineInfo>(), null));
+builder.Services.AddSingleton(x => new MatchRegistry(new(x.GetRequiredService<DeckCatalog>), settings, x.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<DuelHub>>(), x.GetRequiredService<EngineInfo>(), null));
 // The hub asks after the assistant of a debug match. There are no debug matches here.
 builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<AssistantRegistry>();

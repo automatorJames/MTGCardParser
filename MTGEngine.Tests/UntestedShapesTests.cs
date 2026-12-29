@@ -5704,7 +5704,7 @@ public sealed class UntestedShapesTests
         var game = Start(new Do("Twin|Other"));
         if (name == "Seasons Past")
         {
-            foreach (var n in new[] { "Twin", "Twin", "Other" }) Put(game, Creature(n, cost: n == "Twin" ? "{2}" : "{3}"), P0, Zone.Graveyard);
+            foreach (var n in new[] { "Twin", "Its Twin", "Other" }) Put(game, Creature(n, cost: n == "Other" ? "{3}" : "{2}"), P0, Zone.Graveyard);
             Cast(game, name);
             Assert.Equal(gets, Hand(game));
         }

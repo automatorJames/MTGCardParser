@@ -26,11 +26,13 @@ After that no elevation is needed to publish, start or stop it. A change of your
 
 ## After every change
 
-Commit on `overworld`, push, then
+Commit on master, push, then
 
 ```powershell
 .\MTGWorld.Server\Service\publish.ps1
 ```
+
+The duels are the duel server's and client's own code, so a change there (or to the engine or the bots) is published twice: here and with `MTGDuel.Server\Service\publish.ps1`.
 
 It builds before it stops anything, so a build that fails leaves the old game running. It says which commit it serves (`+dirty` if something wasn't committed). An open page asks `/api/build` every few seconds; when another build answers it keeps its game, loads itself anew and goes on where it was (`src/renew.ts`). Duels in progress are taken up again from their logs.
 

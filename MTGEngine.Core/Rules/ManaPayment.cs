@@ -1108,11 +1108,25 @@ public static class ManaPayment
     public static ManaCost WayPaid(GameState state, PlayerId player, ManaCost cost, ManaPool pool) =>
         !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && ForCost(state, player, pool, way).Pay(way.SnowAsGeneric) is not null);
 
-    /// <summary>The color a card's own ability needs spent to cast it ("unless {w} was spent to cast it"), and how much; none without.</summary>
-    internal static (Color? Color, int Amount) SpentWanted(CardDefinition card) =>
+    /// <summary>The colors a card's own abilities need spent to cast it ("unless {w} was spent to cast it", "if {b}{b} was spent to cast it"), and how much of each.</summary>
+    internal static (Color Color, int Amount)[] SpentWanted(CardDefinition card) =>
         card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ManaSpent>()
             .Where(x => x is { For: Self, Color: { } named, Exactly: false, Amount: Fixed { Value: > 0 } } && Enum.TryParse<Color>(named, out _))
-            .Select(x => ((Color?)Enum.Parse<Color>(x.Color), ((Fixed)x.Amount).Value)).FirstOrDefault();
+            .Select(x => (Color: Enum.Parse<Color>(x.Color), ((Fixed)x.Amount).Value)).GroupBy(x => x.Color).Select(x => (x.Key, x.Max(y => y.Value))).ToArray();
+
+    /// <summary>The cost with its hybrid symbols, then its generic mana, paid in a color until so much of it is spent; null when it hasn't the symbols for that.</summary>
+    static ManaCost SpendingOn(ManaCost cost, (Color Color, int Amount) wanted)
+    {
+        while (cost.Colored.GetValueOrDefault(wanted.Color) < wanted.Amount)
+        {
+            var hybrid = cost.Hybrid.FindIndex(x => x.Contains(wanted.Color));
+            if (hybrid < 0 && cost.Generic == 0)
+                return null;
+            cost = (hybrid >= 0 ? cost with { Hybrid = cost.Hybrid.RemoveAt(hybrid) } : cost with { Generic = cost.Generic - 1 })
+                with { Colored = cost.Colored.SetItem(wanted.Color, cost.Colored.GetValueOrDefault(wanted.Color) + 1) };
+        }
+        return cost;
+    }
 
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
     public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null, bool fromSources = false) =>
@@ -1142,21 +1156,21 @@ public static class ManaPayment
     public static bool CantSpendMana(Purpose purpose) => purpose?.Spell is { } spell && CardFacts.Of(spell.Card).TakesNoMana;
 
     /// <param name="whether">Only whether it can be paid is asked, not how: the plan returned may be any.</param>
-    static ImmutableList<(Source Source, Color? Color)> PlanFor(GameState state, PlayerId player, ManaCost cost, bool convoke, Purpose purpose, bool fromSources, bool whether = false)
+    static ImmutableList<(Source Source, Color? Color)> PlanFor(GameState state, PlayerId player, ManaCost cost, bool convoke, Purpose purpose, bool fromSources, bool whether = false, bool favored = false)
     {
         // "Double the amount of each type of unspent mana you have": the pool is what the ability works on, so its cost is
         // paid from untapped sources where they'll do.
         if (!fromSources && PaysFromSources(purpose) && PlanFor(state, player, cost, convoke, purpose, fromSources: true, whether) is { } tapped)
             return tapped;
         // "Sacrifice it unless {w} was spent to cast it" (Court Hussar): that color pays the generic where it can (Search paid
-        // {u}{r}{r} with a Plains untapped, and the Hussar was sacrificed).
-        if (purpose?.Spell is { } wanting && cost.Generic > 0 && CardFacts.Of(wanting.Card).SpentWanted is ({ } wantedColor, var wantedAmount)
-            && cost.Colored.GetValueOrDefault(wantedColor) < wantedAmount)
+        // {u}{r}{r} with a Plains untapped, and the Hussar was sacrificed), and the hybrid symbols (Deceit evoked for {u}{b} did neither what
+        // {u}{u} nor what {b}{b} gives): for all it wants at once, else for the first it can.
+        if (!favored && !whether && purpose?.Spell is { } wanting && (cost.Generic > 0 || cost.Hybrid.Count > 0) && CardFacts.Of(wanting.Card).SpentWanted is { Length: > 0 } wanted)
         {
-            var extra = Math.Min(cost.Generic, wantedAmount - cost.Colored.GetValueOrDefault(wantedColor));
-            var strict = cost with { Generic = cost.Generic - extra, Colored = cost.Colored.SetItem(wantedColor, cost.Colored.GetValueOrDefault(wantedColor) + extra) };
-            if (PlanFor(state, player, strict, convoke, purpose, fromSources, whether) is { } spent)
-                return spent;
+            var all = wanted.Aggregate(cost, (so, x) => so is null ? null : SpendingOn(so, x));
+            foreach (var strict in wanted.Length == 1 ? [all] : wanted.Select(x => SpendingOn(cost, x)).Prepend(all))
+                if (strict is not null && PlanFor(state, player, strict, convoke, purpose, fromSources, favored: true) is { } spent)
+                    return spent;
         }
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)

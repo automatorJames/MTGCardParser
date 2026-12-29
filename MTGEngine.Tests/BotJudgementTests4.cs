@@ -284,8 +284,11 @@ public sealed class BotJudgementTests4
         (string, PlayerId, Zone)[] board = [.. Out("Island", "Island", "Swamp", "Swamp"), .. Hand("Twist Reality"),
             .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 6), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Hand), 3)];
         var giants = new DeckModel([Cards.DeckOf("Giants", (Cards.Basic("Forest"), 17), (Cards.Named("Craw Wurm"), 12), (Cards.Named("Grizzly Bears"), 11))]);
-        int Kept(bool used) => Taken(x => x with { Used = used, Decks = giants }, 6, board).Count(x => x == "Main2 pass");
-        Assert.Equal((0, 6), (Kept(false), Kept(true)));
+        int Kept(bool used, bool modes) => Taken(x => x with { Used = used, Decks = giants, RolloutPolicy = s => new HeuristicAgent(s, modes: modes) }, 6, board).Count(x => x == "Main2 pass");
+        Assert.Equal((0, 6), (Kept(false, false), Kept(true, false)));
+        // Half of those 59 manifested dread instead: with the rollouts' player countering when it answers, it mostly keeps the mana by itself.
+        Assert.InRange(Kept(false, true), 3, 6);
+        Assert.Equal(6, Kept(true, true));
     }
 
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was

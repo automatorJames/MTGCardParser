@@ -677,6 +677,13 @@ public static class Filters
     /// </summary>
     internal static int Comparing { get => _comparing; set => _comparing = value; }
 
+    /// <summary>
+    /// The filter for offering what's to be picked "with different powers": every one that fits, two alike as well, since which of
+    /// them is the player's to say (Rip, Spawn Hunter; ChooseTargets.Unlike). Those with one name are the same card, and stay one.
+    /// </summary>
+    public static ObjectFilter AlikeToo(ObjectFilter filter) =>
+        filter?.With?.Any(x => x is Distinct { Characteristic: not "Name" }) == true ? filter with { With = filter.With.Where(x => x is not Distinct).ToList() } : filter;
+
     /// <summary>"Creatures with different powers", "cards with different names": one of each value, when the filter asks for it.</summary>
     public static IEnumerable<T> DistinctBy<T>(IEnumerable<T> items, ObjectFilter filter, GameState state, Func<T, GameObject> objectOf)
     {

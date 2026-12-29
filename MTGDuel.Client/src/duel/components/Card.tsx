@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
-import { artOf, faceOf, pictures, scanOf, useCard, useTokenArt } from '../cards'
+import { artOf, faceOf, pictures, scanOf, useCard, useTokenArt, useTokenText } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, ManaSymbol, RulesText } from './Symbols'
 import { buffLabel, gainedKeywords } from '../keywords'
@@ -12,6 +12,8 @@ interface CardProps {
   cardName?: string
   width: number
   highlight?: Highlight
+  /** What the player is asked comes from this card: tagged "this", whatever else is marked on it (it may be a candidate itself). */
+  asking?: boolean
   onClick?: (e: MouseEvent) => void
   onHover?: (on: boolean) => void
   /** Leave out the text box (tiny cards in a list). */
@@ -27,11 +29,14 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact, picture, over }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, asking, onClick, onHover, compact, picture, over }: CardProps) {
+  const tag = asking || highlight === 'source' ? <div className="card-source-tag">this</div> : null
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
   const tokenArt = useTokenArt(object?.token && !object.hidden ? object : null)
+  // (And its text, as printed on it: Cragflame's.)
+  const tokenText = useTokenText(object?.token && !object.hidden ? object : null)
   const face = faceOf(entry, object?.name ?? cardName, object?.backFace)
   const events = {
     onClick,
@@ -58,6 +63,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           </div>
         ))}
         <Badges object={object} />
+        {tag}
       </div>
     )
   }
@@ -69,6 +75,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
         <Gained object={object} face={undefined} />
         <Badges object={object} />
         {object.sick ? <Sick /> : null}
+        {tag}
       </div>
     )
   }
@@ -89,18 +96,18 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           <span className="card-type">{typeLine}</span>
           {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{(object?.printing?.split(':')[0] ?? entry.set).toUpperCase()}</span> : null}
         </div>
-        {compact ? null : <TextBox face={face} object={object} />}
+        {compact ? null : <TextBox face={face} object={object} tokenText={tokenText} />}
         <Stats object={object} face={face} />
       </div>
       {over ?? (object ? pictures.over?.(object) : null)}
       {object ? <Badges object={object} /> : null}
-      {object && !compact ? <Gained object={object} face={face} /> : null}
+      {object && !compact ? <Gained object={object} face={face} tokenText={tokenText} /> : null}
       {object?.limits?.length && !compact ? (
         <div className="card-limits" title={object.limits.join(', ')}>
           {object.limits.map((x) => <span key={x} className="limit">{x}</span>)}
         </div>
       ) : null}
-      {highlight === 'source' ? <div className="card-source-tag">this</div> : null}
+      {tag}
     </div>
   )
 })
@@ -133,10 +140,10 @@ function Sick() {
   )
 }
 
-function TextBox({ face, object }: { face: CardFace | undefined; object?: ObjectView }) {
+function TextBox({ face, object, tokenText }: { face: CardFace | undefined; object?: ObjectView; tokenText?: string | null }) {
   const box = useRef<HTMLDivElement>(null)
-  // Tokens and cards the catalog lacks show their keywords instead of Oracle text.
-  const text = face?.oracleText ?? (object?.keywords?.length ? object.keywords.join(', ') : '')
+  // Tokens no printing is known of, and cards the catalog lacks, show their keywords instead of Oracle text.
+  const text = face?.oracleText ?? tokenText ?? (object?.keywords?.length ? object.keywords.join(', ') : '')
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -188,8 +195,9 @@ function Badges({ object }: { object: ObjectView }) {
   const buffs = object.buffs ?? []
   return (
     <>
-      {counters.length + buffs.length > 0 ? (
+      {counters.length + buffs.length > 0 || object.copier ? (
         <div className="card-counters">
+          {object.copier ? <span className="card-copier" title={`${object.copier}, as a copy of ${object.name}`}>Copy: {object.copier}</span> : null}
           {buffs.map((b, i) => (
             <span key={`buff${i}`} className={`counter buff buff-${b.kind}`} title={`${buffLabel(b)} from ${b.from ?? 'an effect'}${b.kind === 'turn' ? ', for a while' : ''}`}>
               {buffLabel(b)}{b.from ? <em>{b.from}</em> : null}
@@ -208,8 +216,8 @@ function Badges({ object }: { object: ObjectView }) {
  * The keywords a permanent has that its printed text doesn't give it (indestructible from Hardened Escort, flying from
  * an aura): marked on the card, as its changed power and toughness are. A face-down one has none of what is printed on it.
  */
-function Gained({ object, face }: { object: ObjectView; face: CardFace | undefined }) {
-  const gained = gainedKeywords(object.keywords, object.faceDown ? '' : face?.oracleText, object.zone)
+function Gained({ object, face, tokenText }: { object: ObjectView; face: CardFace | undefined; tokenText?: string | null }) {
+  const gained = gainedKeywords(object.keywords, object.faceDown ? '' : face?.oracleText ?? tokenText ?? undefined, object.zone)
   // The ability words whose condition holds now: delirium with four card types in the graveyard.
   const active = object.active ?? []
   if (gained.length + active.length === 0) return null

@@ -30,7 +30,7 @@ export function watchBuild(intervalMs = 2000) {
         const matches = (await (await fetch('/api/matches', { cache: 'no-store' })).json()) as { id: string }[]
         if (!matches.some((m) => m.id === match[1])) window.location.hash = ''
       } catch {
-        window.location.hash = ''
+        // No answer says nothing about the match: the page loads at it, and says so itself if it's gone.
       }
     }
     window.location.reload()

@@ -30,7 +30,7 @@ public sealed class DuelTests : IDisposable
     void Start()
     {
         var settings = new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 };
-        _matches = new MatchRegistry(_cards.Decks, settings, _hub, new EngineInfo("test"), null);
+        _matches = new MatchRegistry(new(_cards.Decks), settings, _hub, new EngineInfo("test"), null);
         _duels = new Duels(_cards.Game, _cards.Store, _matches);
         _duels.Restore();
     }

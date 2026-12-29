@@ -20,6 +20,8 @@
 .settled .what b { color: #ffd98a; }
 .settled .sore { display: flex; gap: 14px; align-items: center; margin: 12px 0 0; padding: 10px 12px; background: #17131f; text-align: left; }
 .settled .sore > .pixel-card { flex: none; }
+.settled .next-cards { flex-wrap: nowrap; justify-content: safe center; max-width: 100%; padding: 4px 4px 8px; overflow: auto hidden; text-align: left; }
+.settled .next-cards > * { flex: none; }
 .settled .modal-buttons { justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) { .settled .changed.won, .settled .changed.lost { animation-duration: 1ms; animation-delay: 0s; } }

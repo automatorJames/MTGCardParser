@@ -1,7 +1,7 @@
 import { type ReactNode, useSyncExternalStore } from 'react'
 import { printingUrl } from '../decks/printings'
 import type { CardEntry, CardFace, ObjectView } from './types'
-import { tokenArtFor, type TokenIndex } from './tokens'
+import { tokenArtFor, tokenTextFor, type TokenIndex } from './tokens'
 
 // The card catalog, fetched by name as cards come into view and kept for the page's life. A name the server
 // doesn't know (a token, a card missing from the art sync) is remembered as null so it isn't asked for again.
@@ -115,9 +115,19 @@ function loadTokens() {
 
 /** A token's art (a URL), from Scryfall's printings of tokens of its name; null while loading or when there's none. */
 export function useTokenArt(token: Parameters<typeof tokenArtFor>[1] | null | undefined): string | null {
-  const index = useSyncExternalStore(subscribeTokens, () => tokenIndex)
-  if (!token) return null
-  if (index === undefined) loadTokens()
-  const art = index ? tokenArtFor(index, token) : null
+  const index = useTokens(!!token)
+  const art = index && token ? tokenArtFor(index, token) : null
   return art ? `/assets/${pictures.art(art)}` : null
+}
+
+/** A token's rules text as printed on it; null while loading or when no printing is known. */
+export function useTokenText(token: Parameters<typeof tokenTextFor>[1] | null | undefined): string | null {
+  const index = useTokens(!!token)
+  return index && token ? tokenTextFor(index, token) : null
+}
+
+function useTokens(wanted: boolean) {
+  const index = useSyncExternalStore(subscribeTokens, () => tokenIndex)
+  if (wanted && index === undefined) loadTokens()
+  return index
 }

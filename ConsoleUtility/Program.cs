@@ -177,6 +177,11 @@ internal class Program
                 break;
 
             // compared FILE: what an arena's compare=FILE holds so far, setting by setting.
+            // shorthand rules.jsonl [decks=dsk] [games=200] [seed=1] [show=40] [bot=search] [roles=1]: the bots' own idea of the rules in combat beside the engine's, over the positions of played games.
+            case "shorthand":
+                ShorthandCommand.Run(args[1], args.Skip(2));
+                break;
+
             case "compared":
                 foreach (var line in MTGEngine.Agents.Search.ComparedChoices.Summary(File.ReadLines(args[1])))
                     Console.WriteLine(line);

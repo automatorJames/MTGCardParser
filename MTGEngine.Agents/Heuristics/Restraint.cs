@@ -17,10 +17,10 @@ public static class Restraint
     public static bool Threatened(GameState state, PlayerId me, TargetRef target) =>
         state.Stack.Any(x => x.Controller != me && x.Targets.Contains(target));
 
-    /// <summary>The mana the player could make now: what's in its pool and one for each untapped permanent of its with a mana ability.</summary>
+    /// <summary>The mana the player could make now: what's in its pool and one for each untapped permanent of its with a mana ability (a land manifested face down has none).</summary>
     public static int ManaAvailable(GameState state, PlayerId me) =>
         state.Player(me).Pool.Total
-        + state.Battlefield.Count(x => x.Controller == me && !x.Tapped && (x.Card.IsLand || Characteristics.AbilitiesOf(state, x).Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana))));
+        + state.Battlefield.Count(x => x.Controller == me && !x.Tapped && (x.Card.IsLand && !x.FaceDown || Characteristics.AbilitiesOf(state, x).Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana))));
 
     /// <summary>The mana a permanent's ward asks of a spell or ability that targets it; null without a ward paid in mana.</summary>
     public static int? WardCost(GameState state, GameObject obj)
@@ -92,9 +92,72 @@ public static class Restraint
                     : purpose.Saves && Threatened(state, me, TargetRef.Of(x.Id)));
                 if (!state.Battlefield.Any(x => !(spendsItself && x.Id == source) && Filters.Matches(state, slot.Filter, x, me, source) && Worth(x)))
                     return true;
+                // (Nor for an amount that is 0 now: Roaring Furnace's damage, "equal to the number of cards in your hand", with none.)
+                bool Holds(IrNode x) => NodeWalker.Nodes(x).Contains(slot, ReferenceEqualityComparer.Instance);
+                // (Told only of what comes first: a creature made by the step before is one more to count.)
+                // (And only where the rest does nothing either: Last Stand has a Saproling for each Forest too.)
+                if (!NodeWalker.Nodes(root).OfType<Sequence>().Any(x => x.Steps.Count > 1 && Holds(x) && !Holds(x.Steps[0]))
+                    && roots.All(x => ReferenceEquals(x, root) || x is SpellAbility { Effect: { } rest } && (rest is Replacement || DoesNothing(state, me, source, rest)))
+                    && NodeWalker.Nodes(root).OfType<Effect>().Any(x => Holds(x) && DoesNothing(state, me, source, x)))
+                    return true;
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Whether an effect does nothing now, for all it does is by a count that is 0: damage by the cards in a hand that is empty, a token for
+    /// each counter on Twitching Doll with none. False where the count can't be told yet.
+    /// </summary>
+    static bool DoesNothing(GameState state, PlayerId me, ObjectId source, Effect effect)
+    {
+        // (What is cast from a hand has left it by then.)
+        var then = state.Object(source) is { Zone: Zone.Hand } cast ? state.WithPlayer(state.Player(me) with { Hand = state.Player(me).Hand.Remove(source) }) with { Objects = state.Objects.SetItem(source, cast with { Zone = Zone.Stack }) } : state;
+        EffectContext ctx = null;
+        bool Zero(Quantity count)
+        {
+            if (count is Fixed { Value: 0 })
+                return true;
+            if (count is not (CountOf { Of: ObjectSelector } or DistinctCount { Among: ObjectSelector }))
+                return false;
+            // Of all there are now, not of what the effect itself chooses, shows or did, or what was paid for it (Monstrous Emergence's damage, by the
+            // creature shown for it; Flesh Allergy's life, by the creatures that died this turn, the one sacrificed among them).
+            if (!NodeWalker.Nodes(count).All(x => x switch
+                {
+                    PlayerSelector who => who is { Kind: PlayerKind.You or PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachPlayer or PlayerKind.AnyPlayer, Where: null },
+                    ObjectSelector all => all.Quantifier == Quantifier.All,
+                    Selector other => other is Self,
+                    Related to => to.Relation is Relation.On or Relation.AttachedTo or Relation.ExiledWith or Relation.OtherThan,
+                    Predicate told => told is CharacteristicBound or HasKeywords or WithCounters,
+                    Quantity or Effect or Condition => x == count || x is Fixed,
+                    _ => true,
+                }))
+                return false;
+            // (A permanent on its way may be one of them itself, or come with counters: only a hand or a graveyard is as it was.)
+            if (state.Object(source) is { Zone: Zone.Hand, Card: { IsInstant: false, IsSorcery: false } } && NodeWalker.Nodes(count).OfType<ObjectSelector>().Any(x => x.Filter?.Zone is null))
+                return false;
+            try
+            {
+                return Quantities.Evaluate(count, ctx ??= EffectContext.Snapshot(then, me, source)) == 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+        return effect switch
+        {
+            Sequence { Steps: { Count: > 0 } steps } => steps.All(x => DoesNothing(state, me, source, x)),
+            DealDamage { Divided: null, Portions: { Count: > 0 } portions } => portions.All(x => Zero(x.Amount)),
+            CreateTokens tokens => Zero(tokens.Count) || Zero(tokens.PerEach),
+            ForEachOf each => Zero(each.Count),
+            Draw draw => Zero(draw.Count),
+            Mill mill => Zero(mill.Count),
+            GainLife gain => Zero(gain.Amount),
+            LoseLife lose => Zero(lose.Amount),
+            PutCounters { Counters.Count: { } count } => Zero(count),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -189,6 +252,7 @@ public static class Restraint
         action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
         && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
             || EdictForNothing(state, me, card)
+            || SweepsNoneOfTheirs(state, me, card)
             || PacifismOnFreeSacrifice(state, me, cast.Card, card)
             || CopyNextSpellForNothing(state, me, cast, card)
             || GrantsTapForNothing(state, me, cast.Card, card));
@@ -208,6 +272,48 @@ public static class Restraint
         return effects.Cast<GrantAbility>().All(grant => !state.Battlefield.Any(x => x.Controller == me && !x.Tapped
             && Characteristics.Of(state, x) is { IsCreature: true } traits && (!x.EnteredThisTurn || traits.HasKeyword("Haste"))
             && Filters.Matches(state, ((ObjectSelector)grant.Objects).Filter, x, me, source)));
+    }
+
+    /// <summary>
+    /// An instant or sorcery that does nothing but destroy, exile, shrink or damage all permanents of a kind no opponent controls (Search cast Day of Black Sun
+    /// with its own Ashling the only small creature on the table).
+    /// </summary>
+    static bool SweepsNoneOfTheirs(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (!(card.IsInstant || card.IsSorcery))
+            return false;
+        static IEnumerable<Effect> Steps(Effect effect) => effect switch
+        {
+            Sequence sequence => sequence.Steps.SelectMany(Steps),
+            Lasting lasting => Steps(lasting.Effect),
+            _ => [effect],
+        };
+        var (swept, harms) = (false, false);
+        foreach (var effect in card.Abilities.OfType<SpellAbility>().SelectMany(x => Steps(x.Effect)))
+        {
+            if (effect is CantBeRegenerated)
+                continue;
+            var objects = effect switch
+            {
+                Destroy destroy => destroy.Objects,
+                Exile exile => exile.Objects,
+                Pump pump => pump.Objects,
+                LoseAllAbilities lose => lose.Objects,
+                // (Earthquake deals damage to each player too.)
+                DealDamage { Portions: [var portion] } => portion.To,
+                _ => null,
+            };
+            harms |= effect is Destroy or Exile or DealDamage || effect is Pump { Toughness: { } toughness } && CardRoles.Negative(toughness);
+            // ("Destroy those creatures": what the step before it named.)
+            if (swept && objects is Reference)
+                continue;
+            if (objects is not ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Zone: null, Kinds: { Count: > 0 } kinds } }
+                || kinds.Any(k => k.Vocabulary != "CardType" || k.Value == "Permanent")
+                || state.Battlefield.Any(x => x.Controller != me && kinds.Any(k => Characteristics.Of(state, x).Types.Contains(k.Value))))
+                return false;
+            swept = true;
+        }
+        return swept && harms;
     }
 
     /// <summary>
@@ -379,19 +485,7 @@ public static class Restraint
     /// The damage the opponent's creatures would deal <paramref name="me"/> attacking now: their power, less the biggest
     /// each of its untapped creatures could block (a flier only by a flier or one with reach).
     /// </summary>
-    public static int Incoming(GameState state, PlayerId me)
-    {
-        var attackers = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack") && t.Power > 0)
-            .Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).OrderByDescending(x => x.Traits.Power).ToList();
-        foreach (var blocker in state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block")))
-        {
-            var blocks = Characteristics.Of(state, blocker);
-            var stopped = attackers.FirstOrDefault(a => !a.Traits.HasKeyword("Flying") || blocks.HasKeyword("Flying") || blocks.HasKeyword("Reach"));
-            if (stopped.Obj is not null)
-                attackers.Remove(stopped);
-        }
-        return attackers.Sum(a => a.Traits.Power);
-    }
+    public static int Incoming(GameState state, PlayerId me) => Search.CombatPlans.SwingBack(state, me, []);
 
     /// <summary>
     /// A spell cast at sorcery speed that leaves no mana for an instant in hand whose life gain would survive the opponent's
@@ -584,7 +678,7 @@ public static class Restraint
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Zone: Zone.Hand, Card: { IsInstant: true } card } || !OnlyForAFight(card)
             // (With overOwn, spells and triggers waiting to resolve that threaten none of its creatures are no reason to cast one: Search
             // answered an opponent's Growing Dread, which manifests, with Jump Scare in their main phase.)
-            || !overOwn && !state.StackIsEmpty || UnderThreat(state, me))
+            || !overOwn && !state.StackIsEmpty || UnderThreat(state, me) && !(overOwn && NoAnswer(state, me, card)))
             return false;
         // (A card it would discard at the end of the turn is better cast.)
         if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)
@@ -608,6 +702,37 @@ public static class Restraint
             || state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))))
             return false;
         return !AnswersCasts(state, me) && !(held.Attacking && CouldWin(state, me, card));
+    }
+
+    /// <summary>
+    /// Whether the trick, with no fight on, does nothing about what is aimed at its creatures: power alone saves none (Turn Inside Out in
+    /// response to Stay Hidden, Stay Silent), though one that leaves something behind for a creature that dies is worth it for one about to.
+    /// </summary>
+    static bool NoAnswer(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (state.Step is Step.DeclareBlockers || card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Pump>().Any(x => x.Toughness is not (null or Fixed { Value: 0 }) || x.Keywords is { Count: > 0 }))
+            return false;
+        return !LeavesSomething(card) || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
+    }
+
+    /// <summary>Whether the trick gives its player something as the creature it went to dies: "when that creature dies this turn, manifest dread".</summary>
+    static bool LeavesSomething(CardDefinition card) => card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
+
+    /// <summary>
+    /// Whether a trick for the turn goes to a creature with no fight left to be in (Turn Inside Out, +3/+0, on its own tapped 0/2 in the
+    /// opponent's main phase, for Stay Hidden, Stay Silent was aimed at another): one that neither attacks nor blocks and can't any more
+    /// this turn, with nothing of the opponent's aimed at it that it might save it from.
+    /// </summary>
+    public static bool NoFightLeft(GameState state, PlayerId me, ObjectId? spell, TargetRef target)
+    {
+        if (spell is not { } id || state.Object(id) is not { Zone: Zone.Hand or Zone.Stack, Card: { IsInstant: true } card } || !OnlyForAFight(card)
+            || target.Object is not { } aimed || state.Object(aimed) is not { Zone: Zone.Battlefield } held || held.Controller != me || Characteristics.Of(state, held) is not { IsCreature: true } traits)
+            return false;
+        var fights = held.Attacking || held.Blocking is not null || !held.Tapped
+            && (state.ActivePlayer == me ? state.Step < Step.DeclareAttackers && !traits.Cant("Attack") : state.Step < Step.DeclareBlockers && !traits.Cant("Block"));
+        // (Nor one the opponent has it sacrifice a creature by, where the trick leaves something behind: Vile Mutilator's trigger on the stack.)
+        return !fights && !AnswersCasts(state, me) && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held])
+            || LeavesSomething(card) && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Sacrifice)));
     }
 
     static bool AnswersCasts(GameState state, PlayerId me) =>
@@ -651,7 +776,7 @@ public static class Restraint
                 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
                     && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
         var arrivals = Arrivals(face);
-        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || returns && ReturnsNothing(state, me, id, t))
+        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || NothingToGiveUp(state, me, id, t) || returns && ReturnsNothing(state, me, id, t))
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
 
@@ -667,6 +792,15 @@ public static class Restraint
     static bool ReturnsNothing(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
         arrival.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone.Zone: "Graveyard" } filter } }
         && !state.Player(me).Graveyard.Any(x => state.Object(x) is { } card && Filters.Matches(state, filter, card, me, source));
+
+    /// <summary>
+    /// Whether all an arrival does is asked for with a sacrifice ("you may sacrifice another enchantment or creature. If you do, draw two
+    /// cards") and there is nothing to sacrifice: Disturbing Mirth was cast on the second turn with only lands out.
+    /// </summary>
+    static bool NothingToGiveUp(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
+        arrival.Effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is Optional { Effect: Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You }, Objects: ObjectSelector { Filter: { } given } } }
+        && steps.Skip(1).All(x => x is Conditional { If: OutcomeCondition { Result: "Did" }, Else: null })
+        && !state.Battlefield.Any(x => x.Controller == me && x.Id != source && Filters.Matches(state, given, x, me, source));
 
     /// <summary>
     /// Whether the permanent cast, or the door unlocked, is there to remove something and does no more: an aura that holds down a
@@ -702,6 +836,47 @@ public static class Restraint
             UnlockDoor door when state.Object(door.Room) is { } room => (door.Room, Game.LockedDoors(room).Where(x => x.Back == door.Back).Select(x => x.Face).FirstOrDefault()),
             _ => (default, null),
         };
+
+    /// <summary>Whether casting the spell, unlocking the door or using the ability can take one of these creatures out of the way (<see cref="TargetIntent.TakesOut"/>) as it resolves or arrives.</summary>
+    /// <param name="loyalty">Also a planeswalker's ability (Kaito's, that taps a creature).</param>
+    public static bool Opens(GameState state, PlayerId me, LegalAction action, IReadOnlyList<ObjectId> openers, bool loyalty = false)
+    {
+        IEnumerable<IrNode> does;
+        ObjectId id;
+        if (action is ActivateAbility use)
+        {
+            if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not { } ability || !(ability is ActivatedAbility || loyalty && ability is LoyaltyAbility))
+                return false;
+            (id, does) = (use.Source, [(ability as ActivatedAbility)?.Effect ?? (ability as LoyaltyAbility)?.Effect]);
+            if (ability is ActivatedAbility { Costs: { } costs } && costs.Any(c => CostsAnAttacker(state, me, from, c)))
+                return false;
+        }
+        else
+        {
+            (id, var face) = Arriving(state, action);
+            if (face is null || face.Abilities.OfType<AdditionalCost>().Any(c => CostsAnAttacker(state, me, null, c.Cost)))
+                return false;
+            does = face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>() : face.IsAura ? face.Abilities.OfType<EnchantAbility>() : Arrivals(face);
+        }
+        return does.Where(x => x is not null).SelectMany(x => x is EnchantAbility { Target: ObjectSelector worn } ? [worn] : NodeWalker.Nodes(x).OfType<ObjectSelector>().Where(y => y.Quantifier == Quantifier.Target && OnBattlefield(y.Filter)))
+            .Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
+                && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
+    }
+
+    /// <summary>Whether the cost takes one of the creatures that would attack out of the attack: tapped or given up, with nothing else to give up (Final Vengeance).</summary>
+    static bool CostsAnAttacker(GameState state, PlayerId me, GameObject source, Cost cost)
+    {
+        bool Attacks(GameObject x) => Search.CombatPlans.CanAttack(state, x, Characteristics.Of(state, x));
+        return cost switch
+        {
+            CompoundCost { Parts: var parts } => parts.Any(c => CostsAnAttacker(state, me, source, c)),
+            CostChoice { Options: var choice } => choice.All(c => CostsAnAttacker(state, me, source, c)),
+            TapSelf or ActionCost { Action: Sacrifice { Objects: Self } } => source is not null && Attacks(source),
+            ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: var filter } } } =>
+                !state.Battlefield.Any(x => x.Controller == me && !Attacks(x) && Filters.Matches(state, filter, x, me, source?.Id ?? default)),
+            _ => false,
+        };
+    }
 
     /// <summary>What a card does as it enters, or as the door is unlocked.</summary>
     internal static List<TriggeredAbility> Arrivals(CardDefinition face) =>
@@ -751,7 +926,8 @@ public static class Restraint
     /// library and the flashback in its graveyard (with two to spare below six lands), so the land adds nothing this turn but
     /// an empty hand.
     /// </summary>
-    public static bool HoldLastLand(GameState state, PlayerId me)
+    /// <param name="beside">Its permanents' costs and a card it draws are to be paid in one turn (not so for the rollouts' player, which was measured without it).</param>
+    public static bool HoldLastLand(GameState state, PlayerId me, bool beside = true)
     {
         var hand = state.Player(me).Hand;
         if (hand.Count != 1 || state.Object(hand[0]) is not { Card.IsLand: true })
@@ -760,13 +936,16 @@ public static class Restraint
         // Nor while it could still draw something it couldn't cast: a player knows their own deck (three Plains left by Pox,
         // Eternal Dragon's seven mana still in the library).
         var costliest = state.Player(me).Library.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
+        // Nor with a use for its mana on the battlefield beside what it draws: with Shattered Yard to unlock for five and Meat Locker the draw, eight lands
+        // did one of the two a turn while an Island stayed in hand.
+        var wanted = Math.Max(MostManaWanted(state, me), state.Battlefield.Where(x => x.Controller == me).SelectMany(Game.LockedDoors).Sum(x => x.Face.ManaCost.ManaValue));
         // Nor while a card in its graveyard could be cast or used again for more: Reckless Charge's flashback {2}{r}, an unearth,
         // escape, embalm or disturb cost, retrace or jump-start at the card's own cost, an ability that works from there.
         var flashback = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null).Select(GraveyardMana).DefaultIfEmpty(0).Max();
         // And with two lands to spare while it has few: a land more is a second spell in a turn (two Mountains and a deck of
         // one- and two-drops). With six or more, enough for the costliest is enough (eight lands, Shroudstomper's seven the
         // most it could draw): the land is played when there's something to spend it on, and the opponent sees a card in hand.
-        return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + (lands >= 6 ? 0 : 2);
+        return lands >= Math.Max(beside ? wanted + costliest : Math.Max(MostManaWanted(state, me), costliest), flashback) + (lands >= 6 ? 0 : 2);
     }
 
     static readonly HashSet<string> _fromTheGraveyard = ["Flashback", "Escape", "Unearth", "Embalm", "Eternalize", "Disturb", "Scavenge", "Encore", "Harmonize"];
@@ -938,6 +1117,29 @@ public static class Restraint
         }
     }
 
+    /// <summary>The mode that counters, for certain, an opponent's spell on the stack of at least that mana value (one that lets its controller pay only when they can't), or null.</summary>
+    public static int? CounterMode(GameState state, ChooseOne modes, int leastWorth = 0)
+    {
+        if (modes.Modes is not { Count: > 0 } effects
+            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
+            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < leastWorth)
+            return null;
+        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
+        for (var mode = 0; mode < effects.Count; mode++)
+        {
+            var (counter, tax) = effects[mode] switch
+            {
+                CounterSpell plain => (plain, 0),
+                UnlessPaid { Effect: CounterSpell inner, Payment.Cost: PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
+                _ => (null, 0),
+            };
+            if (counter is null || tax > 0 && opponentMana >= tax || DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
+                continue;
+            return mode;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Whether "target creature can't attack or block this turn" can't change this turn's combat: on its own turn, no creature
     /// of its own can still attack (so no block to stop); on the opponent's, their attack is declared already, or no creature
@@ -984,6 +1186,9 @@ public static class Restraint
         // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll)
         // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
         if (RevealsOwnHandForName(effect) && state.Player(me).Hand.Count == 0)
+            return true;
+        // (What is sacrificed, discarded or exiled for it may be what it counts: Broodspinner itself is a card type in the graveyard.)
+        if ((!ability.Costs.Any(c => c is ActionCost) || !NodeWalker.Nodes(effect).OfType<ObjectFilter>().Any(x => x.Zone is not null)) && DoesNothing(state, me, source.Id, effect))
             return true;
         // Life it hasn't got: a cost of 4 life at 4 or less loses the game (Adanto Vanguard's indestructibility bought at 12,
         // 8 and 4 life).

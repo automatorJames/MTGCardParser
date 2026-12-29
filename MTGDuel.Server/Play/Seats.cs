@@ -49,7 +49,8 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
 }
 
 /// <summary>A bot: the agent decides, with the game itself when it looks ahead.</summary>
-public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec) : Seat(index, name)
+/// <param name="idle">With it, the bot's close choices are played out only while its opponent, a person, is thinking: what makes the bot that guesses their plays.</param>
+public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec, Func<IDecisionMaker> idle = null) : Seat(index, name)
 {
     // Each search sets a new list, so a list that's still the one from before means this decision wasn't searched.
     object Searched() => _agent switch
@@ -64,13 +65,67 @@ public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create,
     public override bool IsHuman => false;
 
     /// <summary>A fresh agent for each game, so nothing it learned carries over.</summary>
-    public void NewGame() => _agent = create();
+    public void NewGame()
+    {
+        GameOver();
+        _agent = create();
+        if (idle is not null && _agent is MTGEngine.Agents.Search.SearchAgent search)
+            search.Idle = new(Seen, Math.Max(1, Environment.ProcessorCount - 4));
+    }
+
+    /// <summary>A position as this seat may see it, by what a browser at it would be sent.</summary>
+    static string Seen(GameState state, PlayerId player) =>
+        System.Text.Json.JsonSerializer.Serialize(ViewProjector.Project(state, player, new("", 0, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>())));
+
+    /// <summary>The longest it thinks ahead over one choice of the player's: a page left open doesn't keep the computer busy.</summary>
+    static readonly TimeSpan _longest = TimeSpan.FromSeconds(60);
+
+    CancellationTokenSource _thinking;
+
+    /// <summary>What was played out ahead in this game, for the tests; null where the bot doesn't think ahead.</summary>
+    public MTGEngine.Agents.Search.IdlePlayouts Idle => (_agent as MTGEngine.Agents.Search.SearchAgent)?.Idle;
+
+    /// <summary>What went wrong thinking ahead last, if anything: the bot plays on without.</summary>
+    public string ThinkingError { get; private set; }
+
+    /// <summary>The opponent has been asked for an action: until this seat is asked for something, its close choices to come are played out (<see cref="MTGEngine.Agents.Search.SearchAgent.ThinkAhead"/>). Called on the game's thread.</summary>
+    public void ThinkWhile(Game game, ChooseAction asked)
+    {
+        StopThinking();
+        if (idle is null || _agent is not MTGEngine.Agents.Search.SearchAgent { Idle: not null } bot || !game.CanCopy)
+            return;
+        var copy = game.Copy([.. game.State.Players.Select(_ => (IDecisionMaker)new MTGEngine.Agents.PassiveAgent())]);
+        var thinking = _thinking = new CancellationTokenSource(_longest);
+        new Thread(() =>
+        {
+            try
+            {
+                bot.ThinkAhead(copy, asked, () => (MTGEngine.Agents.Search.SearchAgent)create(), () => (MTGEngine.Agents.Search.SearchAgent)idle(), thinking.Token);
+            }
+            // (Only a head start: whatever goes wrong with it, the game itself goes on.)
+            catch (Exception ex)
+            {
+                ThinkingError = ex.ToString();
+            }
+        }, 64 << 20) { IsBackground = true, Name = "thinking ahead", Priority = ThreadPriority.BelowNormal }.Start();
+    }
+
+    /// <summary>The game is over: nothing of it is thought of any more.</summary>
+    public void GameOver()
+    {
+        StopThinking();
+        Idle?.Close();
+    }
+
+    /// <summary>Stops thinking ahead: nothing more is begun. (Playouts under way are seen through, behind everything else: the player will often be asked again before the bot comes to that choice.)</summary>
+    public void StopThinking() => Interlocked.Exchange(ref _thinking, null)?.Cancel();
 
     /// <summary>What a searching bot weighed for its last decision, best first; null when it didn't search for it.</summary>
     public IReadOnlyList<PlanScore> LastPlans { get; private set; }
 
     protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
     {
+        StopThinking();
         Clock?.Start();
         try
         {
@@ -112,6 +167,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     volatile bool _rewind;
     volatile Func<IDecisionMaker> _pilots;
     volatile IDecisionMaker _pilot;
+    volatile bool _askAgain;
 
     public override bool IsHuman => true;
     public StopPolicy Stops { get; } = new();
@@ -130,9 +186,18 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
 
     public void Answer(PromptAnswer answer) => _answers.Add(answer);
 
-    /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
-    public void Rewind()
+    /// <summary>Fast mode: Ctrl pressed while nothing is asked of the player, who gets the next priority (<see cref="StopPolicy.RequestStop"/>).</summary>
+    public void RequestStop()
     {
+        if (Stops.Settings.FastMode && Pending is null)
+            Stops.RequestStop();
+    }
+
+    /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
+    /// <param name="askAgain">The decision it goes back to is the player's again, though their stops would pass it (they had stopped there with Ctrl).</param>
+    public void Rewind(bool askAgain = false)
+    {
+        _askAgain = askAgain;
         _rewind = true;
         _answers.Add(null);
     }
@@ -198,8 +263,11 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         if (_rewind)
         {
             _rewind = false;
+            Stops.Rewound();
             throw new GameRewound();
         }
+        var askAgain = _askAgain;
+        _askAgain = false;
         if (Piloting(game, decision) is { } made)
             return made;
         // Triggers that triggered together go on the stack in the default order; the player may change it afterwards
@@ -214,11 +282,14 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             (ordered, AskOrder) = (AskOrder, false);
         // (Not while triggers just ordered by default may be ordered again, nor just after they were ordered by hand: the player
         // is shown them first.)
-        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action) && !ordered && !Match.CanReorder(game))
+        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action) && !askAgain && !ordered && (Stops.SkipsReorder || !Match.CanReorder(game)))
         {
             Stops.Answered(state, new PassPriority());
             return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);
         }
+        // An attack settled ahead: none (passing the turn), or every creature that can (A in the first main phase).
+        if (decision is ChooseAttackers attack && !askAgain && Stops.Attack(state, attack) is { } all)
+            return (DecisionResponse.Of(all ? attack.Candidates : []), true);
         // Ward on what the player chose to target: they're only asked when they can pay, so it's paid for them (with the
         // usual automatic mana) rather than asking a question whose answer is all but always yes.
         if (decision is YesNo { Ward: true })
@@ -245,6 +316,8 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             prompt = prompt with { Undo = true };
         Pending = prompt;
         Match.SendPrompt(this, prompt);
+        if (decision is ChooseAction { Paying: null } thinkingOver)
+            Match.ThinkWhile(game, thinkingOver);
         Clock?.Start();
         try
         {
@@ -258,6 +331,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                 if (_rewind)
                 {
                     _rewind = false;
+                    Stops.Rewound();
                     throw new GameRewound();
                 }
                 if (Piloting(game, decision) is { } answered)
@@ -274,8 +348,21 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                     Match.SendPrompt(this, prompt);
                     continue;
                 }
-                if (decision is ChooseAction choose)
-                    Stops.Answered(state, choose.Options[response.Index]);
+                if (decision is ChooseTargets several && TargetWording.Refused(state, several, response.Targets) is { } alike)
+                {
+                    prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);
+                    prompt = prompt with { Text = $"{prompt.Text}. Not allowed: {alike}", Warning = alike };
+                    Pending = prompt;
+                    Match.SendPrompt(this, prompt);
+                    continue;
+                }
+                // (Mana tapped while a spell is being paid for isn't an action of its own: the priority kept for the spell stays kept.)
+                if (decision is ChooseAction { Paying: null } choose)
+                    Stops.Answered(state, choose.Options[response.Index], answer.Hold);
+                else if (answer.Hold && decision is (ChooseAttackers or ChooseBlockers))
+                    Stops.HoldCombat(state.Turn);
+                else if (answer.Hold)
+                    Stops.Hold();
                 return (response, false);
             }
         }

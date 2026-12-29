@@ -45,6 +45,7 @@ export class ReplayTransport implements DuelTransport {
   answer() { return Promise.resolve() }
   setStops() { return Promise.resolve() }
   setPassMode() { return Promise.resolve() }
+  requestStop() { return Promise.resolve() }
   concede() { return Promise.resolve() }
   setRevealAll() { return Promise.resolve() }
   undo() { return Promise.resolve(false) }

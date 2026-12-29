@@ -11,7 +11,7 @@ using MTGDuel.Server.Hubs;
 // authoritative here and each seat sent only what it may see. Serves the client (wwwroot, built from MTGDuel.Client),
 // the card art (the assets folder tools/sync_card_art.py fills) and the saved game logs. See DUEL-GUI.md.
 // (The tools below think as long as a match does: not on the efficiency cores alone, where Windows puts a process without a window.)
-if (args is ["rethink" or "unweighed" or "likeness", ..])
+if (args is ["rethink" or "unweighed" or "likeness" or "leftout", ..])
     ConsoleUtility.FullSpeed.Request();
 // `audit`: read saved games for bugs and file reports (Audit/GameAuditor.cs), without starting the server.
 if (args is ["audit", ..])
@@ -24,9 +24,19 @@ if (args is ["rethink", ..])
     Environment.ExitCode = MTGDuel.Server.Audit.RethinkCommand.Run(args[1..]);
     return;
 }
+if (args is ["shorthand", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.ShorthandCommand.Run(args[1..]);
+    return;
+}
 if (args is ["unweighed", ..])
 {
     Environment.ExitCode = MTGDuel.Server.Audit.UnweighedCommand.Run(args[1..]);
+    return;
+}
+if (args is ["leftout", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.LeftOutCommand.Run(args[1..]);
     return;
 }
 if (args is ["likeness", ..])
@@ -61,6 +71,9 @@ builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.Get
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
+// (The registry is made before the server starts, and asks for the rules, which take 20 seconds or more, only with its first match.)
+builder.Services.AddSingleton(x => new Lazy<DeckCatalog>(x.GetRequiredService<DeckCatalog>));
+builder.Services.AddSingleton(x => new Lazy<UserDecks>(x.GetRequiredService<UserDecks>));
 builder.Services.AddSingleton<MatchRegistry>();
 // The debug assistant: the local Claude Code CLI, with the match's tools served at /mcp (see Assistant/DuelAssistant.cs).
 builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
@@ -148,6 +161,17 @@ registry.Dropped += app.Services.GetRequiredService<MTGDuel.Server.Assistant.Ass
 using var sweep = new Timer(_ => registry.Sweep(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 
 app.UseResponseCompression();
+// Open to the local network, but what runs agents as this computer's user is for this computer.
+app.Use(async (http, next) =>
+{
+    if (HereOnly.Guards(http.Request.Method, http.Request.Path) && !HereOnly.IsHere(http))
+    {
+        http.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await http.Response.WriteAsync(HereOnly.Refusal);
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 if (Directory.Exists(settings.AssetsRoot))
@@ -162,7 +186,7 @@ if (Directory.Exists(settings.AssetsRoot))
 app.MapHub<DuelHub>("/hubs/duel");
 app.MapMcp("/mcp");
 // Whether the debug assistant can run here: null when it can, otherwise why not.
-app.MapGet("/api/assistant", async (MTGDuel.Server.Assistant.AssistantRegistry assistants) => new { unavailable = await assistants.Unavailable() });
+app.MapGet("/api/assistant", async (HttpContext http, MTGDuel.Server.Assistant.AssistantRegistry assistants) => new { unavailable = HereOnly.IsHere(http) ? await assistants.Unavailable() : HereOnly.Refusal });
 
 app.MapGet("/api/decks", (DeckCatalog decks) => decks.NetDecks
     .Select(x => new { x.Id, x.Format, x.Archetype, x.Source, x.MainCount, x.Playable, Missing = x.Missing.Count })
@@ -261,7 +285,11 @@ app.MapPost("/api/reports/{name}/status", (string name, MTGDuel.Server.ReportSta
     }
 });
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
-app.MapGet("/api/matches", (MatchRegistry matches) => matches.Statuses());
+app.MapGet("/api/matches", (MatchRegistry matches) =>
+{
+    matches.AwaitRestored();
+    return matches.Statuses();
+});
 // The matches their players left with "Save and leave", to go on with or delete.
 app.MapGet("/api/saved-matches", (MatchRegistry matches) => matches.Saved().Select(x => new
 {

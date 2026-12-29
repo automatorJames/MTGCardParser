@@ -60,7 +60,7 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 - A duel is never lost by closing the page or by the server going down: it is kept, and opening that game from the menu goes back to the table.
 - Its matches and logs are in `%LOCALAPPDATA%/MTGDuel/world`. Never point this server at the duel server's own folders: a server takes up every match it finds there.
 - During a duel the world isn't drawn and there is no music; it comes back as the player gets up.
-- The screen is the duel client's as it is on this branch, so what changes there on master shows here once master is merged in.
+- The screen is the duel client's own (`@duel`), settings and all, so what changes there shows here with the next publish. What a new button asks of the duel hub has to be offered to visitors in `SeatGuard` too, which a test holds it to.
 
 **Who asks for a duel** is named by its key (`Challenge.Key`), and a module says who is behind one (`IWorldModule.Meet`), what they stake and what the player risks (`Stake`, `Risk`) and with how much life the player sits down (`Carried`). `IWorldModule.Over` is called as a match ends, before anything is settled, whichever way the player leaves.
 

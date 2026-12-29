@@ -34,8 +34,10 @@
 .bf-library b { position: absolute; right: -4px; bottom: -4px; padding: 0 6px; background: #111; border: 1px solid #555; border-radius: 9px; font-size: 11px; font-weight: 400; color: #ddd; }
 /* The half whose player has priority: a quiet frame. */
 .battlefield.has-priority { box-shadow: inset 0 0 0 2px rgba(120, 190, 255, 0.45); }
-/* The half's middle edge leaves room for a card stepping forward to attack or block (14px), with its outline and glow. */
-.battlefield.opponent { padding-bottom: 28px; } .battlefield.mine { padding-top: 28px; }
+/* The half's middle edge leaves room for a card stepping forward to attack or block, right up to that edge: all of the
+   room but its outline's 3px and the priority frame's 2px. */
+.battlefield { --combat-room: clamp(32px, 4vh, 64px); --combat-step: calc(var(--combat-room) - 5px); }
+.battlefield.opponent { padding-bottom: var(--combat-room); } .battlefield.mine { padding-top: var(--combat-room); }
 /* Each player's graveyard and exile sit side by side in the rail: the opponent's under their panel, yours over yours. */
 .rail-room.rail-graveyards { flex-direction: row; justify-content: center; align-items: flex-end; gap: 10px; overflow: hidden; padding-bottom: 5px; }
 .rail-room.rail-graveyards.top { align-items: flex-start; padding-bottom: 0; padding-top: 2px; }
@@ -153,17 +155,27 @@
 /* The numbers a fight is reckoned with stand upright on it all the same. */
 .card-slot.tapped .card-pt, .card-slot.tapped .card-loyalty { transform: translateY(-5cqw) rotate(-90deg); }
 .card-slot.tapped .card-damage { transform: rotate(-90deg); }
+/* A permanent that came in without a pause: a white frame closing in on it and fading, over the card and in nothing's way. */
+.card-slot.entered { z-index: 3; }
+.card-slot.entered > .card::after {
+  content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 4px solid #fff; box-shadow: 0 0 26px 8px rgba(255, 255, 255, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.6);
+  animation: card-entered 0.7s ease-out;
+}
+@keyframes card-entered { 0% { opacity: 1; transform: scale(1.18); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 
-.card-counters { position: absolute; left: 4cqw; bottom: 22%; display: flex; flex-direction: column; gap: 1cqw; }
+/* Over the bottom of the art, not the text (the user's wish); on a Room, which has none of its own, near its lower edge. */
+.card-counters { position: absolute; left: 4cqw; bottom: 43%; display: flex; flex-direction: column; gap: 1cqw; }
 .counter { background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 7cqw; font-weight: 700; border-radius: 2cqw; padding: 0.4cqw 2cqw; border: 1px solid #999; }
 .counter-P1P1 { border-color: var(--good); } .counter-M1M1 { border-color: var(--bad); }
-.card-counters { align-items: flex-start; }
+.card-counters { align-items: flex-start; } .room-card .card-counters { bottom: 22%; }
 .buff { display: flex; align-items: baseline; gap: 1.6cqw; max-width: 88cqw; white-space: nowrap; }
 .buff em { font-style: normal; font-weight: 600; font-size: 5.4cqw; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
 .buff-turn { background: rgba(140, 66, 0, 0.92); border-color: #ffb066; } .buff-attached { background: rgba(0, 84, 92, 0.92); border-color: #6fe0e8; } .buff-static { background: rgba(84, 34, 130, 0.92); border-color: #cf9bff; }
 .card-damage { position: absolute; right: 2cqw; bottom: 16%; background: var(--bad); color: #fff; font-weight: 700; font-size: 8cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; }
 .card-gained { position: absolute; right: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-end; gap: 1cqw; pointer-events: none; }
 .card-limits { position: absolute; left: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-start; gap: 1cqw; pointer-events: none; }
+.card-copier { background: rgba(20, 60, 110, 0.92); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fc4ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .limit { background: rgba(150, 20, 20, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #ff9a8f; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
 .card-text.lost-abilities { opacity: 0.45; filter: grayscale(1); }
 .gained { background: rgba(20, 60, 140, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fb8ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
@@ -190,8 +202,11 @@
 .card.hl-dim { filter: brightness(0.42) saturate(0.55); }
 .card.hl-source { outline: 2px dashed #f2f2f2; outline-offset: 2px; box-shadow: none; }
 .card-source-tag { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); background: #f2f2f2; color: #111; font-size: 7cqw; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 2cqw; padding: 0.3cqw 2.4cqw; pointer-events: none; }
-.battlefield.mine .card-slot:has(.attacking) { transform: translateY(-14px); }
-.battlefield.opponent .card-slot:has(.attacking) { transform: translateY(14px); }
+/* Attacking or blocking, or chosen to: forward to the middle, with what's attached to it. (translate, not transform: BlockAlignment
+   moves a blocker sideways with that.) */
+.bf-host { transition: translate 0.15s ease-out; }
+.battlefield.mine .bf-host:has(> .card-slot > :is(.attacking, .blocking, .hl-attacker, .hl-blocker)) { translate: 0 calc(-1 * var(--combat-step)); }
+.battlefield.opponent .bf-host:has(> .card-slot > :is(.attacking, .blocking, .hl-attacker, .hl-blocker)) { translate: 0 var(--combat-step); }
 
 /* ---- Left rail ------------------------------------------------------------------------------------------- */
 
@@ -227,6 +242,7 @@
 .prompt-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prompt-choices { display: flex; flex-direction: column; gap: 4px; }
 .prompt-choices button { text-align: left; }
+.prompt-choices .mana-symbol { width: 1.7em; height: 1.7em; vertical-align: middle; }
 .prompt-number { display: flex; gap: 8px; align-items: center; }
 .prompt-number input { flex: 1; }
 .prompt-name { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -300,6 +316,9 @@
 .modal-title { font-size: 18px; font-weight: 600; }
 .modal-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .zone-cards { display: flex; flex-wrap: wrap; gap: 8px; max-width: 80vw; }
+.next-cards { max-height: 60vh; overflow: auto; margin-top: 8px; }
+.goes-first { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.goes-first.mine { color: var(--accent); }
 .sideboard-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 520px; }
 .deck-column { max-height: 60vh; overflow: auto; }
 .deck-column .deck-line { cursor: pointer; }

@@ -516,7 +516,7 @@ public sealed class BotJudgementTests3
             game.PlayTurn(P0);
             return game.Log.Skip(start).SkipWhile(x => x is not StepBegan { Step: Step.Main1 }).Select(x => x switch
             {
-                Sacrificed gone => names[gone.Object],
+                Sacrificed gone => names.GetValueOrDefault(gone.Object, "a token"),
                 ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } back => names[back.Object],
                 _ => null,
             }).FirstOrDefault(x => x is not null) ?? "nothing";
@@ -613,6 +613,125 @@ public sealed class BotJudgementTests3
         Assert.Equal((home ? 0 : 12, 12), (Attacks(true), Attacks(false)));
     }
 
+    // The user's report: the Baseball Bat on one Flesh Burrower was about to tap the only creature that could block, and the other Burrower stayed home from it (98.6% with both, 97.9% with one).
+    [Theory]
+    [InlineData(1, true, false), InlineData(1, false, true), InlineData(2, true, true)]
+    public void What_another_attacker_taps_is_no_blocker(int blockers, bool worn, bool offered)
+    {
+        var game = Board(null, null, "Plains", 5, [("Hill Giant", P0, Zone.Battlefield), ("Bashful Beastie", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield), .. Enumerable.Repeat(("Slavering Branchsnapper", P1, Zone.Battlefield), blockers)]);
+        if (worn)
+            On(game, "Baseball Bat", "Hill Giant");
+        var both = game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id).ToList();
+        Assert.Equal(offered, CombatPlans.StillOffered(game.State, P0, both, true, true, true, true)(The(game, "Bashful")));
+    }
+
+    // The user's report: Vengeful Possession took a creature for the turn, and it stayed home while Hand That Feeds attacked. It goes back at the end of the turn: no blocker to keep, no loss to fear.
+    [Fact]
+    public void A_creature_borrowed_for_the_turn_attacks_along()
+    {
+        (Game Game, ObjectId Taken) Taking(IDecisionMaker first, bool forGood, int turns = 0)
+        {
+            var game = Board(first, new PassiveAgent(), "Mountain", 2, ("Grizzly Bears", P0, Zone.Battlefield), ("Raging Goblin", P1, Zone.Battlefield), ("Slavering Branchsnapper", P1, Zone.Battlefield));
+            var taken = The(game, "Raging Goblin");
+            var it = game.State.Object(taken);
+            game.Emit(new ControlEffectCreated(new ControlEffect(1, taken, it.ZoneChangeCount, P0, P1, ExpiresAfterTurn: forGood ? null : game.State.Turn + turns)));
+            game.Emit(new ControlChanged(taken, P0));
+            return (game, taken);
+        }
+        var (lent, goblin) = Taking(null, false);
+        Assert.Equal([goblin], CombatPlans.Lent(lent.State, P0));
+        Assert.Empty(CombatPlans.Lent(Taking(null, true).Game.State, P0));
+        // It blocks nothing for them next turn, and attacks them.
+        Assert.Equal(7 + 1, CombatPlans.SwingBack(lent.State, P0, [The(lent, "Grizzly")]));
+        int Sent(bool with) => Count(6, seed =>
+        {
+            var (game, taken) = Taking(Bot(seed, x => x with { Lent = with }), false, turns: 1);
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Contains(taken));
+        });
+        Assert.Equal(6, Sent(true));
+    }
+
+    // Two games of the match of 2,000 with "kills" on threw here.
+    [Fact]
+    public void With_nobody_able_to_attack_no_equipment_wins()
+    {
+        var game = Board(null, null, "Plains", 5, ("Baseball Bat", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        // (Near enough to dead that a small attack could do it.)
+        game.Emit(new LifeChanged(P1, -19, "test"));
+        Assert.Null(CombatPlans.WinningBearer(game.State, P0, game.State.Object(The(game, "Baseball Bat"))));
+    }
+
+    // The user's report: Treeguard Duo ("when this creature enters, until end of turn, target creature you control gains vigilance and gets +X/+X") was cast after the attack, and pumped itself.
+    [Fact]
+    public void A_creature_that_pumps_an_attacker_as_it_enters_is_cast_before_the_attack() =>
+        // Nobody blocks: 3 of Hill Giant's own and one for each of the two creatures.
+        Assert.Equal(6, Count(6, seed =>
+        {
+            var game = Board(Bot(seed), new PassiveAgent(), "Forest", 5, ("Hill Giant", P0, Zone.Battlefield), ("Treeguard Duo", P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield));
+            game.PlayTurn(P0);
+            return game.State.Player(P1).Life == 15;
+        }));
+
+    // The user's report: Cache Grab, which can't change a combat, was cast once the attack was declared and before the blocks, and told the opponent the mana was no trick.
+    [Fact]
+    public void What_is_for_its_own_hand_only_waits_for_the_blocks()
+    {
+        bool Weighed(string land, string card, bool blocked)
+        {
+            var said = new List<bool>();
+            var game = Board(new AskedAfterAttacking(blocked, said), new PassiveAgent(), land, 3, ("Hill Giant", P0, Zone.Battlefield), (card, P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield));
+            game.PlayTurn(P0);
+            return said.Single();
+        }
+        Assert.True(Weighed("Forest", "Cache Grab", false));
+        Assert.False(Weighed("Forest", "Cache Grab", true));
+        // What takes the blocker away is for the rollouts to weigh.
+        Assert.True(Weighed("Mountain", "Lightning Bolt", true));
+    }
+
+    // The user's report: Ravine Raider, a 1/1 with "{1}{B}: this creature gets +1/+1", let a 1/1 through with two lands open (47.1% for no block, 46.5% for it; played out by good players the block won 13 points more, +-9.5).
+    [Theory]
+    [InlineData("Ravine Raider", "Brave-Kin Duo", 2, true)]
+    [InlineData("Ravine Raider", "Brave-Kin Duo", 1, false)] // no mana for the pump
+    [InlineData("Ravine Raider", "Grizzly Bears", 2, false)] // trades with it pumped, and dies for nothing without
+    [InlineData("Ravine Raider", "Hill Giant", 6, false)]
+    [InlineData("Brave-Kin Duo", "Brave-Kin Duo", 2, false)] // its ability isn't for itself, nor for combat
+    public void A_block_its_own_pump_wins_is_made(string mine, string theirs, int lands, bool won)
+    {
+        Game Fight(IDecisionMaker first) => Board(first, new AttacksWithAll(), "Swamp", lands, (mine, P0, Zone.Battlefield), (theirs, P1, Zone.Battlefield));
+        var game = Fight(null);
+        ObjectId Of(PlayerId player) => game.State.Battlefield.Single(x => x.Controller == player && x.Card.IsCreature).Id;
+        Assert.Equal(won, CombatPlans.WonByPumping(game.State, P0, [(Of(P0), Of(P1))]));
+        if (won)
+            Assert.Equal(6, Count(6, seed =>
+            {
+                var played = Fight(Bot(seed));
+                var start = played.Log.Count;
+                played.PlayTurn(P1);
+                return played.Log.Skip(start).OfType<BlockersDeclared>().Any(x => x.Blocks.Count > 0);
+            }));
+    }
+
+    // The user's report: five creatures against three blockers and the opponent at 1 life. The attack scored 100.0%, staying home 99.8%, and Fed kept them all home.
+    // (Three turns looked ahead, for staying home to win as well, only later.)
+    [Theory]
+    [InlineData(1, true), InlineData(20, false)]
+    public void An_attack_that_wins_however_it_is_blocked_is_made(int life, bool wins)
+    {
+        int All(bool finishes) => Count(8, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Finishes = finishes, Horizon = 3 }), new HeuristicAgent(seed), "Forest", 5,
+                [.. Enumerable.Repeat(("Bashful Beastie", P0, Zone.Battlefield), 2), .. Enumerable.Repeat(("Grizzly Bears", P0, Zone.Battlefield), 2), .. Enumerable.Repeat(("Hill Giant", P1, Zone.Battlefield), 3)]);
+            game.ChangeLife(P1, life - 20, "effect");
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count == 4);
+        });
+        Assert.Equal((wins ? 8 : 0, 0), (All(true), All(false)));
+    }
+
     [Fact]
     public void What_counts_as_fed_to_a_blocker()
     {
@@ -700,6 +819,16 @@ public sealed class BotJudgementTests3
             ("Dissection Tools", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Craw Wurm", P0, Zone.Battlefield));
         Assert.Equal(["Craw Wurm"], Given(true));
         Assert.Equal(["Grizzly Bears"], Given(false));
+    }
+
+    // The Swarmweaver was sacrificed before one of the Insects it made 2/2 with deathtouch, and they were 1/1 again.
+    [Fact]
+    public void What_strengthens_the_others_isnt_given_up()
+    {
+        List<string> Given(params string[] graveyard) => GivenUp("Final Vengeance", "Hill Giant", true, "Swamp", 1, _ => { }, Step.Main1, [("Final Vengeance", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield),
+            ("The Swarmweaver", P0, Zone.Battlefield), .. graveyard.Select(x => (x, P0, Zone.Graveyard))]);
+        Assert.Equal(["a token"], Given("Craw Wurm", "Pacifism", "Lightning Bolt", "Plains"));
+        Assert.Equal(["a token"], Given());
     }
 
     // Fear of Isolation ("return a permanent you control to its owner's hand") took a Glimmer token, twice, with a tapped land there to play again.
@@ -829,6 +958,21 @@ public sealed class BotJudgementTests3
         Assert.Equal(without.Distinct(), with.Distinct());
     }
 
+    /// <summary>Attacks with everything, and notes whether the bot would weigh a spell before the blocks.</summary>
+    sealed class AskedAfterAttacking(bool blocked, List<bool> said) : IGameDecisionMaker
+    {
+        readonly AttacksWithAll _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => _rest.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose && game.State is { Step: Step.DeclareAttackers, StackIsEmpty: true })
+                said.Add(Bot(1, x => x with { Blocked = blocked }).LeftOut(game, choose, 10, []).Weighed.Any(x => choose.Options[x.Action] is CastSpell));
+            return _rest.Decide(game.State, decision);
+        }
+    }
+
     /// <summary>Notes the plans of the first search the bot makes.</summary>
     sealed class Searched(SearchAgent bot, List<string> said) : IGameDecisionMaker
     {
@@ -885,5 +1029,88 @@ public sealed class BotJudgementTests3
         casting.PlayTurn(P0);
         Assert.Contains(casting.State.Battlefield, x => x.Card.Name == "Craw Wurm");
         Assert.Null(casting.State.Object(The(casting, "Glimmerlight")).AttachedTo);
+    }
+
+    // Twist Reality ("counter target spell, or manifest dread"), held through the opponent's turn in the bot's look ahead, manifested dread every
+    // other time a spell came and did nothing when none did: Glimmerburst was cast before the opponent's second main phase instead.
+    [Fact]
+    public void The_simple_player_counters_with_a_modal_counterspell_and_uses_its_other_mode_when_nothing_comes()
+    {
+        // Of ten turns of the opponent's with three Islands open: how often its creature was countered, how often dread was manifested.
+        (int Countered, int Manifested) Held(bool modes, bool comes)
+        {
+            var (countered, manifested) = (0, 0);
+            for (var seed = 1; seed <= 10; seed++)
+            {
+                var game = Board(new HeuristicAgent(seed), new HeuristicAgent(seed + 100, instantChance: 0, modes: modes), "Forest", 2, [("Island", P1, Zone.Battlefield), ("Island", P1, Zone.Battlefield), ("Island", P1, Zone.Battlefield),
+                    ("Twist Reality", P1, Zone.Hand), .. comes ? new[] { ("Grizzly Bears", P0, Zone.Hand) } : []]);
+                game.PlayTurn(P0);
+                if (comes && game.State.Player(P0).Graveyard.Any(x => game.State.Object(x).Card.Name == "Grizzly Bears"))
+                    countered++;
+                if (game.State.Battlefield.Any(x => x.Controller == P1 && x.FaceDown))
+                    manifested++;
+            }
+            return (countered, manifested);
+        }
+        Assert.Equal((10, 0), Held(true, comes: true));
+        Assert.InRange(Held(false, comes: true).Countered, 1, 9);
+        Assert.Equal((0, 10), Held(true, comes: false));
+        Assert.Equal((0, 0), Held(false, comes: false));
+    }
+
+    // Overlord of the Floodpits for its impending cost (draw two, discard one, a 5/3 flier in four turns) scored below Meat Locker on a face-down
+    // 3/3: until its last time counter went it was worth what any enchantment is. By strong play for up to 15 more turns it came out 15 points ahead.
+    [Fact]
+    public void An_impending_creature_counts_as_part_of_the_creature_it_will_be()
+    {
+        double Score(int counters, bool arriving, string card = "Overlord of the Floodpits")
+        {
+            var game = Board(null, null, "Island", 5);
+            var id = Put(game, Named(card), P0);
+            if (counters > 0)
+                game.Emit(new CountersChanged(id, "time", counters));
+            return BoardEvaluator.Default.Seeing(true, true, arriving: arriving).Score(game.State, P0);
+        }
+        // (Put there without the impending cost it is a creature, counters or not: cast for it below.)
+        Assert.Equal(Score(0, false), Score(0, true));
+
+        // Three lands, a creature of the opponent's to stun or an Overlord to cast.
+        (int Overlord, double Worth) Played(bool arriving)
+        {
+            var (overlords, worth) = (0, 0.0);
+            for (var seed = 1; seed <= 5; seed++)
+            {
+                var game = Board(Bot(seed, x => x with { Arriving = arriving, Rollouts = 24 }), null, "Island", 3, ("Overlord of the Floodpits", P0, Zone.Hand), ("Meat Locker // Drowned Diner", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
+                game.PlayTurn(P0);
+                if (game.State.Battlefield.FirstOrDefault(x => x.Card.Name == "Overlord of the Floodpits") is not { } coming)
+                    continue;
+                overlords++;
+                Assert.False(Characteristics.Of(game.State, coming).IsCreature);
+                double Now() => BoardEvaluator.Default.Seeing(true, true, arriving: true).Score(game.State, P0);
+                worth = Now() - BoardEvaluator.Default.Seeing(true, true).Score(game.State, P0);
+                Assert.InRange(worth, 0.8, 3);
+                var before = Now();
+                game.Emit(new CountersChanged(coming.Id, "time", -1));
+                Assert.True(Now() > before);
+            }
+            return (overlords, worth);
+        }
+        Assert.InRange(Played(true).Overlord, 4, 5);
+        Assert.InRange(Played(false).Overlord, 0, 1);
+    }
+
+    // Disturbing Mirth on the second turn with only lands out: nothing to sacrifice for its two cards, and no plan was weighed against it.
+    [Fact]
+    public void What_draws_for_a_sacrifice_arrives_idle_with_nothing_to_sacrifice()
+    {
+        bool Idle(params (string, PlayerId, Zone)[] more)
+        {
+            var game = Board(null, null, "Swamp", 2, [("Disturbing Mirth", P0, Zone.Hand), .. more]);
+            return Restraint.ArrivesIdle(game.State, P0, new CastSpell(The(game, "Disturbing Mirth")));
+        }
+        Assert.True(Idle());
+        Assert.True(Idle(("Grizzly Bears", P1, Zone.Battlefield)));
+        Assert.False(Idle(("Grizzly Bears", P0, Zone.Battlefield)));
+        Assert.False(Idle(("Glassworks // Shattered Yard", P0, Zone.Battlefield)));
     }
 }

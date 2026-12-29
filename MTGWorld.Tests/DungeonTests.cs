@@ -23,7 +23,7 @@ public sealed class DungeonTests : IDisposable
     public DungeonTests(Cards cards)
     {
         _cards = cards;
-        _matches = new MatchRegistry(cards.Decks, new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 }, new NoHub(), new EngineInfo("test"), null);
+        _matches = new MatchRegistry(new(cards.Decks), new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 }, new NoHub(), new EngineInfo("test"), null);
         _duels = new Duels(cards.Game, cards.Store, _matches);
         _dungeons = cards.Services.GetRequiredService<DungeonModule>();
         _matches.Ended += x => _dungeons.Over(_matches, x);

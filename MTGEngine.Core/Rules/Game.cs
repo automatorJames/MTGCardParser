@@ -608,6 +608,9 @@ public sealed partial class Game
         }
         var agent = _agents[decider.Value];
         var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
+        // "With different powers": of two alike picked together, the first.
+        if (decision is ChooseTargets { Unlike: { } unlike } && response is { Cancel: false, Objects: null, Targets: { } together })
+            response = response with { Targets = Filters.DistinctBy(together.Where(x => x.IsObject).Distinct(), unlike, State, x => State.Object(x.Object.Value) ?? State.LastKnownOf(x.Object.Value)).ToImmutableList() };
         // A pick that needs at least so many, answered with fewer ("as an additional cost to cast this spell, sacrifice a
         // creature" answered with none): the rest are taken from what's offered, in order, as the rules require them chosen
         // (Altar's Reap was cast and drew two with nothing sacrificed). Backing out is the way not to choose.
@@ -617,6 +620,8 @@ public sealed partial class Game
             if (chosen.Count < needed.Min)
                 response = response with { Targets = [.. chosen, .. needed.Candidates.Where(x => !chosen.Contains(x)).Take(needed.Min - chosen.Count)] };
         }
+        if (_remembers)
+            _answered.Add((decision, response));
         return response;
     }
 
@@ -883,7 +888,7 @@ public sealed partial class Game
         var added = _extraPhasesThisTurn.GetValueOrDefault((source, extra.Phase));
         if (added >= MostExtraPhases)
         {
-            Emit(new Note($"{source} already added {added} of {extra.Phase} this turn"));
+            Emit(new Note($"{source} already added {added} of {StepNames.InWords(extra.Phase)} this turn"));
             return;
         }
         _extraPhasesThisTurn[(source, extra.Phase)] = added + 1;
@@ -910,7 +915,7 @@ public sealed partial class Game
         for (var i = 0; i < times; i++)
             _turnSteps.InsertRange(at + 1, steps);
         // The turn's steps aren't state: the log says what was added, for whoever reads it.
-        Emit(new Note($"{(source is { } by && State.Object(by) is { } adder ? adder.Card.Name : "an effect")} adds {(times == 2 ? "two " : "")}{extra.Phase} to this turn"));
+        Emit(new Note($"{(source is { } by && State.Object(by) is { } adder ? adder.Card.Name : "an effect")} adds {(times == 2 ? "two " : "")}{StepNames.InWords(extra.Phase)} to this turn"));
         // "At the beginning of that combat": which of the turn's combats this one will be.
         if (steps[0] == Step.BeginCombat)
             AddedCombat = (State.Turn, source, _turnSteps.Take(at + 1).Count(x => x == Step.BeginCombat) + 1);
@@ -972,7 +977,7 @@ public sealed partial class Game
                 {
                     var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     var players = at.Whose is { } whose && whose is not PlayerSelector { Kind: PlayerKind.ThatPlayer } ? Resolver.Players(whose, ctx) : [source.Controller];
-                    if (players.Contains(active) && Decide(new YesNo(active, $"Skip {step}?")).Yes)
+                    if (players.Contains(active) && Decide(new YesNo(active, $"Skip {step.InWords()}?")).Yes)
                     {
                         foreach (var stepEffect in steps.Skip(1))
                             ctx = Interpreter.Execute(stepEffect, ctx);
@@ -1394,6 +1399,7 @@ public sealed partial class Game
                 actions = LegalActions(player);
             }
             _priorityPoint = new PriorityPoint(player, passes, stalls, inGame, actions);
+            KeepPoint();
             var response = Decide(new ChooseAction(player, actions));
             _priorityPoint = null;
             var action = actions[Math.Clamp(response.Index, 0, actions.Count - 1)];

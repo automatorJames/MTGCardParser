@@ -216,7 +216,8 @@ function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void;
       {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
-          <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
+          <label title="The game stops for you only at the steps marked on the phase bar and, when you have something to play, for the bot's spells and after it blocks your attack. Hold Ctrl as you cast or activate to keep priority, as you attack or block to get priority before and after blocks, or as you pass to get the next priority; press Ctrl while the bot is playing to get the next priority"><input type="checkbox" checked={stops?.fastMode ?? false} onChange={(e) => actions.setStopOptions({ fastMode: e.target.checked })} /> Fast duel mode: stop only at marked phases and to respond to spells (Ctrl: stop me next)</label>
+          <label title={stops?.fastMode ? 'Always so in fast duel mode' : 'Hold Ctrl as you cast or activate to keep priority that once'}><input type="checkbox" disabled={stops?.fastMode} checked={stops?.fastMode || (stops?.autoPassOwnSpells ?? true)} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Don't stop for my own spells and abilities (Ctrl: keep priority)</label>
           <label title="The bot's creatures and other permanents that target nothing just appear; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's permanents I can't answer</label>
           {stops?.noStackPauses ? (
             <label className="sub" title="How long the bot's other spells and abilities stay on screen, with arrows to what they target">Show the bot's other spells for {((stops.stackPauseMs ?? 1200) / 1000).toFixed(1)}s
@@ -339,7 +340,8 @@ function BigPreview() {
 
 /**
  * MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter does the default thing asked (pass, keep the
- * hand, yes, done, attack or block as chosen), Escape cancels.
+ * hand, yes, done, attack or block as chosen), Escape cancels. A attacks with every creature that can, while attackers are
+ * declared or straight from the first main phase. In fast mode, Ctrl pressed while the bot plays stops the game at the next priority.
  */
 function useHotkeys() {
   const actions = useDuelActions()
@@ -348,8 +350,10 @@ function useHotkeys() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       // Keys in a dialog (the bug report) are the dialog's.
       if (e.target instanceof Element && e.target.closest('.modal')) return
-      // The numpad's + passes until the turn ends, as Ctrl+Enter does.
-      if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); actions.passUntil('UntilNextTurn'); return }
+      // The numpad's + passes through the end of the turn, the player's or the opponent's, stopping for nothing it needn't (F6).
+      if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) actions.passUntil('PassTurn'); return }
+      // Its - passes on through the opponent's turn too, until the player's own next turn begins.
+      if (e.code === 'NumpadSubtract' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) actions.passUntil('UntilMyTurn'); return }
       switch (e.key) {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
@@ -357,9 +361,12 @@ function useHotkeys() {
         // A focused button takes Enter itself.
         // Ctrl+Enter passes until the turn ends (F4); a focused button takes a plain Enter itself.
         case 'Enter':
-          if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.passUntil('UntilNextTurn') }
+          // (Attackers or blockers being declared are declared, and Ctrl keeps priority over them.)
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!actions.declare()) actions.passUntil('UntilNextTurn') }
           else if (!(e.target instanceof HTMLButtonElement)) actions.submit()
           break
+        case 'a': case 'A': if (!e.repeat && !e.altKey && actions.attackNow()) e.preventDefault(); break
+        case 'Control': if (!e.repeat) actions.requestStop(); break
         // Held, Shift shows the last spell or ability as it was on the stack, with what it targeted.
         case 'Shift': if (!e.repeat && !e.ctrlKey && !e.metaKey) actions.showLastPlay(true); break
         case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (e.shiftKey) actions.redoTap(); else actions.undoTap() } break
@@ -370,11 +377,11 @@ function useHotkeys() {
     }
     const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Shift') actions.showLastPlay(false) }
     const onBlur = () => actions.showLastPlay(false)
-    // The middle button does what Ctrl+Z does (not the browser's scrolling).
+    // The middle button does what A does: attack with everything (not the browser's scrolling); asked about the opening hand, it mulligans.
     const onMiddle = (e: MouseEvent) => {
       if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return
       e.preventDefault()
-      actions.undoTap()
+      if (!actions.mulligan()) actions.attackNow()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
@@ -386,12 +393,23 @@ function useHotkeys() {
       e.preventDefault()
       if (!actions.closeMenu()) actions.submit()
     }
+    // The forward button passes through the end of the turn, as the numpad's + does, and never goes forward a page. (Chrome does that as
+    // it's let go. The back button is left to the browser.)
+    const onForward = (e: MouseEvent) => {
+      if (e.button !== 4) return
+      e.preventDefault()
+      if (e.type === 'mousedown' && !(e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) actions.passUntil('PassTurn')
+    }
+    window.addEventListener('mousedown', onForward)
+    window.addEventListener('mouseup', onForward)
     window.addEventListener('mousedown', onMiddle)
     window.addEventListener('contextmenu', onRight)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('mousedown', onForward)
+      window.removeEventListener('mouseup', onForward)
       window.removeEventListener('mousedown', onMiddle)
       window.removeEventListener('contextmenu', onRight)
     }

@@ -82,9 +82,12 @@ public sealed class BoardEvaluator
     /// <summary>Whether a library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</summary>
     public bool Dwindling { get; private init; }
 
+    /// <summary>Whether a permanent that will be a creature when its time counters are gone counts as part of that creature (<see cref="BoardView.Arriving"/>).</summary>
+    public bool Arriving { get; private init; }
+
     /// <summary>This evaluator seeing them, or not. A learned model's numbers were made without either, and stay as they are.</summary>
-    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false, bool through = false, bool dwindling = false) =>
-        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden && through == Through && dwindling == Dwindling ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden, Through = through, Dwindling = dwindling };
+    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false, bool through = false, bool dwindling = false, bool arriving = false) =>
+        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden && through == Through && dwindling == Dwindling && arriving == Arriving ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden, Through = through, Dwindling = dwindling, Arriving = arriving };
 
     /// <summary>The same terms with some weights changed.</summary>
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
@@ -127,7 +130,7 @@ public sealed class BoardEvaluator
             return Scale * Learned.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)]);
         if (Cards is not null)
             return Scale * Cards.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)], PositionCards.Of(state, player));
-        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling, Arriving);
         var opponents = board.Opponents(player);
         var score = 0.0;
         var role = RoleWeights.Count == 0 ? 0 : Matchup.Role(state, player);
@@ -153,7 +156,7 @@ public sealed class BoardEvaluator
     /// <summary>Each term's value for the player and (averaged) for the opponents, and what it adds to the score: for reading why a position scores as it does.</summary>
     public IReadOnlyList<(string Term, double Mine, double Theirs, double Contribution)> Explain(GameState state, PlayerId player)
     {
-        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling, Arriving);
         var opponents = board.Opponents(player);
         return Terms.Select(term =>
         {
@@ -198,7 +201,8 @@ public sealed record EvaluationTerm(string Name, double Weight, Func<BoardView, 
 /// <param name="exiled">Cards a player may play from exile count as cards.</param>
 /// <param name="through">The clock counts what gets past the blockers.</param>
 /// <param name="dwindling">A library running low counts before its last five cards.</param>
-public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false, bool through = false, bool dwindling = false)
+/// <param name="arriving">What will be a creature once its time counters are gone counts as part of one.</param>
+public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false, bool through = false, bool dwindling = false, bool arriving = false)
 {
     public GameState State { get; } = state;
 
@@ -219,6 +223,15 @@ public sealed class BoardView(GameState state, bool held = false, bool exiled = 
 
     /// <summary>The cards a player may play from exile, in cards in hand.</summary>
     public double Playable(PlayerId player) => exiled ? Standing.Playable(State, player) : 0;
+
+    /// <summary>
+    /// What a permanent that isn't a creature yet, for the time counters on it (impending), counts for as one: the creature it will be, 15% less
+    /// for each turn to come. Judged as any enchantment, 0.6, an impending Overlord was passed over for a Meat Locker (which won 15 points
+    /// less often in strong hands); in 5,390 deals of recorded games one on the table went with winning like 2.7 points of creature more than that.
+    /// </summary>
+    public double Arriving((GameObject Object, Characteristics Traits) permanent) =>
+        arriving && !permanent.Traits.IsCreature && permanent.Object is { FaceDown: false, Card.IsCreature: true } coming && coming.CountersOf("time") is > 0 and var turns
+            ? Search.Spending.Printed(coming.Card) * Math.Pow(0.85, turns) : 0;
 
     readonly Dictionary<PlayerId, List<(GameObject Object, Characteristics Traits)>> _permanents = [];
 

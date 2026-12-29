@@ -216,10 +216,10 @@ TOKEN_LAYOUTS = {"token", "double_faced_token"}
 def tokens_of(cards):
     """
     Token art by token name: one printing for each kind of token (its colors, power and toughness), the newest English
-    paper printing with art, as {name: [{colors, power, toughness, typeLine, set, number, art}]}, and the art crops to
+    paper printing with art, as {name: [{colors, power, toughness, typeLine, set, number, art, texts}]}, and the art crops to
     download (url, path under the root). The duel screen draws a token with the art of the kind that matches it best.
     """
-    best = {}
+    best, texts = {}, {}
     for card in cards:
         if card.get("layout") not in TOKEN_LAYOUTS or card.get("lang", "en") != "en" or card.get("digital"):
             continue
@@ -230,6 +230,10 @@ def tokens_of(cards):
                 continue
             colors = face.get("colors") if face.get("colors") is not None else card.get("colors") or []
             key = (face["name"], tuple(sorted(colors)), face.get("power"), face.get("toughness"))
+            # Every rules text printed on a token of the kind (a 1/1 white Spirit with flying, and one without), the newest first.
+            printed = texts.setdefault(key, {})
+            text = face.get("oracle_text") or ""
+            printed[text] = max(printed.get(text, ""), card.get("released_at", ""))
             if key not in best or card.get("released_at", "") > best[key][0].get("released_at", ""):
                 best[key] = (card, face, index if faces else None, uris)
     tokens, downloads = {}, []
@@ -239,6 +243,7 @@ def tokens_of(cards):
         tokens.setdefault(name, []).append({
             "colors": list(colors), "power": power, "toughness": toughness, "typeLine": face.get("type_line", ""),
             "set": card["set"], "number": card["collector_number"], "art": art,
+            "texts": sorted(texts[(name, colors, power, toughness)], key=lambda t: texts[(name, colors, power, toughness)][t], reverse=True),
         })
         downloads.append((uris["art_crop"], art))
     return tokens, downloads
@@ -262,7 +267,7 @@ def main():
     parser.add_argument("--rate", type=float, default=10.0, help="image requests a second")
     parser.add_argument("--limit", type=int, default=0, help="only the first N cards (for a trial run)")
     parser.add_argument("--no-images", action="store_true")
-    parser.add_argument("--original-only", action="store_true", help="only each card's original printing, not its other versions")
+    parser.add_argument("--original-only", action="store_true", help="download only each card's original printing; its other versions are still listed")
     parser.add_argument("--min-free-gb", type=float, default=8.0, help="stop downloading when the disk has less free space than this")
     parser.add_argument("--offline", action="store_true", help="rebuild catalog.json and sets.json from the cached bulk file only (no requests, no images)")
     parser.add_argument("--tokens-only", action="store_true", help="only write tokens.json and download the token art, from the cached bulk file")
@@ -322,7 +327,7 @@ def main():
         return
 
     printings = pick_printings(cards)
-    versions = {} if args.original_only else versions_of(cards)
+    versions = versions_of(cards)
     sets, printed_in = sets_of(cards)
     # Full names first, so a card's own name always beats another card's face of the same name; then front faces
     # ("Fire" for "Fire // Ice") and the slash spelling ("Fire/Ice").
@@ -372,7 +377,8 @@ def main():
         others = versions.get(oracle, [])
         if others:
             catalog[name]["versions"] = [version_entry(x) for x in others]
-            for other in others:
+            # (The list always: a deck's chosen art and the art picker go by it. A run with --original-only once left it out, and every deck saved after that lost its printings.)
+            for other in [] if args.original_only else others:
                 for face in faces_of(other):
                     uris = face["_uris"]
                     if uris:

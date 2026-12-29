@@ -292,6 +292,9 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
             Assert.Equal("That isn\u2019t offered here.", await Call(ann, method, "match-of-anns", 0, "hello"));
         Assert.Equal("yes", await Call(ann, nameof(DuelHub.ReportBug), "match-of-anns", 0, new BugReportInput("Odd", "It hung.", "engine", null)));
         Assert.Equal($"[From a visitor, {_ann.Name}]\nIt hung.", ((BugReportInput)got[2]).Description);
+        // Whatever the duel's page asks for is offered, but for the assistant.
+        foreach (var method in typeof(DuelHub).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(x => !x.IsSpecialName && x.Name is not (nameof(DuelHub.CreateMatch) or nameof(DuelHub.OnDisconnectedAsync)) && !x.Name.StartsWith("Assistant")))
+            Assert.Equal((method.Name, "yes"), (method.Name, await Call(ann, method.Name, ["match-of-anns", .. new object[method.GetParameters().Length - 1]])));
         // It is over, and nobody's any more: whoever sat there can still get up.
         cards.Store.Void(cards.Store.Playing(player).AnteId);
         Assert.Equal("yes", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));

@@ -45,6 +45,35 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         return prompt.Actions!.Where(x => x.Object == source.Value).Last();
     }
 
+    // User report 20261228-164623: a Mockingbird that had copied Persistent Marshstalker was drawn as a Mockingbird, and the log didn't say what it had become.
+    [Fact]
+    public void A_copy_is_shown_as_what_it_copied_and_the_log_says_so()
+    {
+        var game = Started();
+        var factory = corpus.Catalog.Definition("Mishra's Factory");
+        var copier = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var became = new BecameCopy(copier, factory, null);
+        game.Emit(became);
+        var shown = ViewProjector.Project(game.State, P1, Context).Objects.Single(x => x.Id == copier.Value);
+        Assert.Equal(("Mishra's Factory", "Mishra's Factory", "Grizzly Bears"), (shown.Name, shown.CardName, shown.Copier));
+        Assert.Equal("Grizzly Bears became a copy of Mishra's Factory", LogFormatter.Format(0, became, game.State, P1, false).Text);
+        // Gone from the battlefield, it's itself again.
+        game.MoveToZone(copier, Zone.Graveyard);
+        var gone = ViewProjector.Project(game.State, P1, Context).Objects.Single(x => x.Id == copier.Value);
+        Assert.Equal(("Grizzly Bears", null), (gone.CardName, gone.Copier));
+    }
+
+    // User report 20261228-170556: Cragflame was shown with a cost of 0.
+    [Fact]
+    public void A_token_shows_no_mana_cost()
+    {
+        var game = Started();
+        var card = new CardDefinition("Cragflame", ManaCost.Free, ["Legendary"], ["Artifact"], ["Equipment"], null, null, null, [], [], [], IsToken: true);
+        var token = Put(game, card, P0, Zone.Battlefield);
+        var shown = ViewProjector.Project(game.State, P0, Context).Objects;
+        Assert.Equal((null, 0), (shown.Single(x => x.Id == token.Value).ManaCost, shown.Single(x => x.Id == token.Value).TokenAbilities));
+    }
+
     [Fact]
     public void An_activated_ability_is_offered_by_its_printed_line()
     {

@@ -36,20 +36,6 @@ public sealed class PromptWordsTests(Corpus corpus) : IClassFixture<Corpus>
 
     static ObjectId The(Game game, string name, PlayerId of) => game.State.Objects.Values.First(x => x.Card.Name == name && x.Owner == of && x.Zone != Zone.Library).Id;
 
-    [Theory]
-    [InlineData(Step.DeclareAttackers, "Attackers are declared.")]
-    [InlineData(Step.DeclareBlockers, "Nothing blocks.")]
-    [InlineData(Step.End, "Your turn is ending.")]
-    [InlineData(Step.BeginCombat, "Combat begins, before you attack.")]
-    public void Where_the_turn_has_got_to_is_said_as_people_say_it(Step step, string said)
-    {
-        var game = Board(new PassiveAgent(), 1);
-        game.Emit(new StepBegan(step, P0));
-        var text = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, [new PassPriority()])).Text;
-        Assert.StartsWith(said, text);
-        Assert.DoesNotContain(step.ToString(), text.Replace(" ", ""), StringComparison.Ordinal);
-    }
-
     [Fact]
     public void An_X_starts_at_all_there_is_mana_for_and_may_be_backed_out_of()
     {

@@ -19,20 +19,33 @@ namespace MTGEngine.Core;
 /// </summary>
 public static class HiddenInformation
 {
-    public static GameState Redeal(GameState state, PlayerId viewer, Random rng, Func<PlayerId, int, Random, IReadOnlyList<CardDefinition>> deal = null)
+    /// <summary>A player's cards that the viewer can't see and doesn't know.</summary>
+    static IEnumerable<ObjectId> Hidden(GameState state, PlayerState player, PlayerId viewer) =>
+        (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
+            .AddRange(player.Exile.Where(id => state.Objects.TryGetValue(id, out var exiled) && exiled.FaceDown))
+            .Concat(state.Battlefield.Where(x => x.FaceDown && x.Owner == player.Id && x.Controller != viewer && !x.IsToken && (x.CopyLayers is null || x.CopyLayers.IsEmpty) && x.MeldedWith is null)
+                .Select(x => x.Id))
+            .Where(id => state.Objects.TryGetValue(id, out var obj) && !obj.IsKnownTo(viewer));
+
+    /// <summary>The cards the viewer can't see and doesn't know, all players'.</summary>
+    public static HashSet<ObjectId> Hidden(GameState state, PlayerId viewer) => [.. state.Players.SelectMany(x => Hidden(state, x, viewer))];
+
+    public static GameState Redeal(GameState state, PlayerId viewer, Random rng, Func<PlayerId, int, Random, IReadOnlyList<CardDefinition>> deal = null) => Redeal(state, viewer, rng, deal, null);
+
+    /// <param name="now">With a later position of the same game, the cards are dealt as the viewer knows them there: what has been drawn, turned up or looked at since stays where it was.
+    /// What comes of it then follows from which cards are hidden and from <paramref name="rng"/> alone, not from how they lie.</param>
+    public static GameState Redeal(GameState state, PlayerId viewer, Random rng, Func<PlayerId, int, Random, IReadOnlyList<CardDefinition>> deal, GameState now)
     {
+        var unseen = now is null ? null : Hidden(now, viewer);
         var objects = state.Objects;
         foreach (var player in state.Players)
         {
-            var hidden = (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
-                .AddRange(player.Exile.Where(id => objects.TryGetValue(id, out var exiled) && exiled.FaceDown))
-                .Concat(state.Battlefield.Where(x => x.FaceDown && x.Owner == player.Id && x.Controller != viewer && !x.IsToken && (x.CopyLayers is null || x.CopyLayers.IsEmpty) && x.MeldedWith is null)
-                    .Select(x => x.Id))
-                .Where(id => objects.TryGetValue(id, out var obj) && !obj.IsKnownTo(viewer))
-                .ToList();
+            var hidden = Hidden(state, player, viewer).Where(x => unseen is null || unseen.Contains(x)).ToList();
             var cards = deal is not null && player.Id != viewer && deal(player.Id, hidden.Count, rng) is { } guessed && guessed.Count == hidden.Count
                 ? guessed.Select(x => (Card: x, OriginalCard: (CardDefinition)null, FrontFace: (CardDefinition)null)).ToList()
                 : hidden.Select(id => objects[id]).Select(x => (x.Card, x.OriginalCard, x.FrontFace)).ToList();
+            if (now is not null)
+                cards = [.. cards.OrderBy(x => x.Card.Name, StringComparer.Ordinal).ThenBy(x => x.OriginalCard?.Name, StringComparer.Ordinal)];
             // Fisher-Yates.
             for (var i = cards.Count - 1; i > 0; i--)
             {

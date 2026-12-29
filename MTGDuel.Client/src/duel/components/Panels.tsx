@@ -2,8 +2,9 @@ import { topOfStack } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { prefetchCards } from '../cards'
 import { shown, useDuel, useDuelActions } from '../store'
-import type { DeckEntry, LogLine, ObjectView } from '../types'
+import { stepInWords, type DeckEntry, type LogLine, type ObjectView } from '../types'
 import { Card } from './Card'
+import { useNextCards } from './NextCards'
 import { CardSlot } from './Board'
 import { sortingOf } from '../sorting'
 import { logParts } from '../logText'
@@ -82,7 +83,7 @@ export function LogPanel() {
             {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}
             {ask ? (
               <button className="log-ask" title="Ask the assistant about this line"
-                onClick={(e) => { e.stopPropagation(); actions.askAbout(`log #${line.index} (turn ${line.turn}, ${line.step ?? ''}): ${line.text}`) }}>Ask</button>
+                onClick={(e) => { e.stopPropagation(); actions.askAbout(`log #${line.index} (turn ${line.turn}, ${stepInWords(line.step)}): ${line.text}`) }}>Ask</button>
             ) : null}
           </div>
         ))}
@@ -245,6 +246,7 @@ export function MatchOverlay({ seat, onExit, exitLabel, ending }: { seat: number
   const status = useDuel((s) => s.status)
   const view = useDuel((s) => s.view)
   const [dismissed, setDismissed] = useState<number | null>(null)
+  const next = useNextCards()
   if (!status) return null
   const last = status.games[status.games.length - 1]
   const name = (s: number | null) => (s == null ? 'nobody' : status.seats[s]?.name)
@@ -267,7 +269,9 @@ export function MatchOverlay({ seat, onExit, exitLabel, ending }: { seat: number
       <div>{name(last.winnerSeat)} won: {last.reason} (turn {last.turns})</div>
       {status.bestOf > 1 ? <div className="score">Match score: {status.seats.map((s) => `${s.name} ${status.score[s.index]}`).join(' – ')}</div> : null}
       {last.winnerSeat != null && status.games.some((g) => g.reason.startsWith('engine error')) ? <pre className="error-text">{status.error}</pre> : null}
+      {next.cards}
       <div className="modal-buttons">
+        {next.button}
         <button onClick={() => setDismissed(status.games.length)}>Look at the board</button>
         {status.phase === 'over' && onExit ? <button className="primary" onClick={onExit}>{exitLabel ?? 'New match'}</button> : null}
       </div>

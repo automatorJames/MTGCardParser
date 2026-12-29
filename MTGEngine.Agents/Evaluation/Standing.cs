@@ -72,6 +72,34 @@ public static class Standing
         return (cost.ManaValue <= lands ? 0.5 : cost.ManaValue <= lands + 2 ? 0.25 : 0) * Math.Max(0, Spending.Printed(creature.Card) - 1.4);
     }
 
+    /// <summary>
+    /// What a permanent's static abilities make of the rest of the battlefield, in creatures' worth to its controller: their creatures as they are, less as
+    /// they would be without it, and the other player's the other way round. As a target it had counted for its own body only: The Swarmweaver, a 2/3 whose
+    /// two Insects are 2/2 fliers with deathtouch by it and 1/1s without, came after both, and wasn't even tried.
+    /// </summary>
+    public static double Lent(GameState state, GameObject permanent)
+    {
+        if (permanent.Zone != Zone.Battlefield || permanent.PhasedOut || !Characteristics.AbilitiesOf(state, permanent).OfType<MTGRulesIR.Model.StaticAbility>().Any())
+            return 0;
+        var without = state.WithObject(permanent with { Zone = Zone.Exile });
+        static double Worth(GameState at, ObjectId id) => at.Object(id) is { } obj && Characteristics.Of(at, obj) is { IsCreature: true } traits ? EvaluationTerms.CreatureValue(obj, traits) : 0;
+        var lent = 0.0;
+        foreach (var other in state.Battlefield.Where(x => x.Id != permanent.Id && !x.PhasedOut).ToList())
+            lent += (Worth(state, other.Id) - Worth(without, other.Id)) * (other.Controller == permanent.Controller ? 1 : -1);
+        return lent;
+    }
+
+    /// <summary>The targets of what takes a permanent away, or its abilities, with what each of the opponent's lends the others (<see cref="Lent"/>), best first; the same list where none lends anything.</summary>
+    public static List<(TargetRef Target, double Score)> WithLent(GameState state, ChooseTargets prompt, List<(TargetRef Target, double Score)> ranked)
+    {
+        if (ranked.Count < 2 || TargetIntent.Of(state, prompt).Intent != Intent.Harm)
+            return ranked;
+        double Lost(TargetRef target) => target.Object is { } id && state.Object(id) is { Zone: Zone.Battlefield } obj && obj.Controller != prompt.Player
+            && Lent(state, obj) is not 0 and var lent && TargetIntent.Ends(state, prompt, obj) ? lent : 0;
+        var lost = ranked.Select(x => x.Score > 0 ? Lost(x.Target) : 0).ToList();
+        return lost.All(x => x == 0) ? ranked : ranked.Select((x, i) => lost[i] == 0 ? x : (x.Target, Math.Max(0.01, x.Score + lost[i]))).OrderByDescending(x => x.Item2).ToList();
+    }
+
     /// <summary>A harmful effect's targets with the opponent's creatures that are held down already last among those worth hitting.</summary>
     public static List<(TargetRef Target, double Score)> HeldLast(GameState state, ChooseTargets prompt, List<(TargetRef Target, double Score)> ranked)
     {

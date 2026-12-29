@@ -20,7 +20,7 @@ public sealed class GuardianTests : IDisposable
     public GuardianTests(Cards cards)
     {
         _cards = cards;
-        _matches = new MatchRegistry(cards.Decks, new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 }, new NoHub(), new EngineInfo("test"), null);
+        _matches = new MatchRegistry(new(cards.Decks), new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 }, new NoHub(), new EngineInfo("test"), null);
         _module = ActivatorUtilities.CreateInstance<GuardianModule>(cards.Services, new Duels(cards.Game, cards.Store, _matches));
     }
 

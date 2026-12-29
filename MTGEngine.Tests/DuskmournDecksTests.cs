@@ -681,7 +681,7 @@ public sealed class DuskmournDecksTests
     [Fact]
     public void Rip_takes_creatures_of_different_powers_among_as_many_as_its_power()
     {
-        var me = new Do("Two|Other Two|One|Rock|Five", picks: "Two|Other Two|One|Rock|Five");
+        var me = new Do("Two|One|Other Two|Rock|Five", picks: "Two|One|Other Two|Rock|Five");
         var game = Start(me);
         var five = Top(game, Creature("Five", 5, 5));
         var rock = Top(game, Thing("Rock", "{1}", "Artifact"));
@@ -695,6 +695,45 @@ public sealed class DuskmournDecksTests
         Assert.Equal("Hand,Library,Hand,Library,Library", Zones(game, two, otherTwo, one, rock, five));
         Assert.Equal(five, game.State.Player(P0).Library[0]);
         Assert.Equal([otherTwo, rock], game.State.Player(P0).Library.TakeLast(2).OrderByDescending(x => x == otherTwo));
+    }
+
+    [Theory]
+    [InlineData("Other Two|One", "Library,Hand,Hand")]
+    [InlineData("Two|Other Two|One", "Hand,Library,Library")]
+    public void Rip_offers_both_creatures_of_one_power_and_takes_the_one_picked(string picks, string zones)
+    {
+        var me = new Do(picks: picks);
+        var game = Start(me);
+        var one = Top(game, Creature("One", 1, 1));
+        var otherTwo = Top(game, Creature("Other Two"));
+        var two = Top(game, Creature("Two"));
+        Survive(game, Put(game, "Rip, Spawn Hunter"));
+        Assert.Contains(me.Asked, x => x.Contains("[0-2]") && x.EndsWith(": Two|Other Two|One"));
+        Assert.Equal(zones, Zones(game, two, otherTwo, one));
+    }
+
+    [Fact]
+    public void Threats_Undetected_and_Seasons_Past_offer_those_alike_too()
+    {
+        // Three found, two of them the opponent's to shuffle back: one stays, and never the one passed over.
+        var me = new Do(picks: "Other Two|One|Five");
+        var game = Start(me);
+        var five = Top(game, Creature("Five", 5, 5));
+        var one = Top(game, Creature("One", 1, 1));
+        var otherTwo = Top(game, Creature("Other Two"));
+        var two = Top(game, Creature("Two"));
+        Cast(game, "Threats Undetected");
+        Assert.Contains(me.Asked, x => x.EndsWith("[0-3]: Two|Other Two|One|Five"));
+        Assert.Equal("Library", Zones(game, two));
+        Assert.Equal(1, new[] { otherTwo, one, five }.Count(x => Zones(game, x) == "Hand"));
+
+        me = new Do(picks: "Second|Dear");
+        game = Start(me);
+        var first = Put(game, Creature("First", cost: "{2}"), P0, Zone.Graveyard);
+        var second = Put(game, Creature("Second", cost: "{2}"), P0, Zone.Graveyard);
+        var dear = Put(game, Creature("Dear", cost: "{5}"), P0, Zone.Graveyard);
+        Cast(game, "Seasons Past");
+        Assert.Equal("Graveyard,Hand,Hand", Zones(game, first, second, dear));
     }
 
     [Fact]

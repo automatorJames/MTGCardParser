@@ -38,7 +38,7 @@ public sealed class Cards : IDisposable
         Decks.Add(Duels.Format, Duels.Decks);
         var engine = new EngineInfo("test");
         Services = new ServiceCollection().AddSingleton(settings).AddSingleton(engine).AddSingleton(Decks).AddSingleton(new CardCatalog(settings.AssetsRoot))
-            .AddSingleton(new MatchRegistry(Decks, settings, new NoHub(), engine, null))
+            .AddSingleton(new MatchRegistry(new(Decks), settings, new NoHub(), engine, null))
             .AddWorld(settings.LibraryConnectionString, typeof(Cards).Assembly).BuildServiceProvider();
         Store = Services.GetRequiredService<WorldStore>();
         Pool = Services.GetRequiredService<CardPool>();

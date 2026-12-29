@@ -64,6 +64,18 @@ When there are more than 10, the search keeps:
 cost taps for mana anyway, and passing while a land could be played, since a land's value only shows beyond the
 horizon. It measured slightly worse twice (47% alongside the prior, 48.0% on its own), so it stays off.
 
+**What can wait for the attack** (`Lurks`, on by default; the arena's and the service's `lurks`): on the opponent's turn,
+before attackers are declared, a creature that could be cast as well afterwards isn't a candidate (one with flash, or one an
+instant makes). It is only left out when casting it and passing come to the same position but for the creature. An answer to
+the stack, a creature given up for an edict, one tapped as it arrives or a card about to be discarded is weighed as before.
+
+**What can wait for the blocks** (`Blocked`, on by default; `blocked`): once its own attackers are declared, a pump, an aura or
+creature with flash, an ability or a creature turned up isn't a candidate before the opponent has blocked, when carrying it
+out leaves every creature able to block the same attackers as before, and no life or card changes but the card itself. What
+gives flying or menace, taps or removes a blocker, answers the stack or sets off something else is weighed as before. A helping
+aura with flash is held before the attack too, as `HoldTricks` holds an instant, only with `HeldAuras` (off). A flash creature that does nothing for the
+attack waits past it, for the opponent's turn (`Midway`).
+
 ### 3. Split targeting spells by target, and modal spells by mode
 
 A spell or ability that targets becomes several candidates, one for each of its three likeliest targets, as ranked by
@@ -71,9 +83,20 @@ A spell or ability that targets becomes several candidates, one for each of its 
 at the target prompt. When that prompt comes up for real, in a rollout or in the actual game, the planned target is
 chosen.
 
+For what takes a permanent away, or its abilities, a target counts for what it lends the others too (`Lends`, on by default;
+the arena's and the service's `lends`): their creatures as they are, less as they would be without it. A creature so moved
+up is tried besides the likeliest three by body, not instead of one of them.
+
 A modal spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way.
 
 The value of X is not planned yet: the heuristic agent still chooses it.
+
+**The better of two targets** (`Better`, on by default; `better`): when the chosen play aims at one creature of the opponent's,
+and the same play at another scored within the margin of the fallback's own choice (`PriorMargin`, .02, scaled) on the same deals, it goes to the other if
+that one is the better beyond doubt (`BetterTargets`): at least as good in power, toughness, keywords, abilities, counters, being untapped and
+able to fight, with nothing harmful attached, and better in one of them, and the effect does to it what it does to the first.
+Where each is better in something, where the better one does something as it dies or has ward, or the effect isn't understood, the choice stands. A
+face-down creature is judged by what it looks like. The same goes for targets chosen as something arrives or triggers (`Within`).
 
 ### 4. Compare whole combat plans
 
@@ -148,6 +171,18 @@ yes-or-no questions, and how costs are paid.
 In the arena, `search` uses the heuristic agent both for rollouts and for these choices. On its own, `SearchOptions`
 defaults to the random agent for both.
 
+With `Within` (the arena's and the service's `within=1`, off by default), what is asked while something resolves is weighed
+too: a discard, a card to take, a surveil, a sacrifice, a mode, a target, yes or no, on either player's turn. A game can only
+be copied where a player has priority, so the search comes to the question again: the game keeps a copy from the last such
+point and every answer since (`Game.Remember`, `Game.Way`), a rollout replays them, and at the question the answers part.
+
+- **Nothing unseen is dealt as it lies.** The cards are dealt as the player knows them at the question: what it has drawn or
+  been shown on the way stays in its place, everything else changes places. `WithinTests` asks again with the unseen cards
+  lying otherwise and wants the same estimates to the last digit.
+- **A deal that leads elsewhere is thrown away**: every earlier answer must still fit, and all the player sees must be the same.
+- **It looks through the player's own next turn**, for a card kept shows its worth when it can be used.
+- At most six answers are weighed, the heuristic agent's first; it keeps a near tie, as for a play.
+
 ## Watching it think
 
 ```
@@ -181,9 +216,10 @@ rollout, and it makes the choices the search leaves to it.
 |---|---|
 | **Mulligans** | Keeps a seven-card hand with two to five lands and an early spell. When it mulligans, it puts extra lands on the bottom first, then its most expensive spells (`Mulligans.cs`). Mulligans are on in the arena (`Game.Start(mulligans: true)`). |
 | **Lands** | On its own main phase, plays the land that adds the most colors its hand needs. A fetch land counts the colors it can find, and fetches one that adds a needed color. From three lands in play on, it prefers a creature land to a basic of the same colors. |
-| **Casting spells** | Casts each card according to its role (`CardRoles.cs`): permanents and sorcery-speed spells in its own main phase; removal there when the opponent has a creature, or during the opponent's attack; sweepers only when behind on creatures; counterspells when the opponent casts a spell; combat tricks once blocks are known; and instant-speed card draw at the end of the opponent's turn. |
+| **Casting spells** | Casts each card according to its role (`CardRoles.cs`): permanents and sorcery-speed spells in its own main phase; removal there when the opponent has a creature, or during the opponent's attack; sweepers only when behind on creatures; counterspells when the opponent casts a spell; combat tricks once blocks are known; and instant-speed card draw and permanents with flash at the end of the opponent's turn. With `ambush=1` (off by default, for the rollouts only) a creature is cast once the opponent's attackers are declared, when it kills one, survives its block or saves the game (`Ambush.cs`). |
 | **Creature lands** | Turns them into creatures at the start of its own combat when none of the opponent's untapped creatures could block one and kill it. During the opponent's attack, it does so when one could block an attacker and survive or kill it. |
 | **Extra mana** | Some mana sources aren't tapped by paying a cost automatically: those that sacrifice themselves (Lotus Petal), and those that make mana "for each" of something (Gaea's Cradle, Priest of Titania). In its own main phase, when a spell in hand could be cast only with their mana, it activates one, tap-only sources first. Pain lands are tapped by paying a cost like any land, and deal their damage then. |
+| **Open mana** | Several rules ask how much mana a player could still make (`Restraint.ManaAvailable`): what is in the pool, and one for each untapped land or other permanent with a mana ability. A land manifested face down isn't counted: it is a 2/2 without abilities. Until December 25, 2026 it was, so a Forest under a manifested creature seemed to pay for an instant in hand. The correction has no switch and was never measured by a match, and it reaches the rollouts' player as well as the search, since both use the same count. |
 | **Graveyard spells** | Doesn't cast a spell that returns cards from graveyards without targeting them (Exhume) when its own graveyard has nothing of the right kind. A trace showed rollouts casting Lotus Petal and Exhume for nothing, which made playing a land look two cards worse than passing. |
 | **Activated abilities** | Uses them by role, as with spells: searches (fetch lands) at once, cycling at the end of the opponent's turn, removal like removal spells, and pumps in combat. Any other ability is used with a chance of 0.08, at most four times a turn each; a chance of 0.25 was costing games. |
 | **Yes or no** | Always answers yes: to kicker, to "you may", and to paying for an "unless". |

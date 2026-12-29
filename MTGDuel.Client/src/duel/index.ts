@@ -4,4 +4,5 @@ export { SignalRTransport, WatchTransport, hubConnection, type DuelTransport, ty
 export { useDuel } from './store'
 export { pictures, prefetchCards, useCard } from './cards'
 export { Card } from './components/Card'
+export { useNextCards } from './components/NextCards'
 export type * from './types'

@@ -835,13 +835,15 @@ public sealed partial class Game
     /// attackers as declared), about the creature the rule is judged for ("creatures that attacked during their controller's
     /// last turn can't attack": "it" is that creature).
     /// </summary>
-    bool RuleHolds(CombatRule rule, ObjectId? about = null, GameState among = null)
+    bool RuleHolds(CombatRule rule, ObjectId? about = null, GameState among = null) => RuleHolds(among is null ? this : null, among ?? State, rule, about);
+
+    static bool RuleHolds(Game game, GameState state, CombatRule rule, ObjectId? about)
     {
         if (rule.If is null)
             return true;
-        var ctx = among is null
-            ? new EffectContext(this, rule.Controller, rule.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
-            : EffectContext.Snapshot(among, rule.Controller, rule.Source);
+        var ctx = game is not null
+            ? new EffectContext(game, rule.Controller, rule.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
+            : EffectContext.Snapshot(state, rule.Controller, rule.Source);
         if (about is { } creature)
             ctx = ctx with { Subject = TargetRef.Of(creature), Last = [TargetRef.Of(creature)] };
         return Conditions.Evaluate(rule.If, ctx) == true;
@@ -850,17 +852,17 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="other"/> is one of the creatures a rule's "by" names (for "can't be blocked by walls", "can't block creatures with power 2 or greater", "can't block it").</summary>
     /// <param name="about">The creature the rule is on, which "creatures with greater power" are compared with: "whenever a creature
     /// you control with reach attacks, … it can't be blocked by creatures with greater power" (Tadeas) had compared them with Tadeas.</param>
-    bool RuleNames(CombatRule rule, GameObject other, ObjectId? about = null) =>
+    static bool RuleNames(GameState state, CombatRule rule, GameObject other, ObjectId? about = null) =>
         rule.By switch
         {
             Self => other.Id == rule.Source,
-            ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null,
+            ObjectSelector selector => Filters.Matches(state, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null,
                 ctx: about is { } named && selector.Filter?.With?.OfType<CharacteristicCompared>().Select(x => (x.Other as Reference)?.Binding).FirstOrDefault(x => x is not null) is { } binding
                     // "Can't block creatures with power equal to or greater than the enchanted creature's toughness" (Ironclaw Curse): the creature the rule is on.
-                    ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { Bindings = new() { [binding] = [TargetRef.Of(named)] } }
-                    : about is { } compared && selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { TriggerSubject = TargetRef.Of(compared) } : null),
+                    ? EffectContext.Snapshot(state, rule.Controller, rule.Source) with { Bindings = new() { [binding] = [TargetRef.Of(named)] } }
+                    : about is { } compared && selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(state, rule.Controller, rule.Source) with { TriggerSubject = TargetRef.Of(compared) } : null),
             // "Can't be blocked by vampires or zombies", "except by walls and/or creatures with flying".
-            Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other, about)),
+            Union union => union.Members.Any(member => RuleNames(state, rule with { By = member }, other, about)),
             // "Creatures in a pile with the chosen label": those the effect bound, fixed as it resolved.
             PinnedTargets pinned => pinned.Refs.Any(x => x.Object == other.Id),
             _ => false,

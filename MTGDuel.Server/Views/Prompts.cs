@@ -28,20 +28,24 @@ public static class Prompts
         return why.Count == 0 ? null : string.Join(" ", why);
     }
 
+    /// <summary>"Double strike", for the engine's DoubleStrike.</summary>
+    public static string KeywordInWords(string keyword) =>
+        System.Text.RegularExpressions.Regex.Replace(keyword, "(?<=[a-z])[A-Z]", x => " " + x.Value.ToLowerInvariant());
+
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
         ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", choose.Paying is { } paying ? $"To pay {paying}, activate mana abilities, or pass to not pay" : PriorityText(state, choose.Player),
             Actions: WithBothHalves(state, choose.Player, Actions(state, choose))),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
-        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", YesNoWording.Text(state, yes)),
+        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", YesNoWording.Text(state, yes), Source: yes.Source?.Value),
         ChooseTargets targets => new PromptView(seq, targets.Player.Value, targets.Prompt == Game.BottomPrompt ? "bottom" : "targets", TargetWording.Text(state, targets),
             Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value, Cancelable: targets.Cancelable),
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", BlockersPrompt(state, blockers),
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList(), Refusals: BlockWording.Refusals(state, blockers)),
-        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
+        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Prompt == "Choose a keyword" ? one.Options.Select(KeywordInWords).ToList() : one.Options, AnyName: one.AnyName,
             ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Suggested: number.Suggested ?? MostMana(state, number), Source: number.Source?.Value, Cancelable: number.Cancelable),
         DivideDamage divide => new PromptView(seq, divide.Player.Value, "divide", divide.Prompt, Min: divide.Total, Max: divide.Total, Source: divide.From.Value,
@@ -52,26 +56,7 @@ public static class Prompts
     static string PriorityText(GameState state, PlayerId player) =>
         state.Stack.Count > 0 ? "Respond, or pass to let the top of the stack resolve"
         : state.ActivePlayer == player && state.IsMainPhase ? "Play a land or cast a spell, or pass"
-        : $"{Moment(state, player)} Cast or use something, or pass";
-
-    /// <summary>Where the turn has got to, as one would say it across a table.</summary>
-    static string Moment(GameState state, PlayerId player)
-    {
-        var mine = state.ActivePlayer == player;
-        return state.Step switch
-        {
-            Step.Upkeep => mine ? "Your upkeep." : "Their upkeep.",
-            Step.Draw => mine ? "You have drawn for the turn." : "They have drawn for the turn.",
-            Step.Main1 or Step.Main2 => "Their main phase.",
-            Step.BeginCombat => mine ? "Combat begins, before you attack." : "Combat begins, before they attack.",
-            Step.DeclareAttackers => "Attackers are declared.",
-            Step.DeclareBlockers => state.Battlefield.Any(x => x.Blocking is not null) ? "Blockers are declared." : "Nothing blocks.",
-            Step.CombatDamage => "Combat damage is dealt.",
-            Step.EndCombat => "Combat is ending.",
-            Step.End => mine ? "Your turn is ending." : "Their turn is ending.",
-            _ => mine ? "Your turn." : "Their turn.",
-        };
-    }
+        : $"{state.Step.InWords()}: you have priority";
 
     /// <summary>
     /// An X paid in mana begins at the most there is mana for, which is what is wanted nearly always: from 0, OK cast a Fireball for

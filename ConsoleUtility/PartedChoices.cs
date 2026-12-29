@@ -1,3 +1,4 @@
+using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
 
@@ -48,6 +49,11 @@ sealed class PartedChoices(SearchAgent plays, IReadOnlyList<(string Name, Func<S
 
     /// <summary>Whether either player has an equipment on the battlefield.</summary>
     public static bool Equipment(GameState state, PlayerId player) => state.Battlefield.Any(x => !x.FaceDown && x.Card.Subtypes.Contains("Equipment"));
+
+    /// <summary>Whether the player holds a counterspell with another mode, or an instant that draws.</summary>
+    public static bool Modal(GameState state, PlayerId player) => Holds(state, player, CardRoles.CountersOrElse);
+    public static bool Flow(GameState state, PlayerId player) => Holds(state, player, x => x.IsInstant && CardRoles.Of(x) == Role.CardFlow);
+    static bool Holds(GameState state, PlayerId player, Func<CardDefinition, bool> kind) => state.Player(player).Hand.Any(x => state.Object(x) is { } card && kind(card.Card));
 
     static int Against(GameState state, PlayerId player) => state.Battlefield.Count(x => x.Controller != player && !x.Tapped && Characteristics.Of(state, x).IsCreature);
 

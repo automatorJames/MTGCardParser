@@ -20,6 +20,9 @@ export const STEPS: { step: Step; label: string }[] = [
   { step: 'Cleanup', label: 'Cleanup' },
 ]
 
+/** A step's name in words: DeclareBlockers → "Declare Blockers", Main1 → "Main 1". */
+export const stepInWords = (step?: string | null) => (step ?? '').replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+
 export interface ManaView { w: number; u: number; b: number; r: number; g: number; c: number }
 export interface ClockView { remainingMs: number; running: boolean }
 
@@ -92,6 +95,10 @@ export interface ObjectView {
   doors?: boolean[] | null
   /** What it can't do now, or must ("Can't attack", "Can't be blocked"): marked on the card. */
   limits?: string[] | null
+  /** A copy of another card: the name of the card it really is. */
+  copier?: string | null
+  /** How many abilities a token has. */
+  tokenAbilities?: number | null
   /** It has lost all its abilities: its text is greyed out. */
   lostAbilities?: boolean
   /** The ability words on it whose condition holds now ("Delirium"). */
@@ -135,6 +142,8 @@ export interface SeatView {
   over: boolean
   winner: number | null
   revealAll: boolean
+  /** Fast mode: the bot's permanents that just came in without a pause on their casting, pointed out as they enter. */
+  entered?: number[] | null
 }
 
 export interface ActionOption {
@@ -213,6 +222,8 @@ export interface PromptAnswer {
   attackAt?: number[]
   /** "divide": the damage for each of the prompt's shares, in their order. */
   amounts?: number[]
+  /** Ctrl was held: priority is kept over what this casts or activates. */
+  hold?: boolean
 }
 
 export interface LogLine {
@@ -292,9 +303,11 @@ export interface StopSettings {
    */
   noStackPauses?: boolean
   stackPauseMs?: number
+  /** Only the steps marked on the phase bar stop, and what the player asks for with Ctrl. */
+  fastMode?: boolean
 }
 
-export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn'
+export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn' | 'AttackWithAll' | 'UntilMyTurn'
 
 /** A card's catalog entry (tools/sync_card_art.py's catalog.json), with `key`, its name there. */
 export interface CardFace {

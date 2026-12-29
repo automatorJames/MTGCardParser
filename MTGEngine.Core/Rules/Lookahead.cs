@@ -34,6 +34,38 @@ public sealed partial class Game
     /// <summary>Whether the game can be copied now: a player is choosing an action.</summary>
     public bool CanCopy => _priorityPoint is not null;
 
+    /// <summary>The game as a player last had priority (a copy that is only copied from), for an agent asked for something while a spell or ability resolves or is cast (<see cref="Remember"/>).</summary>
+    Game _since;
+    bool _remembers;
+    readonly List<(Decision Asked, DecisionResponse Answer)> _answered = [];
+
+    /// <summary>From here on the game keeps a copy of itself each time a player has priority, and what everyone answered since. (A copy of the game forgets it, and is told again by an agent that wants it.)</summary>
+    public void Remember()
+    {
+        if (_remembers)
+            return;
+        _remembers = true;
+        KeepPoint();
+    }
+
+    void KeepPoint()
+    {
+        if (!_remembers || _priorityPoint is null)
+            return;
+        _since = Copy(_agents);
+        _answered.Clear();
+    }
+
+    /// <summary>
+    /// The way to what is asked now: the game as a player last had priority, and every question since with its answer, that player's action first. Null where the game doesn't
+    /// <see cref="Remember"/>. A copy of <c>From</c> given these answers comes to the same question; it holds the actual cards, so an agent looking ahead has them dealt again
+    /// (<see cref="HiddenInformation.Redeal"/> with the state now, for what has been seen on the way).
+    /// </summary>
+    public (Game From, IReadOnlyList<(Decision Asked, DecisionResponse Answer)> Answers)? Way => _since is null ? null : (_since, [.. _answered]);
+
+    /// <summary>What is random from here on is drawn from another stream: a copy brought to where the game stands on the game's own stream isn't to go on with it.</summary>
+    public void Reseed(int seed) => _rngField.SetValue(this, new GameRandom(seed));
+
     /// <summary>
     /// A copy of the game as it stands, a player choosing an action, to be played on with <see cref="Continue"/> by
     /// <paramref name="agents"/> (one per player, the one choosing first asked again for the same decision). With no
@@ -59,6 +91,8 @@ public sealed partial class Game
         _rngField.SetValue(copy, seed is { } fresh ? new GameRandom(fresh) : Rng.Copy());
         if (state is not null)
             copy.State = state;
+        copy._remembers = false;
+        copy._answered.Clear();
         return copy;
     }
 
@@ -97,6 +131,9 @@ public sealed partial class Game
         // A function the host gave (the card a name names) holds no game state: shared.
         if (typeof(Delegate).IsAssignableFrom(type))
             return null;
+        // (What the original keeps of its last priority point is its own.)
+        if (type == typeof(Game))
+            return _ => null;
         // (Which state was last found to have nothing left to do: answers hold for whoever has the state.)
         if (type == typeof(StateAnswers))
             return null;

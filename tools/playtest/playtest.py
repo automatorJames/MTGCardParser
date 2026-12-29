@@ -100,6 +100,7 @@ class Decks:
         self.ok = None
         self.rng = random.Random(args.batch) if args.batch is not None else random.Random()
         self.used = set()
+        self.pairs = []
         for _ in range(skip):  # a resumed run's games already played take the same draws
             self.next()
 
@@ -107,6 +108,16 @@ class Decks:
         with self.lock:
             if self.args.mine and self.args.theirs:
                 return self.args.mine, self.args.theirs
+            if self.args.decks:
+                # Rounds: the bot plays each deck once a round, always against another of them.
+                if not self.pairs:
+                    ids = sorted(self.args.decks.split(","))
+                    if len(ids) < 2:
+                        raise SystemExit("--decks needs at least two decks.")
+                    ring = self.rng.sample(ids, len(ids))
+                    step = self.rng.randrange(1, len(ids))
+                    self.pairs = [(ring[(i + step) % len(ring)], deck) for i, deck in enumerate(ring)]
+                return self.pairs.pop(0)
             if self.ok is None:
                 self.ok = library(self.args)
                 if len(self.ok) < 2:
@@ -144,7 +155,7 @@ def model_of(adapter_name, model):
 def setup_game(args, mine, theirs):
     """A debug match with seat 0 played from outside, and its folder (play/ and audit/ working folders)."""
     setup = {"seats": [{"name": "Playtester", "human": True, "bot": None, "deckId": mine},
-                       {"name": "Search", "human": False, "bot": {"kind": "search", "settings": {}}, "deckId": theirs}],
+                       {"name": "Search", "human": False, "bot": {"kind": "search", "settings": dict(x.split("=", 1) for x in args.bot)}, "deckId": theirs}],
              "bestOf": 1, "debug": True}
     if args.seed is not None:
         setup["seed"] = args.seed
@@ -204,10 +215,10 @@ def session_of(args, match):
 def task_for(args, role, match, folder, mine, theirs, say):
     if role == "play":
         prompt = f"Play the game: you're seat 0 with {mine} against the Search bot with {theirs}. Start with next_decision."
-        return adapters.Task("play", os.path.join(folder, "play"), prompt_file("play.md"), prompt, f"{args.duel}/mcp", match, 0,
+        return adapters.Task("play", os.path.join(folder, "play"), prompt_file("play-win.md" if args.goal == "win" else "play.md"), prompt, f"{args.duel}/mcp", match, 0,
                              args.player_model, args.player_effort, args.max_turns, args.timeout, say)
     prompt = f"Audit the game just played in match {match} ({mine}, the playtester, against the Search bot with {theirs}). Start with audit_bundle part=1."
-    return adapters.Task("audit", os.path.join(folder, "audit"), prompt_file("audit.md"), prompt, f"{args.duel}/mcp", match, 0,
+    return adapters.Task("audit", os.path.join(folder, "audit"), prompt_file("review.md" if args.goal == "win" else "audit.md"), prompt, f"{args.duel}/mcp", match, 0,
                          args.auditor_model, args.auditor_effort, args.max_turns, args.timeout, say)
 
 
@@ -250,7 +261,8 @@ class Run:
             # The run's own settings, not this command line's (the server resumes it with only --resume).
             for key, name in (("games", "games"), ("parallel", "parallel"), ("player", "player"), ("playerModel", "player_model"),
                               ("playerEffort", "player_effort"), ("auditor", "auditor"), ("auditorModel", "auditor_model"),
-                              ("auditorEffort", "auditor_effort"), ("noAudit", "no_audit"), ("batch", "batch"), ("stops", "stops"), ("stretch", "stretch")):
+                              ("auditorEffort", "auditor_effort"), ("noAudit", "no_audit"), ("batch", "batch"), ("stops", "stops"), ("stretch", "stretch"),
+                              ("goal", "goal"), ("decks", "decks"), ("bot", "bot")):
                 if key in settings and settings[key] is not None:
                     setattr(args, name, settings[key])
             args.auditor = args.auditor or args.player
@@ -269,7 +281,8 @@ class Run:
                      "settings": {"games": args.games, "parallel": args.parallel or (args.games or 1), "player": args.player, "playerModel": model_of(args.player, args.player_model),
                                   "playerEffort": args.player_effort, "auditor": args.auditor, "auditorModel": None if args.no_audit else model_of(args.auditor, args.auditor_model),
                                   "auditorEffort": args.auditor_effort, "noAudit": args.no_audit, "batch": args.batch, "stops": args.stops,
-                                  "stretch": args.stretch, "resume": not args.no_resume, "tags": args.tag + args.any_tag},
+                                  "stretch": args.stretch, "resume": not args.no_resume, "tags": args.tag + args.any_tag,
+                                  "goal": args.goal, "decks": args.decks, "bot": args.bot},
                      "status": "running", "startedUtc": now_utc(), "updatedUtc": now_utc(), "games": [], "events": [],
                      "log": args.log}
             if os.path.exists(os.path.join(args.runs, f"{args.run_id}.json")):
@@ -368,7 +381,7 @@ def play_game(args, mine, theirs, say, run=None, number=None):
     manifest = {"match": match, "duel": args.duel, "run": getattr(args, "run_id", None), "mine": mine, "theirs": theirs, "batch": args.batch,
                 "player": args.player, "playerModel": model_of(args.player, args.player_model), "playerEffort": args.player_effort,
                 "auditor": None if args.no_audit else args.auditor, "auditorModel": None if args.no_audit else model_of(args.auditor, args.auditor_model),
-                "auditorEffort": args.auditor_effort, "auto": args.auto, "stops": args.stops, "stretch": args.stretch,
+                "auditorEffort": args.auditor_effort, "auto": args.auto, "stops": args.stops, "stretch": args.stretch, "goal": args.goal, "bot": args.bot,
                 "startedUtc": now_utc()}
     player = adapters.make(args.player)
     played = player.run(task_for(args, "play", match, folder, mine, theirs, say))
@@ -650,11 +663,15 @@ def main():
     parser.add_argument("--timeout", type=int, default=5400, help="seconds per phase")
     parser.add_argument("--retries", type=int, default=2, help="times a player that stopped mid-game without progress is started again")
     parser.add_argument("--max-failures", type=int, default=3, help="games failing in a row (setup, an adapter erroring) that end a run")
-    parser.add_argument("--stretch", type=int, default=4, help="turns of play per agent context (0: the whole game in one; fresh contexts keep each call small)")
+    parser.add_argument("--stretch", type=int, default=None, help="turns of play per agent context (0: the whole game in one; fresh contexts keep each call small)")
     parser.add_argument("--max-stretches", type=int, default=80)
-    parser.add_argument("--stops", default="lean", choices=["lean", "full"], help="lean: no priority stops on the opponent's turn unless it puts something on the stack, none after your own spells; full: the duel screen's stops")
+    parser.add_argument("--stops", default=None, choices=["lean", "full"], help="lean: no priority stops on the opponent's turn unless it puts something on the stack, none after your own spells; full: the duel screen's stops")
     parser.add_argument("--batch", type=int, default=None, help="seed for the deck choice (the playtest loop's batch number)")
     parser.add_argument("--seed", type=int, default=None, help="the match's seed (shuffles, who starts)")
+    parser.add_argument("--goal", default="bugs", choices=["bugs", "win"], help="bugs: brisk play to find rules bugs (play.md, audit.md); "
+                        "win: play to win and judge the bot's play (play-win.md, review.md), the whole game in one context with full stops; best at a higher effort")
+    parser.add_argument("--decks", default=None, help="deck ids separated by commas: the bot plays each once a round, against another of them")
+    parser.add_argument("--bot", action="append", default=[], metavar="NAME=VALUE", help="a setting of the Search bot (threads=6); may be given again")
     parser.add_argument("--mine", default=None)
     parser.add_argument("--theirs", default=None)
     parser.add_argument("--tag", action="append", default=[])
@@ -680,6 +697,9 @@ def main():
     args = parser.parse_args()
     args.duel = args.duel.rstrip("/")
     args.auditor = args.auditor or args.player
+    # A player who plays to win needs its instants on the bot's turn, and one mind for the whole game.
+    args.stops = args.stops or ("full" if args.goal == "win" else "lean")
+    args.stretch = args.stretch if args.stretch is not None else 0 if args.goal == "win" else 4
     if args.log:
         log = open(args.log, "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = log

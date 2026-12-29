@@ -17,7 +17,9 @@ public sealed record SeatView(
     IReadOnlyList<StackItemView> Stack,
     bool Over,
     int? Winner,
-    bool RevealAll);
+    bool RevealAll,
+    // Fast mode: the bot's permanents that just came in without the screen having held on their casting: pointed out as they enter.
+    IReadOnlyList<int> Entered = null);
 
 public sealed record PlayerView(
     int Id,
@@ -104,7 +106,11 @@ public sealed record ObjectView(
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null,
     // A rule of the house: an emblem that is for both players (Game.OfTheHouse).
-    bool? House = null);
+    bool? House = null,
+    // A copy of another card: the name of the card it really is (Mockingbird, drawn as the creature it copied).
+    string Copier = null,
+    // How many abilities a token has, to tell apart the tokens printed under its name.
+    int? TokenAbilities = null);
 
 /// <summary>Power and toughness something gives a permanent. <see cref="Kind"/>: "turn" (it ends), "attached" (by an aura or equipment on it), "static" (as long as another permanent, or its own ability, says so).</summary>
 public sealed record BuffView(string Kind, string From, int Power, int Toughness);
@@ -183,7 +189,9 @@ public sealed record PromptAnswer(
     string Text = null,
     IReadOnlyList<int> AttackAt = null,
     // "divide": the damage for each of the prompt's shares, in their order.
-    IReadOnlyList<int> Amounts = null);
+    IReadOnlyList<int> Amounts = null,
+    // Ctrl was held: the player keeps priority over the spell or ability this casts or activates (StopPolicy).
+    bool Hold = false);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 /// <summary>

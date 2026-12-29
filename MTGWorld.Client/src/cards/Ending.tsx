@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useDuel } from '@duel/duel'
+import { useDuel, useNextCards } from '@duel/duel'
 import type { Things } from './copies/Worn.tsx'
 import { GUARDIANS } from '../world/guardians/index.ts'
 import { bountiesOf, payOf, toldPay } from '../ui/bounties/api.ts'
@@ -24,7 +24,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
   const view = useDuel(s => s.view), winner = useDuel(s => s.status?.games.at(-1)?.winnerSeat ?? null), turns = useDuel(s => s.status?.games.at(-1)?.turns ?? 0), // (Whoever loses has a line in the log that says to what. Giving up leaves none.)
     gaveUp = useDuel(s => !s.log.some(l => /^You lost \(/.test(l.text)))
   const won = winner === null ? null : winner === 0, [came, setCame] = useState<Came | null>(null), [failed, setFailed] = useState(false), { pool } = useCards()
-  const [before] = useState(current), [leaving, setLeaving] = useState(false)
+  const [before] = useState(current), [leaving, setLeaving] = useState(false), next = useNextCards(112)
   // The duel is settled as it ends; asked again as one gets up, it answers the same.
   useEffect(() => {
     let here = true
@@ -41,7 +41,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
   const pay = payOf(came?.player ?? null), pick = came?.won && pay?.last?.first ? pay.picks.findLast(p => p.creature === pay.last!.creature) : undefined
   const done = bountiesOf(came?.player ?? null)?.held.find(h => h.ready && !bountiesOf(before)?.held.some(b => b.id === h.id && b.ready))?.bounty
   // As large as there is room for, with nothing to scroll.
-  const room = Math.round(Math.max(130, Math.min(270, (innerHeight * 0.96 - 262 - (sore ? 150 : 0) - (done ? 28 : 0) - (line ? 34 : 0)) / 1.4))), small = Math.round(Math.min(room, 210, (Math.min(1080, innerWidth * 0.94) - room - 150) / 3))
+  const room = Math.round(Math.max(130, Math.min(270, (innerHeight * 0.96 - 262 - (sore ? 150 : 0) - (done ? 28 : 0) - (line ? 34 : 0) - (next.drawn ? 186 : 0)) / 1.4))), small = Math.round(Math.min(room, 210, (Math.min(1080, innerWidth * 0.94) - room - 150) / 3))
   const fresh = came?.won && came.card ? came.player.cards.find(c => c.name === came.card)?.copies.reduce((a, b) => (a.id > b.id ? a : b)) : undefined
   return (
     <div className={`modal settled${won === null ? '' : won ? ' won' : ' lost'}${pick ? ' picking' : ''}`} role="dialog" aria-label="The end of the duel">
@@ -58,9 +58,11 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
         </div>
         {pick ? <div className="first"><p>You beat {pick.foe} for the first time. Pick one more of its cards:</p><Three cards={pick.cards} width={small} onTake={name => onLeave({ pick: pick.id, name })} /></div> : null}
       </div>
+      {next.cards}
       {done ? <p className="how">The bounty “{done.name}” is done. Any town’s notice board pays you for it.</p> : null}
       {sore ? <div className="sore">{pool?.byName.get(sore.card) ? <PixelCard card={pool.byName.get(sore.card)!} width={84} copy={copyOf(came!.player, sore.card, sore.copy)} /> : null}<p>{wronged(sore)} {mended(sore)}</p></div> : null}
       <div className="modal-buttons">
+        {next.button}
         <button onClick={onLook}>Look at the board</button>
 {/* With the server slow there is still something to wait for, and it says so. */}
         <button className={pick ? undefined : 'primary'} key={pick ? 'pick' : 'plain'} autoFocus={!pick} disabled={leaving} onClick={() => { setLeaving(true); onLeave() }}>{leaving ? 'One moment…' : pick ? 'Pick a card later' : exit}</button>

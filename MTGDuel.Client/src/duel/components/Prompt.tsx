@@ -4,6 +4,7 @@ import { STEPS } from '../types'
 import { RulesLine } from './Symbols'
 import { sortingOf } from '../sorting'
 import { unassigned } from '../damage'
+import { choiceText } from '../choices'
 
 /** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
 /** The answers the player told the screen to remember this match, each with a way to forget it. */
@@ -49,6 +50,7 @@ function PromptBody() {
   const actions = useDuelActions()
   const [typed, setTyped] = useState('')
   const remember = useDuel((s) => s.ui.remember)
+  const stopRequested = useDuel((s) => s.stopRequested)
 
   // Somebody has a bot play for them: that is what the box is about, until they take over.
   if (status?.aids?.autoplay && status.phase === 'playing')
@@ -63,6 +65,7 @@ function PromptBody() {
     return (
       <div className="prompt-box waiting">
         {status?.phase === 'playing' && waitingFor && waitingFor.id !== view?.viewer ? `Waiting for ${waitingFor.name}…` : status?.phase === 'starting' ? 'Starting…' : ''}
+        {stopRequested ? <div className="prompt-hint">You get the next priority.</div> : null}
       </div>
     )
   }
@@ -82,9 +85,15 @@ function PromptBody() {
         </div>
       )
     }
-    case 'mulligan':
+    case 'mulligan': {
+      // The engine's first player goes first: game one by a coin flip, then whoever lost the last one.
+      const first = prompt.player === 0
+      const other = view?.players.find((x) => x.id !== prompt.player)?.name ?? 'Your opponent'
+      const lastWon = status?.games[status.games.length - 1]?.winnerSeat
+      const why = !status || status.gameNumber <= 1 ? 'coin flip' : lastWon == null ? null : first ? 'you lost the last game' : 'they lost the last game'
       return (
         <div className="prompt-box">
+          <div className={`goes-first ${first ? 'mine' : ''}`}>{first ? 'You play first' : `${other} plays first, you draw first`}{why ? <span className="hint"> ({why})</span> : null}</div>
           <div className="prompt-text">{prompt.text}</div>
           <div className="prompt-buttons">
             <button className="primary" onClick={() => actions.yes(true)}>Keep</button>
@@ -92,6 +101,7 @@ function PromptBody() {
           </div>
         </div>
       )
+    }
     case 'bottom':
     case 'targets': {
       const count = ui.selected.length
@@ -117,13 +127,14 @@ function PromptBody() {
               ? 'Declare attackers: click creatures to attack with; after each, click a planeswalker or battle for it to attack (or the player).'
               : 'Declare attackers: click creatures to attack with.'}
           </div>
+          <div className="prompt-hint">Hold Ctrl as you attack to get priority for combat tricks.</div>
           {ui.attacker != null ? <div className="prompt-hint">{objectName(ui.attacker)} attacks…</div> : null}
           {Object.entries(ui.attackAt).map(([id, at]) => (
             <div key={id} className="prompt-hint">{objectName(Number(id))} attacks {objectName(at.object)}</div>
           ))}
           <div className="prompt-buttons">
             <button className={ui.attackers.length ? 'primary' : undefined} onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
-            <button onClick={actions.attackWithAll} title={prefs.attackAllAtOnce ? 'Attack with every creature that can' : 'Select every creature that can attack'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
+            <button onClick={() => actions.attackWithAll()} title={prefs.attackAllAtOnce ? 'Attack with every creature that can (A)' : 'Select every creature that can attack (A attacks with them all at once)'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
           </div>
         </div>
       )
@@ -159,7 +170,7 @@ function PromptBody() {
         <div className="prompt-box">
           <div className="prompt-text">{prompt.text}</div>
           <div className="prompt-choices">
-            {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={c} /></button>)}
+            {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={choiceText(c, prompt.choices ?? [])} /></button>)}
           </div>
           {prompt.anyName && (
             <form className="prompt-name" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { actions.chooseName(typed.trim()); setTyped('') } }}>
@@ -260,7 +271,8 @@ export function PhaseBar() {
       <div className="phase-pass">
         <button disabled={prompt?.kind !== 'action'} onClick={actions.pass} title="Pass priority (F2)">F2</button>
         <button className={passMode === 'UntilNextTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('UntilNextTurn')} title="Pass until next turn, stopping for the opponent's spells (F4)">F4</button>
-        <button className={passMode === 'PassTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn (F6)">F6</button>
+        <button className={passMode === 'PassTurn' ? 'on' : ''} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn, without attacking (F6, the numpad's + or the mouse's forward button)">F6</button>
+        <button className={passMode === 'UntilMyTurn' ? 'on' : ''} onClick={() => actions.passUntil('UntilMyTurn')} title="Pass everything until your next turn, the opponent's turn too (the numpad's -)">−</button>
       </div>
     </div>
   )

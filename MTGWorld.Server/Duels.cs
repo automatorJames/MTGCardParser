@@ -71,11 +71,12 @@ public sealed class Duels
     /// <summary>
     /// How well a mob plays. The weakest go by rule of thumb; from the third on they think ahead, each stronger one
     /// further into what might happen. Someone is waiting for them, so that none thinks longer than a second and a half in all in a
-    /// turn, or little longer: only a crowded table comes to that (tools/world/scales --think).
+    /// turn, or little longer: only a crowded table comes to that (tools/world/scales --think). Nor do they play close choices out while the player
+    /// thinks, as the duel service's bot does: they are to be as strong as they are said to be, and several people may be playing at once.
     /// </summary>
     public static BotSpec Player(int strength) => strength <= 2
         ? new BotSpec("heuristic")
-        : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" }, ["seconds"] = "1.5" });
+        : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" }, ["seconds"] = "1.5", ["closedeals"] = "0" });
 
     /// <summary>With how many towns the player has a link, each of which gives them a life on the road.</summary>
     int Links(int player) => MTGWorld.Server.Links.Count(_store, player);
