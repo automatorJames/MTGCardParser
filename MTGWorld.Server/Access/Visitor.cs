@@ -3,24 +3,28 @@ using System.Security.Claims;
 namespace MTGWorld.Server;
 
 /// <summary>
-/// Who is asking. <see cref="Email"/> is whom Cloudflare Access let in, in small letters, and null for whoever sits at this computer: the games
-/// they begin are theirs by it (WorldPlayer.Owner), and nobody else's are to be seen. <see cref="Gate"/> says who it is, for every request.
+/// Who is asking, as <see cref="Gate"/> says for every request: whoever sits at this computer, who has no need of an account, or somebody signed in
+/// from elsewhere with one (<see cref="Accounts"/>). <see cref="Stamp"/> changes with the account's password.
 /// </summary>
-public sealed record Visitor(string Email)
+public sealed record Visitor(int? Account, string Name, bool IsOwner, string Stamp = null)
 {
-    /// <summary>Whoever sits at this computer, or has signed in from elsewhere as its owner (<see cref="AccessSettings.Owner"/>).</summary>
-    public static readonly Visitor Here = new((string)null);
+    /// <summary>Whoever sits at this computer.</summary>
+    public static readonly Visitor Here = new(null, null, true);
 
-    const string AtHome = "here", ByMail = "mail:";
+    /// <summary>Whose games are theirs (WorldPlayer.UserId): this computer's owner has those that are nobody's, wherever they play.</summary>
+    public int? Games => IsOwner ? null : Account;
+
+    const string AtHome = "here", Owns = "overworld:owner", Stamped = "overworld:stamp";
 
     /// <summary>As the request and the duel hub's connection carry it.</summary>
-    public ClaimsPrincipal Principal => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Email is null ? AtHome : ByMail + Email)], "Overworld"));
+    public ClaimsPrincipal Principal => new(new ClaimsIdentity(Account is not { } id ? [new Claim(ClaimTypes.NameIdentifier, AtHome)] :
+        [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Name, Name), new Claim(Owns, IsOwner.ToString()), new Claim(Stamped, Stamp)], "Overworld"));
 
     /// <summary>Who that is. One who never came through the gate is nobody, and gets nothing.</summary>
     public static Visitor Of(ClaimsPrincipal user) => user?.FindFirst(ClaimTypes.NameIdentifier)?.Value switch
     {
         AtHome => Here,
-        { } x when x.StartsWith(ByMail, StringComparison.Ordinal) && x.Length > ByMail.Length => new(x[ByMail.Length..]),
+        { } x when int.TryParse(x, out var id) => new(id, user.FindFirst(ClaimTypes.Name).Value, user.FindFirst(Owns).Value == bool.TrueString, user.FindFirst(Stamped).Value),
         _ => throw new InvalidOperationException("Nobody has said who is asking."),
     };
 

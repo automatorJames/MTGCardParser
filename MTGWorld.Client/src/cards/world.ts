@@ -69,6 +69,8 @@ export const usePlayer = (): Player | null => useSyncExternalStore(f => { heard.
 export async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let answer: Response
   try { answer = await fetch(`/api/world/${path}`, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: body !== undefined ? JSON.stringify(body) : undefined }) } catch { throw new Error(ASLEEP) }
+  // Signed out meanwhile: loaded again, the page is the one to sign in at.
+  if (answer.status === 401 && typeof location !== 'undefined') location.reload()
   if (answer.status === 409) throw new Error(((await answer.json()) as { error: string }).error)
   // The proxy answers for a server that isn't there.
   if (!answer.ok) throw new Error(answer.status >= 500 ? ASLEEP : `The game\u2019s server said no (${answer.status}).`)

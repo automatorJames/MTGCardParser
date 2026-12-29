@@ -19,6 +19,8 @@ export function watcher(reload = () => location.reload()) {
     let build: string
     try {
       const answer = await fetch('/api/build', { cache: 'no-store' })
+      // Signed out meanwhile: loaded again, the page is the one to sign in at.
+      if (answer.status === 401) { going = true; reload(); return true }
       if (!answer.ok) return false
       build = ((await answer.json()) as { build: string }).build
     } catch { return false }

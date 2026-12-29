@@ -7,9 +7,11 @@ import { games as list, rename, type Saved } from './api.ts'
 import { dropMaps, MapPic } from './MapPic.tsx'
 import { COLORS, LONGEST, suggest } from './names.ts'
 import { SavedGame } from './Saves.tsx'
+import { me as whoami, type Me } from './users.ts'
 import './menu.css'
 
 const Report = lazy(() => import('../aids/Report.tsx'))
+const Users = lazy(() => import('./Users.tsx').then(m => ({ default: m.Users })))
 const Title = lazy(() => import('./Title.tsx').then(m => ({ default: m.Title })))
 
 /** How each color plays, in a breath, for whoever hasn't met them. */
@@ -33,6 +35,9 @@ interface Props {
 /** The title: the games there are to go on with, and a new one. */
 export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
   const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false), [reporting, setReporting] = useState(false)
+  const [me, setMe] = useState<Me | null>(null), [managing, setManaging] = useState(false)
+  // Without its server there is nobody to be.
+  useEffect(() => { void whoami().then(setMe, () => {}) }, [])
   const [own, setOwn] = useState<string | null>(null), [hint, setHint] = useState(() => COLORS.map((_, i) => suggest(i)))
   const [other, setOther] = useState(asked ?? 0), [fresh, setFresh] = useState(asked !== null && asked !== KNOWN), past = useRef<number[]>([])
   const failed = (e: unknown) => setTrouble((e as Error).message)
@@ -84,6 +89,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
       {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server isn\u2019t answering, so there are no cards, shops or duels just now. You can still walk about.' : trouble}</p>}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {reporting && <Suspense fallback={null}><Report from="menu" onClose={() => setReporting(false)} /></Suspense>}
+      {managing && me && <Suspense fallback={null}><Users me={me} onClose={() => setManaging(false)} /></Suspense>}
       <footer>
         <dl className="keys">
           <div><dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd></div>
@@ -91,6 +97,8 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           <div><dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd></div>
           <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
         </dl>
+        {me?.owner && <button className="tune" onClick={() => setManaging(true)}>Users</button>}
+        {me && !me.here && <form className="leave" method="post" action="/signout"><span>{me.name}</span><button className="tune">Sign out</button></form>}
         <button className="tune" onClick={() => setReporting(true)}>Report a bug</button>
         <button className="tune" onClick={() => setTuning(true)}>Settings</button>
       </footer>

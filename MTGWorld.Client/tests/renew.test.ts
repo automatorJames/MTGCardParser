@@ -8,9 +8,9 @@ test('when another build answers, the page keeps what there is, loads itself ane
   const store = new Map<string, string>(), did: string[] = []
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) } })
   t.after(() => { delete (globalThis as { sessionStorage?: unknown }).sessionStorage })
-  let build: string | null = 'a'
+  let build: string | null = 'a', out = false
   t.mock.method(globalThis, 'fetch', (async (path: string, how?: RequestInit) => {
-    if (path === '/api/build') { if (!build) throw new TypeError('away'); return Response.json({ build }) }
+    if (path === '/api/build') { if (out) return new Response(null, { status: 401 }); if (!build) throw new TypeError('away'); return Response.json({ build }) }
     if (how?.method !== 'PUT') return Response.json({ id: 5, cards: [], decks: [], state: {} })
     await new Promise(f => setTimeout(f, 10))
     did.push(`kept ${how.body}`)
@@ -31,4 +31,7 @@ test('when another build answers, the page keeps what there is, loads itself ane
   assert.deepEqual(did, ['kept "before"', 'kept "here"', 'anew'], 'it is kept before the page goes, which it does once')
   assert.equal(resumed(), 5)
   assert.equal(resumed(), null, 'only the first time')
+  out = true
+  assert.equal(await watcher(() => did.push('signed out'))(), true)
+  assert.equal(did.at(-1), 'signed out', 'who is signed out meanwhile gets the page to sign in at')
 })

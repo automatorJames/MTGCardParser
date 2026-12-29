@@ -17,9 +17,6 @@ using MTGWorld.Server;
 var builder = WebApplication.CreateBuilder(args);
 // Published, it is a Windows service (Service/README.md); run any other way this does nothing.
 builder.Host.UseWindowsService(o => o.ServiceName = "MTGWorld");
-// What is this computer's own business, such as who is let in from outside: beside the published game, and not in it.
-if (builder.Configuration["SettingsFile"] is { Length: > 0 } own)
-    builder.Configuration.AddJsonFile(own, optional: true, reloadOnChange: true);
 // The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
 // and the duel server's are somebody's games.
 // Only bug reports go where the duel server's do, as they are read together: each is a new file, marked as this game's.
@@ -49,7 +46,7 @@ builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCa
 // The hub asks after the assistant of a debug match. There are no debug matches here.
 builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<AssistantRegistry>();
-builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"));
+builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"), folder);
 builder.Services.AddSignalR(o => { o.MaximumReceiveMessageSize = 1 << 20; o.AddFilter<SeatGuard>(); }).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
@@ -100,6 +97,8 @@ app.MapGet("/api/build", (HttpContext http) =>
     http.Response.Headers.CacheControl = "no-store";
     return new { build };
 });
+
+app.MapAccounts();
 
 var world = app.MapGroup("/api/world").OnlyTheirOwn(app.Services.GetRequiredService<WorldStore>());
 world.MapGet("/values", (Market market) => market.Values.Select(x => new object[] { x.Name, x.Rarity, x.Price }));

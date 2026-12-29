@@ -8,8 +8,8 @@ using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
 
-/// <summary>A saved game: who is playing, and with what money. <see cref="DeckId"/> is the deck they carry. One not yet <see cref="Moved"/> has its cards as they were kept before each copy was a thing of its own. <see cref="Owner"/> is whose game it is (<see cref="Visitor.Email"/>), null for this computer's owner.</summary>
-public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, string Owner = null);
+/// <summary>A saved game: who is playing, and with what money. <see cref="DeckId"/> is the deck they carry. One not yet <see cref="Moved"/> has its cards as they were kept before each copy was a thing of its own. <see cref="UserId"/> is whose game it is (<see cref="Visitor.Games"/>), null for this computer's owner.</summary>
+public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, int? UserId = null);
 
 /// <summary>
 /// What a duel is for, and how it went. While it is being played <see cref="Won"/> is null and <see cref="MatchId"/> is the match;
@@ -36,11 +36,14 @@ public sealed class RefusedException(string message) : Exception(message);
 public sealed partial class WorldStore(string connectionString, Printings printings, Modules modules)
 {
     const string Tables = """
+        if object_id('WorldUser') is null create table WorldUser (
+            UserId int identity not null constraint PK_WorldUser primary key, Name nvarchar(64) collate Latin1_General_100_CI_AS not null constraint UX_WorldUser_Name unique,
+            Hash varchar(256) not null, IsOwner bit not null, IsEnabled bit not null, Created datetime2 not null, LastSignIn datetime2 null);
         if object_id('WorldPlayer') is null create table WorldPlayer (
             PlayerId int identity not null constraint PK_WorldPlayer primary key, Color tinyint not null, Seed int not null,
             Coins int not null constraint CK_WorldPlayer_Coins check (Coins >= 0), DeckId int null, Created datetime2 not null, Played datetime2 not null);
         if col_length('WorldPlayer', 'Moved') is null alter table WorldPlayer add Moved bit not null constraint DF_WorldPlayer_Moved default 0;
-        if col_length('WorldPlayer', 'Owner') is null alter table WorldPlayer add Owner nvarchar(320) null;
+        if col_length('WorldPlayer', 'UserId') is null alter table WorldPlayer add UserId int null constraint FK_WorldPlayer_User references WorldUser;
         if object_id('WorldCard') is null create table WorldCard (
             PlayerId int not null constraint FK_WorldCard_Player references WorldPlayer on delete cascade, Name nvarchar(256) not null,
             Count int not null constraint CK_WorldCard_Count check (Count > 0), Got datetime2 not null, constraint PK_WorldCard primary key (PlayerId, Name));
@@ -208,19 +211,19 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             : db.Query<CardValue>("select Name, convert(int, Rarity) Rarity, Strength, Price, Joke from WorldCardValue").ToList());
     }
 
-    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, Owner from WorldPlayer";
+    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, UserId from WorldPlayer";
 
-    const string TheirOwn = "(Owner = @Email or Owner is null and @Email is null)";
+    const string TheirOwn = "(UserId = @Games or UserId is null and @Games is null)";
 
     /// <summary>The games of one visitor, the one played last first.</summary>
     public IReadOnlyList<WorldPlayer> Players(Visitor who)
     {
-        return Look(db => db.Query<WorldPlayer>($"{PlayerRow} where {TheirOwn} order by Played desc", who).ToList());
+        return Look(db => db.Query<WorldPlayer>($"{PlayerRow} where {TheirOwn} order by Played desc", new { who.Games }).ToList());
     }
 
     /// <summary>Whether there is such a game and it is theirs.</summary>
     public bool Owns(Visitor who, int player) =>
-        Look(db => db.ExecuteScalar<int>($"select count(*) from WorldPlayer where PlayerId = @player and {TheirOwn}", new { player, who.Email })) == 1;
+        Look(db => db.ExecuteScalar<int>($"select count(*) from WorldPlayer where PlayerId = @player and {TheirOwn}", new { player, who.Games })) == 1;
 
     /// <summary>In whose game a match is being played, or was as long as it is known what for; or null.</summary>
     public int? Whose(string match) => Ante(match)?.PlayerId ?? modules.Whose(match);
@@ -233,7 +236,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     /// <summary>A new game, with only the first set out: the player, their starting deck, saved and owned, and the cards that came with it.</summary>
     public WorldPlayer Begin(int color, int seed, int coins, string deckName, IReadOnlyList<DeckEntry> deck, IReadOnlyList<NewCopy> cards, Visitor who = null) => Together(w =>
     {
-        var id = w.Scalar<int>("insert WorldPlayer (Color, Seed, Coins, Created, Played, Moved, Owner) output inserted.PlayerId values (@color, @seed, @coins, sysutcdatetime(), sysutcdatetime(), 1, @Email)", new { color, seed, coins, who?.Email });
+        var id = w.Scalar<int>("insert WorldPlayer (Color, Seed, Coins, Created, Played, Moved, UserId) output inserted.PlayerId values (@color, @seed, @coins, sysutcdatetime(), sysutcdatetime(), 1, @Games)", new { color, seed, coins, who?.Games });
         w.Put(id, ReleasedKey, "0");
         foreach (var x in cards)
             w.Gain(id, x);

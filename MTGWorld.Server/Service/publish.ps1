@@ -12,7 +12,7 @@
     Where it is served to this computer, which needs no signing in (default 5395).
 
 .PARAMETER TunnelPort
-    Where cloudflared connects to it (default 5393): whoever comes in there must have been let in by Cloudflare Access.
+    Where cloudflared connects to it (default 5393): whoever comes in there has to sign in.
 
 .PARAMETER NoStart
     Leave it stopped afterwards, even if it was running.
@@ -38,7 +38,6 @@ $client = Join-Path $repo 'MTGWorld.Client'
 $app = Join-Path $Root 'app'
 $exe = Join-Path $app 'MTGWorld.Server.exe'
 $stage = Join-Path $Root 'stage'
-$own = Join-Path $Root 'settings.json'
 
 New-Item -ItemType Directory -Force -Path $Root, $stage | Out-Null
 
@@ -77,7 +76,6 @@ if (git -C $repo status --porcelain --untracked-files=no) { $commit += '+dirty' 
 $data = Join-Path $env:LOCALAPPDATA 'MTGDuel\world-published'
 $production = [ordered]@{
     Urls = "http://localhost:$Port;http://127.0.0.1:$TunnelPort"
-    SettingsFile = $own
     Access = [ordered]@{ Port = $TunnelPort }
     Duel = [ordered]@{
         DecksFolder   = (Join-Path $repo 'decks')
@@ -88,11 +86,6 @@ $production = [ordered]@{
     }
 }
 $production | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $stage 'appsettings.Production.json') -Encoding utf8
-# Who is let in from outside is this computer's own business: made once, never overwritten, and read again whenever it changes.
-if (-not (Test-Path $own)) {
-    [ordered]@{ Access = [ordered]@{ Team = ''; Audience = ''; Owner = '' } } | ConvertTo-Json | Set-Content -Path $own -Encoding utf8
-    Write-Host "Made $own, in which nobody is let in from outside yet (see README.md)."
-}
 
 $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 # The service's process, by id: a non-elevated shell can't read a service process's path, and the process outlives

@@ -8,7 +8,7 @@ namespace MTGWorld.Server;
 /// The duel hub is the duel server's, where everybody may do everything, down to having the debug assistant started, which runs as this computer's
 /// owner. Here one has only what the game's own page asks for, and only of a match of one's own.
 /// </summary>
-public sealed class SeatGuard(WorldStore store) : IHubFilter
+public sealed class SeatGuard(WorldStore store, Accounts accounts) : IHubFilter
 {
     static readonly HashSet<string> Offered =
     [
@@ -24,16 +24,22 @@ public sealed class SeatGuard(WorldStore store) : IHubFilter
         if (!Offered.Contains(call.HubMethodName))
             throw new HubException("That isn\u2019t offered here.");
         var who = Visitor.Of(call.Context.User);
+        // The connection was let in once, and may outlast the account.
+        if (!accounts.Still(who))
+        {
+            call.Context.Abort();
+            throw new HubException("You aren\u2019t signed in any more.");
+        }
         if (call.HubMethodArguments.FirstOrDefault() is not string match || !Has(call.Context, who, match))
             throw new HubException("There is no such match.");
         // Whoever reads the reports is to know which are the owner's own words.
-        if (call.HubMethodArguments is [_, _, BugReportInput report] && who.Email is not null)
+        if (call.HubMethodArguments is [_, _, BugReportInput report] && !who.IsOwner)
             call = new HubInvocationContext(call.Context, call.ServiceProvider, call.Hub, call.HubMethod, [call.HubMethodArguments[0], call.HubMethodArguments[1], report with { Description = Signed(who, report.Description) }]);
         return await next(call);
     }
 
     /// <summary>A report from outside, marked as such.</summary>
-    public static string Signed(Visitor who, string text) => who.Email is null ? text : $"[From a visitor, {who.Email}]\n{text}";
+    public static string Signed(Visitor who, string text) => who.IsOwner ? text : $"[From a visitor, {who.Name}]\n{text}";
 
     /// <summary>Asked once for each connection: a match that is over may be nobody's any more by the time they get up from it.</summary>
     bool Has(HubCallerContext connection, Visitor who, string match)
