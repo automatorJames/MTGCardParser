@@ -11,8 +11,8 @@ public sealed class AccessSettings
 
 /// <summary>
 /// Every request passes here first, and leaves with a <see cref="Visitor"/> or not at all. The server has two ports, both open to this computer
-/// only: its own, which asks for nothing, and the one cloudflared connects to, where Cloudflare Access says who it is (<see cref="Address"/>) and the
-/// owner has said who may play (<see cref="Accounts"/>). By which port it came is the whole test, as cloudflared too connects from this computer.
+/// only: its own, which asks for nothing, and the one cloudflared connects to, where Cloudflare Access says who it is (<see cref="Address"/>), and
+/// whom it lets by may play, unless the owner keeps them out (<see cref="Accounts"/>). By which port it came is the whole test, as cloudflared too connects from this computer.
 /// What Access says is taken at its word: so there must be an Access application before the game, which keeps everybody else out.
 /// </summary>
 public sealed class Gate(RequestDelegate next, IOptions<AccessSettings> settings, Accounts accounts)
@@ -57,7 +57,7 @@ public sealed class Gate(RequestDelegate next, IOptions<AccessSettings> settings
             return;
         }
         var email = http.Request.Headers[Address].ToString();
-        if (accounts.By(email) is not { } who)
+        if (accounts.Enter(email) is not { } who)
         {
             await TurnAway(http, email);
             return;
@@ -71,16 +71,16 @@ public sealed class Gate(RequestDelegate next, IOptions<AccessSettings> settings
         await next(http);
     }
 
-    /// <summary>For somebody who isn't among the users: a page that says so, and with which address they came. What the game's own page asks gets a word only, upon which it loads itself again and is this one.</summary>
+    /// <summary>For somebody who may not play: a page that says so, and with which address they came. What the game's own page asks gets a word only, upon which it loads itself again and is this one.</summary>
     static Task TurnAway(HttpContext http, string email)
     {
         if (!HttpMethods.IsGet(http.Request.Method) || !http.Request.Headers.Accept.ToString().Contains("text/html"))
-            return Refuse(http, StatusCodes.Status401Unauthorized, "You aren\u2019t among the game\u2019s users. Load the page again.");
+            return Refuse(http, StatusCodes.Status401Unauthorized, "You can\u2019t play here. Load the page again.");
         http.Response.StatusCode = StatusCodes.Status403Forbidden;
         http.Response.ContentType = "text/html; charset=utf-8";
         http.Response.Headers.CacheControl = "no-store";
         var words = email.Length == 0 ? "<p>Cloudflare didn\u2019t say who you are. The game has to have an Access application in front of it.</p>" :
-            $"<p>You are here as <b>{WebUtility.HtmlEncode(email)}</b>, and that address may not play. Ask the game\u2019s owner to add it to its users.</p><p><a href=\"/cdn-cgi/access/logout\">Come with another address</a></p>";
+            $"<p>You are here as <b>{WebUtility.HtmlEncode(email)}</b>, and the game\u2019s owner has switched that address off. Ask them if that isn\u2019t right.</p><p><a href=\"/cdn-cgi/access/logout\">Come with another address</a></p>";
         return http.Response.WriteAsync($$"""
             <!doctype html>
             <html lang="en">
@@ -141,7 +141,6 @@ public static class AccessServices
         app.MapGet("/api/me", (HttpContext http) => Visitor.Of(http) is var who ? new { who.Name, Owner = who.IsOwner, Here = who.Account is null } : null);
         var users = app.MapGroup("/api/users").AddEndpointFilter(async (x, next) => Visitor.Of(x.HttpContext).IsOwner ? await next(x) : Results.NotFound());
         users.MapGet("", (Accounts accounts) => accounts.All());
-        users.MapPost("", (UserInput body, Accounts accounts) => accounts.Create(body));
         users.MapPut("/{user:int}", (int user, UserInput body, HttpContext http, Accounts accounts) => { accounts.Change(Visitor.Of(http), user, body); return Results.NoContent(); });
         users.MapPut("/{user:int}/enabled", (int user, Allowed body, HttpContext http, Accounts accounts) => { accounts.Enable(Visitor.Of(http), user, body.Enabled); return Results.NoContent(); });
         users.MapDelete("/{user:int}", (int user, HttpContext http, Accounts accounts) => { accounts.Delete(Visitor.Of(http), user); return Results.NoContent(); });

@@ -4,7 +4,7 @@ The game, page and server in one, running as a Windows service, published again 
 
 ```
 you, here ────────────────────────────────────────────────────────────────▶ http://localhost:5395 (no signing in)
-visitor ──https──▶ Cloudflare (Access: email PIN) ──tunnel──▶ cloudflared ──▶ http://localhost:5393 (who is among the users)
+visitor ──https──▶ Cloudflare (Access: email PIN) ──tunnel──▶ cloudflared ──▶ http://localhost:5393 (whose games they are)
 ```
 
 | | |
@@ -43,14 +43,14 @@ As for Genolyth:
 1. **Access**, the outer gate: Zero Trust → Access → Applications → *Add an application* → **Self-hosted**. Application domain: the game's, such as `overworld.<your domain>`. Identity provider: One-time PIN. Policy: **Allow**, include **Emails**, one for each person.
 2. **The tunnel**: Networks → Tunnels → the existing tunnel → **Public Hostname** → *Add*: the same address, type **HTTP**, URL `localhost:5393`. Not 5395: that port is yours, and turns away whatever comes from Cloudflare.
 
-**The Access application has to stay.** The game has no passwords of its own and takes Cloudflare's word for who somebody is: Access adds the address they proved to be theirs to every request (`Cf-Access-Authenticated-User-Email`). Without Access the game lets in nobody who doesn't send that header, but somebody could send one of their own making.
+**The Access application has to stay.** The game has no passwords of its own and takes Cloudflare's word for who somebody is: Access adds the address they proved to be theirs to every request (`Cf-Access-Authenticated-User-Email`). Without Access anybody could send a header of their own making and be let in, as whoever they say.
 
 ## Users
 
-On the menu, **Users**, which only you have: who may play, by email address. Somebody new has to be both there and in the Access policy.
+Whoever the Access policy lets in can play: an account is made at their first visit, and there is nothing to set up in the game. On the menu, **Users**, which only you have, shows who has been here.
 
-- **This is me** marks your own account: with it you have the games of this computer from elsewhere, and the Users screen. Here you need no account.
-- **May play**, unticked, keeps them out at once, and their games stay. **Delete** takes their games too. **Change** gives another name or address, and the games stay.
+- **This is me**, pressed once on your own account, marks it as yours: with it you have the games of this computer from elsewhere, and the Users screen. Here you need no account.
+- **May play**, unticked, keeps them out at once, and their games stay. **Delete** takes their games too, and they can begin anew as long as Access lets them in. **Change** gives another name or address, and the games stay.
 - Cloudflare settles how long one goes without a PIN (the application's session duration).
 
 ## Who can do what

@@ -28,7 +28,7 @@ public sealed class SeatGuard(WorldStore store, Accounts accounts) : IHubFilter
         if (!accounts.Still(who))
         {
             call.Context.Abort();
-            throw new HubException("You aren\u2019t among the game\u2019s users any more.");
+            throw new HubException("You can\u2019t play here any more.");
         }
         if (call.HubMethodArguments.FirstOrDefault() is not string match || !Has(call.Context, who, match))
             throw new HubException("There is no such match.");

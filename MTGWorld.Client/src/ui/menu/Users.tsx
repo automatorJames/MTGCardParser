@@ -3,26 +3,25 @@ import { type About, type Me, type User, users } from './users.ts'
 
 const since = (at: string | null) => (at ? `last here ${new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'never here yet')
 
-/** An address and a name, for a new account or one there is. Whether it is the owner's own is asked for as long as they have none. */
-function Fields({ of, own, busy, word, onDone, onLeave }: { of?: User; own: boolean; busy: boolean; word: string; onDone: (x: About) => void; onLeave?: () => void }) {
-  const [email, setEmail] = useState(of?.email ?? ''), [name, setName] = useState(of?.name ?? ''), [mine, setMine] = useState(false)
+/** Another name or address for an account. */
+function Fields({ of, busy, onDone, onLeave }: { of: User; busy: boolean; onDone: (x: About) => void; onLeave: () => void }) {
+  const [email, setEmail] = useState(of.email ?? ''), [name, setName] = useState(of.name)
   return (
-    <form onSubmit={e => { e.preventDefault(); onDone({ email, name, own: mine }) }}>
-      <input type="email" aria-label="Email address" placeholder="Email address" value={email} maxLength={254} required autoFocus={!!of} onChange={e => setEmail(e.target.value)} />
+    <form onSubmit={e => { e.preventDefault(); onDone({ email, name }) }}>
+      <input type="email" aria-label="Email address" placeholder="Email address" value={email} maxLength={254} required autoFocus onChange={e => setEmail(e.target.value)} />
       <input aria-label="Name" placeholder="Name (if you like)" value={name} maxLength={40} onChange={e => setName(e.target.value)} />
-      {own && <label><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} />This is me: my games here, from elsewhere too</label>}
-      <button disabled={busy || !email.trim()}>{word}</button>{onLeave && <button type="button" onClick={onLeave}>Leave it</button>}
+      <button disabled={busy || !email.trim()}>Keep</button><button type="button" onClick={onLeave}>Leave it</button>
     </form>
   )
 }
 
-/** Who may play from elsewhere: only this computer's owner gets to see it. */
+/** Who has played from elsewhere: only this computer's owner gets to see it. */
 export function Users({ me, onClose }: { me: Me; onClose: () => void }) {
-  const [all, setAll] = useState<User[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [added, setAdded] = useState(0)
+  const [all, setAll] = useState<User[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false)
   const [asked, setAsked] = useState<{ id: number; what: 'change' | 'remove' } | null>(null)
-  const during = async (act: () => Promise<unknown>, done?: () => void) => {
+  const during = async (act: () => Promise<unknown>) => {
     setBusy(true); setTrouble(null)
-    try { await act(); setAsked(null); done?.(); setAll(await users.all()) } catch (e) { setTrouble((e as Error).message) } finally { setBusy(false) }
+    try { await act(); setAsked(null); setAll(await users.all()) } catch (e) { setTrouble((e as Error).message) } finally { setBusy(false) }
   }
   useEffect(() => { void users.all().then(setAll, (e: Error) => setTrouble(e.message)) }, [])
   useEffect(() => {
@@ -34,21 +33,22 @@ export function Users({ me, onClose }: { me: Me; onClose: () => void }) {
   return (
     <section className="users" role="dialog" aria-label="Users">
       <h2>Users</h2>
-      <p>Who may play from elsewhere, by the address they show Cloudflare. Its Access policy has to let the address in too. Each has only their own games.</p>
-      <Fields key={added} own={own} busy={busy} word="Add user" onDone={x => void during(() => users.add(x), () => setAdded(n => n + 1))} />
+      <p>Whoever Cloudflare lets in can play, and is here from their first visit on. Each has only their own games.{own && ' Press \u201cThis is me\u201d on your own to have the games of this computer from elsewhere too.'}</p>
+      {all?.length === 0 && <p>Nobody has been here yet.</p>}
       <ul>{all?.map(u => {
         const self = u.name === me.name && !me.here, ask = asked?.id === u.id ? asked.what : null
         return (
           <li key={u.id} className={u.enabled && u.email ? undefined : 'off'}>
-            <div><b>{u.name}</b>{u.owner ? ' (you)' : ''}<small>{u.email ?? 'No address yet, so they can\u2019t get in'}</small><small>{u.games === 1 ? '1 game' : `${u.games} games`}, {since(u.lastHere)}</small></div>
-            {ask === 'change' ? <Fields of={u} own={own} busy={busy} word="Keep" onDone={x => void during(() => users.change(u.id, x))} onLeave={() => setAsked(null)} /> : ask ? (
+            <div><b>{u.name}</b>{u.owner ? ' (you)' : ''}<small>{u.email ?? 'No address yet'}</small><small>{u.games === 1 ? '1 game' : `${u.games} games`}, {since(u.lastHere)}</small></div>
+            {ask === 'change' ? <Fields of={u} busy={busy} onDone={x => void during(() => users.change(u.id, x))} onLeave={() => setAsked(null)} /> : ask ? (
               <div className="asks" role="alertdialog" aria-label="Delete the account?">
-                <p>{u.owner ? 'Delete your account? Your games stay on this computer.' : `Delete the account${u.games ? ` and ${u.games === 1 ? 'its game' : `all its ${u.games} games`}` : ''}? There is no getting it back. To only keep them out, take the tick from \u201cMay play\u201d.`}</p>
+                <p>{u.owner ? 'Delete your account? Your games stay on this computer.' : `Delete the account${u.games ? ` and ${u.games === 1 ? 'its game' : `all its ${u.games} games`}` : ''}? There is no getting it back, and they can begin anew as long as Cloudflare lets them in. To keep them out, take the tick from \u201cMay play\u201d.`}</p>
                 <button autoFocus onClick={() => setAsked(null)}>Leave it</button><button className="grave" disabled={busy} onClick={() => void during(() => users.remove(u.id))}>Delete for good</button>
               </div>
             ) : (
               <div className="does">
                 <label><input type="checkbox" checked={u.enabled} disabled={busy || self} onChange={e => { const on = e.target.checked; void during(() => users.enable(u.id, on)) }} />May play</label>
+                {own && u.email && <button disabled={busy} title="Your games on this computer, from elsewhere too, and this list" onClick={() => void during(() => users.change(u.id, { email: u.email!, name: u.name, own: true }))}>This is me</button>}
                 <button disabled={busy} onClick={() => setAsked({ id: u.id, what: 'change' })}>Change</button>
                 <button disabled={busy || self} onClick={() => setAsked({ id: u.id, what: 'remove' })}>Delete</button>
               </div>

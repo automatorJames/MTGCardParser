@@ -74,7 +74,7 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
     {
         foreach (var id in _begun)
             cards.Store.End(id);
-        foreach (var x in _accounts.All().Where(x => x.Name.EndsWith(_run)))
+        foreach (var x in _accounts.All().Where(x => x.Name.Contains(_run)))
             _accounts.Delete(Visitor.Here, x.Id);
         await _app.DisposeAsync();
         _http.Dispose();
@@ -116,31 +116,52 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task From_outside_one_is_whoever_cloudflare_says_if_the_owner_wrote_them_down()
+    public async Task From_outside_one_is_whoever_cloudflare_says()
     {
         foreach (var path in new[] { "/", "/who", "/api/me", "/api/users", "/api/world/games", "/assets/art/a.jpg", "/api/build", "/favicon.svg", "/hubs/duel" })
-            foreach (var email in new[] { null, "", "stranger@example.com", _ann.Name, $"{_ann.Email}, {_bob.Email}", _ann.Email.Replace('a', '\uff41') })
-                if (email?.All(char.IsAscii) != false)
-                    Assert.Equal((path, email, HttpStatusCode.Unauthorized), (path, email, (await Ask(_outside, path, email)).Status));
-                else
-                    Assert.Null(_accounts.By(email));
+            foreach (var email in new[] { null, "", _ann.Name, "@example.com", $"{_ann.Email}, {_bob.Email}", $"{_ann.Email},{_bob.Email}" })
+                Assert.Equal((path, email, HttpStatusCode.Unauthorized), (path, email, (await Ask(_outside, path, email)).Status));
         Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", _ann.Email));
         Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", _ann.Email.ToUpperInvariant()));
         Assert.NotNull(_accounts.All().Single(x => x.Id == _ann.Id).LastHere);
-        // Somebody who comes to the page is told why, and with which address; nothing in it is run.
-        var (status, page) = await Ask(_outside, "/", "<b>stranger@example.com", headers: ("Accept", "text/html,*/*"));
+        // Somebody who is kept out is told so on the page, and with which address they came; nothing in it is run.
+        var odd = $"<b>odd.{_run}@example.com";
+        _accounts.Enable(Visitor.Here, _accounts.Enter(odd).Account.Value, false);
+        var (status, page) = await Ask(_outside, "/", odd, headers: ("Accept", "text/html,*/*"));
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Contains("&lt;b&gt;stranger@example.com", page);
+        Assert.Contains($"&lt;b&gt;odd.{_run}@example.com", page);
         Assert.Contains("Access application", (await Ask(_outside, "/", headers: ("Accept", "text/html,*/*"))).Text);
         // Here it means nothing.
         Assert.Equal((HttpStatusCode.OK, "here"), await Ask(_here, "/who", _ann.Email));
     }
 
     [Fact]
+    public async Task Whoever_cloudflare_lets_by_has_an_account_from_their_first_visit_on()
+    {
+        var email = $"new.{_run}@example.com";
+        // The page asks for many things at once.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => Ask(_outside, "/who", i % 2 == 0 ? email : email.ToUpperInvariant())));
+        Assert.All(answers, x => Assert.Equal((HttpStatusCode.OK, $"new.{_run}"), x));
+        var user = Assert.Single(_accounts.All(), x => x.Email == email);
+        Assert.Equal((false, true, 0), (user.Owner, user.Enabled, user.Games));
+        Assert.Equal("[]", (await Ask(_outside, "/api/world/games", email)).Text);
+        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, "/api/users", email)).Status);
+        // Another of the same front is somebody else, and so is one that only looks the same.
+        Assert.Equal((HttpStatusCode.OK, $"new.{_run} 2"), await Ask(_outside, "/who", $"new.{_run}@example.org"));
+        Assert.NotEqual(_ann.Id, _accounts.Enter(_ann.Email.Replace('a', '\uff41')).Account);
+        Assert.Equal(_ann.Id, _accounts.Enter(_ann.Email).Account);
+        // A long one gets in as well, and whoever is kept out isn't let in as somebody new.
+        Assert.NotNull(_accounts.Enter($"{_run}{new string('x', 60)}@example.com"));
+        _accounts.Enable(Visitor.Here, user.Id, false);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", email)).Status);
+        Assert.Single(_accounts.All(), x => x.Email == email);
+    }
+
+    [Fact]
     public async Task Another_address_or_an_account_switched_off_counts_at_once()
     {
         _accounts.Change(Visitor.Here, _ann.Id, new($" New.{_ann.Email.ToUpperInvariant()} ", _ann.Name));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", _ann.Email)).Status);
+        Assert.Null(As(_ann));
         Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", "new." + _ann.Email));
         var (game, anns) = (Begin(As(_bob)), Begin(_accounts.By("new." + _ann.Email)));
         _accounts.Enable(Visitor.Here, _bob.Id, false);
@@ -152,7 +173,9 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         _accounts.Delete(Visitor.Here, _bob.Id);
         Assert.Null(cards.Store.Player(game));
         Assert.NotNull(cards.Store.Player(anns));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", _bob.Email)).Status);
+        Assert.Null(As(_bob));
+        // Whoever Cloudflare still lets by can begin anew.
+        Assert.Equal((HttpStatusCode.OK, $"bob.{_run}"), await Ask(_outside, "/who", _bob.Email));
     }
 
     [Fact]
@@ -301,7 +324,7 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         Assert.Equal("There is no such match.", await Call(new Seat(annHerself), nameof(DuelHub.JoinSeat), "match-of-anns", 0));
         // The connection of somebody who may no longer play is cut off with the next thing they do.
         _accounts.Enable(Visitor.Here, _ann.Id, false);
-        Assert.Equal("You aren\u2019t among the game\u2019s users any more.", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));
+        Assert.Equal("You can\u2019t play here any more.", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));
         Assert.True(ann.ConnectionAborted.IsCancellationRequested);
     }
 }
