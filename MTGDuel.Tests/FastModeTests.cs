@@ -60,15 +60,34 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
 
     // The user's wish: the moment for combat tricks, the one stop fast mode makes of its own.
     [Theory]
-    [InlineData(true), InlineData(false)]
-    public void After_the_bot_blocks_they_are_asked_when_they_have_something_to_play(bool bolt)
+    [InlineData(true, true, true), InlineData(false, true, false), InlineData(true, false, false)]
+    public void After_the_bot_blocks_they_are_asked_when_they_have_something_to_play(bool bolt, bool blocked, bool asked)
     {
         var game = At(Step.DeclareBlockers, P0, bolt);
+        if (blocked)
+        {
+            var blocker = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield, P1);
+            game.Emit(new BlockersDeclared(P1, [(blocker, game.State.Battlefield.Single(x => x.Attacking).Id)]));
+        }
         var policy = Fast();
-        Assert.Equal(!bolt, policy.AutoPass(game.State, Asked(game)));
+        Assert.Equal(!asked, policy.AutoPass(game.State, Asked(game)));
+        // Attacked with Ctrl held, blocked or not.
+        policy.HoldCombat(game.State.Turn);
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
         // With the turn passed (numpad +), not even then.
         policy.SetMode(PassMode.PassTurn, game.State.Turn);
         Assert.True(policy.AutoPass(game.State, Asked(game)));
+    }
+
+    [Theory]
+    [InlineData(Step.DeclareBlockers, "Declare Blockers"), InlineData(Step.Main1, "Main 1"), InlineData(Step.Upkeep, "Upkeep")]
+    public void Steps_are_named_in_words(Step step, string words) => Assert.Equal(words, step.InWords());
+
+    [Fact]
+    public void A_priority_prompt_names_its_step_in_words()
+    {
+        var game = At(Step.DeclareBlockers, P0);
+        Assert.Equal("Declare Blockers: you have priority", Prompts.ToPrompt(1, game.State, Asked(game)).Text);
     }
 
     [Fact]

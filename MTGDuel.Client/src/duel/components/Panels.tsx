@@ -2,7 +2,7 @@ import { topOfStack } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { prefetchCards } from '../cards'
 import { shown, useDuel, useDuelActions } from '../store'
-import type { DeckEntry, LogLine, ObjectView } from '../types'
+import { stepInWords, type DeckEntry, type LogLine, type ObjectView } from '../types'
 import { Card } from './Card'
 import { CardSlot } from './Board'
 import { sortingOf } from '../sorting'
@@ -82,7 +82,7 @@ export function LogPanel() {
             {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}
             {ask ? (
               <button className="log-ask" title="Ask the assistant about this line"
-                onClick={(e) => { e.stopPropagation(); actions.askAbout(`log #${line.index} (turn ${line.turn}, ${line.step ?? ''}): ${line.text}`) }}>Ask</button>
+                onClick={(e) => { e.stopPropagation(); actions.askAbout(`log #${line.index} (turn ${line.turn}, ${stepInWords(line.step)}): ${line.text}`) }}>Ask</button>
             ) : null}
           </div>
         ))}

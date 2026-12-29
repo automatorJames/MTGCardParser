@@ -31,6 +31,15 @@ public enum Zone { Library, Hand, Battlefield, Graveyard, Stack, Exile, Command,
 
 public enum Step { Untap, Upkeep, Draw, Main1, BeginCombat, DeclareAttackers, DeclareBlockers, CombatDamage, EndCombat, Main2, End, Cleanup }
 
+public static class StepNames
+{
+    /// <summary>A step's or phase's name in words, as a person reads it: "Declare Blockers", "Main 1", "Combat Phase".</summary>
+    public static string InWords(this Step step) => InWords(step.ToString());
+
+    public static string InWords(string name) =>
+        name is null ? null : string.Concat(name.Select((c, i) => i > 0 && (char.IsUpper(c) || char.IsDigit(c)) && char.IsLower(name[i - 1]) ? $" {c}" : c.ToString()));
+}
+
 public enum Color { White, Blue, Black, Red, Green }
 
 public static class Colors

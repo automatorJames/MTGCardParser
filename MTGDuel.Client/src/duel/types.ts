@@ -20,6 +20,9 @@ export const STEPS: { step: Step; label: string }[] = [
   { step: 'Cleanup', label: 'Cleanup' },
 ]
 
+/** A step's name in words: DeclareBlockers → "Declare Blockers", Main1 → "Main 1". */
+export const stepInWords = (step?: string | null) => (step ?? '').replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+
 export interface ManaView { w: number; u: number; b: number; r: number; g: number; c: number }
 export interface ClockView { remainingMs: number; running: boolean }
 

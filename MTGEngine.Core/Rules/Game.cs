@@ -876,7 +876,7 @@ public sealed partial class Game
         var added = _extraPhasesThisTurn.GetValueOrDefault((source, extra.Phase));
         if (added >= MostExtraPhases)
         {
-            Emit(new Note($"{source} already added {added} of {extra.Phase} this turn"));
+            Emit(new Note($"{source} already added {added} of {StepNames.InWords(extra.Phase)} this turn"));
             return;
         }
         _extraPhasesThisTurn[(source, extra.Phase)] = added + 1;
@@ -903,7 +903,7 @@ public sealed partial class Game
         for (var i = 0; i < times; i++)
             _turnSteps.InsertRange(at + 1, steps);
         // The turn's steps aren't state: the log says what was added, for whoever reads it.
-        Emit(new Note($"{(source is { } by && State.Object(by) is { } adder ? adder.Card.Name : "an effect")} adds {(times == 2 ? "two " : "")}{extra.Phase} to this turn"));
+        Emit(new Note($"{(source is { } by && State.Object(by) is { } adder ? adder.Card.Name : "an effect")} adds {(times == 2 ? "two " : "")}{StepNames.InWords(extra.Phase)} to this turn"));
         // "At the beginning of that combat": which of the turn's combats this one will be.
         if (steps[0] == Step.BeginCombat)
             AddedCombat = (State.Turn, source, _turnSteps.Take(at + 1).Count(x => x == Step.BeginCombat) + 1);
@@ -965,7 +965,7 @@ public sealed partial class Game
                 {
                     var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     var players = at.Whose is { } whose && whose is not PlayerSelector { Kind: PlayerKind.ThatPlayer } ? Resolver.Players(whose, ctx) : [source.Controller];
-                    if (players.Contains(active) && Decide(new YesNo(active, $"Skip {step}?")).Yes)
+                    if (players.Contains(active) && Decide(new YesNo(active, $"Skip {step.InWords()}?")).Yes)
                     {
                         foreach (var stepEffect in steps.Skip(1))
                             ctx = Interpreter.Execute(stepEffect, ctx);

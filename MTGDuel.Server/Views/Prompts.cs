@@ -52,7 +52,7 @@ public static class Prompts
     static string PriorityText(GameState state, PlayerId player) =>
         state.Stack.Count > 0 ? "Respond, or pass to let the top of the stack resolve"
         : state.ActivePlayer == player && state.IsMainPhase ? "Play a land or cast a spell, or pass"
-        : $"{state.Step}: you have priority";
+        : $"{state.Step.InWords()}: you have priority";
 
     /// <summary>
     /// Options for a priority decision, marking mana abilities that auto-payment will spend as a last resort (Treasure,
