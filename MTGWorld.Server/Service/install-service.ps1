@@ -7,7 +7,7 @@
     The service runs as you (it asks for your Windows password): the players and their cards are in your SQL Server, its matches and
     logs in your %LOCALAPPDATA%\MTGDuel, and it reads the rules from your forge-study folder. That account is given the right to log on
     as a service, and may then start and stop MTGWorld without elevation (so publish.ps1 can, after every change). It listens on this
-    computer only: on one port for you, and on another for the Cloudflare tunnel, where one has to sign in.
+    computer only: on one port for you, and on another for the Cloudflare tunnel, where one has to be among its users.
 
 .PARAMETER Root
     Where the published game lives (default C:\MTGWorld).

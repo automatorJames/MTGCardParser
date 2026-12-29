@@ -11,6 +11,10 @@ export function resumed(): number | null {
   try { const id = Number(sessionStorage.getItem(AGAIN)); sessionStorage.removeItem(AGAIN); return id || null } catch { return null }
 }
 
+function remember() {
+  try { const id = current()?.id; if (id) sessionStorage.setItem(AGAIN, String(id)) } catch { /* Then one goes on from the menu. */ }
+}
+
 /** Asks once, and says whether the page is on its way out. A server that is away just then, as while it is being published, says nothing. */
 export function watcher(reload = () => location.reload()) {
   let first: string | null = null, going = false
@@ -18,9 +22,9 @@ export function watcher(reload = () => location.reload()) {
     if (going) return true
     let build: string
     try {
-      const answer = await fetch('/api/build', { cache: 'no-store' })
-      // Signed out meanwhile: loaded again, the page is the one to sign in at.
-      if (answer.status === 401) { going = true; reload(); return true }
+      const answer = await fetch('/api/build', { cache: 'no-store', redirect: 'manual' })
+      // Cloudflare wants to know again who it is, or they are no longer among the users: loaded again, the page says so.
+      if (answer.type === 'opaqueredirect' || answer.status === 401) { going = true; remember(); reload(); return true }
       if (!answer.ok) return false
       build = ((await answer.json()) as { build: string }).build
     } catch { return false }
@@ -29,7 +33,7 @@ export function watcher(reload = () => location.reload()) {
     going = true
     // What can't be kept within a few seconds isn't waited for.
     await Promise.race([flush(), new Promise(f => setTimeout(f, 3000))])
-    try { const id = current()?.id; if (id) sessionStorage.setItem(AGAIN, String(id)) } catch { /* Then one goes on from the menu. */ }
+    remember()
     reload()
     return true
   }

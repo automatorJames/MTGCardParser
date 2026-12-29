@@ -46,7 +46,7 @@ builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCa
 // The hub asks after the assistant of a debug match. There are no debug matches here.
 builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<AssistantRegistry>();
-builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"), folder);
+builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"));
 builder.Services.AddSignalR(o => { o.MaximumReceiveMessageSize = 1 << 20; o.AddFilter<SeatGuard>(); }).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);

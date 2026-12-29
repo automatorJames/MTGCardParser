@@ -12,7 +12,7 @@
     Where it is served to this computer, which needs no signing in (default 5395).
 
 .PARAMETER TunnelPort
-    Where cloudflared connects to it (default 5393): whoever comes in there has to sign in.
+    Where cloudflared connects to it (default 5393): whoever comes in there has to be among its users.
 
 .PARAMETER NoStart
     Leave it stopped afterwards, even if it was running.

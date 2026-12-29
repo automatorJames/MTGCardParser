@@ -38,11 +38,13 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     const string Tables = """
         if object_id('WorldUser') is null create table WorldUser (
             UserId int identity not null constraint PK_WorldUser primary key, Name nvarchar(64) collate Latin1_General_100_CI_AS not null constraint UX_WorldUser_Name unique,
-            Hash varchar(256) not null, IsOwner bit not null, IsEnabled bit not null, Created datetime2 not null, LastSignIn datetime2 null);
+            Email nvarchar(254) collate Latin1_General_100_BIN2 null, IsOwner bit not null, IsEnabled bit not null, Created datetime2 not null, LastSignIn datetime2 null);
         if object_id('WorldPlayer') is null create table WorldPlayer (
             PlayerId int identity not null constraint PK_WorldPlayer primary key, Color tinyint not null, Seed int not null,
             Coins int not null constraint CK_WorldPlayer_Coins check (Coins >= 0), DeckId int null, Created datetime2 not null, Played datetime2 not null);
         if col_length('WorldPlayer', 'Moved') is null alter table WorldPlayer add Moved bit not null constraint DF_WorldPlayer_Moved default 0;
+        if col_length('WorldUser', 'Email') is null alter table WorldUser add Email nvarchar(254) collate Latin1_General_100_BIN2 null;
+        if indexproperty(object_id('WorldUser'), 'UX_WorldUser_Email', 'IndexID') is null exec('create unique index UX_WorldUser_Email on WorldUser (Email) where Email is not null');
         if col_length('WorldPlayer', 'UserId') is null alter table WorldPlayer add UserId int null constraint FK_WorldPlayer_User references WorldUser;
         if object_id('WorldCard') is null create table WorldCard (
             PlayerId int not null constraint FK_WorldCard_Player references WorldPlayer on delete cascade, Name nvarchar(256) not null,

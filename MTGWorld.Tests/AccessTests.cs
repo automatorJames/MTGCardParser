@@ -25,18 +25,20 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
 {
     readonly List<int> _begun = [];
     readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-    readonly string _folder = Path.Combine(Path.GetTempPath(), "mtgworld-tests", Guid.NewGuid().ToString("N")), _run = Guid.NewGuid().ToString("N")[..8];
+    readonly string _run = Guid.NewGuid().ToString("N")[..8];
     WebApplication _app;
     int _here, _outside;
     Accounts _accounts;
-    NewPassword _ann, _bob;
+    /// <summary>Somebody with an account, by the address they come with.</summary>
+    sealed record Person(int Id, string Name, string Email);
+    Person _ann, _bob;
 
     /// <summary>The gate and the game's own addresses on two real ports, as the program has them, and two people with accounts.</summary>
     public async Task InitializeAsync()
     {
         (_app, _here, _outside) = await Serve();
         _accounts = _app.Services.GetRequiredService<Accounts>();
-        (_ann, _bob) = (_accounts.Create($"zz-ann {_run}"), _accounts.Create($"zz-bob {_run}"));
+        (_ann, _bob) = (Add("ann"), Add("bob"));
     }
 
     async Task<(WebApplication, int, int)> Serve()
@@ -44,7 +46,7 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(x => { x.Listen(IPAddress.Loopback, 0); x.Listen(IPAddress.Loopback, 0); });
-        builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"), _folder);
+        builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"));
         builder.Services.AddSingleton(cards.Store);
         var app = builder.Build();
         app.UseMiddleware<Gate>();
@@ -61,7 +63,6 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         world.MapDelete("/players/{id:int}", (int id) => cards.Store.End(id));
         app.MapGet("/", () => "the game");
         app.MapGet("/who", (HttpContext http) => Visitor.Of(http).Name ?? "here");
-        app.MapGet("/favicon.svg", () => "a picture");
         app.MapGet("/assets/{**rest}", (HttpContext http, string rest) => { http.Response.Headers.CacheControl = "public, max-age=604800"; return rest; });
         await app.StartAsync();
         var ports = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>().Addresses.Select(x => new Uri(x).Port).ToList();
@@ -77,8 +78,6 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
             _accounts.Delete(Visitor.Here, x.Id);
         await _app.DisposeAsync();
         _http.Dispose();
-        if (Directory.Exists(_folder))
-            Directory.Delete(_folder, true);
     }
 
     int Begin(Visitor who)
@@ -88,28 +87,19 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         return x.Id;
     }
 
-    Visitor As(NewPassword x) => _accounts.SignIn(x.Name, x.Password);
-
-    /// <summary>Fills in the form, and has the cookie if that was right.</summary>
-    async Task<(HttpStatusCode Status, string Cookie)> SignIn(string name, string password, string from = "203.0.113.1", int? port = null)
+    Person Add(string name, bool own = false)
     {
-        using var ask = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port ?? _outside}/signin") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["name"] = name, ["password"] = password }) };
-        ask.Headers.Add("Cf-Connecting-Ip", from);
-        using var answer = await _http.SendAsync(ask);
-        if (!answer.Headers.TryGetValues("Set-Cookie", out var set))
-            return (answer.StatusCode, null);
-        var cookie = Assert.Single(set);
-        Assert.All(new[] { "secure", "httponly", "samesite=lax" }, x => Assert.Contains(x, cookie, StringComparison.OrdinalIgnoreCase));
-        return (answer.StatusCode, cookie.Split(';')[0]);
+        var (called, email) = ($"zz-{name} {_run}", $"{name}.{_run}@example.com");
+        return new(_accounts.Create(new(email, called, own)), called, email);
     }
 
-    async Task<string> Cookie(NewPassword x) => (await SignIn(x.Name, x.Password)).Cookie;
+    Visitor As(Person x) => _accounts.By(x.Email);
 
-    async Task<(HttpStatusCode Status, string Text)> Ask(int port, string path, string cookie = null, HttpMethod method = null, params (string Name, string Value)[] headers)
+    async Task<(HttpStatusCode Status, string Text)> Ask(int port, string path, string email = null, HttpMethod method = null, params (string Name, string Value)[] headers)
     {
         using var ask = new HttpRequestMessage(method ?? HttpMethod.Get, $"http://127.0.0.1:{port}{path}");
-        if (cookie is not null)
-            ask.Headers.Add("Cookie", cookie);
+        if (email is not null)
+            ask.Headers.Add(Gate.Address, email);
         foreach (var (name, value) in headers)
             ask.Headers.TryAddWithoutValidation(name, value);
         using var answer = await _http.SendAsync(ask);
@@ -126,89 +116,62 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task From_outside_one_signs_in_first()
+    public async Task From_outside_one_is_whoever_cloudflare_says_if_the_owner_wrote_them_down()
     {
-        Assert.Equal(HttpStatusCode.Redirect, (await Ask(_outside, "/", headers: ("Accept", "text/html,*/*"))).Status);
-        Assert.Equal(HttpStatusCode.OK, (await Ask(_outside, "/signin")).Status);
-        Assert.Equal(HttpStatusCode.OK, (await Ask(_outside, "/favicon.svg")).Status);
-        foreach (var path in new[] { "/", "/who", "/api/me", "/api/users", "/api/world/games", "/assets/art/a.jpg", "/api/build", "/signin/", "/hubs/duel" })
-            Assert.Equal((path, HttpStatusCode.Unauthorized), (path, (await Ask(_outside, path)).Status));
-        var cookie = await Cookie(_ann);
-        Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", cookie));
-        // The name in any letters, and as the page to sign in at has nothing more to say.
-        Assert.Equal(HttpStatusCode.Redirect, (await SignIn($" {_ann.Name.ToUpperInvariant()} ", _ann.Password)).Status);
-        Assert.Equal(HttpStatusCode.Redirect, (await Ask(_outside, "/signin", cookie)).Status);
-        foreach (var bad in new[] { "overworld.session=", "overworld.session=nonsense", cookie[..^4] + "AAAA" })
-            Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", bad)).Status);
-        Assert.Equal((HttpStatusCode.Unauthorized, null), await SignIn(_ann.Name, _bob.Password));
-        Assert.Equal((HttpStatusCode.Unauthorized, null), await SignIn("nobody at all", _bob.Password));
-        Assert.Equal((HttpStatusCode.Unauthorized, null), await SignIn("", ""));
+        foreach (var path in new[] { "/", "/who", "/api/me", "/api/users", "/api/world/games", "/assets/art/a.jpg", "/api/build", "/favicon.svg", "/hubs/duel" })
+            foreach (var email in new[] { null, "", "stranger@example.com", _ann.Name, $"{_ann.Email}, {_bob.Email}", _ann.Email.Replace('a', '\uff41') })
+                if (email?.All(char.IsAscii) != false)
+                    Assert.Equal((path, email, HttpStatusCode.Unauthorized), (path, email, (await Ask(_outside, path, email)).Status));
+                else
+                    Assert.Null(_accounts.By(email));
+        Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", _ann.Email));
+        Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", _ann.Email.ToUpperInvariant()));
+        Assert.NotNull(_accounts.All().Single(x => x.Id == _ann.Id).LastHere);
+        // Somebody who comes to the page is told why, and with which address; nothing in it is run.
+        var (status, page) = await Ask(_outside, "/", "<b>stranger@example.com", headers: ("Accept", "text/html,*/*"));
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Contains("&lt;b&gt;stranger@example.com", page);
+        Assert.Contains("Access application", (await Ask(_outside, "/", headers: ("Accept", "text/html,*/*"))).Text);
+        // Here it means nothing.
+        Assert.Equal((HttpStatusCode.OK, "here"), await Ask(_here, "/who", _ann.Email));
     }
 
     [Fact]
-    public async Task One_stays_signed_in_when_the_server_starts_anew()
+    public async Task Another_address_or_an_account_switched_off_counts_at_once()
     {
-        var cookie = await Cookie(_ann);
-        var (again, _, outside) = await Serve();
-        await using (again)
-            Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(outside, "/who", cookie));
-    }
-
-    [Fact]
-    public async Task Guessing_is_stopped_for_whoever_guesses_and_for_nobody_else()
-    {
-        for (var i = 0; i < 10; i++)
-            Assert.Equal(HttpStatusCode.Unauthorized, (await SignIn(_ann.Name, $"guess {i}", "203.0.113.7")).Status);
-        Assert.Equal((HttpStatusCode.TooManyRequests, null), await SignIn(_ann.Name, _ann.Password, "203.0.113.7"));
-        Assert.Equal(HttpStatusCode.Redirect, (await SignIn(_ann.Name, _ann.Password, "203.0.113.8")).Status);
-    }
-
-    [Fact]
-    public async Task What_is_typed_as_a_name_is_shown_again_and_not_run()
-    {
-        using var answer = await _http.PostAsync($"http://127.0.0.1:{_outside}/signin", new FormUrlEncodedContent(new Dictionary<string, string> { ["name"] = "\"><script>alert(1)</script>", ["password"] = "x" }));
-        Assert.DoesNotContain("<script", await answer.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task Another_password_or_an_account_switched_off_ends_what_was_signed_in()
-    {
-        var (ann, bob) = (await Cookie(_ann), await Cookie(_bob));
-        var another = _accounts.Reset(_ann.Id);
-        Assert.Matches("^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$", another.Password);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", ann)).Status);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SignIn(_ann.Name, _ann.Password)).Status);
-        Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", await Cookie(another)));
-        var game = Begin(As(_bob));
+        _accounts.Change(Visitor.Here, _ann.Id, new($" New.{_ann.Email.ToUpperInvariant()} ", _ann.Name));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", _ann.Email)).Status);
+        Assert.Equal((HttpStatusCode.OK, _ann.Name), await Ask(_outside, "/who", "new." + _ann.Email));
+        var (game, anns) = (Begin(As(_bob)), Begin(_accounts.By("new." + _ann.Email)));
         _accounts.Enable(Visitor.Here, _bob.Id, false);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", bob)).Status);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SignIn(_bob.Name, _bob.Password)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", _bob.Email)).Status);
         Assert.NotNull(cards.Store.Player(game));
         _accounts.Enable(Visitor.Here, _bob.Id, true);
-        Assert.Equal((HttpStatusCode.OK, _bob.Name), await Ask(_outside, "/who", bob));
+        Assert.Equal((HttpStatusCode.OK, _bob.Name), await Ask(_outside, "/who", _bob.Email));
         // Taken away, its games go too, and nobody else's do.
-        var anns = Begin(As(another));
         _accounts.Delete(Visitor.Here, _bob.Id);
         Assert.Null(cards.Store.Player(game));
         Assert.NotNull(cards.Store.Player(anns));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", bob)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(_outside, "/who", _bob.Email)).Status);
     }
 
     [Fact]
     public async Task Only_the_owner_sees_to_the_accounts()
     {
-        var ann = await Cookie(_ann);
-        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, "/api/users", ann)).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, $"/api/users/{_bob.Id}", ann, HttpMethod.Delete)).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, $"/api/users/{_bob.Id}/password", ann, HttpMethod.Post)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, "/api/users", _ann.Email)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Ask(_outside, $"/api/users/{_bob.Id}", _ann.Email, HttpMethod.Delete)).Status);
         Assert.Contains(_accounts.All(), x => x.Id == _bob.Id);
-        Assert.Contains($"\"owner\":false", (await Ask(_outside, "/api/me", ann)).Text);
-        Assert.Contains($"\"here\":true", (await Ask(_here, "/api/me")).Text);
-        var list = (await Ask(_here, "/api/users")).Text;
-        Assert.Contains(_ann.Name, list);
-        Assert.DoesNotContain("hash", list, StringComparison.OrdinalIgnoreCase);
-        foreach (var name in new[] { "", "  ", new string('a', 41), "a\nb", _ann.Name.ToUpperInvariant() })
-            Assert.Throws<RefusedException>(() => _accounts.Create(name));
+        Assert.Contains("\"owner\":false", (await Ask(_outside, "/api/me", _ann.Email)).Text);
+        Assert.Contains("\"here\":true", (await Ask(_here, "/api/me")).Text);
+        Assert.Contains(_ann.Email, (await Ask(_here, "/api/users")).Text);
+        foreach (var email in new[] { null, "", "ann", "@example.com", "ann@", "a@b@c", "a b@example.com", "a\nb@example.com", new string('a', 250) + "@b.cd", _ann.Email.ToUpperInvariant() })
+            Assert.Throws<RefusedException>(() => _accounts.Create(new(email, $"zz-other {_run}")));
+        foreach (var name in new[] { new string('a', 41), "a\nb", _ann.Name.ToUpperInvariant() })
+            Assert.Throws<RefusedException>(() => _accounts.Create(new($"other.{_run}@example.com", name)));
+        Assert.Throws<RefusedException>(() => _accounts.Change(Visitor.Here, _bob.Id, new(_ann.Email, _bob.Name)));
+        // With no name it is called by the front of the address.
+        var id = _accounts.Create(new($"zz-{_run}@example.com"));
+        Assert.Equal($"zz-{_run}", _accounts.All().Single(x => x.Id == id).Name);
     }
 
     [Fact]
@@ -217,35 +180,43 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         // On a computer whose owner has theirs already there can't be another, and theirs isn't touched.
         if (_accounts.All().Any(x => x.Owner))
         {
-            Assert.Throws<RefusedException>(() => _accounts.Create($"zz-host {_run}", owner: true));
+            Assert.Throws<RefusedException>(() => Add("host", own: true));
+            Assert.Throws<RefusedException>(() => _accounts.Change(Visitor.Here, _ann.Id, new(_ann.Email, _ann.Name, true)));
             return;
         }
-        var host = _accounts.Create($"zz-host {_run}", owner: true);
-        Assert.Throws<RefusedException>(() => _accounts.Create($"zz-other {_run}", owner: true));
-        var (cookie, mine, anns) = (await Cookie(host), Begin(null), Begin(As(_ann)));
-        var list = (await Ask(_outside, "/api/world/games", cookie)).Text;
+        // An account that turns out to be theirs brings its games along.
+        var host = Add("host");
+        var (before, mine, anns) = (Begin(As(host)), Begin(null), Begin(As(_ann)));
+        _accounts.Change(Visitor.Here, host.Id, new(host.Email, host.Name, true));
+        Assert.Throws<RefusedException>(() => Add("other", own: true));
+        var list = (await Ask(_outside, "/api/world/games", host.Email)).Text;
         Assert.Contains($"\"id\":{mine},", list);
+        Assert.Contains($"\"id\":{before},", list);
         Assert.DoesNotContain($"\"id\":{anns},", list);
-        Assert.Equal(HttpStatusCode.OK, (await Ask(_outside, "/api/users", cookie)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Ask(_outside, "/api/users", host.Email)).Status);
         // From there they can't lock themselves out, and here taking the account away takes no game.
-        Assert.Equal(HttpStatusCode.Conflict, (await Ask(_outside, $"/api/users/{host.Id}", cookie, HttpMethod.Delete)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Ask(_outside, $"/api/users/{host.Id}", host.Email, HttpMethod.Delete)).Status);
+        Assert.Throws<RefusedException>(() => _accounts.Change(As(host), host.Id, new("other." + host.Email, host.Name)));
+        _accounts.Change(As(host), host.Id, new(host.Email, host.Name + "!"));
+        Assert.True(As(host).IsOwner);
         _accounts.Delete(Visitor.Here, host.Id);
         Assert.NotNull(cards.Store.Player(mine));
+        Assert.NotNull(cards.Store.Player(before));
     }
 
     [Fact]
     public async Task Another_page_can_do_nothing_in_a_visitors_name_and_only_the_pictures_are_given_out()
     {
-        var ann = await Cookie(_ann);
+        var ann = _ann.Email;
         Assert.Equal(HttpStatusCode.Forbidden, (await Ask(_outside, "/who", ann, headers: ("Origin", "https://elsewhere.example"))).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Ask(_outside, "/signout", ann, HttpMethod.Post, ("Origin", "null"))).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Ask(_outside, "/api/world/players", ann, HttpMethod.Post, ("Origin", "null"))).Status);
         Assert.Equal(HttpStatusCode.OK, (await Ask(_outside, "/who", ann, headers: [("Host", "game.example.com"), ("Origin", "https://game.example.com")])).Status);
         foreach (var (path, there) in new[] { ("art/a.jpg", true), ("pixel/a.png", true), ("symbols.json", true), ("catalog.json", false), ("bulk/all.json", false), ("", false), ("art/../catalog.json", false), ("art/%2e%2e/catalog.json", false) })
             Assert.Equal((path, there ? HttpStatusCode.OK : HttpStatusCode.NotFound), (path, (await Ask(_outside, "/assets/" + path, ann)).Status));
         Assert.Equal(HttpStatusCode.OK, (await Ask(_here, "/assets/catalog.json")).Status);
         // Cloudflare keeps what is public, and would hand it to anybody.
         using var ask = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{_outside}/assets/art/a.jpg");
-        ask.Headers.Add("Cookie", ann);
+        ask.Headers.Add(Gate.Address, ann);
         using var answer = await _http.SendAsync(ask);
         Assert.True(answer.Headers.CacheControl.Private && !answer.Headers.CacheControl.Public && answer.Headers.CacheControl.MaxAge > TimeSpan.FromDays(6));
     }
@@ -254,8 +225,8 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
     public async Task Everyone_sees_opens_and_ends_only_the_games_they_began()
     {
         var (anns, bobs, mine) = (Begin(As(_ann)), Begin(As(_bob)), Begin(null));
-        var (ann, bob) = (await Cookie(_ann), await Cookie(_bob));
-        async Task<List<int>> List(int port, string cookie) => [.. JsonDocument.Parse((await Ask(port, "/api/world/games", cookie)).Text).RootElement.EnumerateArray().Select(x => x.GetProperty("id").GetInt32())];
+        var (ann, bob) = (_ann.Email, _bob.Email);
+        async Task<List<int>> List(int port, string email) => [.. JsonDocument.Parse((await Ask(port, "/api/world/games", email)).Text).RootElement.EnumerateArray().Select(x => x.GetProperty("id").GetInt32())];
         Assert.Equal([anns], await List(_outside, ann));
         Assert.Equal([bobs], await List(_outside, bob));
         var here = await List(_here, null);
@@ -325,9 +296,9 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
         cards.Store.Void(cards.Store.Playing(player).AnteId);
         Assert.Equal("yes", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));
         Assert.Equal("There is no such match.", await Call(new Seat(annHerself), nameof(DuelHub.JoinSeat), "match-of-anns", 0));
-        // The connection of somebody who is signed out meanwhile is cut off with the next thing they do.
-        _accounts.Reset(_ann.Id);
-        Assert.Equal("You aren\u2019t signed in any more.", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));
+        // The connection of somebody who may no longer play is cut off with the next thing they do.
+        _accounts.Enable(Visitor.Here, _ann.Id, false);
+        Assert.Equal("You aren\u2019t among the game\u2019s users any more.", await Call(ann, nameof(DuelHub.LeaveSeat), "match-of-anns", 0));
         Assert.True(ann.ConnectionAborted.IsCancellationRequested);
     }
 }

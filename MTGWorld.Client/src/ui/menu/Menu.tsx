@@ -98,7 +98,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
         </dl>
         {me?.owner && <button className="tune" onClick={() => setManaging(true)}>Users</button>}
-        {me && !me.here && <form className="leave" method="post" action="/signout"><span>{me.name}</span><button className="tune">Sign out</button></form>}
+        {me && !me.here && <span className="leave">{me.name}<button className="tune" onClick={() => location.assign('/cdn-cgi/access/logout')}>Sign out</button></span>}
         <button className="tune" onClick={() => setReporting(true)}>Report a bug</button>
         <button className="tune" onClick={() => setTuning(true)}>Settings</button>
       </footer>
