@@ -188,7 +188,7 @@ function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?
       {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
-          <label title="The game stops for you only at the steps marked on the phase bar. Hold Ctrl as you cast or activate to keep priority; press Ctrl while the bot is playing to get the next priority"><input type="checkbox" checked={stops?.fastMode ?? false} onChange={(e) => actions.setStopOptions({ fastMode: e.target.checked })} /> Fast duel mode: stop only at marked phases (Ctrl: stop me next)</label>
+          <label title="The game stops for you only at the steps marked on the phase bar. Hold Ctrl as you cast or activate to keep priority, as you attack or block to get priority before and after blocks, or as you pass to get the next priority; press Ctrl while the bot is playing to get the next priority"><input type="checkbox" checked={stops?.fastMode ?? false} onChange={(e) => actions.setStopOptions({ fastMode: e.target.checked })} /> Fast duel mode: stop only at marked phases (Ctrl: stop me next)</label>
           <label title={stops?.fastMode ? 'Always so in fast duel mode' : 'Hold Ctrl as you cast or activate to keep priority that once'}><input type="checkbox" disabled={stops?.fastMode} checked={stops?.fastMode || (stops?.autoPassOwnSpells ?? true)} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Don't stop for my own spells and abilities (Ctrl: keep priority)</label>
           <label title="The bot's creatures and other permanents that target nothing just appear; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's permanents I can't answer</label>
           {stops?.noStackPauses ? (
@@ -331,10 +331,11 @@ function useHotkeys() {
         // A focused button takes Enter itself.
         // Ctrl+Enter passes until the turn ends (F4); a focused button takes a plain Enter itself.
         case 'Enter':
-          if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.passUntil('UntilNextTurn') }
+          // (Attackers or blockers being declared are declared, and Ctrl keeps priority over them.)
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!actions.declare()) actions.passUntil('UntilNextTurn') }
           else if (!(e.target instanceof HTMLButtonElement)) actions.submit()
           break
-        case 'a': case 'A': if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.attackNow(); break
+        case 'a': case 'A': if (!e.repeat && !e.altKey && actions.attackNow()) e.preventDefault(); break
         case 'Control': if (!e.repeat) actions.requestStop(); break
         // Held, Shift shows the last spell or ability as it was on the stack, with what it targeted.
         case 'Shift': if (!e.repeat && !e.ctrlKey && !e.metaKey) actions.showLastPlay(true); break

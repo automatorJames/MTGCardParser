@@ -301,8 +301,11 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                     Match.SendPrompt(this, prompt);
                     continue;
                 }
-                if (decision is ChooseAction choose)
+                // (Mana tapped while a spell is being paid for isn't an action of its own: the priority kept for the spell stays kept.)
+                if (decision is ChooseAction { Paying: null } choose)
                     Stops.Answered(state, choose.Options[response.Index], answer.Hold);
+                else if (answer.Hold && decision is (ChooseAttackers or ChooseBlockers))
+                    Stops.HoldCombat(state.Turn);
                 else if (answer.Hold)
                     Stops.Hold();
                 return (response, false);

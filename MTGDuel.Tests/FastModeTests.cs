@@ -187,6 +187,83 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.All(sink.Entered, x => Assert.Equal("Grizzly Bears", x));
     }
 
+    /// <summary>Plays out its hand, attacks with Ctrl held or not, and notes where it's given priority in that combat.</summary>
+    sealed class TrickyHuman(bool hold, bool fromMain) : IMatchSink
+    {
+        public readonly ManualResetEventSlim Done = new();
+        public readonly List<string> Asked = [];
+        SeatView _view;
+        int _attackTurn = -1;
+
+        public void View(Match match, int seat, SeatView view)
+        {
+            _view = view;
+            if (_attackTurn > 0 && view.Turn > _attackTurn)
+                Done.Set();
+        }
+
+        public void Status(Match match, MatchStatus status) { }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null || Done.IsSet)
+                return;
+            var human = match.Human(seat);
+            if (prompt.Kind == "action")
+            {
+                if (_view.Turn == _attackTurn)
+                    Asked.Add(_view.Step);
+                var play = _attackTurn > 0 ? null : prompt.Actions.FirstOrDefault(x => x.Kind is "land" or "cast" && !x.Disabled && !x.ViaLand);
+                var attacks = play is null && _attackTurn < 0 && _view.Step == "Main1" && _view.ActivePlayer == _view.Viewer
+                    && _view.Objects.Any(x => x.Zone == "Battlefield" && x.Controller == _view.Viewer && x.Types.Contains("Creature") && !x.Sick);
+                if (attacks && fromMain)
+                {
+                    _attackTurn = _view.Turn;
+                    human.Stops.SetMode(PassMode.AttackWithAll, match.CurrentTurn);
+                }
+                human.Answer(new PromptAnswer(prompt.Seq, Index: (play ?? prompt.Actions.First(x => x.Kind == "pass")).Index, Hold: attacks && fromMain && hold));
+                return;
+            }
+            if (prompt.Kind == "attackers")
+                _attackTurn = _view.Turn;
+            human.Answer(prompt.Kind switch
+            {
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: prompt.Attackers, Hold: hold),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                _ => new PromptAnswer(prompt.Seq, Yes: true),
+            });
+        }
+    }
+
+    // The user's report: Ctrl held as they committed the attack gave them no chance to play a combat trick.
+    [Theory]
+    [InlineData(true, false), InlineData(true, true), InlineData(false, false), InlineData(false, true)]
+    public void Ctrl_held_as_they_attack_gives_priority_before_and_after_blocks(bool hold, bool fromMain)
+    {
+        var sink = new TrickyHuman(hold, fromMain);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, "24 Forest\n36 Grizzly Bears"), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, "24 Forest\n36 Grizzly Bears")],
+            Seed: 21, Mulligans: false);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Human(0).Stops.Settings = new StopSettings([nameof(Step.Main1)], [], SkipWhenNothingToDo: false, FastMode: true);
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        match.Close();
+        Assert.Equal(hold ? ["DeclareAttackers", "DeclareBlockers"] : [], sink.Asked);
+    }
+
+    [Fact]
+    public void Ctrl_held_as_they_pass_gives_them_the_next_priority()
+    {
+        var game = At(Step.Upkeep, P1);
+        var policy = Fast();
+        policy.Answered(game.State, new PassPriority(), holding: true);
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+        policy.Answered(game.State, new PassPriority());
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+    }
+
     [Fact]
     public void Doing_something_else_on_the_way_to_the_attack_drops_it()
     {

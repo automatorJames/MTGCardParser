@@ -42,8 +42,11 @@ public sealed class StopPolicy
     bool _justActed;
     bool _holding;
     volatile bool _stopRequested;
+    // The turn whose combat the player keeps priority in (-1: none), and whether the attack on its way will be such a one.
+    int _combatHeld = -1;
+    bool _holdAttack;
 
-    public void SetMode(PassMode mode, int turn) => (_mode, _modeTurn) = (mode, turn);
+    public void SetMode(PassMode mode, int turn) => (_mode, _modeTurn, _combatHeld, _holdAttack) = (mode, turn, -1, false);
 
     public PassMode Mode => _mode;
 
@@ -51,7 +54,10 @@ public sealed class StopPolicy
     public void RequestStop() => _stopRequested = true;
 
     /// <summary>The game was taken back, or a new one begins: what was to be passed or stopped at from there on no longer holds.</summary>
-    public void Rewound() => (_mode, _stopRequested) = (PassMode.None, false);
+    public void Rewound() => (_mode, _stopRequested, _combatHeld, _holdAttack) = (PassMode.None, false, -1, false);
+
+    /// <summary>Ctrl was held as attackers or blockers were declared: the player gets priority with the attackers declared and again after blocks, whatever the stops say.</summary>
+    public void HoldCombat(int turn) => _combatHeld = turn;
 
     /// <summary>Whether the player's triggers put on the stack in the default order are passed over too, rather than shown first to be ordered again.</summary>
     public bool SkipsReorder => Settings.FastMode || PassesAll;
@@ -68,6 +74,9 @@ public sealed class StopPolicy
         if (_mode != PassMode.AttackWithAll)
             return null;
         _mode = PassMode.None;
+        if (_holdAttack)
+            HoldCombat(state.Turn);
+        _holdAttack = false;
         return true;
     }
 
@@ -91,6 +100,9 @@ public sealed class StopPolicy
 
         if (PassesAll || _mode == PassMode.AttackWithAll && top is null)
             return true;
+        // An attack or blocks declared with Ctrl held: the moments for combat tricks, before blocks and after.
+        if (_combatHeld == state.Turn && state.Step is (Step.DeclareAttackers or Step.DeclareBlockers) && (top is null || newTop && top.Controller != me))
+            return false;
         if (Settings.FastMode && _mode != PassMode.UntilNextTurn)
             return FastPass(state, me, top, newTop, onlyPass);
         if (top is not null && top.Controller != me && newTop)
@@ -212,6 +224,11 @@ public sealed class StopPolicy
             if (_mode == PassMode.AttackWithAll)
                 _mode = PassMode.None;
         }
+        // Passed with Ctrl held: on the way to an attack with everything, that attack is held; else, in fast mode, the next priority is theirs.
+        else if (holding && _mode == PassMode.AttackWithAll)
+            _holdAttack = true;
+        else if (holding && _mode == PassMode.None && Settings.FastMode)
+            _stopRequested = true;
         _lastSeenTop = state.Stack.Count > 0 ? state.Stack[^1].Id : null;
         _justActed = chosen is not PassPriority;
     }

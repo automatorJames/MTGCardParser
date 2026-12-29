@@ -119,6 +119,7 @@ function PromptBody() {
               ? 'Declare attackers: click creatures to attack with; after each, click a planeswalker or battle for it to attack (or the player).'
               : 'Declare attackers: click creatures to attack with.'}
           </div>
+          <div className="prompt-hint">Hold Ctrl as you attack to get priority for combat tricks.</div>
           {ui.attacker != null ? <div className="prompt-hint">{objectName(ui.attacker)} attacks…</div> : null}
           {Object.entries(ui.attackAt).map(([id, at]) => (
             <div key={id} className="prompt-hint">{objectName(Number(id))} attacks {objectName(at.object)}</div>

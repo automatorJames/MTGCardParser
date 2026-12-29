@@ -426,6 +426,13 @@ export function createDuelStore(transport: DuelTransport) {
           break
       }
     },
+    /** Declares the attackers or blockers as they stand, if that's what is asked; whether it was. */
+    declare: () => {
+      const kind = get().prompt?.kind
+      if (kind !== 'attackers' && kind !== 'blockers') return false
+      actions.submit()
+      return true
+    },
     /** "Attack with all": every creature that can attack, declared at once unless the player has asked to look first (the A key always declares). */
     attackWithAll: (declare = get().prefs.attackAllAtOnce) => {
       const prompt = get().prompt
@@ -436,13 +443,15 @@ export function createDuelStore(transport: DuelTransport) {
     /**
      * The A key: attack with every creature that can, declared at once; from the player's first main phase (or the
      * beginning of combat) too, going straight to that attack. Nothing there when none of their creatures could attack.
+     * Whether there was an attack to make.
      */
     attackNow: () => {
       const { prompt, view } = get()
-      if (prompt?.kind === 'attackers') { actions.attackWithAll(true); return }
-      if (prompt?.kind !== 'action' || !view || !canAttackFrom(view)) return
+      if (prompt?.kind === 'attackers') { actions.attackWithAll(true); return true }
+      if (prompt?.kind !== 'action' || !view || !canAttackFrom(view)) return false
       void act(() => transport.setPassMode('AttackWithAll'))
       actions.pass()
+      return true
     },
     fieldCardWidth: (width: number) => { if (get().fieldCardWidth !== width) set({ fieldCardWidth: width }) },
     setPrefs: (patch: Partial<Prefs>) => {
