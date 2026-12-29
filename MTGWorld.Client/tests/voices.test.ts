@@ -1,3 +1,4 @@
+import { VERDICTS } from '../src/world/talk/sets.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openPass, type Site } from '../src/world/area.ts'
@@ -28,7 +29,7 @@ const wait = (sim: Sim, seconds: number) => until(sim, () => false, seconds, () 
 const facts = (sim: Sim, id: string): Fact[] => voicesOf(sim).sayable(sim, soulOf(sim.world, id)!)
 const keys = (sim: Sim, id: string) => facts(sim, id).map(f => f.key)
 const plain = (l: Line) => (typeof l === 'string' ? l : l.say)
-const every = [...Object.values(LINES).flat().map(plain), ...SIGHT_LINES.flatMap(s => [...s.seen, ...s.passed, ...s.tip])]
+const every = [...Object.values(VERDICTS).flatMap(v => [...v.for, ...v.against]), ...Object.values(LINES).flat().map(plain), ...SIGHT_LINES.flatMap(s => [...s.seen, ...s.passed, ...s.tip])]
 
 test('no line is longer than a balloon, or more than two sentences and a cry', () => {
   for (const l of every) {

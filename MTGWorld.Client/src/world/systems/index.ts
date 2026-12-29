@@ -16,6 +16,7 @@ import { guide } from './guide.ts'
 import { fans } from './fans.ts'
 import { night } from './night.ts'
 import { maps } from './maps.ts'
+import { seasons } from './seasons.ts'
 import { shiny } from './shiny.ts'
 import { stones } from './stones.ts'
 import { first } from './first.ts'
@@ -58,6 +59,7 @@ export const makeSystems = (): System[] => [
   rematch(),
   territories(),
   links(),
+  seasons(),
   guide(),
   drafting(),
   guardians(),

@@ -48,13 +48,15 @@ const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'C
 /** Seconds between two rounds of the bell, for whoever is near. */
 const RINGS = 7
 
-/** What a crier has to say just now: the news twice over, and which way the next of it is to be had. */
+/** What a crier has to say just now: the news twice over, and what would bring the next. */
 function tidings(sim: Sim): string[] {
   const n = Math.min(sim.released, NEWS.length - 1), more = n + 1 < NEWS.length, p = sim.trail[0]?.by ?? sim.player
   const lines = [n ? `Hear ye! ${SET_NAMES[n]} is out! ${NEWS[n][0]}` : `Hear ye! ${NEWS[0][0]}`, NEWS[n][1], ...cried(sim.systems.find(s => s.name === 'wish') as Wishing | undefined, sim.day + (sim.town?.id ?? 0))]
   const next = [...holders(sim.world)].filter(([, g]) => !sim.beaten.has(postOf(g))).sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-  if (more && next) lines.push(`The next set of cards is stuck at ${next[0].name}! The guardian there, ${next[1].name}, won\u2019t let the cart through. Will somebody please win a duel?`)
-  else if (more) lines.push('The next set comes once you\u2019ve done enough great deeds: a new creature beaten, a dungeon cleared, a page of your album filled. The front page of your album says how far along it is.')
+  if (more) {
+    lines.push(sim.season.near >= 0.6 ? `${SET_NAMES[n + 1]} is nearly here! A little more excitement about cards, and it comes out!` : `The next set is ${SET_NAMES[n + 1]}! Beat new creatures out of ${SET_NAMES[n]}, collect its cards and win its drafts, and it comes out sooner!`)
+    if (next) lines.push(`Nothing brings ${SET_NAMES[n + 1]} nearer than beating a guardian! ${next[1].name} is still waiting at ${next[0].name.replace(/^The /, 'the ')}!`)
+  }
   return lines
 }
 

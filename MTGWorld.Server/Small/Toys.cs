@@ -12,7 +12,7 @@ public sealed record WellView(string Card, bool Kept, PlayerView Player);
 public sealed record SightView(bool First, int Coins, string Card, int Seen, PlayerView Player);
 
 /// <summary>The small things by the road: fishing from a jetty, the scarecrow's riddles, the well, and the eighteen sights. What they pay is settled here.</summary>
-public sealed class Toys(WorldStore store, WorldGame game, Market market, ICalendar calendar, Printings printings, CardPool pool) : IWorldModule
+public sealed class Toys(WorldStore store, WorldGame game, Market market, ICalendar calendar, Printings printings, CardPool pool, Strays strays) : IWorldModule
 {
     /// <summary>A line can't be in the water twice at once. A card comes up now and then, and no more than one in so many minutes, and coins only while the fish aren't wary.</summary>
     public const int CastSeconds = 3, CardMinutes = 10, Wary = 12;
@@ -66,10 +66,9 @@ public sealed class Toys(WorldStore store, WorldGame game, Market market, ICalen
             if (luck < 0.12 && Since("card", CardMinutes) == 0)
             {
                 var rarity = chance.NextDouble() is var r && r < 0.8 ? 0 : r < 0.97 ? 1 : 2;
-                var released = w.Released(player);
-                if (market.Draw(chance, rarity, released, x => x.Price < Market.Precious) is { } card)
+                if (strays.Find(w, player, chance, rarity, printings, x => x.Price < Market.Precious) is { } card)
                 {
-                    w.Gain(player, new NewCopy(card.Name, "found", "the water, off a jetty", printings.Any(chance, card.Name, released), Condition.IsFoil(chance), chance.Next(12, 42)));
+                    w.Gain(player, new NewCopy(card.Name, "found", "the water, off a jetty", card.Set, Condition.IsFoil(chance), chance.Next(12, 42)));
                     w.Deed(player, "fish", card.Name, 1, new { kind = "card" });
                     return new CatchView("card", card.Name, Water.Damp[chance.Next(Water.Damp.Length)], 0, false, 0, card.Name, null);
                 }

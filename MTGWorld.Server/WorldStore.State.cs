@@ -11,7 +11,7 @@ public sealed partial class WorldStore
     public const int Largest = 200_000;
 
     /// <summary>Keys only the server writes: which set is out isn't for the page to say, nor which cards it has sold.</summary>
-    static readonly HashSet<string> Kept = [ReleasedKey, RegretModule.At];
+    static readonly HashSet<string> Kept = [ReleasedKey, RegretModule.At, Stir.Key, PocketModule.At];
 
     [GeneratedRegex("^[a-z-]{1,32}$")]
     private static partial Regex Key();

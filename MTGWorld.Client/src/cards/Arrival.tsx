@@ -3,13 +3,14 @@ import type { Game } from '../game.ts'
 import { isActor } from '../world/sim.ts'
 import { arrived, type Coming } from './arriving.ts'
 import { useCards } from './hooks.ts'
+import { Confetti, Fuller } from './Cheer.tsx'
 import { need } from './lacks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { usePlayer } from './world.ts'
 import './arrival.css'
 
 /** How long a card is shown large, a rarer one longer, and how long its words are left after it has flown, in milliseconds. */
-const SHOWN = [1700, 1900, 2300, 2700], RISE = 480, FLY = 520, READ = 1300
+const SHOWN = [1700, 1900, 2300, 2700], /** And this much longer if it was missing, as there is more to see. */ NEWS = 900, RISE = 480, FLY = 520, READ = 1300
 
 /** Where in the world it came from, on the screen: whoever was met, spoken to or stood at, else the player, as also for what has just flown to them out of a chest. */
 function whence(game: Game, line: string, at?: { x: number; y: number } | null): { x: number; y: number } | null {
@@ -29,7 +30,7 @@ export function Arrival({ of, foe, lost = false, game, onGone }: { of: Coming; f
   useLayoutEffect(() => {
     const el = moving.current, said = words.current
     if (!ready || !el || !said) return
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, long = SHOWN[lost ? 0 : rarity], all = RISE + long + FLY
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, long = SHOWN[lost ? 0 : rarity] + (fresh ? NEWS : 0), all = RISE + long + FLY
     const box = el.getBoundingClientRect(), mid = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
     const to = (p: { x: number; y: number } | null | undefined, size: number) => (p && !calm ? `translate(${p.x - mid.x}px, ${p.y - mid.y}px) scale(${size})` : 'none')
     const book = [...document.querySelectorAll<HTMLElement>('.edge > .bar button')].find(b => b.textContent === 'Book'), there = book?.getBoundingClientRect()
@@ -40,7 +41,7 @@ export function Arrival({ of, foe, lost = false, game, onGone }: { of: Coming; f
       { transform: away, opacity: lost || calm ? 0 : 0.85 },
     ], { duration: all, fill: 'both' })
     const read = said.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: all + READ, fill: 'both' })
-    if (!lost) game.chime(rarity)
+    if (!lost) game.chime(fresh ? Math.min(3, rarity + 1) : rarity)
     went.onfinish = () => { el.style.visibility = 'hidden'; if (!lost && !calm) book?.animate([{ transform: 'none' }, { transform: 'translateY(5px) scale(1.16)', color: '#ffd98a' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], 380) }
     read.onfinish = onGone
     return () => { went.cancel(); read.cancel() }
@@ -49,9 +50,9 @@ export function Arrival({ of, foe, lost = false, game, onGone }: { of: Coming; f
   }, [ready, of.n])
 
   return card ? (
-    <div className={`arrival r${rarity}${lost ? ' lost' : ''}`} role="status">
-      <div className="comes" ref={moving}><PixelCard card={card} width={200} copy={copy} /></div>
-      <p ref={words}>{line}{lost || of.line ? null : ' It’s yours now.'}{of.coins ? <> You also get <Coins n={of.coins} />.</> : null}{fresh ? <b>New in your album!</b> : null}</p>
+    <div className={`arrival r${rarity}${lost ? ' lost' : ''}${fresh ? ' fresh' : ''}`} role="status">
+      <div className="comes" ref={moving}><PixelCard card={card} width={200} copy={copy} />{fresh ? <Confetti key={of.n} rarity={rarity} /> : null}</div>
+      <p ref={words}>{line}{lost || of.line ? null : ' It’s yours now.'}{of.coins ? <> You also get <Coins n={of.coins} />.</> : null}{fresh ? <><strong className="brand-new">New in your album!</strong><Fuller set={copy.set} /></> : null}</p>
     </div>
   ) : null
 }

@@ -155,6 +155,7 @@ public static class WorldServices
             return new Market(() => store.Values().Where(v => pool.Card(v.Name) is not null), x.GetRequiredService<ICalendar>(), pool.Card);
         });
         services.AddSingleton<Ledger>();
+        services.AddSingleton<Strays>();
         services.AddSingleton<WorldGame>();
         services.AddSingleton<Duels>();
         Modules.Register(services, [typeof(IWorldModule).Assembly, .. more]);

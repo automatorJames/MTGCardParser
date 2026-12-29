@@ -45,9 +45,10 @@ test('someone calls out as the player walks by in a hat, but not all at once', (
   const sim = begun()
   sim.enterTown(towns(sim)[0])
   hatsOn(sim).wear(sim, 'straw')
+  // One who has something to say of it: not everybody does.
+  const a = sim.actors.find(a => hatsOn(sim).opinion(sim, a))!
   let heard = 0, was = sim.speech
   for (let i = 0; i < 60 * 12; i++) {
-    const a = sim.actors[0]
     sim.player.x = a.x + 1; sim.player.y = a.y
     sim.step(DT, still)
     if (sim.speech && sim.speech !== was) heard++

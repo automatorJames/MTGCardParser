@@ -10,7 +10,7 @@ import { DT, field, gap, until, worldSeven } from './field.ts'
 
 test('roaming mobs run at many paces: many a little faster than the player, some far slower', () => {
   const r = rng(1), paces: number[] = []
-  for (let i = 0; i < 1000; i++) paces.push(rollMob('roam', i % 5, 1 + (i % 5), r).pace)
+  for (let i = 0; i < 3000; i++) paces.push(rollMob('roam', i % 5, 1 + (i % 5), r, 0, i % 30).pace)
   const share = (f: (p: number) => boolean) => paces.filter(f).length / paces.length
   assert.ok(share(p => p > 1) > 0.4 && share(p => p > 1) < 0.7, `faster: ${share(p => p > 1)}`)
   assert.ok(share(p => p < 0.8) > 0.12, `much slower: ${share(p => p < 0.8)}`)

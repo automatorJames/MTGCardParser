@@ -1,0 +1,12 @@
+/* How many the player has of a card that is offered (Owned.tsx): a box in the corner of its picture, to the right of the one with its condition (copies.css), and as large. */
+.owned { position: absolute; z-index: 2; left: 9cqw; top: calc(84cqw - 25px); display: flex; align-items: center; gap: 3px; box-sizing: border-box; min-width: 20px; justify-content: center; padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; white-space: nowrap; }
+.pixel-card:has(~ .grade) .owned { margin-left: 30px; }
+.pixel-card:has(~ .foil + .grade) .owned { margin-left: 48px; }
+.owned.set { color: #8df08f; }
+/* One that is missing is meant to catch the eye. */
+.owned.none { font-size: 24px; top: calc(84cqw - 32px); padding: 2px 6px; background: #0d2b0cf2; color: #86ff82; box-shadow: 0 0 0 1.5px #86ff82, 0 0 10px #55ff55aa; text-shadow: .7px 0 currentColor, -.3px 0 currentColor; }
+.owned i { width: 12px; height: 12px; background: #ffd98a; clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 82% 96%, 50% 75%, 18% 96%, 29% 59%, 0 36%, 37% 34%); }
+.shown .owned { font-size: 19px; top: calc(84cqw - 29px); }
+.shown .owned.none { font-size: 27px; top: calc(84cqw - 35px); }
+.shown .pixel-card:has(~ .grade) .owned { margin-left: 38px; }
+.shown .pixel-card:has(~ .foil + .grade) .owned { margin-left: 58px; }

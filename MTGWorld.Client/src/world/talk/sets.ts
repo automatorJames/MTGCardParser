@@ -1,0 +1,129 @@
+import type { SetName } from '../mobs.ts'
+
+// What people think of each set: two lines from those who love it, and two from those who don't. Who is which is settled for good
+// by facts.ts. All of it is so of the cards themselves, as whoever hears it may open a pack a minute later.
+
+export interface Verdict { for: readonly [string, string]; against: readonly [string, string] }
+
+export const VERDICTS: Record<SetName, Verdict> = {
+  'Alpha': {
+    for: ['I love these Alpha cards. There are dragons, angels and giants, and every one of them has its own picture.', 'Have you seen the Black Lotus from Alpha? It gives three mana for nothing. I’d put it in every deck I own.'],
+    against: ['Some cards in Alpha are far better than others. I’ve got a Healing Salve, and my neighbor has an Ancestral Recall.', 'Half the rares in Alpha are strange. Somebody opened a pack hoping for a dragon, and got a Lich.'],
+  },
+  'Arabian Nights': {
+    for: ['Arabian Nights is wonderful. It has genies, a flying carpet and Aladdin, all straight out of the old stories.', 'I opened a Juzám Djinn from Arabian Nights! It’s five power for four mana, and I don’t mind the one damage each turn.'],
+    against: ['Arabian Nights is all sand. There’s a desert that hurts you for attacking, and a camel to go with it.', 'Arabian Nights is a tiny set, and the good cards are hard to find. I keep opening the same camel.'],
+  },
+  'Antiquities': {
+    for: ['Antiquities is a whole set about machines! Mishra’s Factory is a land that gets up and fights.', 'I like that Antiquities tells a story. Two brothers, Urza and Mishra, fight over old machines, and it’s all there on the cards.'],
+    against: ['Nearly everything in Antiquities is an artifact, or breaks artifacts. If you don’t like machines, there’s little in it for you.', 'I faced the three Urza lands from Antiquities yesterday. My opponent had seven mana, and I had three.'],
+  },
+  'Legends': {
+    for: ['Legends has famous heroes on its cards, and some of them are two or three colors at once. I’d never seen a gold card before!', 'The Elder Dragons in Legends are the biggest dragons yet. I’ve built my whole deck around Nicol Bolas.'],
+    against: ['The heroes in Legends cost so much mana. I had Jasmine Boreal in my hand all game, and she can’t do anything but fight.', 'Legends has a card called The Abyss. It destroys one of my creatures every turn, and I only play creatures.'],
+  },
+  'The Dark': {
+    for: ['The Dark is my kind of set. Ball Lightning hits for six, and then it’s gone.', 'I like how gloomy The Dark is. Even the cards that help you ask for something in return.'],
+    against: ['I don’t care for The Dark. Most of its creatures are small, and a lot of them hurt whoever plays them.', 'My children had bad dreams after they looked at The Dark. It has a Bog Imp and a Frankenstein’s Monster.'],
+  },
+  'Fallen Empires': {
+    for: ['Fallen Empires is good fun. The Thallids grow little Saprolings, and after a while you have an army of mushrooms.', 'I bought Fallen Empires for the Goblin Grenade. You throw a goblin, and it does five damage.'],
+    against: ['The shops can’t get rid of Fallen Empires. They printed so much of it that people are using it to level tables.', 'Everything in Fallen Empires is tiny, and half of it is about counting counters. I ran out of beans.'],
+  },
+  'Ice Age': {
+    for: ['Ice Age is a big set, with plenty in it for everybody. Swords to Plowshares is back, and so is Dark Ritual.', 'You must try Necropotence from Ice Age. You pay life and get cards, and I’ve never had so many cards.'],
+    against: ['Ice Age makes me pay for my creatures again every turn. They call it cumulative upkeep. I call it rent.', 'All these snow-covered lands in Ice Age do the same as the ones I have, and they’re harder to see on a white table.'],
+  },
+  'Homelands': {
+    for: ['I’ll say it, I like Homelands. It has vampires, a village and minotaurs, and somebody cared about every one of them.', 'Homelands has Merchant Scroll, which finds you any blue instant. That one card is worth the pack.'],
+    against: ['Homelands is the weakest set I’ve seen. I opened four packs, and not one card went into my deck.', 'My uncle bought a whole box of Homelands. He says he likes the pictures. We don’t talk about it.'],
+  },
+  'Alliances': {
+    for: ['In Alliances you can play some cards without paying any mana. You put another card away instead, and nobody sees it coming.', 'I got a Force of Will from Alliances! It counters a spell even when I have no lands untapped.'],
+    against: ['I tapped all my opponent’s lands, and they countered my spell anyway. That’s Alliances for you. I went home early.', 'I still don’t trust the free spells in Alliances. My mother always said that nothing is free.'],
+  },
+  'Mirage': {
+    for: ['Mirage is a proper jungle. It has lions, dragons and a whole crash of rhinos.', 'The flanking knights in Mirage are lovely. If a creature without flanking blocks one, it gets smaller.'],
+    against: ['Some creatures in Mirage fade in and out. I blocked with Teferi’s Drake, except it wasn’t there that turn.', 'A lot of Mirage is big, slow and expensive. I had lost before I could cast my Crash of Rhinos.'],
+  },
+  'Visions': {
+    for: ['The creatures in Visions do something the moment they come down. Nekrataal destroys one of theirs, and then it stays and fights.', 'I’m saving up for a Vampiric Tutor from Visions. It costs one mana, and it finds any card at all.'],
+    against: ['In Visions, some lands are better than two of mine put together. That can’t be fair to people who grow turnips.', 'Visions is all surprises. I like to know what’s going to happen, and with these cards I never do.'],
+  },
+  'Weatherlight': {
+    for: ['Weatherlight tells the story of a flying ship and its crew. The captain is called Gerrard, and you can follow him from card to card.', 'I like Weatherlight because the graveyard matters in it. What I’ve lost still helps me.'],
+    against: ['Weatherlight wants me to keep my graveyard in the right order. I can’t keep my kitchen in the right order.', 'Everybody talks about the flying ship in Weatherlight. The cards themselves are mostly odd, and hard to build a deck from.'],
+  },
+  'Tempest': {
+    for: ['Tempest has slivers! Each of them shares what it can do with all the others, so ten of them are a nightmare.', 'You can pay extra for some spells in Tempest and get them back into your hand. It’s called buyback, and I love it.'],
+    against: ['The creatures with shadow in Tempest can’t be blocked by mine at all. I just sit there and lose.', 'I played against Tempest’s Capsize last night. They took back one of my lands every turn, for the whole evening.'],
+  },
+  'Stronghold': {
+    for: ['The spikes in Stronghold can hand their strength to other creatures. My smallest one ended up the biggest on the table.', 'Stronghold has Sliver Queen, who is all five colors and makes more slivers. I’m building a deck for her.'],
+    against: ['Stronghold is a small set, and too much of it is slivers and spikes. If you don’t want either, save your coins.', 'Stronghold has a card called Ensnaring Bridge. It stopped all of my big creatures from attacking.'],
+  },
+  'Exodus': {
+    for: ['Exodus is kind to whoever is losing. Oath of Druids gives you a creature for nothing if the other side has more.', 'I found a Survival of the Fittest in Exodus. It swaps one creature in my hand for any other in my deck.'],
+    against: ['In Exodus, some cards are only good if I’m behind. So I have to be losing before I can start winning.', 'Exodus has a Hatred in it. My opponent paid nearly all their life for one attack, and it worked.'],
+  },
+  "Urza's Saga": {
+    for: ['Urza’s Saga is the strongest set I’ve ever seen. People are winning on their third turn with it.', 'I like cycling in Urza’s Saga. If I don’t need a card, I pay two mana and draw another one.'],
+    against: ['Urza’s Saga is too strong. I lost to Tolarian Academy yesterday before I’d played my second creature.', 'You need to buy Urza’s Saga to keep up now. My old deck is a good deck, and it hasn’t won since.'],
+  },
+  "Urza's Legacy": {
+    for: ['Urza’s Legacy has spells that untap your lands when you cast them, so they cost nothing at all in the end.', 'I like the echo creatures in Urza’s Legacy. They come down early, and you pay for them a second time a turn later.'],
+    against: ['Somebody in Urza’s Legacy thought of Memory Jar. Seven new cards each, every time, and I have to watch.', 'I forgot to pay the echo on my creature from Urza’s Legacy, and I had to put it in the graveyard.'],
+  },
+  "Urza's Destiny": {
+    for: ['Urza’s Destiny is where the story of Urza goes on, and the cards are clever. I love Yavimaya Elder.', 'I’m looking for a Masticore from Urza’s Destiny. It’s a hard creature to beat, if you can feed it a card each turn.'],
+    against: ['That’s the third set in a row about Urza. Urza’s Destiny could have been about anybody else.', 'Urza’s Destiny has Treachery. It took my best creature, and it gave them their mana back as well.'],
+  },
+  'Mercadian Masques': {
+    for: ['The rebels in Mercadian Masques call each other out of the deck. You play one, and soon there are five.', 'You can pay for spells in Mercadian Masques with something other than mana. I paid four life for a Snuff Out, and no mana at all.'],
+    against: ['After all those strong Urza cards, Mercadian Masques is a letdown. Most of it is just slow.', 'I’ve had enough of the rebels in Mercadian Masques. Everybody plays them, and they all search their deck while I wait.'],
+  },
+  'Nemesis': {
+    for: ['The fading creatures in Nemesis are cheap and huge. Blastoderm hits for five, and nobody can target it.', 'Nemesis has Parallax Wave, which makes creatures go away and come back. I’ve found a dozen uses for it already.'],
+    against: ['I paid good coins for a Blastoderm from Nemesis, and after three turns it was gone. That’s how fading works.', 'Nemesis made the rebels even stronger. As if there weren’t enough rebels about.'],
+  },
+  'Prophecy': {
+    for: ['People laugh at Prophecy, but look at Avatar of Woe. Once ten creatures lie in the graveyards, she costs two mana.', 'I think Prophecy makes you think. Do I use my lands, or do I leave them untapped?'],
+    against: ['Prophecy is dull. Half the cards let the other player pay to stop them, so nothing ever happens.', 'I read every card in Prophecy twice, and I still couldn’t find one that I wanted.'],
+  },
+  'Invasion': {
+    for: ['Invasion is all about playing many colors at once. My deck has four of them now, and it even works!', 'The kicker cards in Invasion are good early and better late. You pay more, and you get more.'],
+    against: ['I’ve played one color all my life. Now Invasion comes along, and everybody needs five kinds of land.', 'Invasion prints two spells on one card, side by side. I have to turn my head to read them.'],
+  },
+  'Planeshift': {
+    for: ['Planeshift has Flametongue Kavu. It comes down, does four damage to a creature, and then you have a creature too.', 'The new dragons in Planeshift each have a lair. You take a land back, and get one that makes three colors.'],
+    against: ['Planeshift asks me to pick my own creatures up again. It’s called gating, and it does my back no good.', 'Everybody plays Flametongue Kavu since Planeshift. I’ve stopped bringing any creature I’m fond of.'],
+  },
+  'Apocalypse': {
+    for: ['Apocalypse is for colors that never got along. Now white plays with black, and red plays with blue.', 'Have you seen Pernicious Deed from Apocalypse? You choose how much it clears off the table.'],
+    against: ['Apocalypse mixes colors that shouldn’t be mixed. My gran would’ve sent those cards back.', 'My opponent played Vindicate from Apocalypse on turn three. It destroys anything, and it destroyed my land.'],
+  },
+  'Odyssey': {
+    for: ['With flashback in Odyssey you can cast a spell from your graveyard. So every one of those cards is two cards.', 'In Odyssey, you want a full graveyard. With seven cards in there, a lot of the creatures get better.'],
+    against: ['I opened Odyssey, and there were squirrels. Somebody played a Squirrel Nest, and it makes another one every turn.', 'In Odyssey, people throw their own cards away and are glad about it. I was brought up not to waste anything.'],
+  },
+  'Torment': {
+    for: ['Torment is the set for whoever loves black. There’s more of it than of any other color.', 'My favorite in Torment is Cabal Coffers. If all your lands are Swamps, it gives you more mana than you can spend.'],
+    against: ['I play white, and Torment hardly has any white cards in it. They might have warned us.', 'Torment is grim from the first card to the last. There’s nightmares, and there’s madness. It’s printed on the cards!'],
+  },
+  'Judgment': {
+    for: ['Judgment makes up for Torment. This time it’s green and white that get the most cards.', 'The wishes in Judgment fetch a card from outside the game. I’ve never seen anything like it.'],
+    against: ['Judgment has very little for whoever plays black. They’ve had their turn, I suppose.', 'I lost to a Phantom Centaur from Judgment. Every time I hurt it, it only lost a counter.'],
+  },
+  'Onslaught': {
+    for: ['Onslaught is made for tribes. Goblins help goblins and elves help elves, so I play nothing but elves.', 'In Onslaught you can play some creatures face down, and nobody knows what they are. I love their faces when I turn one up.'],
+    against: ['I don’t trust these face-down creatures in Onslaught. I blocked one, and it turned out to be enormous.', 'Everybody I meet since Onslaught plays goblins. I liked it better when people had different decks.'],
+  },
+  'Legions': {
+    for: ['Every single card in Legions is a creature. If you like creatures, there’s nothing better.', 'Legions brought the slivers back! I’ve been keeping my old ones in a box for years.'],
+    against: ['Legions is nothing but creatures. Where are the spells? I opened three packs, and not one.', 'Akroma from Legions flies, tramples and can’t be stopped by black or red. I play black and red.'],
+  },
+  'Scourge': {
+    for: ['Scourge is full of dragons, and of cards that help dragons. I’ve been waiting for this one.', 'With storm in Scourge, a spell is copied once for every spell before it. I cast nine, and then I won.'],
+    against: ['Somebody played ten small spells in a row, and then a storm card from Scourge. I never got a turn.', 'Everything good in Scourge costs six mana or more. My games are over by then.'],
+  },
+}

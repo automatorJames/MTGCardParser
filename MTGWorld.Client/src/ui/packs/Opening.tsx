@@ -1,5 +1,7 @@
 import { type CSSProperties, type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Confetti, Fuller } from '../../cards/Cheer.tsx'
 import { useCards, useEscape, useWindow } from '../../cards/hooks.ts'
+import { need, pocketOf } from '../../cards/lacks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 
 import { hall, type OpenedView } from '../../draft/api.ts'
@@ -28,6 +30,8 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
   const tornOpen = useCallback(async () => {
     try { const o = await hall.open(pack!); setOpened(o); told.current(o) } catch (e) { setTrouble((e as Error).message) }
   }, [pack])
+  // One that fills an empty pocket is cheered, once if there are two of it.
+  const isNew = (i: number) => { const c = opened!.cards[i]; return !!need(opened!.had ?? null, c.name, c.set) && opened!.cards.findIndex(o => o.name === c.name) === i }
   const cards = opened?.cards ?? [], done = !!opened && turned >= cards.length
   const turn = () => {
     const c = opened?.cards[turned]
@@ -35,6 +39,7 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
     const dear = (values?.get(c.name)?.price ?? 0) >= 400
     noise('cardTurn', turned % 5)
     if (c.rarity || c.foil) noise('cardFine', dear ? 3 : c.rarity === RARE || c.foil ? 2 : 1)
+    else if (isNew(turned)) noise('cardFine', 1)
     setTurned(turned + 1)
   }
   // What the clock and the keys call: always the latest of it, as this is drawn anew several times a second.
@@ -75,9 +80,10 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
           {cards.map((c, i) => {
             const at = place(i), card = pool?.byName.get(c.name)
             return i < turned && card ? (
-              <div key={i} className={`turned r${c.rarity}${c.rarity === RARE ? ' fine' : ''}${(values?.get(c.name)?.price ?? 0) >= 400 ? ' dear' : ''}`} style={{ left: at.x, top: at.y, width: at.w, '--dx': `${from.x - at.x}px`, '--dy': `${from.y - at.y}px`, '--k': width / at.w, '--grown': Math.max(1.32, 300 / at.w), '--from': grand && i === count - 1 ? '100% 50%' : `${across > 1 ? ((i % across) / (across - 1)) * 100 : 50}% ${rows > 1 ? (Math.floor(i / across) / (rows - 1)) * 100 : 50}%` } as CSSProperties}>
+              <div key={i} className={`turned r${c.rarity}${c.rarity === RARE ? ' fine' : ''}${(values?.get(c.name)?.price ?? 0) >= 400 ? ' dear' : ''}${isNew(i) ? ' missed' : ''}`} style={{ left: at.x, top: at.y, width: at.w, '--dx': `${from.x - at.x}px`, '--dy': `${from.y - at.y}px`, '--k': width / at.w, '--grown': Math.max(1.32, 300 / at.w), '--from': grand && i === count - 1 ? '100% 50%' : `${across > 1 ? ((i % across) / (across - 1)) * 100 : 50}% ${rows > 1 ? (Math.floor(i / across) / (rows - 1)) * 100 : 50}%` } as CSSProperties}>
                 <div className="flipper"><div className="obverse"><PixelCard card={card} width={at.w} offered={opened.cards.findIndex(o => o.name === c.name) === i ? c.set : undefined} had={opened.had} />{c.foil ? <span className="foil" /> : null}</div><div className="reverse"><i className="back" /></div></div>
 
+                {isNew(i) ? <Confetti rarity={rushing ? 0 : c.rarity} /> : null}
                 {c.foil ? <span className="shines">Foil</span> : null}
               </div>
             ) : <div key={i} className="slot" style={{ left: at.x, top: at.y, width: at.w, height: at.w * 88 / 63 }} />
@@ -94,6 +100,7 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
               <div className="tally">
                 <p className="word">{says[(opened.worth + cards.length) % says.length]}</p>
                 <p>Worth <Coins n={opened.worth} /> in all{opened.new.length ? `, and ${opened.new.length === 1 ? 'one is' : `${opened.new.length} are`} new to you` : ''}.</p>
+                <Fuller set={set} came={cards.filter((c, i) => pocketOf(c.set) === pocketOf(set) && isNew(i)).length} />
                 <p className="where">They go into your album. To play with them, put them in your deck: press Decks at the top of the screen.</p>
                 <p className="buttons">{left > 0 ? <button className="go" onClick={onNext}>Another one ({left})</button> : null}<button className={left > 0 ? '' : 'go'} autoFocus onClick={onDone}>Put them in the album</button></p>
               </div>

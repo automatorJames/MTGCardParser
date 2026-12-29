@@ -30,7 +30,7 @@ public sealed record Petting(string Key, string Name, int Coat, string Place);
 /// Surprises on the road: shiny creatures, the ones that got away with a card, torn maps, stones that sing, double or nothing, and
 /// cats. The page says where in the world each is; whether there is one, and what is won, is settled here.
 /// </summary>
-public sealed class WildModule(WorldStore store, WorldGame game, Market market, CardPool pool) : IWorldModule
+public sealed class WildModule(WorldStore store, WorldGame game, Market market, CardPool pool, Strays strays) : IWorldModule
 {
     public string Key => "wild";
 
@@ -322,12 +322,11 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     {
         if (store.Player(player) is null || ring < 0)
             throw new RefusedException("There is no such game.");
-        var released = store.Released(player);
-        var card = market.Draw(chance, chance.NextDouble() switch { < 0.6 => 1, < 0.94 => 2, _ => 3 }, released).Name;
+        var card = store.Together(w => strays.Find(w, player, chance, chance.NextDouble() switch { < 0.6 => 1, < 0.94 => 2, _ => 3 }, store.Printings));
         // And what others have dropped who came to listen.
         var coins = chance.Next(4, 13);
-        var copy = store.Find(player, $"stones/{ring}", new NewCopy(card, "found", "a ring of singing stones", store.Printings.Any(chance, card, released), Condition.IsFoil(chance), Condition.Worn(chance, "found") / 2), coins);
-        return copy is null ? new(null, 0, null, game.Now(player)) : new(card, coins, copy, game.Now(player));
+        var copy = store.Find(player, $"stones/{ring}", new NewCopy(card.Name, "found", "a ring of singing stones", card.Set, Condition.IsFoil(chance), Condition.Worn(chance, "found") / 2), coins);
+        return copy is null ? new(null, 0, null, game.Now(player)) : new(card.Name, coins, copy, game.Now(player));
     }
 
     /// <summary>A cat is petted. Any cat may be, as often as it will have it; and to one who has met enough of them, one brings something.</summary>

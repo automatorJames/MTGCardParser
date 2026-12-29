@@ -46,7 +46,7 @@ public sealed record FoundView(string Card, int Coins, PlayerView Player, int? C
 public sealed record TradeView(PlayerView Player, ShopView Shop);
 
 /// <summary>The rules of having cards: beginning, finding, and, in files of their own, trading them and building decks.</summary>
-public sealed partial class WorldGame(WorldStore store, Market market, CardPool pool, Modules modules)
+public sealed partial class WorldGame(WorldStore store, Market market, CardPool pool, Modules modules, Strays strays)
 {
     readonly Random _chance = Random.Shared;
 
@@ -100,11 +100,16 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     {
         Need(id);
         var released = store.Released(id);
-        var (card, coins) = market.Loot(_chance, Math.Clamp(found.Rarity, 0, 3), released);
+        var rarity = Math.Clamp(found.Rarity, 0, 3);
+        var (card, coins) = market.Loot(_chance, rarity, released);
+        // A dragon's hoard is what it is said to be; anything less leans towards what is missing in the album.
+        var set = store.Printings.Any(_chance, card, released);
+        if (rarity < 3 && store.Together(w => strays.Find(w, id, _chance, rarity, store.Printings)) is { } stray)
+            (card, set) = (stray.Name, stray.Set);
         var place = found.Place is { Length: > 0 } there ? there[..Math.Min(there.Length, 64)] : null;
         // What the player is told of where they had it from. A place found once is a chest, or what a sleeper lay on; the rest are carried about.
         var from = found.Where?.Trim() is { Length: > 0 } where ? where : place is null ? "a courier" : place.StartsWith("den/") ? "a dragon\u2019s hoard" : "a chest";
-        var copy = store.Find(id, place, new NewCopy(card, "found", from, store.Printings.Any(_chance, card, released), Condition.IsFoil(_chance), Condition.Worn(_chance, "found")), coins);
+        var copy = store.Find(id, place, new NewCopy(card, "found", from, set, Condition.IsFoil(_chance), Condition.Worn(_chance, "found")), coins);
         return new FoundView(copy is null ? null : card, copy is null ? 0 : coins, View(Need(id)), copy);
     }
 

@@ -49,8 +49,8 @@ export const LINES = {
     'If one of your cards gets creased, take it to a smith. The smith presses it flat again for a few coins, and it’s worth more afterwards.',
   ],
   tipGate: [
-    'The guardians are the strongest players there are, and each one you beat brings out a new set of cards. The nearest is {guardian}, at {place}, {way}.',
-    'New cards come out each time a guardian is beaten. {guardian} is the nearest, at {place}, {way}, but build up your deck first.',
+    'The guardians are the strongest players there are, and beating one is half of what it takes to bring out the next set. The nearest is {guardian}, at {place}, {way}.',
+    'Beating a guardian brings the next set of cards much nearer. {guardian} is the closest one, at {place}, {way}, but build up your deck first.',
   ],
 
   // What the player has done.
@@ -124,10 +124,27 @@ export const LINES = {
     ...by('Child', 'You beat {guardian}! Is {place} really as big inside as everybody says?'),
   ],
   setOut: [
-    'There are new cards in the shops: {set} is out, and that’s because you beat {guardian}. Have you opened a pack yet?',
+    'There are new cards in the shops: {set} is out, and people say it’s because of all you’ve done. Have you opened a pack yet?',
     '{set} has come out, thanks to you! My cousin has bought six packs already.',
     ...by('Card Trader,Shopkeeper', '{set} is out, and I’ve hardly sat down since. Come in and look, it’s all new cards.'),
     ...by('Elder', 'So the new cards are called {set}. In my day there was only the one set, and we knew every card in it.'),
+  ],
+  // What each thinks of the latest set is in sets.ts.
+  setSoon: [
+    'People say {set} is about to come out. Everybody’s been so excited about cards lately, and that’s your doing.',
+    'Have you heard? {set} can’t be long now. I’m putting a few coins aside for the first packs.',
+    ...by('Card Trader,Shopkeeper', 'The next set, {set}, is nearly here. A bit more excitement about cards around here, and they’ll send us the first packs.'),
+    ...by('Child', '{set} is coming! {set} is coming! I’ve saved up six coins!'),
+    ...by('Elder', 'They tell me {set} comes next. I’ve only just learned the names of the cards we have.'),
+  ],
+  setFades: [
+    'There are fewer creatures from {set} on the roads now that {newer} is out. A few always stay, but you’ll have to look harder for them.',
+    'If you still need cards from {set}, watch for its creatures. Each week there are fewer of them, and more from {newer}.',
+    ...by('Hunter', 'I used to see creatures from {set} on every road. These days most of the tracks are from the {newer} ones.'),
+  ],
+  setDone: [
+    'I hear you have nearly four of every card in {set}. That must be why so few of its creatures bother you anymore.',
+    'Four of every card in {set}, or close to it! I didn’t think anybody could collect that many.',
   ],
   setRoams: [
     'New creatures have turned up since {set} came out. I saw {creature}, {way}, and I’d never seen one before.',
@@ -491,7 +508,7 @@ export const LINES = {
     'You sleep until morning here, and by then the shops have new cards in. It’s a good way to spend a night.',
   ],
   chapel: ['I light a candle for everybody who’s stuck without enough lands. We go through a lot of candles.', 'You’re welcome to sit here for a while. Most people who come in have just lost a duel.'],
-  study: ['There are guardians at the gates between the lands, and one in each keep. Every time one of them loses, a new set of cards comes out.', 'I have a globe here with six lands on it. You can only get from one land to the next by beating whoever guards the gate.'],
+  study: ['There are guardians at the gates between the lands, and one in each keep. Every time one of them loses, the next set of cards comes a good deal nearer.', 'I have a globe here with six lands on it. You can only get from one land to the next by beating whoever guards the gate.'],
   hall: ['Ask anybody at these tables for a duel. You each stake a card, drawn at random from your decks, and the winner keeps both.', 'If you’d like to play without risking your own cards, try a draft. The poster by the card shop tells you when.'],
   nextGoal: [
     'Your next big duel is with {guardian}, at {place}, {way}. Win some smaller ones first, and put the best cards you win into your deck.',

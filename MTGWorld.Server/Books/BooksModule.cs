@@ -12,8 +12,8 @@ namespace MTGWorld.Server;
 //   POST press   PressBody  PressView   eight copies of a card for one that shines
 //   GET  guide              GuideView   the duels, the decks as far as they have been seen, the coins and the counts
 
-/// <summary>What the player is told with everything else: the keys of the prizes they have had.</summary>
-public sealed record BooksPart(IReadOnlyList<string> Prizes);
+/// <summary>What the player is told with everything else: the keys of the prizes they have had, and how much they have of each set that is out.</summary>
+public sealed record BooksPart(IReadOnlyList<string> Prizes, IReadOnlyList<SetTally> Sets);
 
 /// <summary>A prize as the album promises it: <see cref="Shines"/> is the name of a card, or "uncommon" or "rare" for any one of those.</summary>
 public sealed record PromiseView(string Key, int Coins, int Packs, string Shines);
@@ -74,7 +74,7 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
         books.MapGet("/guide", (int id) => Guide(id));
     }
 
-    public object View(int player) => new BooksPart(store.Together(w => w.Query<string>("select [Key] from WorldPrize where PlayerId = @player order by At", new { player })));
+    public object View(int player) => store.Together(w => new BooksPart(w.Query<string>("select [Key] from WorldPrize where PlayerId = @player order by At", new { player }), Collected.Of(w, player, calendar)));
 
     public AlbumView Album(int player)
     {

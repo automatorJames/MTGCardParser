@@ -11,9 +11,9 @@
 .tome .parts button:hover, .tome .parts button[aria-current] { padding-top: 20px; }
 .tome .parts button:not([aria-current]) { filter: brightness(.78); }
 .tome .parts .close { margin-left: auto; background: #251d30; font-size: 16px; }
-.tome .tools { position: absolute; z-index: 1; top: 0; left: 484px; right: 190px; height: 52px; display: flex; align-items: center; gap: 14px; color: #cfc3b4; font-size: 15px; white-space: nowrap; }
+.tome .tools { position: absolute; z-index: 1; top: 0; left: 612px; right: 190px; height: 52px; display: flex; align-items: center; gap: 14px; color: #cfc3b4; font-size: 15px; white-space: nowrap; }
 .tome .tools input[type=search], .tome .tools select, .tome .riffle select { font: inherit; background: #17131f; color: #f4ead2; border: 1px solid #55465f; border-radius: 4px; padding: 6px 9px; }
-.tome .tools input[type=search] { width: 230px; min-width: 90px; }
+.tome .tools input[type=search] { width: 200px; min-width: 90px; }
 .tome input:focus-visible, .tome select:focus-visible { outline: 2px solid #ffd98a; outline-offset: 1px; }
 .tome button.due, .tome button.take { border: 1px solid #7d5410; border-radius: 4px; padding: 5px 12px; color: #33200a; background: linear-gradient(#ffe39a, #dda73a); box-shadow: 0 1px 0 #fff8 inset, 0 2px 4px #0005; animation: beckon 1.6s ease-in-out infinite alternate; }
 .tome .tome-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 108px; padding-right: 10px; }
@@ -105,8 +105,12 @@
 .tome .again .take { font-size: 14px; padding: 3px 10px; }
 .tome .pocket.none { background: none; box-shadow: none; }
 .tome .pocket.none::after { display: none; }
-.tome .pocket.missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; text-align: center; padding: 10px; background: #fff3; color: var(--pencil); }
+.tome .pocket.missing { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; text-align: center; padding: calc(var(--ch) * .59) 10px 0; background: #fff3; color: var(--pencil); }
 .tome .pocket.missing::before { content: ''; position: absolute; inset: 9px; border: 1.5px dashed #8a7f7680; border-radius: 6px; }
+.tome .pocket.missing > * { position: relative; }
+/* What would be in it: a faint print of its picture. */
+.tome .pocket.missing .ghost { position: absolute; inset: 14px 14px 44%; background: center / cover; filter: grayscale(1) contrast(.8); opacity: .27; mix-blend-mode: multiply; image-rendering: pixelated; }
+.tome .pocket.missing:hover .ghost { opacity: .4; }
 .tome .pocket.missing .hand { font-size: clamp(12px, calc(var(--cw) * .115), 19px); line-height: 1.35; overflow-wrap: anywhere; rotate: -2deg; }
 .tome .pocket.missing:nth-child(even) .hand { rotate: 1.5deg; }
 .tome .pocket.missing small { font-size: 12px; color: #8a7b6c; }
@@ -135,15 +139,29 @@
 .tome .waiting button { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid #b98a3a; border-radius: 4px; background: #fff2c8; }
 .tome .waiting button:hover { background: #ffe9a6; }
 .tome .contents ol { list-style: none; margin: 10px 0; padding: 0; }
-.tome .contents li button { width: 100%; display: grid; grid-template-columns: 1fr 90px 76px; align-items: center; gap: 12px; padding: 0 6px; min-height: clamp(18px, calc((var(--ph) - 130px) / 32), 30px); border: 0; border-bottom: 1px dotted #8a6a4870; background: none; text-align: left; font-size: 15px; }
+.tome .contents li button { width: 100%; display: grid; grid-template-columns: 1fr 108px 76px 42px; align-items: center; gap: 12px; padding: 0 6px; min-height: clamp(18px, calc((var(--ph) - 130px) / 32), 30px); border: 0; border-bottom: 1px dotted #8a6a4870; background: none; text-align: left; font-size: 15px; }
 .tome .contents li button:hover { background: #fff8; }
 .tome .contents li small { grid-column: 3; text-align: right; font-size: 13px; color: var(--faded); }
-.tome .contents li.yet .hand { font-size: 12px; line-height: 1; }
-.tome .contents li.yet button { cursor: default; color: var(--pencil); opacity: .45; background: none; }
+.tome .percent { font-style: normal; color: #7a3f1c; text-align: right; }
+.tome .contents .percent { font: 400 17px/1 'Jersey 10', monospace; }
+.tome .thirds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .tome .contents > p.hand { margin-top: auto; margin-bottom: 26px; text-align: center; }
 .tome .contents .next { margin: auto 0 26px; }
 .tome .contents .next p { display: flex; justify-content: space-between; font-size: 15px; }
 .tome .contents .next p.hand { display: block; margin-top: 5px; font-size: 13px; text-align: center; }
+.tome .contents .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; margin-top: 8px; }
+.tome .contents .ways ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.55; }
+.tome .contents .ways li { display: flex; justify-content: space-between; gap: 8px; }
+.tome .contents .ways li b { font-weight: 400; white-space: nowrap; }
+.tome .contents .ways .hand { font-size: 13px; }
+/* A set at a glance: a tile for each card. */
+.tome .mosaic { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin: 14px auto 0; max-width: 100%; }
+.tome .mosaic button { flex: none; width: 10px; height: 13px; padding: 0; border: 0; background: #fff5; box-shadow: inset 0 0 0 1px #8a7f7680; cursor: pointer; }
+.tome .mosaic .r1 { box-shadow: inset 0 0 0 1px #6d8194; } .tome .mosaic .r2 { box-shadow: inset 0 0 0 1px #b98a1c; }
+.tome .mosaic .has { background: #5b4a40; box-shadow: none; }
+.tome .mosaic .has.r1 { background: linear-gradient(135deg, #c3d0da, #7c8d9d); } .tome .mosaic .has.r2 { background: linear-gradient(135deg, #ffdc78, #c08a1c); }
+.tome .mosaic button:hover { outline: 2px solid #7a3f1c; z-index: 1; }
+.tome .set-title .lacking { align-self: center; margin-top: 8px; background: none; border: 0; border-bottom: 1px solid #7a3f1c80; color: #7a3f1c; font-size: 14px; }
 .tome .set-title { padding-bottom: 34px; }
 .tome .set-title h2 { font-size: 42px; margin-top: 12px; }
 .tome .set-title > p { text-align: center; }
@@ -236,7 +254,7 @@
 .tome .handed p { margin: 0; }
 .tome .handed button { background: #6a4f86; border: 1px solid #ffd98a; border-radius: 5px; padding: 10px 34px; color: #f4ead2; }
 
-@media (max-width: 1334px) { .tome .tools { position: static; padding: 6px 20px; } }
+@media (max-width: 1500px) { .tome .tools { position: static; padding: 6px 20px; } }
 @media (prefers-reduced-motion: reduce) { .tome .leaf.turning, .tome .face::after, .tome button.take, .tome button.due, .tome .handed > div { animation-duration: 1ms; } }
 @keyframes beckon { to { filter: brightness(1.12); box-shadow: 0 1px 0 #fff8 inset, 0 2px 12px #e0a83aa0; } }
 @keyframes over { from { transform: rotateY(0) } to { transform: rotateY(-180deg) } }

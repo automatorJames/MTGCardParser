@@ -1,6 +1,6 @@
 import { FREE, type Player } from './world.ts'
 
-// Whether a card that is offered somewhere is one the player has yet to get: what the mark says (Lacks.tsx), and anything else
+// Whether a card that is offered somewhere is one the player has yet to get: what the box on it says (Owned.tsx), and anything else
 // that wants to know.
 
 /** none: the player has not one of that name. set: they have it, but not from that set, so that its pocket in the album is empty. */
@@ -23,6 +23,9 @@ export function need(player: Player | null, name: string, set?: string | null, b
   const copies = (having(player).get(name) ?? []).filter(c => c.id !== but)
   return !copies.length ? 'none' : !set || copies.some(c => c.set === pocketOf(set)) ? null : 'set'
 }
+
+/** How many of a card the player has, from whichever set. */
+export const owned = (player: Player | null, name: string, but?: number | null): number => (player ? (having(player).get(name) ?? []).filter(c => c.id !== but).length : 0)
 
 /** The one card the player wishes for (the server's Wish.cs), and once it has come, which copy it is. */
 export interface Wish { name: string; set: string; copy: number | null }

@@ -12,7 +12,9 @@ const SHARED = new Set(['index.css', 'cards/cards.css', 'cards/copies.css', 'car
 const ROOTS: Record<string, string[]> = {
   'cards/arrival.css': ['arrival'],
   'cards/ending.css': ['settled'],
-  'cards/lacks.css': ['lacks'],
+  'cards/owned.css': ['owned'],
+  'cards/cheer.css': ['confetti', 'fuller', 'brand-new'],
+  'ui/widgets/collecting.css': ['collecting'],
   'foe/across.css': ['at-table', 'across', 'posing', 'rematch'],
   'ui/aids/aids.css': ['reporting', 'dev-tools', 'dev-skip'],
   'ui/book/book.css': ['tome'],

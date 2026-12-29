@@ -8,6 +8,11 @@
 .settled .changed { width: fit-content; margin: 4px auto 12px; text-align: left; }
 .settled .changed.won { animation: card-won .6s cubic-bezier(.3, 1.3, .5, 1) both; }
 .settled .changed.won .pixel-card { filter: drop-shadow(0 0 16px #ffd98a88); }
+.settled .changed.fresh { position: relative; }
+.settled .changed.fresh .pixel-card { filter: drop-shadow(0 0 18px #7dff7aaa); }
+.settled .changed.fresh:is(.r2, .r3) .pixel-card { filter: drop-shadow(0 0 26px #ffcf5a); }
+.settled .dropped { display: flex; align-items: center; gap: 12px; margin: 10px auto 0; max-width: 430px; text-align: left; animation: card-won .5s .9s both; }
+.settled .dropped > .pixel-card { flex: none; }
 .settled .changed.lost { animation: card-lost .7s both ease-out; }
 @keyframes card-won { from { transform: translateY(-120px) rotate(-6deg); opacity: 0 } }
 @keyframes card-lost { from { transform: translateY(70px) } to { filter: saturate(.4) brightness(.75) } }

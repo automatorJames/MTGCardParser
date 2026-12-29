@@ -17,6 +17,7 @@ import { newHat } from './newhat.tsx'
 import { wished } from './wished.tsx'
 import { heard } from './voices.tsx'
 import { Life } from '../deep/Life.tsx'
+import { collecting } from './collecting.tsx'
 import { emptied } from './emptied.tsx'
 
 // Whatever stands at the edge of the screen while the player walks, past the bar, the map and the prompt: one to a line. A
@@ -31,6 +32,7 @@ export const WIDGETS: Widget[] = [
   grudge,
   tempersTold,
   wild,
+  collecting,
   { name: 'bounties', component: Tracker },
   tidings,
   herald,

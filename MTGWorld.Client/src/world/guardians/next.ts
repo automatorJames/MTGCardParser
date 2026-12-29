@@ -4,7 +4,7 @@ import type { Sim } from '../sim.ts'
 import { landsOpen } from '../systems/links.ts'
 import { type Guardian, holders, lordOf, postOf } from './index.ts'
 
-/** Whoever the next set is stuck behind that the player can get to: the nearest guardian not beaten yet, at a gate or in a keep. Or nobody, once all are beaten or all is out. */
+/** The one whose fall would bring the next set nearest, of those the player can get to: the nearest guardian not beaten yet, at a gate or in a keep. Or nobody, once all are beaten or all is out. */
 export function nextGoal(sim: Sim): { site: Site; guardian: Guardian } | null {
   const { world } = sim
   if (!world.cell || sim.released >= SET_NAMES.length - 1) return null

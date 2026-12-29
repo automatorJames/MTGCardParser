@@ -1,3 +1,4 @@
+import { FULL, shares } from './season.ts'
 import type { Look } from './sim.ts'
 import { Colorless, COLORS, isNeutral, Works } from './area.ts'
 import { ALLIANCES } from './rivals/alliances.ts'
@@ -141,15 +142,28 @@ export const rivalsOut = (released: number): typeof RIVALS =>
 
 /** The land whose creatures roam here: its own, or on ground of no one's any color's, and at the works mostly those of no color. */
 const homeOf = (region: number, r: Rng): number => (!isNeutral(region) ? region : r() < (region === Works ? 0.65 : 0.12) ? Colorless : Math.floor(r() * COLORS))
-/** How much oftener those of the latest set are met than others of their strength. */
-const NEWS = 3
-/** Picks one of a land's own, the likelier the nearer it comes to the strength asked for: a dragon may be met near home, but seldom. How many there are of a strength makes no difference, or every new set would change how hard the land is. */
-function rival(region: number, strength: number, r: Rng, released: number) {
-  const all = rivalsOut(released)[homeOf(region, r)], latest = SET_NAMES[Math.min(released, SET_NAMES.length - 1)], many = [0, 0, 0, 0, 0, 0]
-  const news = all.map(k => { const n = k.set === latest ? NEWS : 1; many[k.strength] += n; return n })
-  const odds = all.map((k, i) => ((0.4 ** Math.abs(k.strength - strength) + 0.015) * news[i]) / many[k.strength])
-  let t = r() * odds.reduce((a, b) => a + b)
-  return all.find((_, i) => (t -= odds[i]) < 0) ?? all[0]
+/** How readily those of the latest set turn up in lands that aren't theirs: they have come to see the world. */
+const VISITS = 0.3
+type Known = (typeof ROSTER)[number]
+const kinds = new Map<string, { set: number; all: { k: Known; at: number }[] }[]>()
+/** Who may be met on the ground of a land, set by set, and how readily. */
+function kindsIn(land: number, released: number) {
+  const key = `${land}/${released}`, had = kinds.get(key)
+  if (had) return had
+  const last = SET_NAMES[Math.min(released, SET_NAMES.length - 1)], own = rivalsOut(released)[land]
+  const all = [...own.map(k => ({ k, at: 1 })), ...(released ? ROSTER.filter(k => k.set === last && !k.home.includes(land)).map(k => ({ k, at: VISITS })) : [])]
+  const sets = SET_NAMES.flatMap((name, set) => { const some = all.filter(x => x.k.set === name); return some.length ? [{ set, all: some }] : [] })
+  kinds.set(key, sets)
+  return sets
+}
+/**
+ * Picks one of those who roam a land. First which set it is of, by how things stand with the sets (season.ts); then who, the likelier the nearer it comes to the strength asked for: a
+ * dragon may be met near home, but seldom. A set with nobody of about that strength gives way to one that has somebody, or every new set would change how hard the land is.
+ */
+function rival(region: number, strength: number, r: Rng, released: number, how: { days: number; fours: readonly number[] }) {
+  const sets = kindsIn(homeOf(region, r), released), share = shares(Math.min(released, SET_NAMES.length - 1), how.days, how.fours), near = (k: Known) => 0.4 ** Math.abs(k.strength - strength) + 0.015
+  const one = <T>(l: readonly T[], odds: (x: T) => number): T => { const all = l.map(odds); let t = r() * all.reduce((a, b) => a + b, 0); return l.find((_, i) => (t -= all[i]) < 0) ?? l[0] }
+  return one(one(sets, s => share[s.set] * Math.max(...s.all.map(x => near(x.k) * Math.sqrt(x.at)))).all, x => near(x.k) * x.at).k
 }
 
 /** How quickly most of them turn. */
@@ -169,13 +183,13 @@ export type Rolled = Traits & { look: Look; name: string }
 
 const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 
-/** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. */
-export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1): Rolled {
+/** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. how is how long that has been out, and how many of each set's cards the player has (season.ts). */
+export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1, how: { days: number; fours: readonly number[] } = { days: FULL, fours: [] }): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
     ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: behavior === 'guard' ? sizeOf(Math.max(t.life, GUARD_LIFE[0])) * GUARD_SIZE : sizeOf(t.life) })
   switch (behavior) {
     case 'roam': {
-      const k = rival(region, strength, r, released)
+      const k = rival(region, strength, r, released, how)
       // The strong ones tend to the top of their kind's range of life.
       const lean = Math.min(1, Math.max(0, r() * 0.7 + (strength - 1) * 0.1))
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))

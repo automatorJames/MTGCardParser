@@ -30,10 +30,10 @@ export const SAYS = {
   street: 'Up to the square, then left! It\u2019s the card shop.',
   door: 'This one! Wipe your feet.',
   deck: ['Let\u2019s see your cards! Put a good one in your deck, and take a weak one out.', 'The shopkeeper buys cards and sells them. I only look.'],
-  done: 'Ooh. Better than mine! Now go and beat creatures for their cards. When your deck\u2019s good, beat a guardian at one of the gates. Then the NEXT SET comes out!',
+  done: 'Ooh. Better than mine! Now go and beat creatures for their cards. Everything you do brings the NEXT SET nearer, and beating a guardian at a gate brings it nearest!',
   wave: 'Suit yourself! I\u2019ll be in the shop.',
   /** Whenever they meet again. */
-  again: ['Have you beaten a guardian yet? They\u2019re at the gates, and in the keeps! Every time one\u2019s beaten, a new set of cards comes out. I\u2019ve saved up four coins.', 'Every time you win a good card, swap it for a weak one in your deck. That\u2019s how mine got good.', 'The lands in that box are free. I took forty. Now I\u2019m not allowed at the box anymore.', 'I beat a wolf once. It was a small wolf. It was a dog.', 'Thanks for cutting me out of the brambles! I\u2019ve only been back in twice.'],
+  again: ['Have you beaten a guardian yet? They\u2019re at the gates, and in the keeps! Beat one, and the next set of cards is almost here. I\u2019ve saved up four coins.', 'Every time you win a good card, swap it for a weak one in your deck. That\u2019s how mine got good.', 'The lands in that box are free. I took forty. Now I\u2019m not allowed at the box anymore.', 'I beat a wolf once. It was a small wolf. It was a dog.', 'Thanks for cutting me out of the brambles! I\u2019ve only been back in twice.'],
 } as const
 
 /** What a game that has only just begun goes on from: nothing, but for the first minutes being still to come. The place is nowhere, so the player stays where new players stand. */

@@ -70,7 +70,7 @@ export class Game {
   private stale = true
 
   /** from is a game to go on with, and released how many sets are out (Sim.released). */
-  constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number } = {}) {
+  constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number; fours?: readonly number[] } = {}) {
     this.sim = new Sim(seed, color, undefined, how)
     this.keptIn = this.sim.version
     this.stage = document.createElement('div')

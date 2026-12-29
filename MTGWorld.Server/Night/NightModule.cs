@@ -22,7 +22,7 @@ public sealed record BillView(int Coins, PlayerView Player);
 /// caught or got away; what was in its hands is only known here, and nothing is lost without a word of it in the ledger (robbed, rescued,
 /// robber, nightfind, fainted).
 /// </summary>
-public sealed class NightModule(WorldStore store, WorldGame game, Market market) : IWorldModule
+public sealed class NightModule(WorldStore store, WorldGame game, Market market, Strays strays) : IWorldModule
 {
     /// <summary>What one is lighter by after being carried to an inn.</summary>
     public const int Nursing = 10;
@@ -209,10 +209,9 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
                 w.Deed(player, "rescued", lost.Card.Name, 1, new { robber = lost.Robber, coins = 0 });
                 return (coins, lost.Card.Name, true);
             }
-            var released = w.Released(player);
-            if (rarity < 0 || market.Draw(_chance, rarity, released) is not { } drawn)
+            if (rarity < 0 || strays.Find(w, player, _chance, rarity, store.Printings) is not { } drawn)
                 return (coins, null, false);
-            w.Gain(player, new NewCopy(drawn.Name, "found", from, store.Printings.Any(_chance, drawn.Name, released), Condition.IsFoil(_chance), Condition.Worn(_chance, "found")), null, 0);
+            w.Gain(player, new NewCopy(drawn.Name, "found", from, drawn.Set, Condition.IsFoil(_chance), Condition.Worn(_chance, "found")), null, 0);
             return (coins, drawn.Name, false);
         });
         return new(coins, card, again, game.Now(player));

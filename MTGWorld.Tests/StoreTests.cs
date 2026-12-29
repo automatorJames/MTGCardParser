@@ -362,8 +362,8 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
     public void What_the_keeper_is_missing_is_paid_for_once_and_opens_the_cabinet()
     {
         var id = Begin();
-        // A day on which the shelf hasn't got it either.
-        var day = Enumerable.Range(0, 60).First(d => Stores.View(id, 3, 0, Terms.Red, d).Missing is not null);
+        // A day on which the shelf hasn't got it either, nor the deck one begins with.
+        var day = Enumerable.Range(0, 60).First(d => Stores.View(id, 3, 0, Terms.Red, d).Missing is { Copy: null });
         var x = Stores.View(id, 3);
         Assert.Null(x.Missing.Copy);
         Assert.Null(x.Glass.Price);

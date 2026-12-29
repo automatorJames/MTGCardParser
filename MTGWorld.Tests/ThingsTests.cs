@@ -97,7 +97,9 @@ public sealed class ThingsTests(Cards cards) : IDisposable
         Assert.Equal(Swag.Set, Swag.Of(Part(Game.Now(x.Id)).Swag.Single().Key).From);
         cards.Ledger.Add(x.Id, "guardian", "nana");
         cards.Ledger.Add(x.Id, "guardian", "nana");
-        Assert.Equal(["matKnit", "slvScarf"], Part(Game.Now(x.Id)).Swag.Skip(1).Select(s => s.Key).Order());
+        Assert.Equal(["matKnit", "slvScarf"], Part(Game.Now(x.Id)).Swag.Select(s => s.Key).Where(k => Swag.Of(k).From != Swag.Set).Order());
+        // Two of them are also what it takes for the next set, which brings its own.
+        Assert.Equal(2, Part(Game.Now(x.Id)).Swag.Count(s => Swag.Of(s.Key).From == Swag.Set));
         var got = Enumerable.Range(0, 9).Select(_ => Store.Together(w => Things.Prize(w, x.Id, Swag.Bounty))).ToList();
         Assert.Equal(Swag.All.Count(s => s.From == Swag.Bounty), got.Count(s => s is not null));
     }

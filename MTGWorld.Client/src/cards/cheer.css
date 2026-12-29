@@ -1,0 +1,12 @@
+/* What is made of a card that was missing (Cheer.tsx). */
+.confetti { position: absolute; left: 50%; top: 45%; z-index: 3; width: 0; height: 0; pointer-events: none; }
+.confetti i { position: absolute; width: 7px; height: 11px; margin: -5px; background: var(--paper); opacity: 0; animation: confetti 1.5s cubic-bezier(.12, .7, .3, 1) both; }
+@keyframes confetti { 0% { opacity: 1; transform: none; } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 120px)) rotate(var(--turn)); } }
+.fuller { display: block; margin-top: 8px; font-size: 15px; line-height: 1.3; color: #cfc3b4; }
+.fuller .bar { display: flex; height: 7px; margin-bottom: 5px; background: #0f0b16; box-shadow: 0 0 0 1px #55465f; overflow: hidden; }
+.fuller .bar i { display: block; height: 100%; flex: none; background: #a48b5f; }
+.fuller .bar i.new { background: #7dff7a; animation: fuller .8s .5s both cubic-bezier(.3, 1.4, .5, 1); transform-origin: 0 50%; }
+@keyframes fuller { from { transform: scaleX(0); } }
+.fuller strong { display: block; margin-top: 4px; font: 400 24px/1.1 'Jersey 10', monospace; color: #7dff7a; }
+.brand-new { font: 400 26px/1.1 'Jersey 10', monospace; color: #7dff7a; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .fuller .bar i.new { animation: none; } }

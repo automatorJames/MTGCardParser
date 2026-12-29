@@ -8,8 +8,8 @@ export interface Standing { key: string; stage: number; deckName: string; you: S
 export interface Beaten { key: string; at: string; set: number | null; coins: number; offer: string[]; chosen: string | null }
 export interface News { set: number; key: string; name: string; cards: string[] }
 export interface GuardiansPart { beaten: Beaten[]; news: News; goal: Goal | null }
-/** After Exodus: how much of a stir there has been since the last set came out, of how much it takes; and what makes how much, and how often it was done. */
-export interface Goal { have: number; of: number; kinds: number; ways: { what: string; worth: number; times: number }[] }
+/** How much of a stir there has been since the latest set came out, of how much it takes for the next one, and how much of that was left from before; and what makes how much, at most how much, how often it was done and what it came to (the server's Collecting/Stir.cs). */
+export interface Goal { have: number; of: number; left: number; next: string; ways: { what: string; worth: number; most: number; times: number; made: number }[] }
 
 export const partOf = (p: Player | null = current()): GuardiansPart | null => (p?.parts?.guardians as GuardiansPart | undefined) ?? null
 export const meet = (key: string): Promise<Standing> => theirs.ask<Standing>(`/guardians/${key}`)

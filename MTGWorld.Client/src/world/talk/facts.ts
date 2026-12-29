@@ -33,6 +33,7 @@ import { roadCat, townCats } from '../wild/cats.ts'
 import { NOTHING, wayTo } from '../wild/told.ts'
 import { aFoe, type Deed, oneOf, theFoe } from './deeds.ts'
 import { type Line, LINES, SIGHT_LINES, type Topic } from './lines.ts'
+import { VERDICTS } from './sets.ts'
 import { SOURCES } from './sources.ts'
 import { hasGallery, other, type Soul, soulOf, soulsIn, storeOf, type Tie, tiesOf } from './who.ts'
 
@@ -200,6 +201,14 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   const beasts = sim.banished ? [] : sim.mobs.filter(a => a.traits?.behavior === 'roam' && a.traits.deck && !a.post && far({ x: a.hx, y: a.hy }) < SEEN_NEAR && (!world.cell || cellOf({ x: a.hx, y: a.hy }) === cellOf(there(home))))
   const beast = (topic: Topic, weight: number, of: Actor[], salt: number, more: Blanks = {}) => { const a = of[Math.floor(luck(day * 7 + salt) * of.length)]; if (a) add(`beast/${a.traits!.deck}`, topic, weight, { creature: aFoe(a.traits!.deck!), way: way({ x: a.hx, y: a.hy }), ...more }) }
   const latest = SET_NAMES[sim.released], setDay = know.deeds.findLast(d => d.kind === 'set')?.day ?? null
+  // The latest set is the talk of the town while it is new: some are all for it, and others can't see what there is to like. Who is which stays so for as long as it is the latest.
+  const age = setDay === null ? (sim.released ? 99 : day) : day - setDay, fan = luck(sim.released + 40) < 0.55
+  if (setDay !== null || !sim.released) all.push({ key: `set/${sim.released}/${fan ? 'for' : 'against'}`, lines: VERDICTS[latest][fan ? 'for' : 'against'], weight: Math.max(30, (setDay === null ? 66 : 95) - age * 5), b: {} })
+  const { season } = sim
+  if (season.next && season.near >= 0.6) add(`soon/${sim.released + 1}`, 'setSoon', 56 + season.near * 30, { set: season.next })
+  if (setDay !== null && age >= 2) add(`fades/${sim.released - 1}`, 'setFades', 70 - age * 4, { set: SET_NAMES[sim.released - 1], newer: latest })
+  const whole = season.fours.findLastIndex(n => n >= 0.85)
+  if (whole >= 0) add(`done/${whole}`, 'setDone', 50, { set: SET_NAMES[whole] })
   if (setDay !== null) beast('setRoams', 80 - (day - setDay) * 6, beasts.filter(a => a.traits!.set === latest).sort((a, b) => far(a) - far(b)).slice(0, 5), 1, { set: latest })
   beast('learned', 60, beasts.filter(a => a.look.endsWith(ROSETTE)).slice(0, 5), 2)
   beast('prowls', 52, [...beasts].sort((a, b) => b.traits!.strength - a.traits!.strength || far(a) - far(b)).slice(0, 6), 3)

@@ -40,6 +40,7 @@ public sealed class Cards : IDisposable
         Services = new ServiceCollection().AddSingleton(settings).AddSingleton(engine).AddSingleton(Decks).AddSingleton(new CardCatalog(settings.AssetsRoot))
             .AddSingleton(new MatchRegistry(new(Decks), settings, new NoHub(), engine, null))
             .AddWorld(settings.LibraryConnectionString, typeof(Cards).Assembly).BuildServiceProvider();
+        Services.GetRequiredService<PocketModule>().Often = 0;
         Store = Services.GetRequiredService<WorldStore>();
         Pool = Services.GetRequiredService<CardPool>();
         Market = Services.GetRequiredService<Market>();

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace MTGWorld.Tests;
 
-/// <summary>The fourteen who hold the passes and the keeps, and the sets that come out as they fall.</summary>
+/// <summary>The fourteen who hold the passes and the keeps, and the sets, which come out for the stir one makes.</summary>
 [Collection(WithCards.Name)]
 public sealed class GuardianTests : IDisposable
 {
@@ -41,6 +41,7 @@ public sealed class GuardianTests : IDisposable
         return x.Id;
     }
 
+    Calendar Sets => _cards.Services.GetRequiredService<Calendar>();
     GuardiansPart Part(int player) => (GuardiansPart)_module.View(player);
 
     /// <summary>A duel won, as the ledger is told of it.</summary>
@@ -103,20 +104,29 @@ public sealed class GuardianTests : IDisposable
         Assert.False(_module.Meet(x, "quibble").Beaten);
     }
 
+    void Did(int player, string kind, string subject, object detail = null) => _cards.Store.Together(w =>
+    {
+        w.Deed(player, kind, subject, 1, detail);
+        return true;
+    });
+
+    int Released(int player) => _cards.Store.Released(player);
+    int Have(int player) => Part(player).Goal.Have;
+    StirView Way(int player, string what) => Part(player).Goal.Ways.Single(x => x.What == what);
+    int Packs(int player, string set) => _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @player and SetCode = @set and Opened is null", new { player, set }));
+
     [Fact]
-    public void Beaten_a_set_comes_out_there_are_coins_and_a_card_to_choose_and_all_of_it_once()
+    public void Beaten_they_bring_the_next_set_nearer_and_there_are_coins_a_pack_and_a_card_to_choose_and_all_of_it_once()
     {
         var x = Begin();
-        var coins = _cards.Game.Open(x).Coins;
+        var (coins, before) = (_cards.Game.Open(x).Coins, Have(x));
         Won(x, "guardian/quibble", "The Upper Pass");
         Won(x, "guardian/quibble");
         var part = Part(x);
         var beaten = Assert.Single(part.Beaten);
-        Assert.Equal(("quibble", (int?)1, 150, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
-        Assert.Equal((1, coins + 150), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
-        Assert.Equal(GuardianModule.Packs, _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @x and SetCode = 'arn' and Opened is null", new { x })));
-        Assert.Equal(("arabian", 3), (part.News.Key, part.News.Cards.Distinct().Count()));
-        Assert.All(part.News.Cards, c => Assert.Equal(1, _cards.Calendar.FirstSet(c).Index));
+        Assert.Equal(("quibble", (int?)null, 150, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
+        Assert.Equal((0, before + 50, coins + 150), (Released(x), Have(x), _cards.Game.Open(x).Coins));
+        Assert.Equal((GuardianModule.Packs, 0), (Packs(x, "lea"), Packs(x, "arn")));
         Assert.Equal(1, _cards.Ledger.Count(x, "guardian"));
         Assert.Equal(3, beaten.Offer.Distinct().Count());
         Assert.All(beaten.Offer, c => Assert.True(!Starters.IsFree(c) && _cards.Calendar.IsOut(c, 0)));
@@ -132,64 +142,106 @@ public sealed class GuardianTests : IDisposable
     }
 
     [Fact]
-    public void All_fourteen_bring_it_to_Exodus()
+    public void A_second_guardian_brings_the_set_out_with_a_pack_of_it_and_what_was_too_much_goes_over()
     {
         var x = Begin();
-        foreach (var g in Guardians.All)
-        {
-            Assert.Null(Part(x).Goal);
-            Won(x, Guardians.Prefix + g.Key);
-        }
-        Assert.Equal((14, "exodus"), (_cards.Store.Released(x), Part(x).News.Key));
-        Assert.Equal((0, 0, 25), (Part(x).Goal.Kinds, Part(x).Goal.Have, Part(x).Goal.Of));
+        var cards = Way(x, "cards").Made;
+        Won(x, "guardian/quibble");
+        for (var n = 0; n < 6; n++)
+            Did(x, "bounty", "Somewhere");
+        Assert.Equal((0, cards + 80), (Released(x), Have(x)));
+        Won(x, "guardian/nana");
+        var part = Part(x);
+        // One pack for them and one for the set.
+        Assert.Equal((1, (int?)1, 2), (Released(x), part.Beaten.Single(b => b.Key == "nana").Set, Packs(x, "arn")));
+        Assert.Equal(("arabian", 3), (part.News.Key, part.News.Cards.Distinct().Count()));
+        Assert.All(part.News.Cards, c => Assert.Equal(1, _cards.Calendar.FirstSet(c).Index));
+        Assert.Equal((Stir.Over, Stir.Over, "Antiquities"), (part.Goal.Have, part.Goal.Left, part.Goal.Next));
     }
 
     [Fact]
-    public void After_Exodus_a_set_comes_out_for_twenty_five_kinds_and_for_a_tournament()
+    public void No_one_thing_alone_is_enough_but_guardians_and_a_mix_is()
     {
         var x = Begin();
-        void Tournament(int place) => _cards.Store.Together(w =>
-        {
-            w.Deed(x, "draft", "lea", 1, new { town = "Here", place, won = 3, lost = 0 });
-            return true;
-        });
-        // One won before then counts for nothing later.
-        Tournament(1);
-        Release(x, 14);
-        var kinds = Rivals.All.Take(26).Select(r => r.Name).ToList();
-        foreach (var name in kinds.Take(24))
-            Won(x, name);
-        Won(x, kinds[0]);
-        Tournament(2);
-        Assert.Equal(14, _cards.Store.Released(x));
-        Won(x, kinds[24]);
-        Assert.Equal(15, _cards.Store.Released(x));
-        Won(x, kinds[25]);
-        Assert.Equal(15, _cards.Store.Released(x));
-        Tournament(1);
-        Assert.Equal((16, 26, 1), (_cards.Store.Released(x), Part(x).Goal.Kinds, Part(x).Goal.Have));
+        var cards = Way(x, "cards").Made;
+        // Alpha has thirty kinds, but five of them are as good as all; and the same one over again is nothing new.
+        foreach (var r in Rivals.All.Take(12))
+            Won(x, r.Name);
+        Won(x, Rivals.All[0].Name);
+        Assert.Equal((0, cards + 40, 12), (Released(x), Have(x), Way(x, "own").Times));
+        for (var n = 0; n < 9; n++)
+            Did(x, "bounty", "Somewhere");
+        Assert.Equal((0, cards + 70), (Released(x), Have(x)));
+        // A tournament that wasn't won is nothing; and a castle isn't a dungeon.
+        Did(x, "draft", "alpha", new { place = 2 });
+        Did(x, "dungeon", "crypt", new { place = "castle/9", castle = true });
+        Assert.Equal((0, cards + 82, 1, 0), (Released(x), Have(x), Way(x, "castle").Times, Way(x, "dungeon").Times));
+        Did(x, "dungeon", "crypt", new { place = "dungeon/3", castle = false });
+        Did(x, "dungeon", "crypt", new { place = "dungeon/4", castle = false });
+        Assert.Equal(1, Released(x));
+        // What was done before doesn't count for the next.
+        Assert.Equal(cards + 6, Have(x));
+        Did(x, "draft", "arabian", new { place = 1 });
+        Assert.Equal((40, 0), (Way(x, "draft").Made, Way(x, "tournament").Made));
+        Did(x, "draft", "alpha", new { place = 1 });
+        Assert.Equal((cards + 66, 20), (Have(x), Way(x, "tournament").Made));
+        // Creatures of an older set are worth less than those of the latest.
+        Won(x, Rivals.All[20].Name);
+        Won(x, "Juz\u00e1m Djinn");
+        Assert.Equal((3, 8), (Way(x, "kind").Made, Way(x, "own").Made));
     }
 
     [Fact]
-    public void After_Exodus_one_who_only_collects_gets_there_too()
+    public void One_who_collects_gets_there_too()
     {
         var x = Begin();
-        void Did(string kind, string subject) => _cards.Store.Together(w => { w.Deed(x, kind, subject); return true; });
-        Did("prize", "set/alpha");
-        Release(x, 14);
-        Assert.Equal(0, Part(x).Goal.Have);
-        for (var n = 1; n <= 4; n++)
-            Did("prize", $"page/exodus/{n}");
-        Did("prize", "won/exodus/1");
-        // A clean page is no news, as every one out of packs is.
-        Did("prize", "clean/exodus/1");
-        Did("prize", "commons/exodus");
-        Did("bounty", "Somewhere");
-        Assert.Equal((14, 19), (_cards.Store.Released(x), Part(x).Goal.Have));
-        Did("dungeon", "crypt");
-        Did("bounty", "Somewhere");
-        Assert.Equal((15, 0), (_cards.Store.Released(x), Part(x).Goal.Have));
-        Did("prize", "set/exodus");
-        Assert.Equal(16, _cards.Store.Released(x));
+        Release(x, 1);
+        Assert.Equal(0, Have(x));
+        var set = Sets.Sets[1];
+        var all = set.Cards.SelectMany(c => c).ToList();
+        foreach (var name in all.Take(all.Count / 2 + 1))
+            _cards.Store.Together(w => w.Gain(x, new NewCopy(name, "found", null, "arn")));
+        Assert.Equal((5, 30, 1), (Way(x, "cards").Times, Way(x, "cards").Made, Released(x)));
+        // The same card again, or of another set, is nothing new.
+        _cards.Store.Together(w => w.Gain(x, new NewCopy(all[0], "found", null, "arn")));
+        Did(x, "prize", "page/alpha/3");
+        Did(x, "prize", "page/arabian/1");
+        Did(x, "prize", "clean/alpha/3");
+        Did(x, "prize", "won/arabian/1");
+        Assert.Equal((2, 34), (Way(x, "page").Times, Have(x)));
+        foreach (var name in all)
+            _cards.Store.Together(w => w.Gain(x, new NewCopy(name, "found", null, "arn")));
+        Did(x, "prize", "set/arabian");
+        Did(x, "prize", "set/alpha");
+        // The set 60, two pages 4 and two whole sets 60 are 124.
+        Assert.Equal((2, 24), (Released(x), Have(x)));
+        var tally = _cards.Store.Together(w => Collected.Of(w, x, Sets));
+        Assert.Equal((3, all.Count, all.Count), (tally.Count, tally[1].Have.Sum(), tally[1].Of.Sum()));
+        Assert.InRange(tally[1].Four, 25, 45);
+    }
+
+    [Fact]
+    public void Once_every_set_is_out_there_is_nothing_to_wait_for()
+    {
+        var x = Begin();
+        Release(x, 29);
+        Assert.Null(Part(x).Goal);
+        Won(x, "guardian/quibble");
+        Assert.Equal((29, 1), (Released(x), Packs(x, "scg")));
+    }
+
+    [Fact]
+    public void What_brings_a_set_is_told_in_the_client_in_the_same_words()
+    {
+        var there = File.ReadAllText(Path.Combine(Root(), "MTGWorld.Client", "src", "books", "stir.ts"));
+        Assert.Equal(Stir.Ways.Select(w => w.What).Order(), System.Text.RegularExpressions.Regex.Matches(there, "^  (\\w+): \\[", System.Text.RegularExpressions.RegexOptions.Multiline).Select(m => m.Groups[1].Value).Order());
+    }
+
+    static string Root()
+    {
+        var at = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(at, "MTGWorld.Client")))
+            at = Path.GetDirectoryName(at);
+        return at;
     }
 }

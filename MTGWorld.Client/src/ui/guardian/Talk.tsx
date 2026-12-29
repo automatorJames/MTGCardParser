@@ -37,7 +37,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
             </table>
             <ul>
               <li>You each stake a card, drawn at random from your decks. The winner keeps both. If you lose, you lose only that card, and you can try again.</li>
-              <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'you may walk about the keep as you like'}, {it.coming ? <><b>{it.coming}</b> comes out</> : 'word of it goes round the whole land'}, and there are <Coins n={it.coins} /> for you and a card of your choice out of three.</li>
+              <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'you may walk about the keep as you like'}, {it.coming ? <>you are half the way to the next set, <b>{it.coming}</b></> : 'word of it goes round the whole land'}, and there are a pack of cards, <Coins n={it.coins} /> and a card of your choice out of three.</li>
             </ul>
           </div>
         )}

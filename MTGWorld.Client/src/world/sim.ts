@@ -1,4 +1,5 @@
 import { type Area, REGIONS, type Site, tileAt } from './area.ts'
+import { begun } from './season.ts'
 import { dawnsBy, hourAt } from './day.ts'
 import { heldBy } from './guardians/index.ts'
 import type { Behavior } from './mobs.ts'
@@ -85,6 +86,8 @@ export class Sim {
   past: Record<string, unknown> = {}
   /** The latest set that is out, by its place in the order of them all (SET_NAMES in mobs.ts). */
   released: number
+  /** How things stand with the sets, which goes for who roams. */
+  season = begun()
   /** Where the player began. */
   readonly home: { x: number; y: number }
   /** How many times the sun has come up. */
@@ -147,7 +150,7 @@ export class Sim {
   readonly random = rng(99)
 
   /** Without from it is a new game, and with it one gone on with. */
-  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from }: { released?: number; from?: Snapshot | null } = {}) {
+  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from, fours = [] }: { released?: number; from?: Snapshot | null; /** Season.fours. */ fours?: readonly number[] } = {}) {
     this.color = color
     this.world = world
     this.area = this.world
@@ -162,6 +165,7 @@ export class Sim {
     this.released = released
     if (from) recall(this, from)
     this.day = dawnsBy(this.time)
+    this.season = { ...this.season, fours, ...(from?.systems?.seasons as { since: number } | undefined) }
     populate(this)
     this.actors = this.mobs
     for (const s of this.systems) if (from?.systems?.[s.name] !== undefined) recalled(s.name, () => s.load?.(this, from.systems[s.name]))

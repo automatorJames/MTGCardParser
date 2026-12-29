@@ -26,6 +26,7 @@ export const setName = (pool: Pool | null, code: string): string => (code === 'l
 function came({ how, from }: Copy): string {
   if (how === 'starter') return 'Came with your first deck'
   if (how === 'found') return !from ? 'Found on the way' : from === 'a courier' ? 'Dropped by a courier' : `Found in ${from}`
+  if (how === 'pocket') return `Dropped by ${from ?? 'somebody you beat'}`
   if (how === 'won') return `Won${from ? ` from ${from}` : ' in a duel'}`
   if (how === 'bought') return `Bought${from ? ` at ${from}` : ' in a shop'}`
   if (how === 'prize') return `A prize from ${from}`

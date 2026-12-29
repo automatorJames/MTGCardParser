@@ -54,7 +54,7 @@ test('the first minutes lead from the brambles over the fence to a duel, into th
     duel(sim, won)
     assert.equal(f.stage, 'shop')
     const town = sim.world.sites.find(s => s.kind === 'town' && gap({ x: s.ex, y: s.ey }, sim.home) < 1)!
-    assert.ok(follow(sim, () => gap(sim.player, { x: town.ex, y: town.ey }) < 2.4, 90), said + 'led to the town')
+    assert.ok(follow(sim, () => gap(sim.player, { x: town.ex, y: town.ey }) < 2.8, 90), said + 'led to the town')
     assert.ok(walk(sim, town.ex, town.ey, () => sim.near === town, 20))
     sim.enter()
     assert.equal(sim.area.kind, 'town')

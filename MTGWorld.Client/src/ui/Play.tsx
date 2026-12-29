@@ -3,6 +3,7 @@ import { COLOR_ACCENT } from '../art/palette.ts'
 import { Arrival } from '../cards/Arrival.tsx'
 import { type Coming, queue } from '../cards/arriving.ts'
 import { Ante, type Foe, type Settled } from '../cards/Finds.tsx'
+import { tallies } from '../books/complete.ts'
 import { STILL } from '../cards/found.ts'
 import { useEscape } from '../cards/hooks.ts'
 import { Coins } from '../cards/PixelCard.tsx'
@@ -53,7 +54,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
-    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
+    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, fours: tallies(current()).map(t => t.four / 100), from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
     game.current = g
     walking(g.sim)
     ;(window as unknown as { game: Game }).game = g

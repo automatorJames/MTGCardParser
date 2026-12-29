@@ -11,7 +11,7 @@ public sealed record FeatherView(string Card, PlayerView Player);
 /// The things about the land that can be broken, and the feathers of a bird of paradise. Breaking is its own reward: there is a purse now and
 /// then, but only so many to a day of the game, whatever is broken; a card seldom; and once in a long while one that shines.
 /// </summary>
-public sealed class Marvels(WorldStore store, WorldGame game, Market market, ICalendar calendar, Printings printings) : IWorldModule
+public sealed class Marvels(WorldStore store, WorldGame game, ICalendar calendar, Printings printings, Strays strays) : IWorldModule
 {
     /// <summary>A day of the game is ten minutes of playing. The most purses in one, the least time between two cards, and between two splendid ones.</summary>
     public const int DayMinutes = 10, Purses = 4, MostCoins = 3, CardMinutes = 90, SplendidMinutes = 360;
@@ -79,10 +79,9 @@ public sealed class Marvels(WorldStore store, WorldGame game, Market market, ICa
             var says = lines[chance.Next(lines.Length)];
             if (what is "card" or "splendid")
             {
-                var released = w.Released(player);
-                if (market.Draw(chance, what == "splendid" ? 2 : chance.Next(6) == 0 ? 1 : 0, released, x => x.Price < Market.Precious) is { } card)
+                if (strays.Find(w, player, chance, what == "splendid" ? 2 : chance.Next(6) == 0 ? 1 : 0, printings, x => x.Price < Market.Precious) is { } card)
                 {
-                    w.Gain(player, new NewCopy(card.Name, "found", $"a {Named(it.Kind)}, which had to be broken for it", printings.Any(chance, card.Name, released), what == "splendid", what == "splendid" ? 0 : chance.Next(5, 35)));
+                    w.Gain(player, new NewCopy(card.Name, "found", $"a {Named(it.Kind)}, which had to be broken for it", card.Set, what == "splendid", what == "splendid" ? 0 : chance.Next(5, 35)));
                     w.Deed(player, "smashed", what, 1, new { it.Kind, card = card.Name });
                     return new SpillView(what, 0, card.Name, card.Name, says, null);
                 }

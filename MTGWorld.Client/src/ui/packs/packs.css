@@ -45,6 +45,7 @@
 @keyframes turn { from { transform: perspective(900px) rotateY(180deg) } to { transform: perspective(900px) rotateY(0) } }
 .opening .turned.r1 .card { box-shadow: 0 0 0 2px #cfd8e8aa, 0 2px 6px #0009; }
 .opening .turned.fine::before { content: ''; position: absolute; inset: -55%; z-index: -1; pointer-events: none; background: repeating-conic-gradient(#ffd98a40 0 7deg, #0000 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 42%, #0000); mask: radial-gradient(closest-side, #000 42%, #0000); animation: rays 16s linear infinite, dawn .7s .25s both; }
+.opening .turned.missed .card { box-shadow: 0 0 0 2px #86ff82, 0 0 16px #55ff5577; }
 .opening .turned.fine .card { box-shadow: 0 0 0 3px #ffd98a, 0 0 26px #ffd98a99; }
 .opening .turned.dear::before { inset: -85%; background: repeating-conic-gradient(#ffd98a77 0 6deg, #0000 6deg 12deg, #ff8fd055 12deg 18deg, #0000 18deg 24deg, #8fd0ff55 24deg 30deg, #0000 30deg 36deg); }
 .opening .turned.dear .card { box-shadow: 0 0 0 4px #fff3c4, 0 0 60px #ffd98a; }

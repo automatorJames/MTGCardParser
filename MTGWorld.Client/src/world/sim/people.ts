@@ -17,7 +17,7 @@ export function actor(sim: Sim, look: Look, region: number, name: string, traits
 
 /** Puts one mob into the overworld. as is what makes it unlike others of its sort. */
 export function spawn(sim: Sim, behavior: Behavior, x: number, y: number, strength: number, region = sim.world.region[tileAt(sim.world, x, y)], as?: Partial<Rolled>): Actor {
-  const t = { ...rollMob(behavior, region, strength, sim.random, 0, sim.released), ...as }
+  const t = { ...rollMob(behavior, region, strength, sim.random, 0, sim.released, { days: sim.day - sim.season.since, fours: sim.season.fours }), ...as }
   const a = actor(sim, t.look, region, t.name, t, x, y)
   if (behavior === 'ambush') { a.mood = 'hidden'; a.timer = 0 }
   if (behavior === 'guard') a.facing = Math.PI / 2
@@ -45,12 +45,18 @@ export function scatter(sim: Sim, behavior: Behavior, count: number, apart: numb
   }
 }
 
-/** Another set is out: from now on its creatures are met too, and out of the player's sight they have taken the place of some of the others already. */
+/** Another set is out: from now on its creatures are met too. The first of them are there already, out of the player's sight, and more come from night to night. */
 export function release(sim: Sim, released: number) {
   if (released <= sim.released) return
   sim.released = released
+  sim.season = { ...sim.season, since: sim.day }
+  turnOver(sim, 0.5)
+}
+
+/** Such a share of those who roam have gone, and others are in their places. Never where the player would see it, and none who are there for something. */
+export function turnOver(sim: Sim, share: number) {
   for (const a of [...sim.mobs]) {
-    if (a.traits?.behavior !== 'roam' || a.post || a.mind || sim.random() < 0.5 || (sim.area === sim.world && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < 40)) continue
+    if (a.traits?.behavior !== 'roam' || a.post || a.mind || sim.random() >= share || (sim.area === sim.world && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < 40)) continue
     sim.mobs.splice(sim.mobs.indexOf(a), 1)
     spawn(sim, 'roam', a.hx, a.hy, hardnessAt(sim, a.hx, a.hy), a.region)
   }
