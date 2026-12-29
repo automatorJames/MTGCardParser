@@ -48,8 +48,11 @@ public static class TargetWording
 
     /// <summary>Even a single legal discard from the opponent's hand (Cracked Skull) must let the player see the hand.</summary>
     public static bool AutoPick(GameState state, ChooseTargets targets) =>
-        targets.Candidates.Count > 0 && targets.Min >= targets.Candidates.Count && (!targets.Cancelable || Obvious(targets) || AnswersTheirs(state, targets))
+        targets.Candidates.Count > 0 && targets.Min >= targets.Candidates.Count && (!targets.Cancelable || Obvious(targets) || AnswersTheirs(state, targets) || OnlyOpponent(targets))
         && !targets.Candidates.Any(c => c.Object is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Hand } card && card.Owner != targets.Player);
+
+    /// <summary>"Target opponent" (Kindlespark Duo): there is only ever one.</summary>
+    static bool OnlyOpponent(ChooseTargets targets) => targets is { Candidates: [{ Player: { } player }], Min: >= 1 } && player != targets.Player;
 
     /// <summary>
     /// Whether the one legal target is the opponent's one spell or ability on the stack: a counterspell cast in answer to it can mean no other. The player's

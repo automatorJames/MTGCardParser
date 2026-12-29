@@ -108,6 +108,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(["Double strike", "Trample", "Ward 2"], Prompts.ToPrompt(1, game.State, new ChooseOne(P0, "Choose a keyword", ["DoubleStrike", "Trample", "Ward 2"])).Choices);
     }
 
+    // Report 20261229-155933.
+    [Fact]
+    public void The_one_opponent_is_picked_and_the_player_themselves_asked_about()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var ping = new ChooseTargets(P0, "Choose a target", [TargetRef.Of(P1)], 1, 1) { Cancelable = true };
+        Assert.True(TargetWording.AutoPick(game.State, ping));
+        Assert.False(TargetWording.AutoPick(game.State, ping with { Candidates = [TargetRef.Of(P0)] }));
+        Assert.False(TargetWording.AutoPick(game.State, ping with { Candidates = [TargetRef.Of(P0), TargetRef.Of(P1)] }));
+    }
+
     // Report 20261229-154810.
     [Fact]
     public void A_counterspell_takes_the_opponents_one_spell_and_asks_about_the_players_own()
