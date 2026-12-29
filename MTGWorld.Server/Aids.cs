@@ -23,7 +23,7 @@ public sealed class Aids(WorldStore store, WorldGame game, MatchRegistry matches
     public void Map(RouteGroupBuilder world)
     {
         world.MapPost("/players/{id:int}/duels/{duel:int}/skip", (int id, int duel) => Skip(id, duel));
-        world.MapPost("/report", (WorldReport body) => Report(body));
+        world.MapPost("/report", (WorldReport body, HttpContext http) => Report(body, Visitor.Of(http)));
     }
 
     /// <summary>The duel never was: nothing is won, lost or written down, and the match is thrown away. One that is over already stays as it ended.</summary>
@@ -41,16 +41,19 @@ public sealed class Aids(WorldStore store, WorldGame game, MatchRegistry matches
     }
 
     /// <summary>Writes a report as a new file beside those from the duel screen, marked as this game's.</summary>
-    public BugReportSaved Report(WorldReport body)
+    public BugReportSaved Report(WorldReport body, Visitor who = null)
     {
+        who ??= Visitor.Here;
         var kind = BugReportKinds.Parse(body.Category) ?? throw new RefusedException("Choose what kind of report this is.");
         if (string.IsNullOrWhiteSpace(body.Title) && string.IsNullOrWhiteSpace(body.Description))
             throw new RefusedException("Say in a few words what went wrong.");
+        if (body.Player is { } theirs && !store.Owns(who, theirs))
+            throw new RefusedException("There is no such game.");
         var now = body.Player is { } player ? game.Now(player) : null;
         return BugReports.Write(settings.ReportsFolder, new JsonObject
         {
             ["title"] = string.IsNullOrWhiteSpace(body.Title) ? "(untitled)" : body.Title.Trim(),
-            ["description"] = body.Description ?? "",
+            ["description"] = SeatGuard.Signed(who, body.Description ?? ""),
             ["category"] = kind,
             ["game"] = Game,
             ["createdUtc"] = DateTime.UtcNow,

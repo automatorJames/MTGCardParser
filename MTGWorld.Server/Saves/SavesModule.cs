@@ -27,14 +27,14 @@ public sealed class SavesModule(WorldStore store, WorldGame game) : IWorldModule
 
     public void Map(RouteGroupBuilder world)
     {
-        world.MapGet("/games", Games);
+        world.MapGet("/games", (HttpContext http) => Games(Visitor.Of(http)));
         world.MapPost("/players/{id:int}/save", (int id, SaveNote body) => { Keep(id, body); return Results.NoContent(); });
     }
 
     public object View(int player) => new { name = store.Together(w => w.Scalar<string>("select Name from WorldSave where PlayerId = @player", new { player })) };
 
-    /// <summary>Every saved game, the one played last first. Looking at them changes nothing in them, not even in one from before its cards were things of their own.</summary>
-    public IReadOnlyList<SavedGame> Games()
+    /// <summary>Every saved game of a visitor's, the one played last first. Looking at them changes nothing in them, not even in one from before its cards were things of their own.</summary>
+    public IReadOnlyList<SavedGame> Games(Visitor who)
     {
         // How long a game had been played before anyone kept count is as long as the sun has been going round in it.
         var rows = store.Together(w => w.Query<Row>($"""
@@ -42,7 +42,7 @@ public sealed class SavesModule(WorldStore store, WorldGame game) : IWorldModule
             left join WorldSave s on s.PlayerId = p.PlayerId left join WorldState r on r.PlayerId = p.PlayerId and r.[Key] = '{WorldStore.ReleasedKey}'
             left join WorldState t on t.PlayerId = p.PlayerId and t.[Key] = 'world'
             """)).ToDictionary(x => x.PlayerId);
-        return [.. game.Players().Where(x => x is not null && rows.ContainsKey(x.Id)).Select(x => (x, Row: rows[x.Id])).Select(g => new SavedGame(
+        return [.. game.Players(who).Where(x => x is not null && rows.ContainsKey(x.Id)).Select(x => (x, Row: rows[x.Id])).Select(g => new SavedGame(
             g.x.Id, g.Row.Name, g.x.Color, g.x.Seed, g.x.Coins, g.x.Cards, g.x.Worth, (int.TryParse(g.Row.Released, out var latest) ? latest : Before) + 1,
             g.Row.Place, g.Row.Seconds ?? (int)(g.Row.Walked ?? 0), g.x.Played))];
     }

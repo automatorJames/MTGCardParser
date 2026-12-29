@@ -76,7 +76,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
                 """, new { id });
         }
         // The list of games only looks: a game is moved as it is opened.
-        Assert.Equal(5, Game.Players().Single(x => x.Id == id).Cards);
+        Assert.Equal(5, Game.Players(Visitor.Here).Single(x => x.Id == id).Cards);
         Assert.False(Store.Player(id).Moved);
         var x = Game.Open(id);
         Assert.Equal((6, 5), (x.Released, x.Cards.Sum(c => c.Count)));

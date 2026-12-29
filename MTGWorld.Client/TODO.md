@@ -24,6 +24,7 @@ What was left on 2026-12-25 at three in the afternoon. Everything that was built
 - Creatures drawn on screens keep time with the music; people standing about in towns and rooms, and the faces in a draft, don't yet (`onBeat` in `src/beat.ts` is there for it).
 - After a duel there were gaps of half a second to three seconds for some seven seconds, once, on a full machine. Not explained.
 - Frame cost of the new houses, cottages and things to smash was not measured apart (91 to 142 frames a second in three towns and a cottage).
+- `StoreTests.What_the_keeper_is_missing...` fails now and then: a new game's random cards may hold the very one the keeper is missing.
 
 ## Never played by hand
 
@@ -33,7 +34,6 @@ What was left on 2026-12-25 at three in the afternoon. Everything that was built
 
 - Each duel leaves about 390 kB of log in `%LocalAppData%/MTGDuel/world`, and nothing clears them.
 - Three mends made here belong in master's duel service too: a locked match file ended the whole server (`MatchStore.Delete`), conceding, and the bots' limit of time. The duel screen's counts in words (`Rail.tsx`) will show there too once merged.
-- `MTGWorld.Server/Service/publish.ps1` installs the game as a service, and hasn't been run.
 
 ## Tidying up
 

@@ -52,7 +52,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
 
     WorldPlayer Need(int id) => store.Player(id) ?? throw new RefusedException("There is no such game.");
 
-    public IReadOnlyList<PlayerSummary> Players() => store.Players().Select(x =>
+    public IReadOnlyList<PlayerSummary> Players(Visitor who) => store.Players(who).Select(x =>
     {
         PlayerSummary Of(int cards, int worth) => new(x.PlayerId, x.Color, x.Seed, x.Coins, cards, worth, DateTime.SpecifyKind(x.Played, DateTimeKind.Utc));
         if (x.Moved)
@@ -61,7 +61,8 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         return Of(cards.Sum(c => c.Count), market.Worth(cards));
     }).ToList();
 
-    public PlayerView Begin(int color, int seed)
+    /// <param name="who">Whose game it is to be: this computer's owner's, if nobody is named.</param>
+    public PlayerView Begin(int color, int seed, Visitor who = null)
     {
         if (color is < 0 or > 4)
             throw new RefusedException("There is no such color.");
@@ -69,7 +70,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         var extras = market.Draw(_chance, Starters.Extras, 0, Starters.Dearest);
         NewCopy Some(string name) => new(name, "starter", Set: store.Printings.Any(_chance, name, 0), Wear: Condition.Worn(_chance, "starter"));
         var cards = deck.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)).Concat(extras).Where(x => !Starters.IsFree(x)).Select(Some).ToList();
-        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards)) with { Extras = extras, State = [] };
+        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards, who)) with { Extras = extras, State = [] };
     }
 
     /// <summary>Everything a player has, as they sit down to play.</summary>

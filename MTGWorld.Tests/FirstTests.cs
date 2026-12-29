@@ -23,7 +23,7 @@ public sealed class FirstTests(Cards cards) : IDisposable
             Assert.True(cards.Store.End(id));
     }
 
-    SavedGame Of(int id) => _saves.Games().Single(x => x.Id == id);
+    SavedGame Of(int id) => _saves.Games(Visitor.Here).Single(x => x.Id == id);
 
     [Fact]
     public void The_little_ones_play_forty_cards_that_are_out_and_that_a_new_player_can_use()

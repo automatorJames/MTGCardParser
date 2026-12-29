@@ -37,6 +37,16 @@ export function load<T>(key: string): T | undefined {
   return (text ? JSON.parse(text) : player?.state?.[key]) as T | undefined
 }
 
+/** What is on its way to the server. */
+const under = new Set<Promise<unknown>>()
+
+/** Keeps all there is to keep, and is done when the server has it or won't have it. */
+export async function flush(): Promise<void> {
+  for (const f of beforeHiding) f()
+  send()
+  await Promise.all(under)
+}
+
 function send() {
   if (timer) clearTimeout(timer)
   timer = null
@@ -48,11 +58,12 @@ function send() {
     const whose = at.slice(0, at.indexOf('/'))
     if (gone.has(whose)) continue
     const body = here.get(at)!
-    fetch(`/api/world/players/${at}?page=${page}&nth=${++sent}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(a => {
+    const put = fetch(`/api/world/players/${at}?page=${page}&nth=${++sent}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(a => {
       if (a.status === 404 || a.status === 405) gone.add(whose)
       else if (!a.ok) due.add(at)
-    }, () => due.add(at))
+    }, () => { due.add(at) }).finally(() => under.delete(put))
+    under.add(put)
   }
 }
 
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const f of beforeHiding) f(); send() } })
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) void flush() })

@@ -3,6 +3,7 @@ import '@fontsource/jersey-10/latin-400.css'
 import '../cards/cards.css'
 import { save } from '../cards/state.ts'
 import { ASLEEP, current, type Player, world } from '../cards/world.ts'
+import { resumed } from '../renew.ts'
 import { FRESH } from '../world/first/cast.ts'
 import { KNOWN } from '../world/map/seeds.ts'
 import { rename } from './menu/api.ts'
@@ -14,8 +15,8 @@ const Play = lazy(() => play().then(m => ({ default: m.Play }))), Pack = lazy(()
 
 const params = new URLSearchParams(location.search)
 const asked = Number(params.get('seed')) || null
-/** A game asked for by its number in the address, which is opened at once, and only the first time. */
-let one = Number(params.get('game')) || null
+/** A game asked for by its number in the address, or the one that was open when the page loaded itself anew: it is opened at once, and only the first time. */
+let one = resumed() ?? (Number(params.get('game')) || null)
 const saved = Number(params.get('color') ?? localStorage.getItem('overworld.color') ?? 4)
 
 export function App() {

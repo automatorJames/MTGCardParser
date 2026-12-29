@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.FileProviders;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -14,6 +15,11 @@ using MTGWorld.Server;
 // and pictures. The duels are played here too, on that server's matches and its hub (Duels). The world itself, its map
 // and its mobs, is the client's alone.
 var builder = WebApplication.CreateBuilder(args);
+// Published, it is a Windows service (Service/README.md); run any other way this does nothing.
+builder.Host.UseWindowsService(o => o.ServiceName = "MTGWorld");
+// What is this computer's own business, such as who is let in from outside: beside the published game, and not in it.
+if (builder.Configuration["SettingsFile"] is { Length: > 0 } own)
+    builder.Configuration.AddJsonFile(own, optional: true, reloadOnChange: true);
 // The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
 // and the duel server's are somebody's games.
 // Only bug reports go where the duel server's do, as they are read together: each is a new file, marked as this game's.
@@ -43,7 +49,8 @@ builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCa
 // The hub asks after the assistant of a debug match. There are no debug matches here.
 builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<AssistantRegistry>();
-builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOverworldAccess(builder.Configuration.GetSection("Access"));
+builder.Services.AddSignalR(o => { o.MaximumReceiveMessageSize = 1 << 20; o.AddFilter<SeatGuard>(); }).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
@@ -51,6 +58,8 @@ var app = builder.Build();
 app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Duels>().Stop());
 using var tidy = new Timer(_ => app.Services.GetRequiredService<Duels>().Tidy(DateTime.UtcNow), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 app.UseResponseCompression();
+// Nothing is answered before it is known who asks.
+app.UseMiddleware<Gate>();
 // The game itself, as "npm run build" makes it, if it lies in wwwroot (Service/publish.ps1 puts it there; or --webroot says where):
 // then this address is all there is to the game. Without it only the server is here, and vite has the page. What is in /app is named
 // after its content and never changes; everything else is asked after each time.
@@ -84,10 +93,18 @@ app.MapGet("/api/pool", (CardPool pool) => pool.View());
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
 app.MapPost("/api/import", (DeckTextBody body, DeckCatalog decks) => decks.Read(body.Text ?? ""));
 
-var world = app.MapGroup("/api/world");
+// What this run of the server is: an open page asks now and then, and loads itself again when another build answers.
+var build = $"{app.Services.GetRequiredService<EngineInfo>().Commit}@{DateTime.UtcNow:O}";
+app.MapGet("/api/build", (HttpContext http) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    return new { build };
+});
+
+var world = app.MapGroup("/api/world").OnlyTheirOwn(app.Services.GetRequiredService<WorldStore>());
 world.MapGet("/values", (Market market) => market.Values.Select(x => new object[] { x.Name, x.Rarity, x.Price }));
-world.MapGet("/players", (WorldGame game) => game.Players());
-world.MapPost("/players", (NewGame body, WorldGame game) => game.Begin(body.Color, body.Seed));
+world.MapGet("/players", (HttpContext http, WorldGame game) => game.Players(Visitor.Of(http)));
+world.MapPost("/players", (NewGame body, HttpContext http, WorldGame game) => game.Begin(body.Color, body.Seed, Visitor.Of(http)));
 world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
 world.MapPost("/players/{id:int}/release", (int id, WorldGame game) => game.Release(id));
 world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore store) => store.State(id, key) is { } json ? Results.Content(json, "application/json") : Results.NoContent());
