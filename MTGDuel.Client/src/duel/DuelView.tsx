@@ -25,6 +25,8 @@ export interface DuelViewProps {
   exitLabel?: string
   /** Something rides on this match: it's left by finishing or conceding it, and nobody looks at hidden cards. */
   staked?: boolean
+  /** Offers to reveal all hidden cards even so: the larger game's own debug mode. */
+  peek?: boolean
   /** Something of the larger game's own beside the table, which may look on (useDuel) but takes no part. */
   beside?: ReactNode
   /** What a finished match says, in place of this screen's own panel; look: puts it away, to look at the board. */
@@ -39,7 +41,7 @@ export interface DuelViewProps {
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside, ending, tools, reportExtra }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, peek, beside, ending, tools, reportExtra }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -53,13 +55,13 @@ export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, b
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} ending={ending} tools={tools} reportExtra={reportExtra} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} peek={peek} beside={beside} ending={ending} tools={tools} reportExtra={reportExtra} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending, tools, reportExtra }: Omit<DuelViewProps, 'transport'>) {
+function Table({ seat, onExit, onSave, exitLabel, staked, peek, beside, ending, tools, reportExtra }: Omit<DuelViewProps, 'transport'>) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
@@ -105,7 +107,7 @@ function Table({ seat, onExit, onSave, exitLabel, staked, beside, ending, tools,
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
         {over ? null : tools}
-        <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} onReport={reports ? () => setReporting(true) : undefined} />
+        <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} peek={peek} onReport={reports ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
       {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
@@ -177,7 +179,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
   )
 }
 
-function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void; onSave?: () => void; onReport?: () => void; staked?: boolean }) {
+function RailFooter({ onExit, onSave, onReport, staked, peek }: { peek?: boolean; onExit?: () => void; onSave?: () => void; onReport?: () => void; staked?: boolean }) {
   const actions = useDuelActions()
   const reveal = useDuel((s) => s.view?.revealAll ?? false)
   const stops = useDuel((s) => s.stops)
@@ -232,7 +234,7 @@ function RailFooter({ onExit, onSave, onReport, staked }: { onExit?: () => void;
           <label>Playmat brightness {matBrightness}%
             <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />
           </label>
-          {staked ? null : <label className="debug"><input type="checkbox" checked={reveal} onChange={(e) => void actions.setRevealAll(e.target.checked)} /> Debug: reveal all hidden cards</label>}
+          {staked && !peek ? null : <label className="debug"><input type="checkbox" checked={reveal} onChange={(e) => void actions.setRevealAll(e.target.checked)} /> Debug: reveal all hidden cards</label>}
         </div>
       ) : null}
     </div>

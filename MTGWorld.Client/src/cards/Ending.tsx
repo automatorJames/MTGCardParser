@@ -28,7 +28,8 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
   // The duel is settled as it ends; asked again as one gets up, it answers the same.
   useEffect(() => {
     let here = true
-    ask<Came>(mine(`/duels/${duel.id}/leave`), 'POST').then(c => { if (here) { const salt = saltOf(c.player); if (salt && salt.at !== saltOf(current())?.at) told.add(salt.at); const last = payOf(c.player)?.last; if (last) toldPay.add(last.id); setCame(c); onTold(c) } }, () => { if (here) setFailed(true) })
+    // (Settled, the duel is closed: what would have been drawn next is asked for before that, but nothing waits long for it.)
+    Promise.race([next.fetchNow(), new Promise<void>(f => setTimeout(f, 2000))]).then(() => ask<Came>(mine(`/duels/${duel.id}/leave`), 'POST').then(c => { if (here) { const salt = saltOf(c.player); if (salt && salt.at !== saltOf(current())?.at) told.add(salt.at); const last = payOf(c.player)?.last; if (last) toldPay.add(last.id); setCame(c); onTold(c) } }, () => { if (here) setFailed(true) }))
     return () => { here = false }
   }, [duel.id]) // eslint-disable-line react-hooks/exhaustive-deps
 

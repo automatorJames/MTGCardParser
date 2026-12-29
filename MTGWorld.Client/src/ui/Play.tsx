@@ -179,7 +179,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       <div className="edge">
         <nav className="bar">
           <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
-          <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
+          <button data-settings onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
           <MusicToggle />
           {buttons.filter(s => (s.show ? s.show(player) : player)).map(s => <button key={s.name} onClick={() => setPanel({ screen: s })}>{s.button!.label}</button>)}
           {player && <Coins n={player.coins} />}

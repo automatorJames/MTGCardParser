@@ -100,7 +100,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
         {me?.owner && <button className="tune" onClick={() => setManaging(true)}>Users</button>}
         {me && !me.here && <span className="leave">{me.name}<button className="tune" onClick={() => location.assign('/cdn-cgi/access/logout')}>Sign out</button></span>}
         <button className="tune" onClick={() => setReporting(true)}>Report a bug</button>
-        <button className="tune" onClick={() => setTuning(true)}>Settings</button>
+        <button className="tune" data-settings onClick={() => setTuning(v => !v)}>Settings</button>
       </footer>
     </main>
   )
