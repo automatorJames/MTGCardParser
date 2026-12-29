@@ -7362,6 +7362,14 @@ public static class Interpreter
         PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } amongCopies } cards }
             when amongCopies.OfType<Related>().Any(r => r.Relation == Relation.Among && r.To is ObjectSelector { Quantifier: Quantifier.Those }) =>
             Resolver.Objects(cards with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
+        // "You may forage" (Treetop Sentries) with no Food and fewer than three cards in the graveyard; "you may blight 1" (Boggart
+        // Mischief) with no creature; "you may collect evidence 4" (Surveillance Monitor) with less than that there, which exiled what
+        // there was and counted as done.
+        KeywordAction { Actions: [{ Keyword: "Forage" }] } => ctx.State.Player(chooser).ZoneList(Zone.Graveyard).Count < 3
+            && !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).Subtypes.Contains("Food")),
+        KeywordAction { Actions: [{ Keyword: "Blight" }] } => !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).IsCreature),
+        KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var total } }] } when new CollectEvidence(total) is var evidence =>
+            Game.EvidenceCards(evidence, chooser, ctx.Source, ctx).Sum(x => Game.EvidenceValue(evidence, x)) < total,
         // "As this land enters, you may reveal an Island or Mountain card from your hand" (Frostboil Snarl) with neither there.
         Reveal { What: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) } shown } =>
             Resolver.Objects(shown with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
