@@ -7,7 +7,8 @@ namespace MTGDuel.Server.Play;
 /// (the phase bar's stops), and how much the server passes for them otherwise. <see cref="NoStackPauses"/>: the
 /// screen doesn't hold on the bot's permanent spells that target nothing (they just "flash in"), and holds on its other
 /// spells and abilities for <see cref="StackPauseMs"/>, long enough to see what was cast and what it targets; whenever
-/// the player could respond, their priority prompt stops there anyway.
+/// the player could respond, their priority prompt stops there anyway. <see cref="FastMode"/>: only the steps marked on the
+/// phase bar stop, and what the player asks for with Ctrl (<see cref="StopPolicy.RequestStop"/>, <see cref="StopPolicy.Hold"/>).
 /// </summary>
 public sealed record StopSettings(
     IReadOnlyList<string> MyTurn,
@@ -15,7 +16,8 @@ public sealed record StopSettings(
     bool AutoPassOwnSpells = true,
     bool SkipWhenNothingToDo = true,
     bool NoStackPauses = false,
-    int StackPauseMs = 1200)
+    int StackPauseMs = 1200,
+    bool FastMode = false)
 {
     public static readonly StopSettings Default = new(
         [nameof(Step.Main1), nameof(Step.Main2)],
@@ -24,8 +26,8 @@ public sealed record StopSettings(
     public bool StopsAt(Step step, bool myTurn) => (myTurn ? MyTurn : TheirTurn).Contains(step.ToString());
 }
 
-/// <summary>Passing ahead, MTGO's function keys: until the turn ends but stopping for the opponent's spells (F4-like), or through everything until the next turn (F6-like).</summary>
-public enum PassMode { None, UntilNextTurn, PassTurn }
+/// <summary>Passing ahead, MTGO's function keys: until the turn ends but stopping for the opponent's spells (F4-like), or through everything until the next turn, attacking with nothing (F6-like, and the numpad's +); or from the first main phase to an attack with every creature that can (A).</summary>
+public enum PassMode { None, UntilNextTurn, PassTurn, AttackWithAll }
 
 /// <summary>
 /// Decides whether a human's priority is passed for them. Asked only for <see cref="ChooseAction"/>: every other
@@ -39,23 +41,56 @@ public sealed class StopPolicy
     int? _lastSeenTop;
     bool _justActed;
     bool _holding;
+    volatile bool _stopRequested;
 
     public void SetMode(PassMode mode, int turn) => (_mode, _modeTurn) = (mode, turn);
 
     public PassMode Mode => _mode;
+
+    /// <summary>Ctrl was pressed while the game went on without the player: their next priority is theirs, whatever the stops say, and passing ahead is over.</summary>
+    public void RequestStop() => _stopRequested = true;
+
+    /// <summary>The game was taken back: what was to be passed or stopped at from there on no longer holds.</summary>
+    public void Rewound() => (_mode, _stopRequested) = (PassMode.None, false);
+
+    /// <summary>Whether the player's triggers put on the stack in the default order are passed over too, rather than shown first to be ordered again.</summary>
+    public bool SkipsReorder => Settings.FastMode || _mode == PassMode.PassTurn;
+
+    /// <summary>The attack the player's passing ahead has already settled this turn: true for every creature that can, false for none, null to ask them.</summary>
+    public bool? Attack(GameState state, ChooseAttackers decision)
+    {
+        if (state.Turn != _modeTurn || state.ActivePlayer != decision.Player)
+            return null;
+        if (_mode == PassMode.PassTurn)
+            return false;
+        if (_mode != PassMode.AttackWithAll)
+            return null;
+        _mode = PassMode.None;
+        return true;
+    }
 
     /// <summary>Whether to pass for the player at this priority.</summary>
     public bool AutoPass(GameState state, ChooseAction decision)
     {
         if (_mode != PassMode.None && state.Turn != _modeTurn)
             _mode = PassMode.None;
+        if (_stopRequested)
+        {
+            (_stopRequested, _mode) = (false, PassMode.None);
+            return false;
+        }
         var me = decision.Player;
+        // On the way to the attack; past it (nothing could attack after all), the stops hold again.
+        if (_mode == PassMode.AttackWithAll && (state.ActivePlayer != me || state.Step is not (Step.Main1 or Step.BeginCombat)))
+            _mode = PassMode.None;
         var top = state.Stack.Count > 0 ? state.Stack[^1] : null;
         var newTop = top is not null && top.Id != _lastSeenTop;
         var onlyPass = decision.Options.All(x => x is PassPriority || x is TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
-        if (_mode == PassMode.PassTurn)
+        if (_mode == PassMode.PassTurn || _mode == PassMode.AttackWithAll && top is null)
             return true;
+        if (Settings.FastMode && _mode != PassMode.UntilNextTurn)
+            return FastPass(state, me, top, newTop, onlyPass);
         if (top is not null && top.Controller != me && newTop)
             return Settings.SkipWhenNothingToDo && onlyPass;
         if (_mode == PassMode.UntilNextTurn)
@@ -111,6 +146,26 @@ public sealed class StopPolicy
     }
 
     /// <summary>
+    /// Fast mode: asked at the steps marked on the phase bar (there, for the opponent's spells too), and for what the player
+    /// puts on the stack with Ctrl held; everything else is passed, their own spells and triggers included.
+    /// </summary>
+    bool FastPass(GameState state, PlayerId me, StackItem top, bool newTop, bool onlyPass)
+    {
+        if (top is null)
+            _holding &= _justActed;
+        else if (_holding && newTop)
+            return false;
+        if (top is not null && newTop && top.Controller == me)
+            return true;
+        // In the middle of something (a land tapped by hand, a land played): priority stays while there's more to do.
+        if (_justActed && !newTop)
+            return Settings.SkipWhenNothingToDo && onlyPass && state.Player(me).Pool.Total == 0;
+        if (top is not null && !newTop)
+            return true;
+        return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
+    }
+
+    /// <summary>
     /// A mana ability whose cost payment won't pay for the player, as it takes something else (Skirk Prospector's "sacrifice
     /// a goblin: add {r}"): with a spell in hand, activating it by hand is something to do (a Goblin Lackey it pays for).
     /// </summary>
@@ -145,7 +200,12 @@ public sealed class StopPolicy
     public void Answered(GameState state, LegalAction chosen, bool holding = false)
     {
         if (chosen is not PassPriority)
+        {
             _holding = holding;
+            // They did something else on the way to the attack: it's no longer settled.
+            if (_mode == PassMode.AttackWithAll)
+                _mode = PassMode.None;
+        }
         _lastSeenTop = state.Stack.Count > 0 ? state.Stack[^1].Id : null;
         _justActed = chosen is not PassPriority;
     }

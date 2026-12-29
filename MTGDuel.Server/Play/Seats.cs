@@ -164,6 +164,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     long _seq;
     volatile string _abandon;
     volatile bool _rewind;
+    volatile bool _askAgain;
 
     public override bool IsHuman => true;
     public StopPolicy Stops { get; } = new();
@@ -182,9 +183,18 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
 
     public void Answer(PromptAnswer answer) => _answers.Add(answer);
 
-    /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
-    public void Rewind()
+    /// <summary>Fast mode: Ctrl pressed while nothing is asked of the player, who gets the next priority (<see cref="StopPolicy.RequestStop"/>).</summary>
+    public void RequestStop()
     {
+        if (Stops.Settings.FastMode && Pending is null)
+            Stops.RequestStop();
+    }
+
+    /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
+    /// <param name="askAgain">The decision it goes back to is the player's again, though their stops would pass it (they had stopped there with Ctrl).</param>
+    public void Rewind(bool askAgain = false)
+    {
+        _askAgain = askAgain;
         _rewind = true;
         _answers.Add(null);
     }
@@ -204,8 +214,11 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         if (_rewind)
         {
             _rewind = false;
+            Stops.Rewound();
             throw new GameRewound();
         }
+        var askAgain = _askAgain;
+        _askAgain = false;
         // Triggers that triggered together go on the stack in the default order; the player may change it afterwards
         // ("Change stack resolution order", Match.Reorder), which asks again here.
         var ordered = false;
@@ -218,11 +231,14 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             (ordered, AskOrder) = (AskOrder, false);
         // (Not while triggers just ordered by default may be ordered again, nor just after they were ordered by hand: the player
         // is shown them first.)
-        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action) && !ordered && !Match.CanReorder(game))
+        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action) && !askAgain && !ordered && (Stops.SkipsReorder || !Match.CanReorder(game)))
         {
             Stops.Answered(state, new PassPriority());
             return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);
         }
+        // An attack settled ahead: none (passing the turn), or every creature that can (A in the first main phase).
+        if (decision is ChooseAttackers attack && !askAgain && Stops.Attack(state, attack) is { } all)
+            return (DecisionResponse.Of(all ? attack.Candidates : []), true);
         // Ward on what the player chose to target: they're only asked when they can pay, so it's paid for them (with the
         // usual automatic mana) rather than asking a question whose answer is all but always yes.
         if (decision is YesNo { Ward: true })
@@ -262,6 +278,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                 if (_rewind)
                 {
                     _rewind = false;
+                    Stops.Rewound();
                     throw new GameRewound();
                 }
                 if (answer is null || answer.Seq != prompt.Seq)

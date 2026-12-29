@@ -1,0 +1,240 @@
+using System.Collections.Immutable;
+using MTGDuel.Server.Bots;
+using MTGDuel.Server.Play;
+using MTGDuel.Server.Views;
+using MTGEngine.Agents;
+using MTGEngine.Core;
+using Xunit;
+
+namespace MTGDuel.Tests;
+
+/// <summary>Fast duel mode (only the marked steps stop, and Ctrl), passing the whole turn (numpad +), and attacking with everything from the first main phase (A).</summary>
+public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
+{
+    static readonly PlayerId P0 = new(0);
+    static readonly PlayerId P1 = new(1);
+
+    static StopPolicy Fast(params Step[] theirs) => new() { Settings = new StopSettings([nameof(Step.Main1)], theirs.Select(x => x.ToString()).ToList(), FastMode: true) };
+
+    /// <summary>P0 with a Mountain and a Lightning Bolt, at a step of either player's turn, with an attack under way.</summary>
+    Game At(Step step, PlayerId active, bool bolt = true)
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        foreach (var dealt in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(dealt, Zone.Library);
+        Put(game, mountain, Zone.Battlefield, P0);
+        if (bolt)
+            Put(game, corpus.Catalog.Definition("Lightning Bolt"), Zone.Hand, P0);
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield, active);
+        game.Emit(new TurnBegan(2, active));
+        game.Emit(new StepBegan(step, active));
+        if (step is Step.DeclareAttackers or Step.DeclareBlockers)
+            game.Emit(new AttackersDeclared(active, [bears]));
+        return game;
+    }
+
+    static ObjectId Put(Game game, CardDefinition card, Zone zone, PlayerId player)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, player);
+        return id;
+    }
+
+    static ChooseAction Asked(Game game) => new(P0, game.LegalActions(P0));
+
+    [Theory]
+    [InlineData(Step.DeclareBlockers, true), InlineData(Step.DeclareBlockers, false), InlineData(Step.DeclareAttackers, true)]
+    public void Only_marked_steps_stop_even_in_combat(Step step, bool mine)
+    {
+        var game = At(step, mine ? P0 : P1);
+        Assert.False(new StopPolicy().AutoPass(game.State, Asked(game)));
+        Assert.True(Fast().AutoPass(game.State, Asked(game)));
+        var marked = Fast();
+        marked.Settings = marked.Settings with { MyTurn = [step.ToString()], TheirTurn = [step.ToString()] };
+        Assert.False(marked.AutoPass(game.State, Asked(game)));
+    }
+
+    [Fact]
+    public void Ctrl_while_the_bot_plays_stops_at_the_next_priority_once_and_ends_passing_ahead()
+    {
+        // With nothing to do either: they asked for it.
+        var game = At(Step.Upkeep, P1, bolt: false);
+        var policy = Fast();
+        policy.SetMode(PassMode.PassTurn, game.State.Turn);
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        policy.RequestStop();
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+        Assert.Equal(PassMode.None, policy.Mode);
+        policy.Answered(game.State, new PassPriority());
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+    }
+
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void Their_own_spell_stops_them_only_with_ctrl_held(bool ctrl)
+    {
+        var game = At(Step.Main1, P0);
+        Put(game, corpus.Catalog.Definition("Mountain"), Zone.Battlefield, P0);
+        Put(game, corpus.Catalog.Definition("Lightning Bolt"), Zone.Hand, P0);
+        var policy = Fast();
+        var before = game.State;
+        var cast = Asked(game).Options.OfType<CastSpell>().First();
+        game.Take(cast, P0);
+        Assert.NotEmpty(game.State.Stack);
+        policy.Answered(before, cast, holding: ctrl);
+        Assert.Equal(!ctrl, policy.AutoPass(game.State, Asked(game)));
+    }
+
+    [Fact]
+    public void A_land_tapped_by_hand_at_an_unmarked_step_keeps_priority()
+    {
+        var game = At(Step.Upkeep, P1);
+        var policy = Fast();
+        game.TapsForManaByHand = [P0];
+        var tap = Asked(game).Options.First(x => x is TapForMana);
+        game.Take(tap, P0);
+        policy.Answered(game.State, tap);
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+    }
+
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void The_opponents_spell_stops_them_only_at_a_marked_step(bool marked)
+    {
+        var game = At(Step.Main1, P1);
+        Put(game, corpus.Catalog.Definition("Mountain"), Zone.Battlefield, P1);
+        Put(game, corpus.Catalog.Definition("Lightning Bolt"), Zone.Hand, P1);
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(), P1);
+        Assert.NotEmpty(game.State.Stack);
+        Assert.Equal(!marked, Fast(marked ? [Step.Main1] : []).AutoPass(game.State, Asked(game)));
+        // Passing the turn, not even there.
+        var passing = Fast(Step.Main1);
+        passing.SetMode(PassMode.PassTurn, game.State.Turn);
+        Assert.True(passing.AutoPass(game.State, Asked(game)));
+    }
+
+    [Fact]
+    public void Doing_something_else_on_the_way_to_the_attack_drops_it()
+    {
+        var game = At(Step.BeginCombat, P0);
+        var policy = new StopPolicy();
+        policy.SetMode(PassMode.AttackWithAll, game.State.Turn);
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        policy.Answered(game.State, Asked(game).Options.OfType<CastSpell>().First());
+        Assert.Equal(PassMode.None, policy.Mode);
+    }
+
+    /// <summary>Plays lands and creatures, then ends each first main phase with the given pass mode; in the opponent's turn too when passing the turn.</summary>
+    sealed class PassingHuman(PassMode mode, bool undoFirst = false) : IMatchSink
+    {
+        public readonly ManualResetEventSlim Done = new();
+        public int AttackersAsked, Attacks, Priorities, Ended;
+        public bool? Undone;
+        public string AskedAfterUndo;
+        SeatView _view;
+
+        public void View(Match match, int seat, SeatView view) => _view = view;
+        public void Status(Match match, MatchStatus status)
+        {
+            if (status.Phase is "over" or "error")
+                Done.Set();
+        }
+
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines)
+        {
+            Attacks += lines.Count(x => x.Kind == "combat" && x.Text.StartsWith("You attacked", StringComparison.Ordinal));
+        }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            if (Undone == true && AskedAfterUndo is null)
+            {
+                AskedAfterUndo = $"{prompt.Kind} {_view.Step}";
+                match.Concede(seat);
+                return;
+            }
+            if (undoFirst && Attacks > 0 && Undone is null)
+            {
+                Undone = match.Undo(seat);
+                return;
+            }
+            if (prompt.Kind == "attackers")
+                AttackersAsked++;
+            if (prompt.Kind == "action")
+            {
+                var play = prompt.Actions.FirstOrDefault(x => x.Kind is "land" or "cast" && !x.Disabled && !x.ViaLand);
+                if (play is null || _view.ActivePlayer != _view.Viewer)
+                {
+                    Priorities++;
+                    if (_view.Step == "Main1" || mode == PassMode.PassTurn)
+                    {
+                        human.Stops.SetMode(mode, match.CurrentTurn);
+                        Ended++;
+                    }
+                    play = prompt.Actions.First(x => x.Kind == "pass");
+                }
+                human.Answer(new PromptAnswer(prompt.Seq, Index: play.Index));
+                return;
+            }
+            human.Answer(prompt.Kind switch
+            {
+                "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: []),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                _ => new PromptAnswer(prompt.Seq, Number: prompt.Min),
+            });
+        }
+    }
+
+    Match Start(PassingHuman sink)
+    {
+        // The bot has nothing but lands: the human's bears attack freely, and decking or damage ends the game.
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, "24 Forest\n36 Grizzly Bears"), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, "60 Mountain")],
+            Seed: 21, Mulligans: false, Debug: true);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        // Asked in the first main phase whether or not there's something left to do.
+        match.Human(0).Stops.Settings = StopSettings.Default with { SkipWhenNothingToDo = false };
+        match.Start();
+        return match;
+    }
+
+    [Fact]
+    public void Passing_the_turn_never_asks_for_attackers_and_attacks_with_nothing()
+    {
+        var sink = new PassingHuman(PassMode.PassTurn);
+        var match = Start(sink);
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(2)));
+        Assert.True(sink.Ended > 5);
+        Assert.Equal((0, 0), (sink.AttackersAsked, sink.Attacks));
+        match.Close();
+    }
+
+    [Fact]
+    public void Attacking_from_the_main_phase_declares_every_creature_without_asking()
+    {
+        var sink = new PassingHuman(PassMode.AttackWithAll);
+        var match = Start(sink);
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(2)));
+        Assert.Equal(0, sink.AttackersAsked);
+        Assert.True(sink.Attacks > 1);
+        match.Close();
+    }
+
+    [Fact]
+    public void Undoing_an_attack_from_the_main_phase_goes_back_to_that_main_phase()
+    {
+        var sink = new PassingHuman(PassMode.AttackWithAll, undoFirst: true);
+        var match = Start(sink);
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(2)));
+        Assert.Equal("action Main1", sink.AskedAfterUndo);
+        match.Close();
+    }
+}

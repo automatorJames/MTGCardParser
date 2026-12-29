@@ -50,12 +50,14 @@ function PromptBody() {
   const [number, setNumber] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
   const remember = useDuel((s) => s.ui.remember)
+  const stopRequested = useDuel((s) => s.stopRequested)
 
   if (!prompt) {
     const waitingFor = view && !view.over ? view.players.find((p) => p.id === view.priorityPlayer) : undefined
     return (
       <div className="prompt-box waiting">
         {status?.phase === 'playing' && waitingFor && waitingFor.id !== view?.viewer ? `Waiting for ${waitingFor.name}…` : status?.phase === 'starting' ? 'Starting…' : ''}
+        {stopRequested ? <div className="prompt-hint">You get the next priority.</div> : null}
       </div>
     )
   }
@@ -257,7 +259,7 @@ export function PhaseBar() {
       <div className="phase-pass">
         <button disabled={prompt?.kind !== 'action'} onClick={actions.pass} title="Pass priority (F2)">F2</button>
         <button className={passMode === 'UntilNextTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('UntilNextTurn')} title="Pass until next turn, stopping for the opponent's spells (F4)">F4</button>
-        <button className={passMode === 'PassTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn (F6)">F6</button>
+        <button className={passMode === 'PassTurn' ? 'on' : ''} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn, without attacking (F6 or the numpad's +)">F6</button>
       </div>
     </div>
   )

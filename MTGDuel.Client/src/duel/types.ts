@@ -286,9 +286,11 @@ export interface StopSettings {
    */
   noStackPauses?: boolean
   stackPauseMs?: number
+  /** Only the steps marked on the phase bar stop, and what the player asks for with Ctrl. */
+  fastMode?: boolean
 }
 
-export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn'
+export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn' | 'AttackWithAll'
 
 /** A card's catalog entry (tools/sync_card_art.py's catalog.json), with `key`, its name there. */
 export interface CardFace {

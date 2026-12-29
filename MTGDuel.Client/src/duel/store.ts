@@ -45,6 +45,8 @@ export interface DuelState {
   passMode: PassMode
   /** The turn the pass mode was set on: it lasts until the turn changes, as on the server. */
   passTurn: number
+  /** Fast mode: Ctrl was pressed while the game went on; the next priority is the player's. */
+  stopRequested: boolean
   ui: UiState
   error: string | null
   /** The playmats' brightness, percent (100: as drawn); kept in this browser. */
@@ -90,7 +92,7 @@ const freshUi = (ui?: UiState): UiState => ({
  */
 export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
-    view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
+    view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, stopRequested: false, ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null, stackHover: null,
@@ -138,7 +140,7 @@ export function createDuelStore(transport: DuelTransport) {
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
       prompt: (prompt) => {
-        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null, blocks: prompt?.declared ?? [] } })
+        set({ prompt, ...(prompt?.kind === 'action' ? { stopRequested: false } : {}), ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null, blocks: prompt?.declared ?? [] } })
         if (castAfterLand != null && prompt?.kind === 'action') {
           const card = castAfterLand
           castAfterLand = null
@@ -285,11 +287,24 @@ export function createDuelStore(transport: DuelTransport) {
       const pass = get().prompt?.actions?.find((x) => x.kind === 'pass')
       if (pass) answer({ index: pass.index })
     },
-    /** F4 / F6: pass now and keep passing until the next turn (F4 still stops for the opponent's spells). */
+    /**
+     * F4 / F6: pass now and keep passing until the next turn, whoever's turn it is (F4 still stops for the opponent's spells;
+     * F6 and the numpad's + for nothing, and attack with nothing). Attackers or blockers being declared are declared as they stand.
+     */
     passUntil: (mode: PassMode) => {
-      set({ passMode: mode, passTurn: get().view?.turn ?? 0 })
+      if (!transport.interactive) return
+      set({ passMode: mode, passTurn: get().view?.turn ?? 0, stopRequested: false })
       void act(() => transport.setPassMode(mode))
-      actions.pass()
+      const kind = get().prompt?.kind
+      if (mode === 'PassTurn' && (kind === 'attackers' || kind === 'blockers')) actions.submit()
+      else actions.pass()
+    },
+    /** Ctrl, in fast mode, while the game goes on without the player: they get the next priority, and passing ahead ends. */
+    requestStop: () => {
+      const { prompt, stops, status } = get()
+      if (prompt || !stops?.fastMode || status?.phase !== 'playing' || !transport.interactive) return
+      set({ stopRequested: true, passMode: 'None' })
+      void act(() => transport.requestStop())
     },
 
     /** A click on an object, read by what the prompt is asking. */
@@ -409,6 +424,17 @@ export function createDuelStore(transport: DuelTransport) {
       ui({ attackers: [...(prompt.attackers ?? [])], attacker: null })
       if (declare) actions.submit()
     },
+    /**
+     * The A key: attack with every creature that can, declared at once; from the player's first main phase (or the
+     * beginning of combat) too, going straight to that attack. Nothing there when none of their creatures could attack.
+     */
+    attackNow: () => {
+      const { prompt, view } = get()
+      if (prompt?.kind === 'attackers') { actions.attackWithAll(true); return }
+      if (prompt?.kind !== 'action' || !view || !canAttackFrom(view)) return
+      void act(() => transport.setPassMode('AttackWithAll'))
+      actions.pass()
+    },
     fieldCardWidth: (width: number) => { if (get().fieldCardWidth !== width) set({ fieldCardWidth: width }) },
     setPrefs: (patch: Partial<Prefs>) => {
       const prefs = { ...get().prefs, ...patch }
@@ -483,6 +509,12 @@ export function useDuelActions() {
 
 export const sameTarget = (a: TargetView, b: TargetView) =>
   (a.object ?? null) === (b.object ?? null) && (a.player ?? null) === (b.player ?? null) && (a.ability ?? null) === (b.ability ?? null)
+
+/** Whether the viewer may still attack this turn: their first main phase or the beginning of combat, with a creature that looks able to. */
+export function canAttackFrom(view: SeatView) {
+  return view.activePlayer === view.viewer && (view.step === 'Main1' || view.step === 'BeginCombat')
+    && view.objects.some((o) => o.zone === 'Battlefield' && o.controller === view.viewer && !!o.types?.includes('Creature') && !o.tapped && !o.sick && !o.phasedOut)
+}
 
 const STOPS = 'mtgduel.stops'
 const MAT_BRIGHTNESS = 'mtgduel.matBrightness'

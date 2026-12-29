@@ -188,7 +188,8 @@ function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?
       {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
-          <label title="Hold Ctrl as you cast or activate to keep priority that once"><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Don't stop for my own spells and abilities (Ctrl: keep priority)</label>
+          <label title="The game stops for you only at the steps marked on the phase bar. Hold Ctrl as you cast or activate to keep priority; press Ctrl while the bot is playing to get the next priority"><input type="checkbox" checked={stops?.fastMode ?? false} onChange={(e) => actions.setStopOptions({ fastMode: e.target.checked })} /> Fast duel mode: stop only at marked phases (Ctrl: stop me next)</label>
+          <label title={stops?.fastMode ? 'Always so in fast duel mode' : 'Hold Ctrl as you cast or activate to keep priority that once'}><input type="checkbox" disabled={stops?.fastMode} checked={stops?.fastMode || (stops?.autoPassOwnSpells ?? true)} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Don't stop for my own spells and abilities (Ctrl: keep priority)</label>
           <label title="The bot's creatures and other permanents that target nothing just appear; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's permanents I can't answer</label>
           {stops?.noStackPauses ? (
             <label className="sub" title="How long the bot's other spells and abilities stay on screen, with arrows to what they target">Show the bot's other spells for {((stops.stackPauseMs ?? 1200) / 1000).toFixed(1)}s
@@ -309,7 +310,8 @@ function BigPreview() {
 
 /**
  * MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter does the default thing asked (pass, keep the
- * hand, yes, done, attack or block as chosen), Escape cancels. A, while attackers are declared, attacks with every creature that can.
+ * hand, yes, done, attack or block as chosen), Escape cancels. A attacks with every creature that can, while attackers are
+ * declared or straight from the first main phase. In fast mode, Ctrl pressed while the bot plays stops the game at the next priority.
  */
 function useHotkeys() {
   const actions = useDuelActions()
@@ -318,8 +320,8 @@ function useHotkeys() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       // Keys in a dialog (the bug report) are the dialog's.
       if (e.target instanceof Element && e.target.closest('.modal')) return
-      // The numpad's + passes until the turn ends, as Ctrl+Enter does.
-      if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); actions.passUntil('UntilNextTurn'); return }
+      // The numpad's + passes through the end of the turn, the player's or the opponent's, stopping for nothing it needn't (F6).
+      if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) actions.passUntil('PassTurn'); return }
       switch (e.key) {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
@@ -330,7 +332,8 @@ function useHotkeys() {
           if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.passUntil('UntilNextTurn') }
           else if (!(e.target instanceof HTMLButtonElement)) actions.submit()
           break
-        case 'a': case 'A': if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.attackWithAll(true); break
+        case 'a': case 'A': if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.attackNow(); break
+        case 'Control': if (!e.repeat) actions.requestStop(); break
         // Held, Shift shows the last spell or ability as it was on the stack, with what it targeted.
         case 'Shift': if (!e.repeat && !e.ctrlKey && !e.metaKey) actions.showLastPlay(true); break
         case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (e.shiftKey) actions.redoTap(); else actions.undoTap() } break

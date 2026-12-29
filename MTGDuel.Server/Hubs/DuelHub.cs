@@ -300,6 +300,9 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
 
     public void SetPassMode(string matchId, int seat, PassMode mode) => Human(matchId, seat).Stops.SetMode(mode, matches.Get(matchId).CurrentTurn);
 
+    /// <summary>Fast mode: Ctrl pressed while the game goes on without the seat, which gets its next priority.</summary>
+    public void RequestStop(string matchId, int seat) => Human(matchId, seat).RequestStop();
+
     public void Concede(string matchId, int seat) => matches.Get(matchId).Concede(seat);
 
     public void SetRevealAll(string matchId, int seat, bool on) => matches.Get(matchId).SetRevealAll(seat, on);

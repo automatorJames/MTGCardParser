@@ -500,7 +500,7 @@ public sealed class Match
         lock (_answered)
             if (!_answered.Any(x => x.Seat == seat && !x.Automatic))
                 return false;
-        human.Rewind();
+        human.Rewind(askAgain: true);
         return true;
     }
 

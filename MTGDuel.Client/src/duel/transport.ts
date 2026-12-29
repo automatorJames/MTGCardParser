@@ -23,6 +23,8 @@ export interface DuelTransport {
   answer(answer: PromptAnswer): Promise<void>
   setStops(stops: StopSettings): Promise<void>
   setPassMode(mode: PassMode): Promise<void>
+  /** Fast mode: the next priority is this seat's, whatever its stops say. */
+  requestStop(): Promise<void>
   concede(): Promise<void>
   setRevealAll(on: boolean): Promise<void>
   /** Debug: back to before this seat's last action; false when there's nothing to take back. */
@@ -76,6 +78,7 @@ export class SignalRTransport implements DuelTransport {
   answer(answer: PromptAnswer) { return this.connection.invoke('Answer', this.matchId, this.seat, answer) }
   setStops(stops: StopSettings) { return this.connection.invoke('SetStops', this.matchId, this.seat, stops) }
   setPassMode(mode: PassMode) { return this.connection.invoke('SetPassMode', this.matchId, this.seat, mode) }
+  requestStop() { return this.connection.invoke('RequestStop', this.matchId, this.seat) }
   concede() { return this.connection.invoke('Concede', this.matchId, this.seat) }
   setRevealAll(on: boolean) { return this.connection.invoke('SetRevealAll', this.matchId, this.seat, on) }
   undo() { return this.connection.invoke<boolean>('Undo', this.matchId, this.seat) }
@@ -103,6 +106,7 @@ export class WatchTransport extends SignalRTransport {
   override answer() { return Promise.resolve() }
   override setStops() { return Promise.resolve() }
   override setPassMode() { return Promise.resolve() }
+  override requestStop() { return Promise.resolve() }
   override concede() { return Promise.resolve() }
   override setRevealAll() { return Promise.resolve() }
   override undo() { return Promise.resolve(false) }
