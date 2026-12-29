@@ -261,7 +261,7 @@ export function PhaseBar() {
       <div className="phase-pass">
         <button disabled={prompt?.kind !== 'action'} onClick={actions.pass} title="Pass priority (F2)">F2</button>
         <button className={passMode === 'UntilNextTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('UntilNextTurn')} title="Pass until next turn, stopping for the opponent's spells (F4)">F4</button>
-        <button className={passMode === 'PassTurn' ? 'on' : ''} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn, without attacking (F6 or the numpad's +)">F6</button>
+        <button className={passMode === 'PassTurn' ? 'on' : ''} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn, without attacking (F6, the numpad's + or the mouse's forward button)">F6</button>
         <button className={passMode === 'UntilMyTurn' ? 'on' : ''} onClick={() => actions.passUntil('UntilMyTurn')} title="Pass everything until your next turn, the opponent's turn too (the numpad's -)">−</button>
       </div>
     </div>

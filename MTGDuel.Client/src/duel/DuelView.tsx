@@ -363,12 +363,23 @@ function useHotkeys() {
       e.preventDefault()
       if (!actions.closeMenu()) actions.submit()
     }
+    // The forward button passes through the end of the turn, as the numpad's + does, and never goes forward a page. (Chrome does that as
+    // it's let go. The back button is left to the browser.)
+    const onForward = (e: MouseEvent) => {
+      if (e.button !== 4) return
+      e.preventDefault()
+      if (e.type === 'mousedown' && !(e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) actions.passUntil('PassTurn')
+    }
+    window.addEventListener('mousedown', onForward)
+    window.addEventListener('mouseup', onForward)
     window.addEventListener('mousedown', onMiddle)
     window.addEventListener('contextmenu', onRight)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('mousedown', onForward)
+      window.removeEventListener('mouseup', onForward)
       window.removeEventListener('mousedown', onMiddle)
       window.removeEventListener('contextmenu', onRight)
     }
