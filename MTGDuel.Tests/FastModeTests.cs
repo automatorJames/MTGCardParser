@@ -118,6 +118,76 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void Passing_until_my_turn_goes_through_the_opponents_and_ends_as_mine_begins()
+    {
+        var game = At(Step.Main1, P0);
+        var policy = new StopPolicy();
+        policy.SetMode(PassMode.UntilMyTurn, game.State.Turn);
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        Assert.False(policy.Attack(game.State, new ChooseAttackers(P0, [], [])));
+        game.Emit(new TurnBegan(3, P1));
+        game.Emit(new StepBegan(Step.End, P1));
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        game.Emit(new TurnBegan(4, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+        Assert.Equal(PassMode.None, policy.Mode);
+    }
+
+    /// <summary>Plays its lands and passes, noting what is pointed out as entered straight away.</summary>
+    sealed class WatchingHuman : IMatchSink
+    {
+        public readonly ManualResetEventSlim Done = new();
+        public readonly List<string> Entered = [];
+        public int BotCreatures;
+
+        public void View(Match match, int seat, SeatView view)
+        {
+            foreach (var id in view.Entered ?? [])
+                Entered.Add(view.Objects.Single(x => x.Id == id && x.Zone == "Battlefield" && x.Controller != view.Viewer).Name);
+            BotCreatures = Math.Max(BotCreatures, view.Objects.Count(x => x.Zone == "Battlefield" && x.Controller != view.Viewer && x.Types?.Contains("Creature") == true));
+            if (view.Turn >= 10)
+                Done.Set();
+        }
+
+        public void Status(Match match, MatchStatus status) { }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            match.Human(seat).Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: (prompt.Actions.FirstOrDefault(x => x.Kind == "land") ?? prompt.Actions.First(x => x.Kind == "pass")).Index),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                _ => new PromptAnswer(prompt.Seq, Yes: true),
+            });
+        }
+    }
+
+    // Straight in and pointed out only in fast mode, and only while the player has nothing to answer with.
+    [Theory]
+    [InlineData(true, "60 Mountain", true), InlineData(true, "24 Mountain\n36 Lightning Bolt", false), InlineData(false, "60 Mountain", false)]
+    public void The_bots_permanents_enter_straight_away_when_they_cant_be_answered(bool fast, string deck, bool all)
+    {
+        var sink = new WatchingHuman();
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, deck), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, "24 Forest\n36 Grizzly Bears")],
+            Seed: 21, Mulligans: false);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Human(0).Stops.Settings = StopSettings.Default with { FastMode = fast };
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        match.Close();
+        Assert.True(sink.BotCreatures > 0);
+        if (all)
+            Assert.True(sink.Entered.Count >= sink.BotCreatures);
+        else
+            Assert.Empty(sink.Entered);
+        Assert.All(sink.Entered, x => Assert.Equal("Grizzly Bears", x));
+    }
+
+    [Fact]
     public void Doing_something_else_on_the_way_to_the_attack_drops_it()
     {
         var game = At(Step.BeginCombat, P0);

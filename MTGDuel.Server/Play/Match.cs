@@ -346,6 +346,7 @@ public sealed class Match
         foreach (var seat in _seats)
         {
             (seat as BotSeat)?.NewGame();
+            (seat as HumanSeat)?.Stops.Rewound();
             seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
         }
         _resumed.Clear();
@@ -482,6 +483,7 @@ public sealed class Match
         _step = null;
         _skipped.Clear();
         _stackSources.Clear();
+        _unheld.Clear();
         lock (_lines)
         {
             _lines.Clear();
@@ -742,6 +744,9 @@ public sealed class Match
 
     PlayerId PlayerOf(int seat) => new(Array.IndexOf(_seatOfPlayer, seat));
 
+    /// <summary>Fast mode: the bot's permanent spells on the stack the screen didn't hold on, to be pointed out as they enter.</summary>
+    readonly HashSet<ObjectId> _unheld = [];
+
     /// <summary>The game to the humans: the log lines since last time and their views. When a bot did something they should see, the screen holds a moment.</summary>
     void Publish(Game game, Seat deciding, bool final = false)
     {
@@ -755,6 +760,10 @@ public sealed class Match
         var botStacked = false;
         var botActed = false;
         var humans = _seats.OfType<HumanSeat>().ToList();
+        // Fast mode: a permanent spell none of the humans can answer now goes straight onto the battlefield.
+        bool? straight = null;
+        bool Straight() => straight ??= humans.Count > 0 && humans.All(h => h.Stops.Settings.FastMode
+            && StopPolicy.OnlyPass(state, PlayerOf(h.Index), game.LegalActions(PlayerOf(h.Index))));
         var newLines = humans.ToDictionary(h => h.Index, _ => new List<LogLine>());
         for (var i = _published; i < log.Count; i++)
         {
@@ -767,7 +776,9 @@ public sealed class Match
                 Triggered t => t.Item.Targets.Count > 0 && !_seats[_seatOfPlayer[t.Item.Controller.Value]].IsHuman,
                 _ => false,
             };
-            if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
+            if (bots && e is SpellCast { Item.Spell: { } cast } && state.Object(cast) is { Zone: Zone.Stack, Card.IsPermanentCard: true } && Straight())
+                _unheld.Add(cast);
+            else if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
                 botPermanent = true;
             else
                 botStacked |= bots;
@@ -786,6 +797,8 @@ public sealed class Match
         // The whole log again after a rewind (Ctrl+Z): what the bot did there was seen already, so the screen doesn't hold.
         var republished = _republished;
         _republished = false;
+        var entered = _unheld.Where(x => state.Object(x)?.Zone == Zone.Battlefield).Select(x => x.Value).ToList();
+        _unheld.RemoveWhere(x => state.Object(x)?.Zone != Zone.Stack);
         foreach (var human in humans)
         {
             var view = ViewProjector.Project(state, PlayerOf(human.Index), Context(), human.RevealAll);
@@ -798,7 +811,8 @@ public sealed class Match
             }
             if (newLines[human.Index].Count > 0)
                 _sink.Log(this, human.Index, newLines[human.Index]);
-            _sink.View(this, human.Index, view);
+            // (Only as it's sent now: a page that reconnects isn't shown it again.)
+            _sink.View(this, human.Index, entered.Count > 0 ? view with { Entered = entered } : view);
         }
         if (!final && !republished && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
             Thread.Sleep(pause);

@@ -54,6 +54,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   const ui = useDuel((s) => s.ui)
   const actions = useDuelActions()
   const logLine = useDuel((s) => s.logLine)
+  const entered = useDuel((s) => object.zone === 'Battlefield' && s.entered.includes(object.id))
   // A hovered log line that targets: only what targets and what's targeted stay lit.
   const aside = !!logLine?.targets?.length && !(logLine.objects ?? []).includes(object.id) && !logLine.targets.some((t) => t.object === object.id)
   const highlight = aside ? 'dim' : highlightOf(object, prompt, ui)
@@ -71,7 +72,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   const wide = sideways(object)
   return (
     <div
-      className={`card-slot ${object.tapped && !isRoom(object) ? 'tapped' : ''}`}
+      className={`card-slot ${object.tapped && !isRoom(object) ? 'tapped' : ''} ${entered ? 'entered' : ''}`}
       data-oid={object.id}
       style={{ width: wide ? height : width, height: wide ? width : height }}
     >

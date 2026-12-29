@@ -136,6 +136,15 @@
 .card-slot > .card { transition: transform 0.15s ease-out, box-shadow 0.12s, outline-color 0.12s, filter 0.12s; }
 .card-slot.tapped > .card { transform: translate(calc(var(--w) * 0.1984), calc(var(--w) * -0.1984)) rotate(90deg); }
 
+/* A permanent that came in without a pause: a white frame closing in on it and fading, over the card and in nothing's way. */
+.card-slot.entered { z-index: 3; }
+.card-slot.entered > .card::after {
+  content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 4px solid #fff; box-shadow: 0 0 26px 8px rgba(255, 255, 255, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.6);
+  animation: card-entered 0.7s ease-out;
+}
+@keyframes card-entered { 0% { opacity: 1; transform: scale(1.18); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+
 .card {
   /* --w (the card's width) is set inline; the card's own box is sized from it, and everything inside uses cqw. */
   --fit: 1;

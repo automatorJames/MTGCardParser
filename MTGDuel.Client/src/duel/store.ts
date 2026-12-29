@@ -47,6 +47,8 @@ export interface DuelState {
   passTurn: number
   /** Fast mode: Ctrl was pressed while the game went on; the next priority is the player's. */
   stopRequested: boolean
+  /** Permanents that just entered, flashing for a moment (the game goes on meanwhile). */
+  entered: number[]
   ui: UiState
   error: string | null
   /** The playmats' brightness, percent (100: as drawn); kept in this browser. */
@@ -80,6 +82,8 @@ export interface Remembered { text: string; yes: boolean }
 export const shown = (s: DuelState) => s.snap?.view ?? s.view
 
 const KEPT_VIEWS = 400
+/** A little longer than the flash itself (duel.css, card-entered). */
+const ENTERED_MS = 800
 
 const freshUi = (ui?: UiState): UiState => ({
   selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, menu: null, focus: null,
@@ -92,7 +96,7 @@ const freshUi = (ui?: UiState): UiState => ({
  */
 export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
-    view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, stopRequested: false, ui: freshUi(), error: null,
+    view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, stopRequested: false, entered: [], ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null, stackHover: null,
@@ -132,13 +136,18 @@ export function createDuelStore(transport: DuelTransport) {
   const actions = {
     transport,
     connect: () => transport.connect({
-      view: (view) => set((s) => ({
-        view,
-        // The remembered answers are the match's, kept in this browser.
-        ...(s.view?.matchId !== view.matchId && transport.interactive ? { remembered: loadRemembered(view.matchId) } : {}),
-        passMode: s.passMode !== 'None' && view.turn !== s.passTurn ? 'None' : s.passMode,
-        views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
-      })),
+      view: (view) => {
+        const entered = view.entered ?? []
+        if (entered.length > 0) window.setTimeout(() => set((s) => ({ entered: s.entered.filter((x) => !entered.includes(x)) })), ENTERED_MS)
+        set((s) => ({
+          view,
+          ...(entered.length > 0 ? { entered: [...s.entered, ...entered] } : {}),
+          // The remembered answers are the match's, kept in this browser.
+          ...(s.view?.matchId !== view.matchId && transport.interactive ? { remembered: loadRemembered(view.matchId) } : {}),
+          passMode: s.passMode !== 'None' && view.turn !== s.passTurn && (s.passMode !== 'UntilMyTurn' || view.activePlayer === view.viewer) ? 'None' : s.passMode,
+          views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
+        }))
+      },
       prompt: (prompt) => {
         set({ prompt, ...(prompt?.kind === 'action' ? { stopRequested: false } : {}), ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null, blocks: prompt?.declared ?? [] } })
         if (castAfterLand != null && prompt?.kind === 'action') {
@@ -289,14 +298,14 @@ export function createDuelStore(transport: DuelTransport) {
     },
     /**
      * F4 / F6: pass now and keep passing until the next turn, whoever's turn it is (F4 still stops for the opponent's spells;
-     * F6 and the numpad's + for nothing, and attack with nothing). Attackers or blockers being declared are declared as they stand.
+     * F6 and the numpad's + for nothing, and attack with nothing); or, the numpad's -, until the player's own next turn. Attackers or blockers being declared are declared as they stand.
      */
     passUntil: (mode: PassMode) => {
       if (!transport.interactive) return
       set({ passMode: mode, passTurn: get().view?.turn ?? 0, stopRequested: false })
       void act(() => transport.setPassMode(mode))
       const kind = get().prompt?.kind
-      if (mode === 'PassTurn' && (kind === 'attackers' || kind === 'blockers')) actions.submit()
+      if ((mode === 'PassTurn' || mode === 'UntilMyTurn') && (kind === 'attackers' || kind === 'blockers')) actions.submit()
       else actions.pass()
     },
     /** Ctrl, in fast mode, while the game goes on without the player: they get the next priority, and passing ahead ends. */

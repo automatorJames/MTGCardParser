@@ -17,7 +17,9 @@ public sealed record SeatView(
     IReadOnlyList<StackItemView> Stack,
     bool Over,
     int? Winner,
-    bool RevealAll);
+    bool RevealAll,
+    // Fast mode: the bot's permanents that just came in without the screen having held on their casting: pointed out as they enter.
+    IReadOnlyList<int> Entered = null);
 
 public sealed record PlayerView(
     int Id,

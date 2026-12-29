@@ -133,6 +133,8 @@ export interface SeatView {
   over: boolean
   winner: number | null
   revealAll: boolean
+  /** Fast mode: the bot's permanents that just came in without a pause on their casting, pointed out as they enter. */
+  entered?: number[] | null
 }
 
 export interface ActionOption {
@@ -290,7 +292,7 @@ export interface StopSettings {
   fastMode?: boolean
 }
 
-export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn' | 'AttackWithAll'
+export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn' | 'AttackWithAll' | 'UntilMyTurn'
 
 /** A card's catalog entry (tools/sync_card_art.py's catalog.json), with `key`, its name there. */
 export interface CardFace {

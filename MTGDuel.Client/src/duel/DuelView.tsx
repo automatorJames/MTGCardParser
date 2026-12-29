@@ -322,6 +322,8 @@ function useHotkeys() {
       if (e.target instanceof Element && e.target.closest('.modal')) return
       // The numpad's + passes through the end of the turn, the player's or the opponent's, stopping for nothing it needn't (F6).
       if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) actions.passUntil('PassTurn'); return }
+      // Its - passes on through the opponent's turn too, until the player's own next turn begins.
+      if (e.code === 'NumpadSubtract' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) actions.passUntil('UntilMyTurn'); return }
       switch (e.key) {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
@@ -344,11 +346,11 @@ function useHotkeys() {
     }
     const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Shift') actions.showLastPlay(false) }
     const onBlur = () => actions.showLastPlay(false)
-    // The middle button does what Ctrl+Z does (not the browser's scrolling).
+    // The middle button does what A does: attack with everything (not the browser's scrolling).
     const onMiddle = (e: MouseEvent) => {
       if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return
       e.preventDefault()
-      actions.undoTap()
+      actions.attackNow()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)

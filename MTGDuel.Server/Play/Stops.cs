@@ -26,8 +26,8 @@ public sealed record StopSettings(
     public bool StopsAt(Step step, bool myTurn) => (myTurn ? MyTurn : TheirTurn).Contains(step.ToString());
 }
 
-/// <summary>Passing ahead, MTGO's function keys: until the turn ends but stopping for the opponent's spells (F4-like), or through everything until the next turn, attacking with nothing (F6-like, and the numpad's +); or from the first main phase to an attack with every creature that can (A).</summary>
-public enum PassMode { None, UntilNextTurn, PassTurn, AttackWithAll }
+/// <summary>Passing ahead, MTGO's function keys: until the turn ends but stopping for the opponent's spells (F4-like), or through everything until the next turn, attacking with nothing (F6-like, and the numpad's +); or from the first main phase to an attack with every creature that can (A); or through everything until the player's own next turn begins, the opponent's turn included (the numpad's -).</summary>
+public enum PassMode { None, UntilNextTurn, PassTurn, AttackWithAll, UntilMyTurn }
 
 /// <summary>
 /// Decides whether a human's priority is passed for them. Asked only for <see cref="ChooseAction"/>: every other
@@ -50,18 +50,20 @@ public sealed class StopPolicy
     /// <summary>Ctrl was pressed while the game went on without the player: their next priority is theirs, whatever the stops say, and passing ahead is over.</summary>
     public void RequestStop() => _stopRequested = true;
 
-    /// <summary>The game was taken back: what was to be passed or stopped at from there on no longer holds.</summary>
+    /// <summary>The game was taken back, or a new one begins: what was to be passed or stopped at from there on no longer holds.</summary>
     public void Rewound() => (_mode, _stopRequested) = (PassMode.None, false);
 
     /// <summary>Whether the player's triggers put on the stack in the default order are passed over too, rather than shown first to be ordered again.</summary>
-    public bool SkipsReorder => Settings.FastMode || _mode == PassMode.PassTurn;
+    public bool SkipsReorder => Settings.FastMode || PassesAll;
+
+    bool PassesAll => _mode is PassMode.PassTurn or PassMode.UntilMyTurn;
 
     /// <summary>The attack the player's passing ahead has already settled this turn: true for every creature that can, false for none, null to ask them.</summary>
     public bool? Attack(GameState state, ChooseAttackers decision)
     {
         if (state.Turn != _modeTurn || state.ActivePlayer != decision.Player)
             return null;
-        if (_mode == PassMode.PassTurn)
+        if (PassesAll)
             return false;
         if (_mode != PassMode.AttackWithAll)
             return null;
@@ -72,7 +74,7 @@ public sealed class StopPolicy
     /// <summary>Whether to pass for the player at this priority.</summary>
     public bool AutoPass(GameState state, ChooseAction decision)
     {
-        if (_mode != PassMode.None && state.Turn != _modeTurn)
+        if (_mode != PassMode.None && state.Turn != _modeTurn && (_mode != PassMode.UntilMyTurn || state.ActivePlayer == decision.Player))
             _mode = PassMode.None;
         if (_stopRequested)
         {
@@ -85,9 +87,9 @@ public sealed class StopPolicy
             _mode = PassMode.None;
         var top = state.Stack.Count > 0 ? state.Stack[^1] : null;
         var newTop = top is not null && top.Id != _lastSeenTop;
-        var onlyPass = decision.Options.All(x => x is PassPriority || x is TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
+        var onlyPass = OnlyPass(state, me, decision.Options);
 
-        if (_mode == PassMode.PassTurn || _mode == PassMode.AttackWithAll && top is null)
+        if (PassesAll || _mode == PassMode.AttackWithAll && top is null)
             return true;
         if (Settings.FastMode && _mode != PassMode.UntilNextTurn)
             return FastPass(state, me, top, newTop, onlyPass);
@@ -144,6 +146,10 @@ public sealed class StopPolicy
             return false;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
     }
+
+    /// <summary>Whether the player has nothing to do but pass: no spell or ability they could use now, only mana.</summary>
+    public static bool OnlyPass(GameState state, PlayerId me, IReadOnlyList<LegalAction> options) =>
+        options.All(x => x is PassPriority or TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
     /// <summary>
     /// Fast mode: asked at the steps marked on the phase bar (there, for the opponent's spells too), and for what the player
