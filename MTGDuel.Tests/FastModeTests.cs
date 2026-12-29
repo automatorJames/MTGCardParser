@@ -91,6 +91,15 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_question_names_the_permanent_that_asks_it()
+    {
+        var game = At(Step.Main1, P0);
+        var asking = game.State.Battlefield.First().Id;
+        Assert.Equal(asking.Value, Prompts.ToPrompt(1, game.State, new YesNo(P0, "Draw a card?") { Source = asking }).Source);
+        Assert.Equal(asking.Value, Prompts.ToPrompt(2, game.State, new ChooseNumber(P0, "Choose a number", 0, 3, asking)).Source);
+    }
+
+    [Fact]
     public void Ctrl_while_the_bot_plays_stops_at_the_next_priority_once_and_ends_passing_ahead()
     {
         // With nothing to do either: they asked for it.

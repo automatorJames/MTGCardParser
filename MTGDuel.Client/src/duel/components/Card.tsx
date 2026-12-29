@@ -12,6 +12,8 @@ interface CardProps {
   cardName?: string
   width: number
   highlight?: Highlight
+  /** What the player is asked comes from this card: tagged "this", whatever else is marked on it (it may be a candidate itself). */
+  asking?: boolean
   onClick?: (e: MouseEvent) => void
   onHover?: (on: boolean) => void
   /** Leave out the text box (tiny cards in a list). */
@@ -23,7 +25,8 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, asking, onClick, onHover, compact }: CardProps) {
+  const tag = asking || highlight === 'source' ? <div className="card-source-tag">this</div> : null
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
@@ -54,6 +57,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           </div>
         ))}
         <Badges object={object} />
+        {tag}
       </div>
     )
   }
@@ -65,6 +69,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
         <Gained object={object} face={undefined} />
         <Badges object={object} />
         {object.sick ? <Sick /> : null}
+        {tag}
       </div>
     )
   }
@@ -95,7 +100,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           {object.limits.map((x) => <span key={x} className="limit">{x}</span>)}
         </div>
       ) : null}
-      {highlight === 'source' ? <div className="card-source-tag">this</div> : null}
+      {tag}
     </div>
   )
 })

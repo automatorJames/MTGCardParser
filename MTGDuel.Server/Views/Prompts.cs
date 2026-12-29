@@ -34,7 +34,7 @@ public static class Prompts
             Actions: WithBothHalves(state, choose.Player, Actions(state, choose))),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
-        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", YesNoWording.Text(state, yes)),
+        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", YesNoWording.Text(state, yes), Source: yes.Source?.Value),
         ChooseTargets targets => new PromptView(seq, targets.Player.Value, targets.Prompt == Game.BottomPrompt ? "bottom" : "targets", TargetWording.Text(state, targets),
             Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value, Cancelable: targets.Cancelable),
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
@@ -43,7 +43,7 @@ public static class Prompts
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
         ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
             ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
-        ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Suggested: number.Suggested),
+        ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Source: number.Source?.Value, Suggested: number.Suggested),
         DivideDamage divide => new PromptView(seq, divide.Player.Value, "divide", divide.Prompt, Min: divide.Total, Max: divide.Total, Source: divide.From.Value,
             Shares: divide.Among.Select(x => new ShareView(x.Creature.Value, x.Lethal, x.Suggested)).ToList()),
         _ => new PromptView(seq, decision.Player.Value, "unknown", decision.Prompt),
