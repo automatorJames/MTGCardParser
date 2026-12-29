@@ -366,6 +366,72 @@ public sealed class FastModeTests(Corpus corpus) : IClassFixture<Corpus>
         return match;
     }
 
+    /// <summary>Plays out its hand and attacks with nothing, noting the turns it could attack in and those it was asked in.</summary>
+    sealed class AskedHuman : IMatchSink
+    {
+        public readonly ManualResetEventSlim Done = new();
+        public readonly SortedSet<int> Could = [], Asked = [];
+        SeatView _view;
+
+        public void View(Match match, int seat, SeatView view)
+        {
+            _view = view;
+            if (view.ActivePlayer == view.Viewer && view.Step == "DeclareAttackers")
+                Could.Add(view.Turn);
+            if (view.Turn >= 16)
+                Done.Set();
+        }
+
+        public void Status(Match match, MatchStatus status) { }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            if (prompt.Kind == "attackers")
+                Asked.Add(_view.Turn);
+            match.Human(seat).Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: (prompt.Actions.FirstOrDefault(x => x.Kind is "land" or "cast" && !x.Disabled && !x.ViaLand) ?? prompt.Actions.First(x => x.Kind == "pass")).Index),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: []),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                _ => new PromptAnswer(prompt.Seq, Yes: true),
+            });
+        }
+    }
+
+    // The user's wish: the declaration of attackers always waits for them, however little else they could do.
+    [Fact]
+    public void Attackers_are_asked_for_on_every_turn_they_could_attack()
+    {
+        var sink = new AskedHuman();
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, "24 Forest\n36 Grizzly Bears"), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, "60 Mountain")],
+            Seed: 21, Mulligans: false);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Human(0).Stops.Settings = new StopSettings([nameof(Step.Main1)], [], FastMode: true);
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        match.Close();
+        Assert.True(sink.Asked.Count >= 4);
+        Assert.Equal(sink.Could, sink.Asked);
+    }
+
+    // + pressed as the opponent's turn ended, reaching the server in the player's own: their attack is still theirs.
+    [Fact]
+    public void Passing_a_turn_that_is_already_over_doesnt_pass_the_next()
+    {
+        var game = At(Step.Main1, P0);
+        var policy = Fast();
+        policy.SetMode(PassMode.PassTurn, game.State.Turn - 1);
+        Assert.Null(policy.Attack(game.State, new ChooseAttackers(P0, [], [])));
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+        policy.SetMode(PassMode.UntilMyTurn, game.State.Turn - 1);
+        Assert.Null(policy.Attack(game.State, new ChooseAttackers(P0, [], [])));
+        Assert.False(policy.AutoPass(game.State, Asked(game)));
+    }
+
     [Fact]
     public void Passing_the_turn_never_asks_for_attackers_and_attacks_with_nothing()
     {

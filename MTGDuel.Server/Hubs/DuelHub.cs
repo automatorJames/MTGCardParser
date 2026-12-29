@@ -298,7 +298,8 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
 
     public void SetStops(string matchId, int seat, StopSettings stops) => Human(matchId, seat).Stops.Settings = stops;
 
-    public void SetPassMode(string matchId, int seat, PassMode mode) => Human(matchId, seat).Stops.SetMode(mode, matches.Get(matchId).CurrentTurn);
+    /// <param name="turn">The turn on the player's screen as they pressed: one that has ended meanwhile is over with, and the next (their own attack in it) isn't passed for it.</param>
+    public void SetPassMode(string matchId, int seat, PassMode mode, int turn) => Human(matchId, seat).Stops.SetMode(mode, turn);
 
     /// <summary>Fast mode: Ctrl pressed while the game goes on without the seat, which gets its next priority.</summary>
     public void RequestStop(string matchId, int seat) => Human(matchId, seat).RequestStop();

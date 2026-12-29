@@ -22,7 +22,8 @@ export interface DuelTransport {
   readonly interactive: boolean
   answer(answer: PromptAnswer): Promise<void>
   setStops(stops: StopSettings): Promise<void>
-  setPassMode(mode: PassMode): Promise<void>
+  /** Passing ahead from the turn on the screen: one already over is not carried into the next. */
+  setPassMode(mode: PassMode, turn: number): Promise<void>
   /** Fast mode: the next priority is this seat's, whatever its stops say. */
   requestStop(): Promise<void>
   concede(): Promise<void>
@@ -77,7 +78,7 @@ export class SignalRTransport implements DuelTransport {
 
   answer(answer: PromptAnswer) { return this.connection.invoke('Answer', this.matchId, this.seat, answer) }
   setStops(stops: StopSettings) { return this.connection.invoke('SetStops', this.matchId, this.seat, stops) }
-  setPassMode(mode: PassMode) { return this.connection.invoke('SetPassMode', this.matchId, this.seat, mode) }
+  setPassMode(mode: PassMode, turn: number) { return this.connection.invoke('SetPassMode', this.matchId, this.seat, mode, turn) }
   requestStop() { return this.connection.invoke('RequestStop', this.matchId, this.seat) }
   concede() { return this.connection.invoke('Concede', this.matchId, this.seat) }
   setRevealAll(on: boolean) { return this.connection.invoke('SetRevealAll', this.matchId, this.seat, on) }

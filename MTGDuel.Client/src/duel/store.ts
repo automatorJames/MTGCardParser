@@ -302,8 +302,9 @@ export function createDuelStore(transport: DuelTransport) {
      */
     passUntil: (mode: PassMode) => {
       if (!transport.interactive) return
-      set({ passMode: mode, passTurn: get().view?.turn ?? 0, stopRequested: false })
-      void act(() => transport.setPassMode(mode))
+      const turn = get().view?.turn ?? 0
+      set({ passMode: mode, passTurn: turn, stopRequested: false })
+      void act(() => transport.setPassMode(mode, turn))
       const kind = get().prompt?.kind
       if ((mode === 'PassTurn' || mode === 'UntilMyTurn') && (kind === 'attackers' || kind === 'blockers')) actions.submit()
       else actions.pass()
@@ -449,7 +450,7 @@ export function createDuelStore(transport: DuelTransport) {
       const { prompt, view } = get()
       if (prompt?.kind === 'attackers') { actions.attackWithAll(true); return true }
       if (prompt?.kind !== 'action' || !view || !canAttackFrom(view)) return false
-      void act(() => transport.setPassMode('AttackWithAll'))
+      void act(() => transport.setPassMode('AttackWithAll', view.turn))
       actions.pass()
       return true
     },
