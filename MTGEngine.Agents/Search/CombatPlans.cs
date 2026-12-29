@@ -1079,7 +1079,9 @@ public static partial class CombatPlans
         var through = 0;
         foreach (var attacker in theirs)
         {
-            var against = blockers.Where(b => CanBlock(state, b, attacker)).Take(Fewest(state, attacker)).ToList();
+            // (A trampler by the sturdiest: a 6/6 was met by a 2/1 with a 3/3 beside it, so at 4 life staying home counted as dead, and only attacks that might win were weighed.)
+            var able = blockers.Where(b => CanBlock(state, b, attacker));
+            var against = (attacker.Traits.HasKeyword("Trample") ? able.OrderByDescending(Lethal) : able).Take(Fewest(state, attacker)).ToList();
             if (against.Count > 0 && !TooFew(state, against, attacker))
             {
                 blockers.RemoveAll(against.Contains);

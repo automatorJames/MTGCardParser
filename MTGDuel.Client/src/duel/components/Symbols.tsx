@@ -25,10 +25,11 @@ function useSymbols() {
 
 export function ManaSymbol({ symbol }: { symbol: string }) {
   const map = useSymbols()
-  const file = map?.[symbol]
+  // (The engine's own words for mana are in lower case: "{r}".)
+  const file = map?.[symbol] ?? map?.[symbol.toUpperCase()]
   return file
     ? <img className="mana-symbol" src={`/assets/${file}`} alt={symbol} draggable={false} />
-    : <span className="mana-symbol mana-symbol-text">{symbol.replace(/[{}]/g, '')}</span>
+    : <span className="mana-symbol mana-symbol-text">{symbol.replace(/[{}]/g, '').toUpperCase()}</span>
 }
 
 /** A mana cost: "{1}{G}{G}". */

@@ -252,6 +252,7 @@ public static class Restraint
         action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
         && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
             || EdictForNothing(state, me, card)
+            || SweepsNoneOfTheirs(state, me, card)
             || PacifismOnFreeSacrifice(state, me, cast.Card, card)
             || CopyNextSpellForNothing(state, me, cast, card)
             || GrantsTapForNothing(state, me, cast.Card, card));
@@ -271,6 +272,48 @@ public static class Restraint
         return effects.Cast<GrantAbility>().All(grant => !state.Battlefield.Any(x => x.Controller == me && !x.Tapped
             && Characteristics.Of(state, x) is { IsCreature: true } traits && (!x.EnteredThisTurn || traits.HasKeyword("Haste"))
             && Filters.Matches(state, ((ObjectSelector)grant.Objects).Filter, x, me, source)));
+    }
+
+    /// <summary>
+    /// An instant or sorcery that does nothing but destroy, exile, shrink or damage all permanents of a kind no opponent controls (Search cast Day of Black Sun
+    /// with its own Ashling the only small creature on the table).
+    /// </summary>
+    static bool SweepsNoneOfTheirs(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (!(card.IsInstant || card.IsSorcery))
+            return false;
+        static IEnumerable<Effect> Steps(Effect effect) => effect switch
+        {
+            Sequence sequence => sequence.Steps.SelectMany(Steps),
+            Lasting lasting => Steps(lasting.Effect),
+            _ => [effect],
+        };
+        var (swept, harms) = (false, false);
+        foreach (var effect in card.Abilities.OfType<SpellAbility>().SelectMany(x => Steps(x.Effect)))
+        {
+            if (effect is CantBeRegenerated)
+                continue;
+            var objects = effect switch
+            {
+                Destroy destroy => destroy.Objects,
+                Exile exile => exile.Objects,
+                Pump pump => pump.Objects,
+                LoseAllAbilities lose => lose.Objects,
+                // (Earthquake deals damage to each player too.)
+                DealDamage { Portions: [var portion] } => portion.To,
+                _ => null,
+            };
+            harms |= effect is Destroy or Exile or DealDamage || effect is Pump { Toughness: { } toughness } && CardRoles.Negative(toughness);
+            // ("Destroy those creatures": what the step before it named.)
+            if (swept && objects is Reference)
+                continue;
+            if (objects is not ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Zone: null, Kinds: { Count: > 0 } kinds } }
+                || kinds.Any(k => k.Vocabulary != "CardType" || k.Value == "Permanent")
+                || state.Battlefield.Any(x => x.Controller != me && kinds.Any(k => Characteristics.Of(state, x).Types.Contains(k.Value))))
+                return false;
+            swept = true;
+        }
+        return swept && harms;
     }
 
     /// <summary>

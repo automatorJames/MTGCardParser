@@ -4,6 +4,7 @@ import { STEPS } from '../types'
 import { RulesLine } from './Symbols'
 import { sortingOf } from '../sorting'
 import { unassigned } from '../damage'
+import { choiceText } from '../choices'
 
 /** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
 /** The answers the player told the screen to remember this match, each with a way to forget it. */
@@ -161,7 +162,7 @@ function PromptBody() {
         <div className="prompt-box">
           <div className="prompt-text">{prompt.text}</div>
           <div className="prompt-choices">
-            {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={c} /></button>)}
+            {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={choiceText(c, prompt.choices ?? [])} /></button>)}
           </div>
           {prompt.anyName && (
             <form className="prompt-name" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { actions.chooseName(typed.trim()); setTyped('') } }}>

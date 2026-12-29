@@ -35,7 +35,7 @@ sealed class CardFacts
     public readonly ObjectSelector OnlyFrom;
 
     /// <summary>The color it asks about having been spent to cast it, and how much of it.</summary>
-    public readonly (Color? Color, int Amount) SpentWanted;
+    public readonly (Color Color, int Amount)[] SpentWanted;
 
     /// <summary>What casting it asks to be paid by waterbending (ManaPayment.WaterbendIn).</summary>
     public readonly int Waterbent;

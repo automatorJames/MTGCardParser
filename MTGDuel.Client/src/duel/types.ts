@@ -95,6 +95,10 @@ export interface ObjectView {
   doors?: boolean[] | null
   /** What it can't do now, or must ("Can't attack", "Can't be blocked"): marked on the card. */
   limits?: string[] | null
+  /** A copy of another card: the name of the card it really is. */
+  copier?: string | null
+  /** How many abilities a token has. */
+  tokenAbilities?: number | null
   /** It has lost all its abilities: its text is greyed out. */
   lostAbilities?: boolean
   /** The ability words on it whose condition holds now ("Delirium"). */

@@ -198,6 +198,7 @@
 .card-damage { position: absolute; right: 2cqw; bottom: 16%; background: var(--bad); color: #fff; font-weight: 700; font-size: 8cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; }
 .card-gained { position: absolute; right: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-end; gap: 1cqw; pointer-events: none; }
 .card-limits { position: absolute; left: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-start; gap: 1cqw; pointer-events: none; }
+.card-copier { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -100%); background: rgba(20, 60, 110, 0.92); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fc4ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .limit { background: rgba(150, 20, 20, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #ff9a8f; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
 .card-text.lost-abilities { opacity: 0.45; filter: grayscale(1); }
 .gained { background: rgba(20, 60, 140, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fb8ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
@@ -275,6 +276,7 @@
 .prompt-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prompt-choices { display: flex; flex-direction: column; gap: 4px; }
 .prompt-choices button { text-align: left; }
+.prompt-choices .mana-symbol { width: 1.7em; height: 1.7em; vertical-align: middle; }
 .prompt-number { display: flex; gap: 8px; align-items: center; }
 .prompt-number input { flex: 1; }
 .prompt-name { display: flex; gap: 8px; align-items: center; margin-top: 8px; }

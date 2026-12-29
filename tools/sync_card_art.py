@@ -216,10 +216,10 @@ TOKEN_LAYOUTS = {"token", "double_faced_token"}
 def tokens_of(cards):
     """
     Token art by token name: one printing for each kind of token (its colors, power and toughness), the newest English
-    paper printing with art, as {name: [{colors, power, toughness, typeLine, set, number, art}]}, and the art crops to
+    paper printing with art, as {name: [{colors, power, toughness, typeLine, set, number, art, texts}]}, and the art crops to
     download (url, path under the root). The duel screen draws a token with the art of the kind that matches it best.
     """
-    best = {}
+    best, texts = {}, {}
     for card in cards:
         if card.get("layout") not in TOKEN_LAYOUTS or card.get("lang", "en") != "en" or card.get("digital"):
             continue
@@ -230,6 +230,10 @@ def tokens_of(cards):
                 continue
             colors = face.get("colors") if face.get("colors") is not None else card.get("colors") or []
             key = (face["name"], tuple(sorted(colors)), face.get("power"), face.get("toughness"))
+            # Every rules text printed on a token of the kind (a 1/1 white Spirit with flying, and one without), the newest first.
+            printed = texts.setdefault(key, {})
+            text = face.get("oracle_text") or ""
+            printed[text] = max(printed.get(text, ""), card.get("released_at", ""))
             if key not in best or card.get("released_at", "") > best[key][0].get("released_at", ""):
                 best[key] = (card, face, index if faces else None, uris)
     tokens, downloads = {}, []
@@ -239,6 +243,7 @@ def tokens_of(cards):
         tokens.setdefault(name, []).append({
             "colors": list(colors), "power": power, "toughness": toughness, "typeLine": face.get("type_line", ""),
             "set": card["set"], "number": card["collector_number"], "art": art,
+            "texts": sorted(texts[(name, colors, power, toughness)], key=lambda t: texts[(name, colors, power, toughness)][t], reverse=True),
         })
         downloads.append((uris["art_crop"], art))
     return tokens, downloads

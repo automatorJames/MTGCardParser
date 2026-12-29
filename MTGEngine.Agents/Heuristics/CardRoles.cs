@@ -194,7 +194,7 @@ public static class CardRoles
             && target.Filter is not { Zone.Zone: not "Battlefield" } and not { Controller: { Player: PlayerSelector { Kind: PlayerKind.You }, Negated: false } }
             && target.Filter?.Kinds?.Any(k => k.Value is "Spell" or "Player") != true);
 
-    static bool Negative(Quantity quantity) => quantity is Fixed { Value: < 0 } or Negated;
+    internal static bool Negative(Quantity quantity) => quantity is Fixed { Value: < 0 } or Negated;
 
     /// <summary>Whether the effect's own object selectors (not those of effects inside it) use one of the quantifiers.</summary>
     static bool Selects(Effect effect, params Quantifier[] quantifiers) =>

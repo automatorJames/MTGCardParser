@@ -104,7 +104,11 @@ public sealed record ObjectView(
     // What adds to its power and toughness besides its counters, each source apart: marked on the card.
     IReadOnlyList<BuffView> Buffs = null,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
-    string Text = null);
+    string Text = null,
+    // A copy of another card: the name of the card it really is (Mockingbird, drawn as the creature it copied).
+    string Copier = null,
+    // How many abilities a token has, to tell apart the tokens printed under its name.
+    int? TokenAbilities = null);
 
 /// <summary>Power and toughness something gives a permanent. <see cref="Kind"/>: "turn" (it ends), "attached" (by an aura or equipment on it), "static" (as long as another permanent, or its own ability, says so).</summary>
 public sealed record BuffView(string Kind, string From, int Power, int Toughness);

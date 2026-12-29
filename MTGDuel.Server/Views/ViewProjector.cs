@@ -189,7 +189,8 @@ public static class ViewProjector
         }
         var types = traits?.Types ?? card.Types;
         var creature = types.Contains("Creature");
-        var cardName = (obj.FrontFace ?? obj.OriginalCard ?? card).Name;
+        // (A copy is drawn as what it copied, not as the card under it: a Mockingbird looked no different from any other.)
+        var cardName = (obj.FrontFace ?? card).Name;
         return new ObjectView(
             obj.Id.Value,
             obj.Zone.ToString(),
@@ -201,7 +202,8 @@ public static class ViewProjector
             BackFace: obj.Transformed && !midCast,
             FaceDown: obj.FaceDown,
             Token: obj.IsToken,
-            ManaCost: card.ManaCost?.ToString(),
+            // (A token has no mana cost, which isn't a cost of {0}: Cragflame. One that's a copy of a card shows that card's.)
+            ManaCost: card.ManaCost?.ToString() is var cost && obj.IsToken && cost == "{0}" ? null : cost,
             Supertypes: Order(traits?.Supertypes ?? card.Supertypes),
             Types: Order(types),
             Subtypes: Order(traits?.Subtypes ?? card.Subtypes),
@@ -232,7 +234,9 @@ public static class ViewProjector
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
             Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
             Buffs: obj.Zone == Zone.Battlefield && creature ? Buffs(state, obj, viewer) : null,
-            Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
+            Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null,
+            Copier: obj.OriginalCard is { } own && own.Name != cardName && !obj.FaceDown ? own.Name : null,
+            TokenAbilities: obj.IsToken ? card.Abilities.Count : null);
     }
 
     /// <summary>

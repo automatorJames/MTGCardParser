@@ -252,6 +252,9 @@ public static class LogFormatter
             // (Turned already, the object is its back face, whose own layout isn't the modal card's: Searstep Pathway.)
             Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object)) is { } turned && (turned.Card.Layout == CardLayout.Modal || turned.FrontFace?.Layout == CardLayout.Modal) => (null, null, null),
             Transformed t => ("zone", $"{Obj(t.Object)} transformed", Ids(t.Object)),
+            // (Not a text changed or a card merged, which the engine makes a copy effect too.)
+            BecameCopy b when (state.Object(b.Object) ?? state.LastKnownOf(b.Object)) is { } copier && (copier.OriginalCard ?? copier.FrontFace ?? copier.Card).Name is var itself && itself != b.Copy.Name
+                => ("zone", $"{itself} became a copy of {b.Copy.Name}", Ids(b.Object)),
             PlayerLost l => ("end", $"{P(l.Player)} lost ({l.Reason})", null),
             GameEnded g => ("end", g.Winner is { } w ? $"{P(w)} won ({g.Reason})" : $"The game was drawn ({g.Reason})", null),
             EffectSkipped s => ("skipped", $"Engine skipped {s.Kind}: {s.Why}", null),
