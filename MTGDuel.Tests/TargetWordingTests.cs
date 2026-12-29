@@ -102,6 +102,28 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void Keywords_to_choose_from_are_in_words()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        Assert.Equal(["Double strike", "Trample", "Ward 2"], Prompts.ToPrompt(1, game.State, new ChooseOne(P0, "Choose a keyword", ["DoubleStrike", "Trample", "Ward 2"])).Choices);
+    }
+
+    // Report 20261229-154810.
+    [Fact]
+    public void A_counterspell_takes_the_opponents_one_spell_and_asks_about_the_players_own()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var bolt = corpus.Catalog.Definition("Lightning Bolt");
+        var theirs = Put(game, bolt, P1, Zone.Stack);
+        var mine = Put(game, bolt, P0, Zone.Stack);
+        var counter = new ChooseTargets(P0, "Choose a target", [TargetRef.Of(theirs)], 1, 1) { Cancelable = true };
+        Assert.True(TargetWording.AutoPick(game.State, counter));
+        Assert.False(TargetWording.AutoPick(game.State, counter with { Candidates = [TargetRef.Of(mine)] }));
+        Assert.False(TargetWording.AutoPick(game.State, counter with { Candidates = [TargetRef.Of(theirs), TargetRef.Of(mine)] }));
+        Assert.False(TargetWording.AutoPick(game.State, counter with { Min = 0 }));
+    }
+
+    [Fact]
     public void The_only_legal_discard_from_a_revealed_hand_still_prompts()
     {
         var (game, _, _, _, _) = ShelteredByGhosts();

@@ -347,11 +347,11 @@ function useHotkeys() {
     }
     const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Shift') actions.showLastPlay(false) }
     const onBlur = () => actions.showLastPlay(false)
-    // The middle button does what A does: attack with everything (not the browser's scrolling).
+    // The middle button does what A does: attack with everything (not the browser's scrolling); asked about the opening hand, it mulligans.
     const onMiddle = (e: MouseEvent) => {
       if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return
       e.preventDefault()
-      actions.attackNow()
+      if (!actions.mulligan()) actions.attackNow()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)

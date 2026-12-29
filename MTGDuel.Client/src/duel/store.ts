@@ -441,6 +441,12 @@ export function createDuelStore(transport: DuelTransport) {
       ui({ attackers: [...(prompt.attackers ?? [])], attacker: null })
       if (declare) actions.submit()
     },
+    /** A mulligan, where the opening hand is being asked about; false when it isn't. */
+    mulligan: () => {
+      if (get().prompt?.kind !== 'mulligan') return false
+      actions.yes(false)
+      return true
+    },
     /**
      * The A key: attack with every creature that can, declared at once; from the player's first main phase (or the
      * beginning of combat) too, going straight to that attack. Nothing there when none of their creatures could attack.

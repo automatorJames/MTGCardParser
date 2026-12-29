@@ -97,7 +97,6 @@ export const Card = memo(function Card({ object, cardName, width, highlight, ask
       </div>
       {object ? <Badges object={object} /> : null}
       {object && !compact ? <Gained object={object} face={face} tokenText={tokenText} /> : null}
-      {object?.copier && !compact ? <div className="card-copier" title={`${object.copier}, as a copy of ${object.name}`}>Copy: {object.copier}</div> : null}
       {object?.limits?.length && !compact ? (
         <div className="card-limits" title={object.limits.join(', ')}>
           {object.limits.map((x) => <span key={x} className="limit">{x}</span>)}
@@ -191,8 +190,9 @@ function Badges({ object }: { object: ObjectView }) {
   const buffs = object.buffs ?? []
   return (
     <>
-      {counters.length + buffs.length > 0 ? (
+      {counters.length + buffs.length > 0 || object.copier ? (
         <div className="card-counters">
+          {object.copier ? <span className="card-copier" title={`${object.copier}, as a copy of ${object.name}`}>Copy: {object.copier}</span> : null}
           {buffs.map((b, i) => (
             <span key={`buff${i}`} className={`counter buff buff-${b.kind}`} title={`${buffLabel(b)} from ${b.from ?? 'an effect'}${b.kind === 'turn' ? ', for a while' : ''}`}>
               {buffLabel(b)}{b.from ? <em>{b.from}</em> : null}

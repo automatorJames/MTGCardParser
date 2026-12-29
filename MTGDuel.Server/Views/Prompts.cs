@@ -28,6 +28,10 @@ public static class Prompts
         return why.Count == 0 ? null : string.Join(" ", why);
     }
 
+    /// <summary>"Double strike", for the engine's DoubleStrike.</summary>
+    public static string KeywordInWords(string keyword) =>
+        System.Text.RegularExpressions.Regex.Replace(keyword, "(?<=[a-z])[A-Z]", x => " " + x.Value.ToLowerInvariant());
+
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
         ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", choose.Paying is { } paying ? $"To pay {paying}, activate mana abilities, or pass to not pay" : PriorityText(state, choose.Player),
@@ -41,7 +45,7 @@ public static class Prompts
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", BlockersPrompt(state, blockers),
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
-        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
+        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Prompt == "Choose a keyword" ? one.Options.Select(KeywordInWords).ToList() : one.Options, AnyName: one.AnyName,
             ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Source: number.Source?.Value, Suggested: number.Suggested),
         DivideDamage divide => new PromptView(seq, divide.Player.Value, "divide", divide.Prompt, Min: divide.Total, Max: divide.Total, Source: divide.From.Value,

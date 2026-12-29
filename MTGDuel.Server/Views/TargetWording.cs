@@ -48,8 +48,18 @@ public static class TargetWording
 
     /// <summary>Even a single legal discard from the opponent's hand (Cracked Skull) must let the player see the hand.</summary>
     public static bool AutoPick(GameState state, ChooseTargets targets) =>
-        targets.Candidates.Count > 0 && targets.Min >= targets.Candidates.Count && (!targets.Cancelable || Obvious(targets))
+        targets.Candidates.Count > 0 && targets.Min >= targets.Candidates.Count && (!targets.Cancelable || Obvious(targets) || AnswersTheirs(state, targets))
         && !targets.Candidates.Any(c => c.Object is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Hand } card && card.Owner != targets.Player);
+
+    /// <summary>
+    /// Whether the one legal target is the opponent's one spell or ability on the stack: a counterspell cast in answer to it can mean no other. The player's
+    /// own is still asked about, for it may not be what they meant.
+    /// </summary>
+    static bool AnswersTheirs(GameState state, ChooseTargets targets) =>
+        targets is { Candidates: [var one], Min: >= 1 }
+        && (one.Ability is { } ability ? state.Stack.FirstOrDefault(x => x.Id == ability)?.Controller
+            : one.Object is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Stack } spell ? spell.Controller : (PlayerId?)null) is { } whose
+        && whose != targets.Player;
 
     /// <summary>
     /// Whether the one legal target is the one the player meant: there's exactly one, it must be chosen, and the card

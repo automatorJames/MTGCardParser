@@ -148,12 +148,12 @@ public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) :
         Assert.Null(Idle(false, null));
     }
 
-    /// <summary>Passes or plays the first thing offered, after a moment's thought.</summary>
+    /// <summary>Passes or plays the first thing offered, after a moment's thought; a longer one at every fifth action, for it's only while the player is asked for one that the bot thinks ahead.</summary>
     sealed class Hasty : IMatchSink
     {
         public readonly ManualResetEventSlim Done = new();
         public MatchStatus Last;
-        int _asked;
+        int _asked, _actions;
         public void View(Match match, int seat, SeatView view) { }
         public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
         public void Status(Match match, MatchStatus status)
@@ -173,7 +173,7 @@ public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) :
                 match.Human(seat).Abandon("conceded");
                 return;
             }
-            Task.Delay(_asked % 10 == 0 ? 4000 : 300).ContinueWith(_ => match.Human(seat).Answer(prompt.Kind switch
+            Task.Delay(prompt.Kind == "action" && ++_actions % 5 == 0 ? 4000 : 300).ContinueWith(_ => match.Human(seat).Answer(prompt.Kind switch
             {
                 "action" => new PromptAnswer(prompt.Seq, Index: (prompt.Actions.FirstOrDefault(x => x.Kind is "land" or "cast" && !x.Disabled && !x.ViaLand) ?? prompt.Actions.First(x => x.Kind == "pass")).Index),
                 "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
