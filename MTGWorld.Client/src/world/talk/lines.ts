@@ -403,6 +403,8 @@ export const LINES = {
   elderThere: ['If you want to know about the guardians, ask {keeper} in {town}. Nobody knows more about the old days.'],
   marshalThere: ['There’s a Duelists’ Hall in {town} too, {way}, and {keeper} is in charge of it. The players there have other decks than ours.'],
   collector: ['{name} in {town} collects {what}. If you have some that you don’t need, {name} will swap you a card for a few of them.'],
+  tradesShop: ['{name} is at {shop} with a binder today, and wants to trade cards. Offer some that you don’t play.', 'If you want to trade cards, look for {name} at {shop}. It has to be today.'],
+  tradesHall: ['{name} is in the Duelists’ Hall today, and wants to trade cards. Take some that you don’t play.'],
   neighbor: [
     '{name}, over there, has lived here longer than I have. Have you two talked yet?',
     'Have you talked to {name}, the {trade}? {name} always hears the news before I do.',

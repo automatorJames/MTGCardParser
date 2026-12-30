@@ -177,3 +177,16 @@
 .store .yours .ware { position: relative; } .store .yours .ware .grade { font-size: 13px; } .store .yours .quiet { grid-column: 1 / -1; text-align: center; }
 .store .fourth { position: absolute; z-index: 2; left: 50%; bottom: 10px; translate: -50% 0; white-space: nowrap; padding: 2px 8px; background: #ffe27a; color: #3a2a10; font: 400 16px/1.1 'Jersey 10', monospace; box-shadow: 0 0 0 2px #3a2a10; }
 .store .fondness { letter-spacing: 2px; font-size: 20px; } .store .fondness i { font-style: normal; color: #0007; } .store .fondness i.on { color: #ff6a7a; }
+
+/* Trading with somebody who has a binder. */
+.store.trader { --deep: linear-gradient(#3a3450f5, #1d1a2cfa); --goods: repeating-linear-gradient(0deg, #50486a 0 3px, #474060 3px 6px); --rim: #8a7ab8; --mark: #ffe27a; }
+.store .goods.shut { opacity: .5; }
+.store .after-it { font-style: normal; color: #ff6a7a; }
+.store .piles { display: flex; justify-content: space-between; gap: 14px; width: 100%; height: 268px; flex: none; }
+.store .piles figure { margin: 0; width: 168px; } .store .piles.got figure { width: 100%; }
+.store .piles figcaption { height: 44px; font-weight: 700; } .store .piles small { display: block; font-size: 15px; font-weight: 400; color: #e8dcc4; }
+.store .piles .heap { position: relative; box-sizing: border-box; height: 220px; background: #0003; border: 2px solid #0005; border-radius: 6px; }
+.store .piles .heap > button { position: absolute; padding: 0; background: none; border: 0; line-height: 0; } .store .piles .heap > button:hover { translate: 0 -5px; }
+.store .piles .heap > span { position: absolute; inset: 0; display: grid; place-items: center; }
+.store .piles .row { display: flex; justify-content: center; gap: 12px; } .store .piles .row .shown { position: relative; animation: deal .3s ease-out; }
+.store .idea { display: grid; place-items: center; min-height: 38px; }

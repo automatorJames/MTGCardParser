@@ -25,13 +25,13 @@ public static class Receipts
 
     /// <summary>
     /// Copies went for another one, with somebody who isn't a shop: what it cost at each shop any of them came from is what those cost there, and half
-    /// their worth for the others. Without this a town's collector would be the way round its keeper.
+    /// their worth for the others. Without this a town's collector would be the way round its keeper. Where several came for them, share is this one's part of it.
     /// </summary>
-    public static void Pass(Work w, int player, IReadOnlyList<Copy> given, int copy, Func<Copy, int> worth)
+    public static void Pass(Work w, int player, IReadOnlyList<Copy> given, int copy, Func<Copy, int> worth, decimal share = 1)
     {
         var paid = w.Query<(int Copy, int Shop, int Paid)>("select CopyId, ShopId, Paid from WorldReceipt where PlayerId = @player and CopyId in @ids", new { player, ids = given.Select(x => x.Id) });
         foreach (var shop in paid.GroupBy(x => x.Shop))
-            Write(w, player, copy, shop.Key, given.Sum(g => shop.Where(x => x.Copy == g.Id).Select(x => (int?)x.Paid).FirstOrDefault() ?? worth(g) / 2));
+            Write(w, player, copy, shop.Key, (int)Math.Ceiling(share * given.Sum(g => shop.Where(x => x.Copy == g.Id).Select(x => (int?)x.Paid).FirstOrDefault() ?? worth(g) / 2)));
     }
 
     /// <summary>The copies named, to be handed over by hand and not over the counter: the player's own, none of them false or left at an inn, and none that the carried deck needs.</summary>

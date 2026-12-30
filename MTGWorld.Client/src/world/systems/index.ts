@@ -35,6 +35,7 @@ import { paintings } from './paintings.ts'
 import { paper } from './paper.ts'
 import { sights } from './sights.ts'
 import { talents } from './talents.ts'
+import { traders } from './traders.ts'
 import { toys } from './toys.ts'
 import { market } from './market.ts'
 import { voices } from './voices.ts'
@@ -72,6 +73,7 @@ export const makeSystems = (): System[] => [
   gear(),
   company(),
   collectors(),
+  traders(),
   talents(),
   hill(),
   paper(),

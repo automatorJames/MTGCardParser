@@ -1,8 +1,9 @@
 import { served, small } from '../../cards/small.ts'
 import { current } from '../../cards/world.ts'
-import { type HallGame, REGULARS } from '../../world/rooms/regulars.ts'
+import { type HallGame, REGULARS, soulAt } from '../../world/rooms/regulars.ts'
 import { say } from '../../world/sim/places.ts'
 import { fishingOn } from '../../world/systems/fishing.ts'
+import { tradersOf, tradingWith } from '../../world/systems/traders.ts'
 import { voicesOf } from '../../world/systems/voices.ts'
 import { soulOf } from '../../world/talk/who.ts'
 import type { Ask } from './index.ts'
@@ -17,6 +18,9 @@ export const SMALL_ASKS: Record<string, Ask> = {
     const it = with_ as HallGame, played = current()?.parts?.hall as string[] | undefined
     if (!current()) return
     sim.speech = null
+    // Whoever has had their game may still want to trade.
+    const trades = tradersOf(sim).wants(soulAt(it))
+    if (played?.includes(it.place) && trades) { open('trader', tradingWith(sim, trades)); return }
     if (played?.includes(it.place)) { const at = sim.area.sites.find(s => s.name === it.name); const soul = soulOf(sim.world, sim.actors.find(a => a.serves === at)?.soul); if (at) say(sim, at, soul && told.has(it.place) ? voicesOf(sim).speak(sim, soul) : REGULARS[it.regular].done); told.add(it.place) } else open('hallgame', it)
   },
   /** One of the eighteen sights has been walked to. */

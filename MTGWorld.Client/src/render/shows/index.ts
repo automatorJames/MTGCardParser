@@ -26,6 +26,7 @@ import { passers } from './passers.ts'
 import { nooks } from './nooks.ts'
 import { talents } from './talents.ts'
 import { towns } from './towns.ts'
+import { traders } from './traders.ts'
 import { turnkeys } from './turnkeys.ts'
 
 // Everything to be seen beside the land and who is in it, one to a line: a new one is a file beside this one that makes it,
@@ -47,6 +48,7 @@ export const makeShows = (): Show[] => [
   first(),
   company(),
   collectors(),
+  traders(),
   talents(),
   hive(),
   fishing(),

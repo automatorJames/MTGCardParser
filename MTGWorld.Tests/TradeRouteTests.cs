@@ -27,10 +27,11 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
     {
         public int Id; public Terms Terms; public Place Place; public List<Ware> Shelf; public string Missing; public int Given = -1;
         public Collector Who; public List<SwapOffer> Folder;
+        public List<(TradeMind Mind, List<TradeCard> Binder)> Binders = [];
         public List<Lot> Lots; public List<Doubt> Tray; public Posted Sought;
     }
 
-    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null, CachesModule walks = null)
+    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null, CachesModule walks = null, Traders traders = null)
     {
         readonly Random _chance = new(seed * 31 + 7);
         readonly List<Town> _towns = [.. Lands.Select((land, i) => new Town { Id = 18 + i, Terms = Terms.Of(seed, 18 + i, land), Who = i is 1 or 3 or 5 or 8 ? Collectors.All[(i + seed) % Collectors.All.Count] : null })];
@@ -67,6 +68,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                 t.Shelf = [.. stores.Stock(_chance, t.Place, grade, [.. _towns.Where(o => o != t).OrderBy(o => Math.Abs(o.Id - t.Id)).Take(4).Select(o => o.Id)]).SelectMany(x => Enumerable.Repeat(x with { Count = 1 }, x.Count))];
                 t.Missing = t.Given == Market.Spell(t.Place) || Market.Missing(t.Place) is not { } name || t.Shelf.Any(x => x.Name == name) ? null : name;
                 t.Folder = t.Who is null ? null : [.. collectors.Draw(_chance, t.Who, day / 2, released)];
+                t.Binders = traders is null ? [] : [.. People(t).Select(who => traders.Mind(seed, who, released)).Select(mind => (mind, traders.Draw(_people, mind.Taste, released).ToList()))];
                 if (boards is null)
                     continue;
                 t.Lots = t.Terms.Land == Terms.Blue ? [.. stores.Lots(_chance, grade, t.Place)] : [];
@@ -86,6 +88,11 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             }
         }
 
+        /// <summary>Who wants to trade on a day in the shop and in the hall of a town: in either nobody, one of them or two (src/world/trade/traders.ts).</summary>
+        IEnumerable<string> People(Town t) => new[] { (Spot: "store", Of: 6), (Spot: "hall", Of: 4) }.SelectMany(x => Enumerable.Range(1, x.Of).OrderBy(_ => _people.Next()).Take(_people.Next(100) switch { < 35 => 0, < 80 => 1, _ => 2 }).Select(n => $"{t.Id}/{x.Spot}/{n}"));
+
+        /// <summary>Dice of their own, so that with them and without them everything else falls out alike.</summary>
+        readonly Random _people = new(seed * 31 + 7);
         readonly Random _luck = new(seed * 17 + 3);
         (int Card, int Splendid) _since = (-100, -100);
         /// <summary>Everything on the way is broken as well, some sixty things in a day, and what was in them is sold with the rest.</summary>
@@ -152,6 +159,9 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             else
                 Buy(t);
             Folder(t);
+            foreach (var (mind, binder) in t.Binders)
+                Binder(mind, binder);
+            t.Binders = [];
             if (boards is null)
                 return;
             foreach (var lot in t.Lots.ToList())
@@ -302,6 +312,27 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                 }
         }
 
+        /// <summary>With somebody who has a binder: the one card of theirs that brings most more than what goes for it, down to the last coin of what they would take.</summary>
+        void Binder(TradeMind mind, List<TradeCard> binder)
+        {
+            var all = _held.Select((x, i) => (Held: x, Counts: traders.Counts(mind.Taste, x.As(i + 1)), Best: Best(x))).Where(x => x.Counts > 0).OrderByDescending(x => (double)x.Counts / Math.Max(1, x.Best)).Take(24).ToList();
+            var piles = all.Select(x => (Held: new List<Held> { x.Held }, x.Counts, x.Best)).ToList();
+            foreach (var x in all)
+                piles.AddRange(piles.Where(p => p.Held.Count < Traders.MostYours && !p.Held.Contains(x.Held)).Take(3000).Select(p => (Held: p.Held.Append(x.Held).ToList(), p.Counts + x.Counts, p.Best + x.Best)).ToList());
+            var deal = (from card in binder let got = new Held(card.Name, card.Set, card.Foil, card.Wear) let brings = Best(got) let needs = Traders.Needs(traders.Worth(card), mind.Share)
+                        from pile in piles where pile.Counts >= needs && pile.Best < brings select (Got: got, pile.Held, Gain: brings - pile.Best)).OrderByDescending(x => x.Gain).FirstOrDefault();
+            if (deal.Got is null)
+                return;
+            foreach (var shop in deal.Held.SelectMany(x => x.Paid.Keys).Distinct())
+                deal.Got.Paid[shop] = deal.Held.Sum(x => x.Paid.TryGetValue(shop, out var paid) ? paid : Market.Worth(x.As(0)) / 2);
+            deal.Held.ForEach(x => _held.Remove(x));
+            _held.Add(deal.Got);
+            Deals++;
+            Traded[mind.Nature.Key] = Traded.GetValueOrDefault(mind.Nature.Key) + deal.Gain;
+        }
+        /// <summary>What was gained in trades with people of each nature.</summary>
+        public readonly Dictionary<string, int> Traded = [];
+
         /// <summary>The purse, with what is still in the bag at what it would bring.</summary>
         public int Worth => Coins + _held.Sum(x => Best(x));
     }
@@ -321,21 +352,25 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         var collectors = (Collectors)cards.Services.GetService(typeof(Collectors));
         var boards = ((BountyModule)cards.Services.GetService(typeof(BountyModule))).Boards;
         var night = (MarketModule)cards.Services.GetService(typeof(MarketModule));
+        var traders = (Traders)cards.Services.GetService(typeof(Traders));
         var walks = (CachesModule)cards.Services.GetService(typeof(CachesModule));
         const int days = 40;
-        var (made, found) = (new List<double>(), new List<double>());
+        var (made, found, all) = (new List<double>(), new List<double>(), new List<double>());
         for (var seed = 1; seed <= 4; seed++)
-        foreach (var finds in new[] { false, true })
+        foreach (var (finds, people, of) in new[] { (false, false, made), (true, false, found), (true, true, all) })
         {
-            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null);
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null, people ? traders : null);
             for (var day = 0; day < days; day++)
                 trader.Day(day);
-            (finds ? found : made).Add((trader.Worth - coins) / (double)days);
-            output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {(finds ? found : made)[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))}");
+            of.Add((trader.Worth - coins) / (double)days);
+            output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {of[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))} | binders {string.Join(", ", trader.Traded.Select(x => $"{x.Key} {x.Value}"))}");
         }
-        output.WriteLine($"{made.Average():0} a day by trade, and {found.Average() - made.Average():0} more of what is found");
+        output.WriteLine($"{made.Average():0} a day by trade, and {found.Average() - made.Average():0} more of what is found; {all.Average():0} with those who trade out of a binder as well");
         Assert.InRange(made.Average(), 1, 3 * PayModule.For(3, false));
         Assert.InRange(found.Average() - made.Average(), 0, PayModule.For(3, false));
+        // People with a binder add next to nothing to that: all of it together stays within the same bounds.
+        Assert.InRange(all.Average(), 1, 4 * PayModule.For(3, false));
+        Assert.InRange(all.Average() - found.Average(), -PayModule.For(3, false) / 2, PayModule.For(3, false) / 2);
     }
 
     [Theory]
@@ -346,11 +381,12 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
     {
         var stores = ((StoresModule)cards.Services.GetService(typeof(StoresModule))).Stores;
         var collectors = (Collectors)cards.Services.GetService(typeof(Collectors));
+        var traders = (Traders)cards.Services.GetService(typeof(Traders));
         const int days = 40;
         var made = new List<double>();
         for (var seed = 1; seed <= 6; seed++)
         {
-            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade);
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, traders: traders);
             var half = 0;
             for (var day = 0; day < days; day++)
             {
@@ -359,7 +395,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                     half = trader.Worth;
             }
             made.Add((trader.Worth - coins) / (double)(days * Visits));
-            output.WriteLine($"world {seed}: {coins} coins, {half} after {days / 2} days, {trader.Worth} after {days}: {made[^1]:0.0} a visit, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))}");
+            output.WriteLine($"world {seed}: {coins} coins, {half} after {days / 2} days, {trader.Worth} after {days}: {made[^1]:0.0} a visit, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))} | binders {string.Join(", ", trader.Traded.Select(x => $"{x.Key} {x.Value}"))}");
             // It doesn't run away with one: the second half brings about what the first did.
             Assert.True(trader.Worth - half < (half - coins) * 2.5 + 400, $"{coins}, {half}, {trader.Worth}");
         }

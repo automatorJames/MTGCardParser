@@ -24,6 +24,9 @@ export const regularOf = (deck: string | undefined) => REGULARS.find(r => deckOf
 /** A game somebody at a table offers the player. */
 export interface HallGame { place: string; name: string; look: string; region: number; variant: number; regular: number }
 
+/** Who in the town that is (talk/who.ts): their chair is their number there. */
+export const soulAt = (it: Pick<HallGame, 'place'>): string => { const [, town, chair] = it.place.split('/'); return `${town}/hall/${chair}` }
+
 /** Which of them sits in a chair, the first to the fourth, of a town: never two of a sort. */
 export const seatIn = (town: number, chair: number) => (town * 3 + chair * 5) % REGULARS.length
 

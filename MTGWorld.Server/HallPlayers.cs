@@ -30,6 +30,9 @@ public static class HallPlayers
             (Tempest, "2 Trained Armodon for 2 Grizzly Bears")),
     ];
 
+    /// <summary>Who sits in a chair, the first to the fourth, of a town (seatIn in regulars.ts).</summary>
+    public static Waylayer In(int town, int chair) => All[(town * 3 + chair * 5) % All.Count];
+
     /// <summary>The two with a dragon and a theory play the best.</summary>
     public static int Strength(string name) => name is "Owner of One Dragon" or "Person with a Theory" ? 3 : 2;
 }

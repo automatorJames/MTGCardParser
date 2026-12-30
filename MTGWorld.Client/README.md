@@ -273,7 +273,7 @@ A system can mark the map with rings (`System.marks`).
 - **Bounties for cards** pay `BountyBoards.Share` (80) hundredths of what the cards given are worth, more than any store gives (`Terms.Best`, 65) and less than any asks (`Terms.Least`, 90), and the written coins on top (`BountyPrize.For`). Those made up day after day pay few coins on top and no card.
 - **Sleeves** on a counter are only those for sale (`Swag.Shop`), as small pictures (`ui/shop/Sleeves.tsx`).
 - **The deck builder**, while it keeps to the player's own cards, offers only the types, rarities and sets among them (`FilterPanel` `own`, `BuilderGame.sets`).
-- **The sharpest trader** (`TradeRouteTests.Playing_pays_better_than_the_sharpest_trader_lives`) goes to every counter, block, tray, board and stall for forty days and must stay below what three won duels a day pay in coins. Whoever adds a way to come by coins or cards for coins adds it there.
+- **The sharpest trader** (`TradeRouteTests.Playing_pays_better_than_the_sharpest_trader_lives`) goes to every counter, block, tray, board and stall for forty days and must stay below what three won duels a day pay in coins. Whoever adds a way to come by coins or cards adds it there.
 
 **The climb** is measured by `tools/world/scales` (`--grow`, `--climb`), and what it says is in `tools/world/scales/CLIMB.md`.
 
@@ -376,6 +376,12 @@ The houses of a town are all different, and in the manner of their land. They ar
 **The glass cabinet.** One card, dear (160 per cent), and only for those the keeper knows: a missing card brought, the town linked, or 400 coins dealt there. Once sold it stays empty for four days. It is a stall like the others (`way: 'cabinet'`) and stands in all the layouts.
 
 **Collectors.** Twelve of the townsfolk (`src/world/trade/collectors.ts`, `Shops/Collectors.cs`: the keys must agree, and a test sees to it), each in the square of a town, the first of them near the start. One swap a day: a card out of their folder for two to four of what they collect. A copy beyond the player's third counts for more. After the fifth swap they make a present of a foil.
+
+**Traders.** On some days one or two of those in a card shop or at the tables of a Duelists' Hall want to trade (`src/world/trade/traders.ts` says who, by the world, the town and the day; `systems/traders.ts`; the screen is `ui/shop/Trader.tsx`). They have the sign for a swap over their head (`render/shows/swapping.ts`, the collectors' too) until they have traded or had enough of it. It is always cards for cards and never a coin.
+- **What they are like** is the server's to settle (`Shops/Traders.cs`), by the player's world and who they are, and stays so: the *shrewd* want 116 to 130 hundredths of what their card is worth, the *fair* 99 to 105, the *loose* 84 to 92. It isn't written anywhere on the screen; one hears it from how they talk (`TALK`) and from what they suggest.
+- **What they are after** counts for a little more than it is worth, anything else for a little less: a taste, as a keeper has one, or in a hall cards of the colors of the deck they play there. Nothing of the kind is in their own binder. Two of its eight cards are of the colors of the player's deck.
+- **An offer** is one to three of their cards for one to four of the player's. If it is too little they say how far off it is and which card more would do; the shrewd put up with three such offers in a day, the loose with five. If it is far too much, all but the shrewd give a card back. One trade a day with each.
+- What was paid in a shop for the cards that are given goes on to those that are got, shared out by their worth (`Receipts.Pass`), and the sharpest trader of the tests trades with them as well.
 
 **The living it makes.** `TradeRouteTests` lets a trader who sees every shelf play forty days in twelve towns, twelve visits a day: about four to six coins a visit, however rich they start.
 
@@ -641,7 +647,7 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 - **What it is all for** is said by those who live there, once each: Fennel's last line, the marshal of a Duelists' Hall, whoever is behind a counter once the player has the coins for a draft (`ui/shop/draftword.ts`), and at the foot of a guardian's ante. The map says who the next set is stuck behind (`ui/map/Next.tsx`, by `nextGoal` in `world/guardians/next.ts`). `guideOf(sim).first('something')` is true the first time only, and is kept with the game.
 - **A town in trouble writes** (`world/factions/letter.ts`): who, where, for how long, and what helping is worth. The letter lies at the edge of the screen until it is read, or under the door in the morning. `open('map', { at })` opens the map at a spot.
-- **The Duelists' Hall** has four at its tables who play for ante, each once a day. Who they are and what they say is in `world/rooms/regulars.ts`; their decks, of what is out, in the server's `HallPlayers.cs`, by the same names (a test holds the two together).
+- **The Duelists' Hall** has four at its tables who play for ante, each once a day. Who they are and what they say is in `world/rooms/regulars.ts`; their decks, of what is out, in the server's `HallPlayers.cs`, by the same names (a test holds the two together). Some of them want to trade cards as well (Traders, above).
 - **One of a kind is beaten once** (`Once.cs`): a guard, a gate or a keep whose duel was won is known to the server, even if the page was closed on the victory. It is gone when the game is opened again, and there is no second duel to be paid for.
 - **Your cards** on a counter (`ui/shop/YourCards.tsx`, chosen and ordered by `cards/shelf.ts`) can be kept to a set, colors, rarities and types, and are in order of what they bring or of the alphabet. What the player's decks need isn't shown unless they ask for it; of a card they have more of than that, the spare ones are. The choices are the same at the next counter.
 - **One click** buys or sells a card at once while Ctrl is held: a lamp at the top is lit, and every card says "Buy" or "Sell". Deals are carried out one after the other, so that fast clicks are all counted.

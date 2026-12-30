@@ -29,6 +29,8 @@ import { travelsOf } from '../systems/travels.ts'
 import { wishingOf } from '../systems/wish.ts'
 import { SIGHTS } from '../toys/sights.ts'
 import { type Collector, collectorOf } from '../trade/collectors.ts'
+import { tradersOf } from '../systems/traders.ts'
+import { TRADING, tradersIn } from '../trade/traders.ts'
 import { nameOf } from '../company/who.ts'
 import { roadCat, townCats } from '../wild/cats.ts'
 import { NOTHING, wayTo } from '../wild/told.ts'
@@ -264,6 +266,11 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
   }
   const collects = others.slice(0, 8).flatMap(s => { const c = collectorIn(sim, s); return c ? [{ c, s }] : [] })[0]
   if (collects) add(`collector/${collects.c.key}`, 'collector', 46, { name: collects.c.name, what: collects.c.collects, town: collects.s.name })
+  // Who wants to trade in this town today, for whoever isn't there themselves.
+  for (const spot of TRADING) if (spot !== me.spot) {
+    const trades = tradersIn(world, home.id, spot, day).filter(o => tradersOf(sim).done.get(o.id) !== day)[0]
+    if (trades) add(`trades/${trades.id}/${day}`, spot === 'store' ? 'tradesShop' : 'tradesHall', 54, { name: trades.first, shop: shopOf(sim, home) })
+  }
   const strayTown = some(nearTowns, 31)
   if (strayTown) add(`cat/${townCats(strayTown)[0].key}`, 'otherCat', 34, { cat: puss(townCats(strayTown)[0].name), town: strayTown.name })
   const rest = soulsIn(world, home.id, me.spot).filter(o => o.id !== me.id && !(me.spot === 'store' && o.nth === 0)), next = some(rest, 41)
