@@ -45,6 +45,17 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void The_player_is_a_man_or_a_woman_and_may_change()
+    {
+        var x = Game.Begin(2, 7, null, 1);
+        _begun.Add(x.Id);
+        Assert.Equal(1, x.Figure);
+        Assert.Equal(0, Begin().Figure);
+        Assert.Equal(0, Game.Dress(x.Id, 0).Figure);
+        Assert.Equal(0, Game.Open(x.Id).Figure);
+    }
+
+    [Fact]
     public void Opening_a_game_tells_how_the_latest_duel_went_and_with_whom()
     {
         var x = Begin();

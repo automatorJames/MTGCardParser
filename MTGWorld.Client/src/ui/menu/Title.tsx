@@ -49,9 +49,10 @@ function seen(dx: number, dy: number): [View, boolean] {
   return across < Math.abs(dy) * 0.42 ? [dy < 0 ? 'back' : 'front', false] : dy < -across * 0.5 ? ['away', left] : dy > across * 0.5 ? ['quarter', left] : ['side', left]
 }
 
-export function Title({ color }: { color: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null), picked = useRef(color)
+export function Title({ color, figure }: { color: number; figure: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null), picked = useRef(color), who = useRef(figure)
   useEffect(() => { picked.current = color }, [color])
+  useEffect(() => { who.current = figure }, [figure])
   useEffect(() => {
     const c = canvas.current!, g = c.getContext('2d')!, still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let asked = 0, was = 0, now = 0, shown = picked.current, since = still ? 9 : 0.35, cursor: [number, number] | null = null
@@ -88,7 +89,7 @@ export function Title({ color }: { color: number }) {
         const beat = now % 9, hop = since > 2 && beat < 0.55 ? Math.sin((beat / 0.55) * Math.PI) * 46 : 0, landed = since - 0.4
         const [dx, dy] = cursor ? [(cursor[0] - ox) / k - hx, (cursor[1] - oy) / k - (hy - 50)] : [0, 1], [view, left] = hop ? ['side' as View, dx < 0] : seen(dx, dy)
         const step = first > 0 ? TUCK : landed < 0.13 || (hop === 0 && beat > 0.55 && beat < 0.65 && since > 2) ? CROUCH : hop ? CLICK : 0
-        stand(cell(`${shown}/${view}/${step}/${left}`, light, () => paintCharacter('hero', shown, view, step, left)), hx, hy, 20 * W, 27 * H, first * first * 420 + hop, left)
+        stand(cell(`${shown}/${who.current}/${view}/${step}/${left}`, light, () => paintCharacter('hero', shown, view, step, left, false, who.current)), hx, hy, 20 * W, 27 * H, first * first * 420 + hop, left)
       }
       const other = fall(0.3), length = s.to - s.from, gone = (now * s.pace) % (length * 2 + s.pace * 5), rest = s.pace * 2.5
       if (since > 0.3) {

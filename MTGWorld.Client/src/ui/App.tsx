@@ -22,7 +22,9 @@ const saved = Number(params.get('color') ?? localStorage.getItem('overworld.colo
 export function App() {
   const [playing, setPlaying] = useState(params.has('play')), [dealt, setDealt] = useState<Player | null>(null), [seed, setSeed] = useState(asked ?? KNOWN)
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
+  const [figure, setFigure] = useState(localStorage.getItem('overworld.figure') === '1' ? 1 : 0)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
+  useEffect(() => localStorage.setItem('overworld.figure', String(figure)), [figure])
   useEffect(() => { const t = setTimeout(() => { void play(); void pack() }, 300); return () => clearTimeout(t) }, [])
   const open = async (id: number) => { setColor((await world.open(id)).color); setPlaying(true) }
   // If there is no such game, the menu stays.
@@ -30,7 +32,7 @@ export function App() {
   const begin = async (name: string, on: number) => {
     setSeed(on)
     try {
-      const player = await world.begin(color, on)
+      const player = await world.begin(color, on, figure)
       // The first minutes are for a game that is marked as new, and only for that.
       save('world', FRESH, true)
       await rename(player.id, name).catch(() => {})
@@ -41,7 +43,7 @@ export function App() {
       world.close(); setPlaying(true)
     }
   }
-  if (playing) return <Suspense fallback={null}><Play color={current()?.color ?? color} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} /></Suspense>
+  if (playing) return <Suspense fallback={null}><Play color={current()?.color ?? color} figure={current() ? current()!.figure ?? 0 : figure} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} /></Suspense>
   if (dealt) return <Suspense fallback={null}><Pack player={dealt} onDone={() => { setDealt(null); setPlaying(true) }} /></Suspense>
-  return <Menu color={color} onColor={setColor} asked={asked} onBegin={begin} onOpen={open} />
+  return <Menu color={color} onColor={setColor} figure={figure} onFigure={setFigure} asked={asked} onBegin={begin} onOpen={open} />
 }

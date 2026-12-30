@@ -103,7 +103,8 @@ app.MapAccounts();
 var world = app.MapGroup("/api/world").OnlyTheirOwn(app.Services.GetRequiredService<WorldStore>());
 world.MapGet("/values", (Market market) => market.Values.Select(x => new object[] { x.Name, x.Rarity, x.Price }));
 world.MapGet("/players", (HttpContext http, WorldGame game) => game.Players(Visitor.Of(http)));
-world.MapPost("/players", (NewGame body, HttpContext http, WorldGame game) => game.Begin(body.Color, body.Seed, Visitor.Of(http)));
+world.MapPost("/players", (NewGame body, HttpContext http, WorldGame game) => game.Begin(body.Color, body.Seed, Visitor.Of(http), body.Figure));
+world.MapPost("/players/{id:int}/figure", (int id, Looks body, WorldGame game) => game.Dress(id, body.Figure));
 world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
 world.MapPost("/players/{id:int}/release", (int id, WorldGame game) => game.Release(id));
 world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore store) => store.State(id, key) is { } json ? Results.Content(json, "application/json") : Results.NoContent());
@@ -145,7 +146,9 @@ app.Run();
 
 namespace MTGWorld.Server
 {
-    public sealed record NewGame(int Color, int Seed);
+    public sealed record NewGame(int Color, int Seed, int Figure = 0);
+    /// <summary>What the player looks like: a man (0) or a woman (1).</summary>
+    public sealed record Looks(int Figure);
     public sealed record DeckBody(string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes);
 
     /// <summary>

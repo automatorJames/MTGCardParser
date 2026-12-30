@@ -10,11 +10,11 @@ import type { Laid } from '../../draft/piles.ts'
 const faces = new Map<string, string>()
 /** Someone at the table, as they are painted in the world; without a name, the player. */
 export function faceOf(name: string | null, view: View = 'front', step = 0): string {
-  const key = `${name}/${view}/${step}/${name ? '' : current()?.color}`
+  const key = `${name}/${view}/${step}/${name ? '' : `${current()?.color}/${current()?.figure}`}`
   let url = faces.get(key)
   if (!url) {
     const d = name ? drafter(name) : null
-    faces.set(key, (url = (d ? paintCharacter('villager', d.region, view, step, false, false, d.variant) : paintCharacter('hero', current()?.color ?? 4, view, step)).outline().canvas().toDataURL()))
+    faces.set(key, (url = (d ? paintCharacter('villager', d.region, view, step, false, false, d.variant) : paintCharacter('hero', current()?.color ?? 4, view, step, false, false, current()?.figure)).outline().canvas().toDataURL()))
   }
   return url
 }

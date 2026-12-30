@@ -33,9 +33,13 @@ export interface Build {
   apron?: RGB
   pack?: boolean
   cut?: 'plain' | 'vest' | 'stripes' | 'sash'
+  /** A tunic that goes on into a short skirt, a band round the hair, and the color of the lips. */
+  skirt?: boolean
+  band?: RGB
+  lips?: RGB
 }
 
-type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail'
+type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail' | 'pigtails' | 'mane' | 'plait'
 
 /** Dresses someone: their skin, their hair, their clothes, what trims those, their legs, what is on their head, and whatever else. */
 export function dress(skin: string, hair: string, body: string, trim: string, legs: string, head: Build['head'], more: Partial<Build> = {}): Build {
@@ -65,6 +69,18 @@ const HEROES: Build[] = [
   b('#c98a5e', '#c2401f', '#b8391f', '#ffb347', '#4f2f28', 'hair', { cape: hex('#7f2016'), hold: 'sword' }),
   b('#a9714a', '#4a2f1c', '#3f8a40', '#d9e08a', '#5d4527', 'hood', { cape: hex('#2a5c30'), hold: 'bow' }),
 ]
+
+/** What a woman of each color has otherwise: her hair, a skirt to the tunic, and a little color on the lips. The clothes and what she holds are the same, and so is the arm that strikes (paintArm). */
+const HEROINES: Partial<Build>[] = [
+  { head: 'folk', locks: 'long', band: hex('#d9a83a') },
+  { head: 'folk', locks: 'pigtails', band: hex('#a9dcff') },
+  { locks: 'long', hair: hex('#6a2f6e') },
+  { head: 'folk', locks: 'mane' },
+  { head: 'folk', locks: 'plait', hair: hex('#6e4425'), band: hex('#d9e08a') },
+]
+const WOMEN = HEROES.map((h, i): Build => ({ ...h, ...HEROINES[i], skirt: true, lips: hex(['#cf8a72', '#bb7a6a', '#a8788a', '#a65a40', '#8a5238'][i]) }))
+/** The player's two looks, which are the variants of a hero: a man and a woman. */
+export const MAN = 0, WOMAN = 1
 
 const SKINS = ['#f1cba6', '#e8b98f', '#dca77f', '#c98f63', '#a9714a', '#7d4f33']
 const HAIR = ['#2a211f', '#4a2f1c', '#6a4630', '#8f5a2c', '#b58442', '#d8b45a', '#a8401f', '#8b8790']
@@ -115,7 +131,7 @@ export const TUCK = 4, SPLIT = 5, CLICK = 6, CROUCH = 7
 export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0, struck = false): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
-  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look] ?? later(look)
+  const c = look === 'hero' ? (variant === WOMAN ? WOMEN : HEROES)[region] : look === 'villager' ? villager(region, variant) : BUILDS[look] ?? later(look)
   const knee = step === KNEE[0] || step === KNEE[1], bound = step === BOUND[0] || step === BOUND[1], drag = step === DRAG
   const glide = step === GLIDE[0] || step === GLIDE[1], tip = step === TIPTOE[0] || step === TIPTOE[1], slump = step === SLUMP, low = drag || slump
   // With the arms doing something of their own.
@@ -163,6 +179,11 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     p.rect(cx - 3 - wide - (crouch ? 1 : 0), hip, 3 + wide, legLen - (swing > 0 ? 2 : 0), c.legs)
     p.rect(cx + (crouch ? 1 : 0), hip, 3 + wide, legLen - (swing < 0 ? 2 : 0), lit(c.legs, 0.8))
   }
+  if (c.skirt) {
+    // It swings out against the leading leg.
+    const at = cx - bw / 2 - (side ? 0 : 1), w = bw + (side ? 1 : 2), long = sat ? 1 : 3
+    p.rect(at, hip - 1, w, long, shade(c.body)); p.rect(at - (swing < 0 ? 1 : 0), hip - 2 + long, w + (swing ? 1 : 0), 1, lit(c.body, 0.72))
+  }
   p.rect(cx - bw / 2, top, bw, torso, shade(c.body))
   p.rect(cx - bw / 2, hip - 2 + bob, bw, 1, c.trim)
   if (!side && !back) p.rect(cx - 1 + turn, top, 2, 2, c.trim)
@@ -208,13 +229,14 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   switch (c.head) {
     case 'hair': cover(2, c.hair); if (!side && !behind) { p.rect(hx, hy + 2, 1, 2, c.hair); p.rect(hx + 7, hy + 2, 1, 2, lit(c.hair, 0.8)) } break
     case 'helm': cover(3, c.hair); p.rect(cx - 1 + turn, hy - 3, 2, 3, c.trim); if (!behind) p.rect(hx + (side ? 5 : 1), hy + 3, side ? 3 : 6, 2, hex('#22222e')); break
-    case 'hood': cover(2, c.cape ?? c.body); if (!behind) { p.rect(tip && side ? hx + 5 : hx, hy, side ? 3 : half ? 2 : 1, 8, c.cape ?? c.body); if (!side) p.rect(hx + 7, hy, 1, 8, lit(c.cape ?? c.body, 0.75)) } break
+    case 'hood': cover(2, c.cape ?? c.body); if (!behind) { p.rect(tip && side ? hx + 5 : hx, hy, side ? 3 : half ? 2 : 1, 8, c.cape ?? c.body); if (!side) p.rect(hx + 7, hy, 1, 8, lit(c.cape ?? c.body, 0.75)) } if (c.locks) spill(); break
     case 'hat': cover(1, c.hair); p.rect(hx - 1, hy, 10, 1, c.trim); p.poly([[hx + 1, hy], [hx + 7, hy], [hx + 3, hy - 6]], c.hair); break
     case 'fin': cover(1, c.hair); p.rect(cx - 1, hy - 3, side ? 4 : 2, 4, c.trim); break
     case 'ears': cover(c.short ? 0 : 2, c.hair); p.rect(hx - 2, hy + 2, 2, 2, c.skin); p.rect(hx - 3, hy + 1, 1, 2, c.skin); if (!side) { p.rect(hx + 8, hy + 2, 2, 2, lit(c.skin, 0.84)); p.rect(hx + 10, hy + 1, 1, 2, lit(c.skin, 0.84)) } break
     case 'folk': {
       if (c.locks !== 'none') cover(2, c.hair)
       tresses()
+      if (c.band) p.rect(hx, hy + 1, 8, 1, x => (x > hx + 5 ? lit(c.band!, 0.8) : c.band!))
       if (c.hat) hat(c.hat, c.hatColor ?? c.trim)
       break
     }
@@ -230,6 +252,7 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     else { p.rect(cx - 2 + turn * 2, ey, big, 2, eye); p.rect(cx + 1 + turn * 2, ey, big, 2, eye) }
   }
 
+  if (c.lips && !behind && c.head !== 'helm') p.rect(side ? (tip ? hx + 1 : hx + 6) : hx + 3 + turn * 2, hy + 6, side ? 1 : 2, 1, c.lips)
   if (c.beard && !behind) p.rect(side ? hx + 4 : hx + 1 + turn, hy + 6, side ? 4 : 6, 2, c.hair)
   if (c.beard && !behind) p.rect(side ? hx + 5 : hx + 2 + turn, hy + 8, side ? 3 : 4, 1, lit(c.hair, 0.85))
 
@@ -344,6 +367,14 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     }
   }
 
+  /** Hair that comes out from under a hood, down both sides. */
+  function spill() {
+    const h = c.hair, dim = lit(h, 0.8)
+    if (behind) p.rect(hx + 1, hy + 6, half ? 4 : 6, 5, shade(h))
+    else if (side) p.rect(hx + 2, hy + 3, 2, 8, h)
+    else { p.rect(hx + 1, hy + 2, 1, 5, h); p.rect(hx, hy + 7, 2, 5, h); p.rect(hx + 6 + turn, hy + 7, 2, 5, dim); if (!half) p.rect(hx + 6, hy + 2, 1, 5, dim); p.rect(hx + 1, hy + 2, 6, 1, h) }
+  }
+
   function tresses() {
     const h = c.hair, dim = lit(h, 0.8)
     switch (c.locks) {
@@ -360,6 +391,24 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
         if (!side) p.rect(hx + 7, hy, 2, 5, dim)
         break
       case 'tail': if (back) p.rect(cx - 1, hy + 4, 2, 8, dim); else if (side) { p.rect(hx - 2, hy + 2, 2, 7, h) } break
+      case 'pigtails': {
+        const tie = c.band ?? c.trim, one = (x: number, f: RGB) => { p.rect(x, hy + 3, 2, 1, tie); p.rect(x, hy + 4, 2, 6, f); p.rect(x, hy + 10, 1, 1, f) }
+        if (side) one(hx, h); else { one(hx - 2, h); one(hx + 8, dim); if (!back) { p.rect(hx, hy + 2, 1, 2, h); p.rect(hx + 7, hy + 2, 1, 2, dim) } }
+        break
+      }
+      case 'mane':
+        p.rect(hx + 1, hy - 2, 6, 2, lit(h, 1.15))
+        if (back) { p.rect(hx - 1, hy, 10, 9, shade(h)); p.rect(hx, hy + 9, 8, 2, dim) }
+        else if (side) { p.rect(hx - 2, hy, 4, 9, h); p.rect(hx - 1, hy + 9, 3, 1, dim) }
+        else { p.rect(hx - 2, hy + 1, 3, 8, h); p.rect(hx + 7, hy + 1, 3, 8, dim); p.rect(hx - 1, hy + 9, 2, 1, h); p.rect(hx + 7, hy + 9, 2, 1, dim) }
+        break
+      case 'plait': {
+        const pale = lit(h, 1.3), x = back ? cx - 1 : side ? hx + 1 : hx + 6 + turn, y = back ? hy + 5 : hy + 6
+        if (!side && !back) { p.rect(hx, hy + 2, 1, 4, h); p.rect(hx + 7, hy + 2, 1, 5, dim) }
+        p.rect(x, y, 2, 8, h); for (let i = 0; i < 8; i += 2) p.set(x + ((i / 2) % 2), y + i, pale)
+        p.rect(x, y + 7, 2, 1, c.trim)
+        break
+      }
     }
   }
 

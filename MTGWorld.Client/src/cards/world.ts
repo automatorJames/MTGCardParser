@@ -16,6 +16,8 @@ export interface SavedDeck { id: number; name: string; notes: string; modified: 
 export interface Player { id: number; color: number; seed: number; coins: number; worth: number; deckId: number | null; cards: Pile[]; decks: SavedDeck[]; extras?: string[] | null; duel?: Duel | null
   /** The latest set that is out, by its place in the order: 0 is Alpha. */
   released: number
+  /** What the player looks like: a man (0) or a woman (1). */
+  figure?: number
   /** What the parts of the game that stand on their own have to say, by their keys (the server's IWorldModule). */
   parts: Record<string, unknown>
   /** What was kept for this game with world.save, by key. */
@@ -94,7 +96,7 @@ let lately: { card: string; coins: number; copy: number | null } | null = null
 
 export const world = {
   players: () => ask<Summary[]>('players'),
-  begin: async (color: number, seed: number) => keep(await ask<Player>('players', 'POST', { color, seed })),
+  begin: async (color: number, seed: number, figure = 0) => keep(await ask<Player>('players', 'POST', { color, seed, figure })),
   open: async (id: number) => keep(await ask<Player>(`players/${id}`)),
   forget: (id: number) => ask<void>(`players/${id}`, 'DELETE'),
   close: () => have(null),

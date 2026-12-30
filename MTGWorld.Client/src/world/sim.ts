@@ -152,7 +152,7 @@ export class Sim {
   readonly random = rng(99)
 
   /** Without from it is a new game, and with it one gone on with. */
-  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from, fours = [] }: { released?: number; from?: Snapshot | null; /** Season.fours. */ fours?: readonly number[] } = {}) {
+  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from, fours = [], figure = 0 }: { released?: number; /** What the player looks like (art/characters.ts, MAN and WOMAN). */ figure?: number; from?: Snapshot | null; /** Season.fours. */ fours?: readonly number[] } = {}) {
     this.color = color
     this.world = world
     this.area = this.world
@@ -162,6 +162,7 @@ export class Sim {
       .sort((a, b) => Math.hypot(a.x - keep.x, a.y - keep.y) - Math.hypot(b.x - keep.x, b.y - keep.y))[0] ?? keep
     this.player = actor(this, 'hero', color, 'You', null, home.ex, home.ey + 0.9)
     this.player.facing = Math.PI / 2
+    this.player.variant = figure
     this.shops = shopGrades(world, home)
     this.home = { x: this.player.x, y: this.player.y }
     this.released = released

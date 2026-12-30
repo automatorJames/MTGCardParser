@@ -9,7 +9,7 @@ using MTGDuel.Server.Play;
 namespace MTGWorld.Server;
 
 /// <summary>A saved game: who is playing, and with what money. <see cref="DeckId"/> is the deck they carry. One not yet <see cref="Moved"/> has its cards as they were kept before each copy was a thing of its own. <see cref="UserId"/> is whose game it is (<see cref="Visitor.Games"/>), null for this computer's owner.</summary>
-public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, int? UserId = null);
+public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, int? UserId = null, int Figure = 0);
 
 /// <summary>
 /// What a duel is for, and how it went. While it is being played <see cref="Won"/> is null and <see cref="MatchId"/> is the match;
@@ -47,6 +47,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         if col_length('WorldUser', 'Email') is null alter table WorldUser add Email nvarchar(254) collate Latin1_General_100_BIN2 null;
         if indexproperty(object_id('WorldUser'), 'UX_WorldUser_Email', 'IndexID') is null exec('create unique index UX_WorldUser_Email on WorldUser (Email) where Email is not null');
         if col_length('WorldPlayer', 'UserId') is null alter table WorldPlayer add UserId int null constraint FK_WorldPlayer_User references WorldUser;
+        if col_length('WorldPlayer', 'Figure') is null alter table WorldPlayer add Figure tinyint not null constraint DF_WorldPlayer_Figure default 0;
         if object_id('WorldCard') is null create table WorldCard (
             PlayerId int not null constraint FK_WorldCard_Player references WorldPlayer on delete cascade, Name nvarchar(256) not null,
             Count int not null constraint CK_WorldCard_Count check (Count > 0), Got datetime2 not null, constraint PK_WorldCard primary key (PlayerId, Name));
@@ -214,7 +215,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             : db.Query<CardValue>("select Name, convert(int, Rarity) Rarity, Strength, Price, Joke from WorldCardValue").ToList());
     }
 
-    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, UserId from WorldPlayer";
+    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, UserId, convert(int, Figure) Figure from WorldPlayer";
 
     const string TheirOwn = "(UserId = @Games or UserId is null and @Games is null)";
 
@@ -237,9 +238,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     }
 
     /// <summary>A new game, with only the first set out: the player, their starting deck, saved and owned, and the cards that came with it.</summary>
-    public WorldPlayer Begin(int color, int seed, int coins, string deckName, IReadOnlyList<DeckEntry> deck, IReadOnlyList<NewCopy> cards, Visitor who = null) => Together(w =>
+    public WorldPlayer Begin(int color, int seed, int coins, string deckName, IReadOnlyList<DeckEntry> deck, IReadOnlyList<NewCopy> cards, Visitor who = null, int figure = 0) => Together(w =>
     {
-        var id = w.Scalar<int>("insert WorldPlayer (Color, Seed, Coins, Created, Played, Moved, UserId) output inserted.PlayerId values (@color, @seed, @coins, sysutcdatetime(), sysutcdatetime(), 1, @Games)", new { color, seed, coins, who?.Games });
+        var id = w.Scalar<int>("insert WorldPlayer (Color, Seed, Coins, Created, Played, Moved, UserId, Figure) output inserted.PlayerId values (@color, @seed, @coins, sysutcdatetime(), sysutcdatetime(), 1, @Games, @figure)", new { color, seed, coins, who?.Games, figure });
         w.Put(id, ReleasedKey, "0");
         foreach (var x in cards)
             w.Gain(id, x);
@@ -247,6 +248,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         w.Execute("update WorldPlayer set DeckId = @deckId where PlayerId = @id", new { id, deckId });
         return w.Single<WorldPlayer>(PlayerRow + " where PlayerId = @id", new { id });
     });
+
+    /// <summary>What the player looks like from now on.</summary>
+    public void Dress(int id, int figure) => Look(db => db.Execute("update WorldPlayer set Figure = @figure where PlayerId = @id", new { id, figure }));
 
     public void Touch(int id)
     {

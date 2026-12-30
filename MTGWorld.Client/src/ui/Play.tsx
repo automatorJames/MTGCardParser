@@ -37,7 +37,7 @@ interface Panel { screen: Screen; with?: unknown }
 interface Dueling { duel: Duel; foe: Foe | null }
 
 /** The walk through the world, with whatever is over it. */
-export function Play({ color, world: seed, onLeave }: { color: number; world: number; onLeave: () => void }) {
+export function Play({ color, figure, world: seed, onLeave }: { color: number; figure: number; world: number; onLeave: () => void }) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null), opens = useRef<(screen: string, with_?: unknown) => void>(() => {})
@@ -54,7 +54,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
-    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, fours: tallies(current()).map(t => t.four / 100), from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
+    const g = new Game(host.current!, color, seed, { figure, released: (current() as { released?: number } | null)?.released ?? BEFORE, fours: tallies(current()).map(t => t.four / 100), from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
     game.current = g
     walking(g.sim)
     ;(window as unknown as { game: Game }).game = g

@@ -22,7 +22,7 @@ export function useClock(rate = 8): number {
 const TURNED: [View, boolean][] = [['side', false], ['quarter', false], ['front', false], ['quarter', true], ['side', true], ['away', true], ['back', false], ['away', false]]
 
 /** The player before a mirror: they turn to the cursor, and walk on the spot. */
-export function Hero({ region, k = 9 }: { region: number; k?: number }) {
+export function Hero({ region, figure, k = 9 }: { region: number; figure: number; k?: number }) {
   const at = useRef<HTMLDivElement>(null), [turn, setTurn] = useState(2), clock = useClock(8)
   useEffect(() => {
     const f = (e: PointerEvent) => {
@@ -36,9 +36,9 @@ export function Hero({ region, k = 9 }: { region: number; k?: number }) {
   }, [])
   const [view, left] = TURNED[turn], step = Math.floor(clock * 4) % 4
   const of = useMemo(() => {
-    const p = paintCharacter('hero', region, view, step, left)
+    const p = paintCharacter('hero', region, view, step, left, false, figure)
     return left ? p.mirror() : p
-  }, [region, view, left, step])
+  }, [region, figure, view, left, step])
   return <div className="hero" ref={at} style={{ width: SPRITE_W * k, height: SPRITE_H * k }}><Sprite of={of} k={k} label="You, in the mirror" /></div>
 }
 

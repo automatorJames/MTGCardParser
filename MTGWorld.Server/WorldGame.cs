@@ -12,10 +12,10 @@ public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int C
 /// order. <see cref="Parts"/> is what the modules have to say, by their keys. <see cref="State"/> is what the client keeps here, by
 /// its keys, <see cref="Duel"/> the duel they were in the middle of when they left, and <see cref="Last"/> how the latest one that is over went, which
 /// they may not have been there to see: all three only as a game is opened.
-/// <see cref="Extras"/> are the cards that came with the deck, for a new game only.
+/// <see cref="Extras"/> are the cards that came with the deck, for a new game only. <see cref="Figure"/> is 0 for a man and 1 for a woman.
 /// </summary>
 public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, int Released, IReadOnlyList<Pile> Cards, IReadOnlyList<DeckView> Decks, Dictionary<string, object> Parts,
-    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null);
+    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null, int Figure = 0);
 
 /// <summary>A duel that is over: whom it was with by what the world knows them by (Actor.post there), if they are one of a kind, and the card that changed hands.</summary>
 public sealed record LastDuel(int Id, string Post, bool? Won, string Card, string Foe);
@@ -62,7 +62,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     }).ToList();
 
     /// <param name="who">Whose game it is to be: this computer's owner's, if nobody is named.</param>
-    public PlayerView Begin(int color, int seed, Visitor who = null)
+    public PlayerView Begin(int color, int seed, Visitor who = null, int figure = 0)
     {
         if (color is < 0 or > 4)
             throw new RefusedException("There is no such color.");
@@ -70,7 +70,15 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         var extras = market.Draw(_chance, Starters.Extras, 0, Starters.Dearest);
         NewCopy Some(string name) => new(name, "starter", Set: store.Printings.Any(_chance, name, 0), Wear: Condition.Worn(_chance, "starter"));
         var cards = deck.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)).Concat(extras).Where(x => !Starters.IsFree(x)).Select(Some).ToList();
-        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards, who)) with { Extras = extras, State = [] };
+        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards, who, figure == 1 ? 1 : 0)) with { Extras = extras, State = [] };
+    }
+
+    /// <summary>Has the player look like the other of the two.</summary>
+    public PlayerView Dress(int id, int figure)
+    {
+        Need(id);
+        store.Dress(id, figure == 1 ? 1 : 0);
+        return Now(id);
     }
 
     /// <summary>Everything a player has, as they sit down to play.</summary>
@@ -88,7 +96,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     {
         var copies = store.Copies(x.PlayerId);
         var piles = copies.GroupBy(c => c.Name).Select(c => new Pile(c.Key, c.Count(), [.. Best(c).Select(View)])).ToList();
-        return new(x.PlayerId, x.Color, x.Seed, x.Coins, copies.Sum(market.Seems), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId));
+        return new(x.PlayerId, x.Color, x.Seed, x.Coins, copies.Sum(market.Seems), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId), Figure: x.Figure);
     }
 
     CopyView View(Copy x) => new(x.Id, x.Set, x.Foil, x.Fake ? x.Flaw ?? Fakes.Make(new Random(x.Id), 0) : null, x.Wear, Condition.Of(x.Wear).Name, market.Seems(x), x.Stored, x.Sleeve, x.SleeveLeft, x.How, x.From, DateTime.SpecifyKind(x.Got, DateTimeKind.Utc), x.Played, x.Won);

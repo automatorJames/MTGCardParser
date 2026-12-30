@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beatenOf } from '../../cards/small.ts'
-import { usePlayer } from '../../cards/world.ts'
+import { usePlayer, world } from '../../cards/world.ts'
 import { lends } from '../../world/company/talents.ts'
 import { calledFirst, HABITS, habitOf } from '../../world/company/habits.ts'
 import { lookOf } from '../../world/company/who.ts'
@@ -9,6 +9,7 @@ import { Creature, Hero } from '../small/Sprite.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
 function Mirror({ onClose, game }: ScreenProps) {
+  const [figure, setFigure] = useState(game.sim.player.variant)
   const player = usePlayer(), [says, setSays] = useState<string | null>(null)
   // One that comes along keeps its habits to itself until it does.
   const along = companyOn(game.sim), [pet, setPet] = useState(along.look), [called, setCalled] = useState(along.called), { needs, kinds } = beatenOf(player)
@@ -23,7 +24,8 @@ function Mirror({ onClose, game }: ScreenProps) {
     <div className="sheet mirror" role="dialog" aria-label="Company">
       <header><h2>Company</h2><span className="quiet">{says ?? `Beat a creature ${needs} times, and a small one may take to you. It helps you in its own way.`}</span><span className="grow" /><button className="close" onClick={onClose}>Close</button></header>
       <div className="mirror-body">
-        <div><div className="glass"><Hero region={game.sim.color} k={9} />{pet ? <div className="beside"><Creature look={pet} k={4} /></div> : null}</div>
+        <div><div className="glass"><Hero region={game.sim.color} figure={figure} k={9} />{pet ? <div className="beside"><Creature look={pet} k={4} /></div> : null}</div>
+          <button className="change" onClick={() => { const to = figure ? 0 : 1; game.sim.player.variant = to; setFigure(to); void world.change('/figure', 'POST', { figure: to }).catch(e => setSays((e as Error).message)) }}>Look like a {figure ? 'man' : 'woman'}</button>
           {pet ? <label className="name-tag">It answers to <input maxLength={20} value={called} onChange={e => { setCalled(e.target.value); if (e.target.value.trim()) along.call(e.target.value.trim()) }} onKeyDown={e => e.stopPropagation()} /><small className="lends">It {lends(pet)}.</small></label> : null}
         </div>
         <div className="rack">

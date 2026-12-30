@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { paintCharacter } from '../../art/characters.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { ASLEEP, world } from '../../cards/world.ts'
 import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
 import { SettingsPanel } from '../SettingsPanel.tsx'
+import { MusicToggle } from '../Toggles.tsx'
+import type { TitleMusic } from '../../sound/title.ts'
 import { games as list, rename, type Saved } from './api.ts'
 import { dropMaps, MapPic } from './MapPic.tsx'
 import { COLORS, LONGEST, suggest } from './names.ts'
@@ -23,9 +26,20 @@ const PLAYS = [
   'Big creatures, and soon. The easiest to begin with.',
 ]
 
+const FIGURES = ['Man', 'Woman']
+/** Somebody in that color, as they are in the world. */
+function Figure({ color, figure }: { color: number; figure: number }) {
+  const at = useRef<HTMLCanvasElement>(null)
+  useEffect(() => { const c = at.current!, p = paintCharacter('hero', color, 'front', 0, false, false, figure); c.width = p.w; c.height = p.h; c.getContext('2d')!.putImageData(new ImageData(p.data, p.w, p.h), 0, 0) }, [color, figure])
+  return <canvas ref={at} aria-hidden="true" />
+}
+
 interface Props {
   color: number
   onColor: (color: number) => void
+  /** What the player is to look like: a man (0) or a woman (1). */
+  figure: number
+  onFigure: (figure: number) => void
   /** A map asked for in the address, or null. */
   asked: number | null
   onBegin: (name: string, seed: number) => Promise<void>
@@ -33,13 +47,21 @@ interface Props {
 }
 
 /** The title: the games there are to go on with, and a new one. */
-export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
+export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen }: Props) {
   const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false), [reporting, setReporting] = useState(false)
   const [me, setMe] = useState<Me | null>(null), [managing, setManaging] = useState(false)
   // Without its server there is nobody to be.
   useEffect(() => { void whoami().then(setMe, () => {}) }, [])
   const [own, setOwn] = useState<string | null>(null), [hint, setHint] = useState(() => COLORS.map((_, i) => suggest(i)))
   const [other, setOther] = useState(asked ?? 0), [fresh, setFresh] = useState(asked !== null && asked !== KNOWN), past = useRef<number[]>([])
+  // The music of the color, which is fetched with all that makes it once the menu is up.
+  const music = useRef<TitleMusic | null>(null), picked = useRef(color)
+  useEffect(() => {
+    let live = true
+    void import('../../sound/title.ts').then(m => { if (live) (music.current = new m.TitleMusic()).play(picked.current) })
+    return () => { live = false; music.current?.dispose(); music.current = null }
+  }, [])
+  useEffect(() => { picked.current = color; music.current?.play(color) }, [color])
   const failed = (e: unknown) => setTrouble((e as Error).message)
   // The list is read again on coming back to the menu, and once more a little later: the game just left may still be saying where it was.
   useEffect(() => {
@@ -51,21 +73,25 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
   }, [])
   const during = async (act: () => Promise<void>) => { setBusy(true); try { await act() } catch (e) { failed(e) } finally { setBusy(false) } }
   const another = () => { const n = anotherMap(Math.random(), past.current); past.current = [...past.current.slice(-40), n]; setOther(n); setFresh(true) }
-  const name = own ?? hint[color]
+  const name = own ?? hint[color], some = !!games?.length
   return (
-    <main className="menu">
+    <main className={`menu${some ? ' kept' : ''}`}>
       <div className="title" aria-hidden="true">
         {/* All five are there from the start, so that changing color fades from one to the next with nothing to wait for. */}
         {COLORS.map((name, i) => <img key={name} src={`/title/${name.toLowerCase()}.jpg`} alt="" className={i === color ? 'shown' : undefined} />)}
-        <Suspense fallback={null}><Title color={color} /></Suspense>
+        <Suspense fallback={null}><Title color={color} figure={figure} /></Suspense>
       </div>
       <h1>Overworld</h1>
-      <section className="new" aria-label="A new game">
-        <h2>{games?.length ? 'Or begin anew' : 'Begin'}</h2>
+      {/* Which boxes there are is known once the games have been listed. */}
+      {games ? <section className="new" aria-label="A new game">
+        <h2>{some ? 'Or begin anew' : 'Begin anew'}</h2>
         <div className="colors" role="radiogroup" aria-label="Your color">
           {COLORS.map((c, i) => <button key={c} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => onColor(i)}>{c}</button>)}
         </div>
         <p className="plays">{PLAYS[color]}</p>
+        <div className="figures" role="radiogroup" aria-label="What you look like">
+          {FIGURES.map((f, i) => <button key={f} role="radio" aria-checked={i === figure} onClick={() => onFigure(i)}><Figure color={color} figure={i} />{f}</button>)}
+        </div>
         <label className="name">Your name
           <span><input value={name} maxLength={LONGEST} spellCheck={false} onChange={e => setOwn(e.target.value)} onFocus={e => e.target.select()} /><button title="Another name" aria-label="Another name" onClick={() => { setOwn(null); setHint(hint.map((h, i) => (i === color ? suggest(i, [h, ...(games ?? []).map(g => g.name)]) : h))) }}>↻</button></span>
         </label>
@@ -74,12 +100,12 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           <button role="radio" aria-checked={fresh} onClick={() => (other ? setFresh(true) : another())}>{other ? <MapPic seed={other} color={color} /> : <span className="map-pic unknown">?</span>}{other ? `World ${other}` : 'A new world'}</button>
         </div>
         {fresh ? <button className="another" onClick={another}>Not this one, another</button> : null}
-        <button className="go" autoFocus={games?.length === 0} disabled={busy || games === null || !name.trim()} onClick={() => void during(() => onBegin(name.trim(), fresh && other ? other : KNOWN))}>{games?.length ? 'New game' : 'Set out'}</button>
-      </section>
-      {games?.length ? (
+        <button className="go" autoFocus={!some} disabled={busy || !name.trim()} onClick={() => void during(() => onBegin(name.trim(), fresh && other ? other : KNOWN))}>{some ? 'New game' : 'Set out'}</button>
+      </section> : null}
+      {some ? (
         <section className="games" aria-label="Go on with">
           <h2>Go on with</h2>
-          <ul>{games.map((g, i) => (
+          <ul>{games!.map((g, i) => (
             <SavedGame key={g.id} game={g} first={i === 0} busy={busy} onOpen={() => void during(() => onOpen(g.id))}
               onName={to => void rename(g.id, to).then(() => setGames(all => all!.map(x => (x.id === g.id ? { ...x, name: to } : x))), failed)}
               onForget={() => void world.forget(g.id).then(() => setGames(all => all!.filter(x => x.id !== g.id)), failed)} />
@@ -97,6 +123,7 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           <div><dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd></div>
           <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
         </dl>
+        <MusicToggle />
         {me?.owner && <button className="tune" onClick={() => setManaging(true)}>Users</button>}
         {me && !me.here && <span className="leave">{me.name}<button className="tune" onClick={() => location.assign('/cdn-cgi/access/logout')}>Sign out</button></span>}
         <button className="tune" onClick={() => setReporting(true)}>Report a bug</button>
