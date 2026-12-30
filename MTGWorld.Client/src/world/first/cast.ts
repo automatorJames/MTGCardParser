@@ -25,10 +25,10 @@ export const SAYS = {
   again: ['Have you beaten a guardian yet? They\u2019re at the gates, and in the keeps! Beat one, and the next set of cards is almost here.', 'Every time you win a good card, swap it for a weak one in your deck. That\u2019s how mine got good.', 'The lands in that box are free. Peregrine still paid for them.', 'Peregrine wants another duel with you. I said you were busy.'],
 } as const
 
-/** What the cousin says: to whoever comes along alone, on meeting the player, at the table, and after it. */
+/** What the cousin says, on meeting the player also how a duel begins here and how in a town: to whoever comes along alone, on meeting the player, at the table, and after it. */
 export const PROUD = {
   alone: ['Have you seen Fennel? My cousin is late, as usual.', 'Please don\u2019t stand so near. This coat is new.'],
-  hail: 'This is who you found, Fennel? In those clothes?',
+  hail: ['This is who you found, Fennel? In those clothes?', 'Very well. We\u2019ll both start with two basic lands in play, as is the fashion for quick duels like this.', 'The tournaments in towns work differently. Those are full games: you start at 20 life, with no lands in play.'],
   begin: 'Every card in my deck was expensive. We play without an ante, just for fun. I wouldn\u2019t want to win anything of yours.',
   hurt: 'Mind the coat!',
   won: 'Of course I won. I only buy the best.',

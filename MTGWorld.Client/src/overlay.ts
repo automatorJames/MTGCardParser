@@ -227,11 +227,15 @@ export class Overlay {
       const at = view.project(c.x, c.y, (c.up ?? 1.6) + c.age)
       if (at) this.text(c.text, at.x, at.y, c.size ?? 26, Math.min(1, (0.9 - c.age) * 3), c.color ?? '#ffe08a')
     }
-    if (sim.speech) this.bubble(sim.speech.of, sim.speech.text, view)
+    this.said = null
+    if (sim.speech) this.bubble(sim.speech.of, sim.speech.text, view, sim.talking)
   }
 
+  /** Where on the screen that bubble is, if there is one. */
+  said: { x: number; y: number; w: number; h: number } | null = null
+
   /** What someone says, or what is to be seen in a thing, in a bubble over it that stays on the screen. */
-  private bubble(of: Interest, words: string, view: Diorama) {
+  private bubble(of: Interest, words: string, view: Diorama, more: boolean) {
     // Clear of what rises out of the chest, and of a purring cat's hearts.
     const at = view.project(of.x, of.y, topOf(of) + (!isActor(of) && (of.piece === 'chest' || of.piece === 'cat' || of.piece === 'dragon') ? 0.6 : 0))
     if (!at) return
@@ -249,6 +253,7 @@ export class Overlay {
     const h = lines.length * high + 34
     const x = Math.round(Math.max(8, Math.min(this.canvas.width - w - 8, at.x - w / 2))), y = Math.round(Math.max(8, at.y - h - 8))
     const tail = Math.round(Math.max(x + 14, Math.min(x + w - 14, at.x)))
+    this.said = { x, y, w, h }
     g.fillStyle = '#1d1426'
     g.fillRect(x - 3, y, w + 6, h); g.fillRect(x, y - 3, w, h + 6); g.fillRect(tail - 8, y + h, 16, 6); g.fillRect(tail - 5, y + h + 6, 10, 4)
     g.fillStyle = '#fff6dc'
@@ -259,6 +264,8 @@ export class Overlay {
     g.font = font
     g.fillStyle = '#2a1c30'
     lines.forEach((l, i) => g.fillText(l, x + 14, y + 41 + i * high))
+    // A small arrow, where a click anywhere goes on with the talk.
+    if (more) { const by = y + h - 11 + (Math.sin(this.clock * 6) > 0 ? 1 : 0); g.fillStyle = '#8a4a2a'; g.fillRect(x + w - 19, by, 10, 2); g.fillRect(x + w - 17, by + 2, 6, 2); g.fillRect(x + w - 15, by + 4, 2, 2) }
     g.textAlign = 'center'
   }
 

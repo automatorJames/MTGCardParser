@@ -275,6 +275,11 @@ export class Sim {
     look(this, steer.aim)
   }
 
+  /** Whether what is being said is part of a talk, which a click anywhere goes on with: the first minutes, a guardian who has been beaten. */
+  get talking(): boolean { return !!this.speech && this.systems.some(s => s.talking?.(this)) }
+  /** Goes on with it, without waiting until it could have been read. */
+  hear() { const on = this.systems.filter(s => s.talking?.(this)); this.speech = null; for (const s of on) s.hear?.(this) }
+
   /** Whether the player stands in water. */
   get wading(): boolean { return over(this, this.player) && this.player.z < SURFACE - 0.1 }
 

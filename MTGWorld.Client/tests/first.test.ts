@@ -51,7 +51,7 @@ function follow(sim: Sim, done: () => boolean, seconds = 60): boolean {
 }
 /** The cousin has come up to the player: the duel, and what the server says of it. */
 function duel(sim: Sim, won: boolean | null) {
-  assert.ok(wait(sim, 6, () => !!sim.encounter), 'the cousin challenges')
+  assert.ok(wait(sim, 30, () => !!sim.encounter), 'the cousin challenges')
   assert.equal(sim.scene, null)
   const ante = sim.wants.find(w => w.kind === 'ante')!
   assert.ok(ante.kind === 'ante' && ante.by === '/cousin/duel' && ante.foe === COUSIN.name && ante.place === RIVAL)
@@ -232,7 +232,7 @@ test('left in the middle, it goes on where it was', () => {
   out(nothing)
   cut(nothing)
   assert.ok(follow(nothing, () => firstOf(nothing).stage === 'duel'))
-  assert.ok(wait(nothing, 6, () => !!nothing.encounter))
+  assert.ok(wait(nothing, 30, () => !!nothing.encounter))
   nothing.duel()
   nothing.dismiss(false)
   nothing.wants = []

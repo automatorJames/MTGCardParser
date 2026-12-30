@@ -81,8 +81,8 @@ export class Game {
     this.input = new Input(this.overlay.canvas)
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
-    this.input.onLeft = () => this.goToCursor()
-    this.input.onRight = () => this.act()
+    this.input.onLeft = () => { if (!this.hear()) this.goToCursor() }
+    this.input.onRight = () => { if (this.sim.scene) this.hear(); else this.act() }
     this.unheard = settings.subscribe(() => this.apply())
     this.apply()
     this.watch = new ResizeObserver(() => this.resize())
@@ -232,6 +232,21 @@ export class Game {
     return found.sort((a, b) => b.y - a.y)[0] ?? wall?.site ?? null
   }
 
+  /** Whether the cursor is on what somebody is saying. */
+  private get onSaid(): boolean { const c = this.input.pointer, b = this.overlay.said; return !!c && !!b && c.x >= b.x && c.x <= b.x + b.w && c.y >= b.y && c.y <= b.y + b.h }
+
+  /** A click goes on with what is being said: anywhere during a talk, and else on the bubble itself. True if that is what it did. */
+  private hear(): boolean {
+    const { sim } = this, of = sim.speech?.of
+    if (!of || sim.encounter) return false
+    if (sim.talking) { sim.hear(); return true }
+    if (!this.onSaid) return false
+    // Whoever has more to say in town says the next of it, as if spoken to again.
+    if (sim.calm && (isActor(of) ? !of.serves && (of.lines.length > 1 || !!of.soul) : of.kind === 'thing' && (of.lines?.length ?? 0) > 1)) sim.visit(of)
+    else sim.speech = null
+    return true
+  }
+
   /** Sends the player to what is under the cursor. */
   private goToCursor() {
     const c = this.input.pointer, it = this.under(), at = c && this.view.pick(c.x, c.y)
@@ -361,7 +376,7 @@ export class Game {
     const { sim, view } = this, hover = this.hovered()
     this.stale = false
     view.mark(hover)
-    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
+    this.overlay.canvas.style.cursor = hover || this.onSaid ? 'pointer' : ''
     view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
     view.frame(sim, dt, this.feet.pose, hour)
     // Whoever is saying something has their name over that already.

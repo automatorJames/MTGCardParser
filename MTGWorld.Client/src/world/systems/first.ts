@@ -48,15 +48,13 @@ const QUIET = 26, GONE = 60
 const SEES = 5, CLOSE = 1.6, LATE = 40, STRAYED = 13
 /** The evening: when the father comes in, when both begin to speak, and the hour. */
 const COMES = 1.2, SPEAK = 4, HOUR = 19.3
-/** How long the cousin's greeting stands before the cards are out. */
-const HAIL = 3.2
 
 interface Saved { tale: 2; step: Step }
 interface Line { who: 'fennel' | 'cousin'; says: string }
 
 export function first(): First {
   let at: Saved | null = null, town: Site | null = null, brambles: Point | null = null, fennel: Actor | null = null, cousin: Actor | null = null, father: Actor | null = null, stands: Point = { x: 0, y: 0 }
-  let way: Point[] = [], goal = '', waiting = false, still = 0, since = 9, turn = 0, leaving = 0, t = 0, late = 0, look = 0, hunts = false, strayed = false, hail = 0, wait = 0, asked = false, wished = 0
+  let way: Point[] = [], goal = '', waiting = false, still = 0, since = 9, turn = 0, leaving = 0, t = 0, late = 0, look = 0, hunts = false, strayed = false, hail = false, explained = false, wait = 0, asked = false, wished = 0
   let quiet: Actor[] = [], how: Went | null = null, script: Line[] = [], scripted = false, chase: Point[] = []
 
   const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -224,12 +222,15 @@ export function first(): First {
   function confront(sim: Sim, a: Actor) {
     const p = sim.player
     at!.step = 'duel'
-    hail = HAIL
+    hail = true
     stop(sim)
     p.vx = p.vy = 0
     p.facing = Math.atan2(a.y - p.y, a.x - p.x)
     sim.scene = { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2, up: 1.1, near: 0.86 }
-    say(sim, a, PROUD.hail)
+    // How the game is played is told once.
+    say(sim, a, PROUD.hail[0])
+    script = explained ? [] : PROUD.hail.slice(1).map(says => ({ who: 'cousin', says }))
+    explained = true
   }
   function challenge(sim: Sim) {
     sim.scene = null
@@ -252,8 +253,8 @@ export function first(): First {
     at = { tale: 2, step: 'over' }
     leaving = sim.area === sim.world ? 9 : 0
     goal = ''; chase = []; script = []
-    if (hail > 0) sim.scene = null
-    hail = 0
+    if (hail) sim.scene = null
+    hail = false
     release(sim)
     if (!leaving) { take(sim, fennel); take(sim, cousin) }
   }
@@ -342,7 +343,7 @@ export function first(): First {
       const here = sim.area === sim.world, p = sim.player
       if (quiet.length && here && sim.house && gap(p, sim.house) > GONE) release(sim)
       if (at.step === 'duel') {
-        if (hail > 0) { if ((hail -= dt) <= 0) challenge(sim); return }
+        if (hail) { if (speak(sim, dt)) { hail = false; challenge(sim) } return }
         if (sim.encounter || sim.against) { wait = 0; return }
         // One that came to nothing is played again.
         if (how) after(sim)
@@ -388,6 +389,9 @@ export function first(): First {
       return fennel && sim.calm && sim.target === fennel && inShop(sim) ? 'Show Fennel your cards' : null
     },
     marks: sim => (at && fennel && ['stuck', 'free', 'way'].includes(at.step) && gap(fennel, sim.player) > 5 ? [{ x: fennel.x, y: fennel.y, wide: 2.5, color: '#ffe08a', name: 'Fennel' }] : []),
+
+    talking: sim => !!at && (at.step === 'home' ? !!father && !asked : (hail || at.step === 'free' || (at.step === 'after' && scripted)) && (sim.speech?.of === fennel || sim.speech?.of === cousin)),
+    hear() { wait = 0; if (at?.step === 'home') t = Math.max(t, SPEAK) },
 
     went(now) { if (now) how = now },
     heard(sim) {

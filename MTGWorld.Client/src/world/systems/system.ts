@@ -34,6 +34,10 @@ export interface System {
   act?(sim: Sim, toward?: number, at?: Interest | null): boolean
   /** What the right button would do, if act has a use for it now. */
   prompt?(sim: Sim): string | null
+  /** Whether what is being said just now is part of a talk, which a click anywhere goes on with. */
+  talking?(sim: Sim): boolean
+  /** The player has clicked away what was said in such a talk, and wants to hear the next of it. */
+  hear?(sim: Sim): void
   /** Whether there is something to listen to, and the music is turned right down. */
   hush?(sim: Sim): boolean
   /** The sun has come up on another day. */

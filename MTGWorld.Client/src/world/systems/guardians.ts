@@ -171,6 +171,9 @@ export function guardians(): Guardians {
       }
     },
 
+    talking: () => !!self.fall,
+    // On to the next thing there is to see, or to the end of it.
+    hear() { const f = self.fall; if (f) f.t = f.t < FALL.look ? FALL.look - 0.001 : f.t >= FALL.last ? FALL.over : f.t },
     save: () => ({ free }),
     load(_, saved) { free = [...((saved as { free?: number[] }).free ?? [])] },
   }
