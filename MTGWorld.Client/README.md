@@ -25,7 +25,7 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 | Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
 | Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the cursor turns the slash and not the walk: the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
 | In town: talk, look, open | Right button, which holds out a hand there, as no blades are drawn in town. It does what there is to do with whoever or whatever is in front of the player; a click with the left button goes to them and does it |
-| Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
+| Jump | Space, or the mouse's forward button. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
 

@@ -1,3 +1,6 @@
+/** What a mouse event calls the button that goes forward. */
+const FORWARD = 4
+
 /** The mouse, which the game gives its meaning to, and the keys. */
 export class Input {
   private readonly stop = new AbortController()
@@ -37,6 +40,12 @@ export class Input {
     }, { signal })
     // Nor does the map or a button under the cursor keep whoever is leading from striking.
     addEventListener('mousedown', e => { if (this.held && this.enabled && e.button === 2 && e.target !== on) this.onRight() }, { signal })
+    // The button at the thumb that goes forward jumps, whatever the cursor is over and whatever else is held, and never takes the browser to another page.
+    for (const kind of ['mousedown', 'mouseup', 'auxclick'] as const) addEventListener(kind, e => {
+      if (e.button !== FORWARD) return
+      e.preventDefault()
+      if (kind === 'mousedown' && this.enabled) this.onKey('Space')
+    }, { signal, capture: true })
     on.addEventListener('contextmenu', e => e.preventDefault(), { signal })
     on.addEventListener('auxclick', e => e.preventDefault(), { signal })
     on.addEventListener('wheel', e => { e.preventDefault(); this.onWheel(-Math.sign(e.deltaY)) }, { signal, passive: false })

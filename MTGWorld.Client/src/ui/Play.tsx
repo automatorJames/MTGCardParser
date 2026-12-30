@@ -192,7 +192,7 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
         <div className="left">
           {help && (
             <div className="help">
-              <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+              <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> or the mouse’s <b>forward button</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
             </div>
           )}
         </div>
