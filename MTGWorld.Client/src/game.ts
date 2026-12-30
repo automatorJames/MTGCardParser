@@ -1,5 +1,5 @@
 import { heightOf } from './art/bestiary.ts'
-import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
+import { Feet, fit, fitTwo, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { Lead } from './lead.ts'
 import { drawMinimap, framed, SPAN, wordAt } from './minimap.ts'
@@ -341,7 +341,7 @@ export class Game {
     this.show()
     const pulse = this.pulse
     // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
-    sim.airs = pulse && ((natural, clearing, atOnce) => fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, atOnce ? { ...pulse, late: 0 } : pulse))
+    sim.airs = pulse && ((natural, clearing, atOnce, twice) => { const by = atOnce ? { ...pulse, late: 0 } : pulse; return twice ? fitTwo(natural, by) : fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, by) })
     sim.slope = view.slope
     // A blow goes back the way the last one came if it follows within a beat, or what a hand makes of one.
     sim.measure = pulse ? 2.3 / pulse.rate : 0.7

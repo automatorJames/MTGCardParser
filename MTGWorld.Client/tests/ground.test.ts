@@ -28,7 +28,7 @@ test('a rise stops a walker however it is met, is jumped by one who jumps, and o
     until(sim, () => false, 2, () => ({ x: 0.7, y }))
     assert.ok(sim.player.x < 84 && sim.player.z === 0, `walked up to ${sim.player.x}`)
     sim.jump()
-    until(sim, () => false, 0.6, () => ({ x: 0.7, y }))
+    until(sim, () => false, 1.2, () => ({ x: 0.7, y }))
     assert.ok(sim.player.x > 84 && sim.player.z === 0, `jumped only to ${sim.player.x}, ${sim.player.z}`)
   }
   const sent = ledge()

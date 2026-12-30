@@ -242,6 +242,12 @@ export function fit(natural: number, shortest: number, longest: number, p: Pulse
   }
 }
 
+/** How long a jump should last that takes the time of two: as long as if one had followed the other at once. */
+export function fitTwo(natural: number, p: Pulse): number {
+  const one = fit(natural, STRETCH.short, STRETCH.long, p)
+  return one + fit(natural, STRETCH.short, STRETCH.long, { ...p, late: 0, until: half => p.until(half) - one })
+}
+
 /** How long to hold back a sound that comes a hair before the music, so that the two come together: the time to the next half beat, or nothing if that is too far off. */
 export function nudge(p: Pulse | null, most: number): number {
   const wait = p ? p.until(Math.floor(p.at) + 1) : Infinity

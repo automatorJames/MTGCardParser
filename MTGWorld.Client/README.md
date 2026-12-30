@@ -198,7 +198,7 @@ Guards and ambushers keep their own looks, and have decks of their own (see Who 
 
 **Roads** are no quicker than the ground beside them. They were for a while, but are hard to keep to.
 
-**A rise in the ground** has to be jumped by the player; going down needs nothing. Mobs hop up by themselves.
+**A rise in the ground** has to be jumped by the player, with a long jump (below, "The long jump"); going down needs nothing. Mobs hop up by themselves.
 
 **What a blow strikes** is what the slash is seen to touch, for as long as it sweeps (`slashed` in `sim.ts`): the slash is drawn from the same numbers (`SLASH`), and the camera's slope is taken into account.
 
@@ -551,7 +551,9 @@ Each has a flourish of its own as well, once or twice in eight bars, where its t
 
 In water it is the same everywhere: left and right, low and high, one to a beat and quite even, however the tune swings.
 
-**A jump** goes as high as ever, but lasts up to a third longer or not much over half as long so as to land on the beat, or failing that on a half or a quarter of it (`fit` and `STRETCH` in `feet.ts`). It is reckoned from the beat as the player hears it, which is some hundredths of a second after it is played (`late` in `Pulse`, from the browser's own figure): a jump made right on what one hears had counted as late, and in quick tunes missed the next beat for the half after it. One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
+**A jump** goes as high as ever, but lasts up to a third longer or not much over half as long so as to land on the beat, or failing that on a half or a quarter of it (`fit` and `STRETCH` in `feet.ts`). It is reckoned from the beat as the player hears it, which is some hundredths of a second after it is played (`late` in `Pulse`, from the browser's own figure): a jump made right on what one hears had counted as late, and in quick tunes missed the next beat for the half after it. One made a hair before the beat is heard on it. Over a hole in a dungeon it is never made shorter.
+
+**The long jump** (`src/world/sim/flight.ts`; the user's wish, 2026-12-30, to see how it feels). A jump over something in the way, up a step or down one lasts exactly as long as two ordinary ones, the second following at once (`fitTwo` in `feet.ts`), so that a row of jumps goes on across the land. It is as high as any other, so that nobody gets up where they shouldn't, and carries at a walk, or as much faster as it takes to get across. On the way down it is seen to that it ends when it should, whatever ground is there by then. What is in the way is looked for where the player means to go, up to 2.2 tiles off (`crossing`); a cliff of two steps doesn't count, nor do the chasms of a dungeon, which are measured for short jumps. In the middle of it, where the short one would be over, one may jump as well, which does nothing and costs nothing. Whoever merely steps down off an edge can ask for a jump at any moment of it. A long one counts as one in the row. To measure it, somebody who jumps on every beat was sent across worlds 3 and 7: their row broke 1 and 5 times in some 60 walks, where it had been 33 and 28.
 
 A jump asked for in the last 0.16 seconds of another (`AGAIN` in `sim.ts`) follows as soon as the player is down, and comes down with the music as well; one asked for just after coming down does much the same. A row of them hops higher and higher in pitch. There is one try to a jump, so that hammering at the key won't do, and holding it does nothing.
 

@@ -41,7 +41,7 @@ test('clearing one is told of once; a jump over nothing is only a jump', () => {
   const { sim, p } = stone()
   until(sim, () => p.x > 81.6, 1, east)
   sim.jump()
-  until(sim, () => p.x > 86, 2, east)
+  until(sim, () => p.x > 87.5, 2, east)
   assert.equal(sim.happenings.filter(h => h.kind === 'clear').length, 1)
   sim.jump()
   assert.equal(sim.trick, 0)

@@ -127,7 +127,7 @@ export function talents(): Talents {
       // It is the coming down that takes its time, for as long as they are on their way somewhere: whoever lets go of the mouse comes down like anyone else.
       if (p.vz < 0) {
         if (!falls && go) { falls = true; const fall = Math.max(0.12, long - sim.aloft); sim.heft = (2 * (p.z + p.vz * fall)) / (fall * (fall + dt)); speak(sim) }
-        else if (!go && sim.heft < GRAVITY) { sim.heft = GRAVITY; long = 0; return }
+        else if (!go && sim.heft < GRAVITY) { sim.heft = GRAVITY; long = sim.span = 0; return }
       }
       if (sim.aloft < 0.12) return
       me.busy = true
@@ -240,6 +240,8 @@ export function talents(): Talents {
       const usual = (2 * LEAP) / GRAVITY
       long = sim.airs ? sim.airs(usual * AIRY, false, false) : usual * AIRY
       falls = false
+      // A long jump drifts for as long as it lasts anyway.
+      if (sim.span) { long = sim.span; falls = true; speak(sim); return }
       sim.player.vz = LEAP
       sim.heft = GRAVITY
     },

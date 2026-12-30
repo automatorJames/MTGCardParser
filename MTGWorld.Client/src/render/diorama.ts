@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, groundAt, Hurdle, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { realm } from '../world/systems/territories.ts'
-import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
+import { type Actor, GRAVITY, type Happening, type Interest, isActor, LEAP, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
 import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
 import { REEL, SAT } from '../art/legs.ts'
@@ -222,6 +222,8 @@ export class Diorama {
   private readonly shaders = new Set<object>()
   /** How many pictures there have been of the open. */
   private drawn = 0
+  /** How many times as long as usual the player's jump lasts, if it is a long one. */
+  private slow = 1
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
@@ -492,8 +494,9 @@ export class Diorama {
     if (this.oof !== null && a.look === 'hero') return a.z > 0.05 && this.oof < 0.6 ? REEL : this.oof < OOF - 0.16 ? SAT : CROUCH
     if (a.mood === 'fallen' || a.mood === 'trip') return null
     if (a.z > 0.05 && !(a.vz === 0)) {
-      if (Math.abs(a.vz) > 4.6) return 1
-      return trick === 1 ? TUCK : trick === 2 ? (a.vz < 1.6 && a.vz > -2.6 ? CLICK : SPLIT) : 1
+      const v = a.vz * (a.look === 'hero' ? this.slow : 1)
+      if (Math.abs(v) > 4.6) return 1
+      return trick === 1 ? TUCK : trick === 2 ? (v < 1.6 && v > -2.6 ? CLICK : SPLIT) : 1
     }
     // Knees give for a moment as they take the weight, and less if there is running to be done.
     return this.clock - f.landed < (Math.hypot(a.vx, a.vy) > 1 ? 0.07 : 0.12) ? CROUCH : null
@@ -855,6 +858,7 @@ export class Diorama {
     this.sooty = sim.soot > 0
     this.tumble = sim.tumbling
     this.oof = sim.oof
+    this.slow = Math.max(1, (sim.span * GRAVITY) / (2 * LEAP))
     this.ring.visible = false
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue

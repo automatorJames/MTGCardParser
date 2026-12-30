@@ -23,7 +23,7 @@ test('the player walks into water with a splash, wades at half speed waist-deep,
   until(sim, () => false, 4, east)
   assert.ok(sim.wading && p.x < 88, `walked out, to ${p.x}`)
   sim.jump(); sim.step(DT, east())
-  assert.ok(until(sim, () => p.x > 88.6 && sim.grounded(p), 1, east) < 1, `stuck at ${p.x}`)
+  assert.ok(until(sim, () => p.x > 88.6 && sim.grounded(p), 1.4, east) < 1.4, `stuck at ${p.x}`)
   assert.equal(p.z, 0)
 })
 

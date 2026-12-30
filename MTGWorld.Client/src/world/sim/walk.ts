@@ -4,6 +4,7 @@ import { findPath } from '../path.ts'
 import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, ROW, type Steer, WALK } from './types.ts'
 import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place, shut } from './body.ts'
 import { TOO_BIG } from '../props.ts'
+import { comeDown, crossing, takeOff } from './flight.ts'
 import { round, unstall } from './round.ts'
 import type { Sim } from '../sim.ts'
 
@@ -63,10 +64,14 @@ export function airborne(sim: Sim): boolean { return !sim.encounter && !sim.blow
 /** Whether the player is in the middle of so long a row of jumps, each in time after the last, that it sounds as high as it goes. It is over once they stay down for too long. */
 export function inRow(sim: Sim): boolean { return sim.chain >= ROW && !sim.encounter }
 
-/** Asks in mid-air for another jump. It has to be done just before coming down, and there is one try to a jump, or hammering away at the key would do as well as good timing. */
+/**
+ * Asks in mid-air for another jump. It has to be done just before coming down, and there is one try to a jump, or hammering away at the key would do as well as good timing.
+ * In the middle of a long jump, where a short one would be over, whoever keeps time may jump as well: it does nothing, and costs nothing. Nor can one be too soon while only stepping down off an edge.
+ */
 export function ask(sim: Sim) {
-  const p = sim.player, fall = p.z - floor(sim, p), left = (p.vz + Math.sqrt(p.vz ** 2 + 2 * sim.heft * Math.max(0, fall))) / sim.heft
-  if (sim.aloft < AGAIN.bounce) return
+  if (!sim.leapt) { sim.again = true; return }
+  if (sim.aloft < Math.max(AGAIN.bounce, sim.span && sim.span / 2 + AGAIN.late)) return
+  const p = sim.player, fall = p.z - floor(sim, p), left = sim.span ? sim.span - sim.aloft : (p.vz + Math.sqrt(p.vz ** 2 + 2 * sim.heft * Math.max(0, fall))) / sim.heft
   if (!sim.tried && p.vz < 0 && left <= AGAIN.early) sim.again = true
   sim.tried = true
 }
@@ -79,6 +84,13 @@ export function stir(sim: Sim) {
   if (sim.shield <= 0) sim.grace = Math.max(sim.grace, 0.8)
 }
 
+/** Which way the player means to go, and how hard, or null if they are only standing there. */
+function bent(sim: Sim): { x: number; y: number; hard: number } | null {
+  const p = sim.player, [t] = sim.path, x = t ? t.x - p.x : sim.course.x, y = t ? t.y - p.y : sim.course.y, d = Math.hypot(x, y), v = Math.hypot(p.vx, p.vy)
+  if (d > 0.05) return { x: x / d, y: y / d, hard: t ? 1 : Math.min(1, d) }
+  return v > 0.5 ? { x: p.vx / v, y: p.vy / v, hard: Math.min(1, v / WALK) } : null
+}
+
 export function leap(sim: Sim, atOnce = false): boolean {
   const p = sim.player
   if (sim.encounter || sim.blown || sim.oof !== null || p.mood === 'fallen' || !grounded(sim, p)) return false
@@ -86,12 +98,25 @@ export function leap(sim: Sim, atOnce = false): boolean {
   sim.bold = false
   sim.soaked = sim.wading
   sim.passed = false
-  const v = Math.hypot(p.vx, p.vy), dx = v > 0.5 ? p.vx / v : Math.cos(p.facing), dy = v > 0.5 ? p.vy / v : Math.sin(p.facing)
+  const to = bent(sim), dx = to?.x ?? Math.cos(p.facing), dy = to?.y ?? Math.sin(p.facing)
   sim.trick = [0.4, 0.7, 1, 1.3, 1.6, 1.9, 2.2].some(d => sim.area.hurdle[tileAt(sim.area, p.x + dx * d, p.y + dy * d)]) ? (sim.random() < 0.6 ? 1 : 2) : 0
   // It goes as high however long it is to last.
-  const long = (2 * LEAP) / GRAVITY, longer = sim.airs ? sim.airs(long, sim.trick > 0 || sim.soaked, atOnce) / long : 1
-  p.vz = LEAP / longer
-  sim.heft = GRAVITY / longer ** 2
+  const long = (2 * LEAP) / GRAVITY, far = to ? crossing(sim, to.x, to.y, to.hard * (sim.soaked ? footing(sim, p) : 1)) : 0
+  sim.span = 0
+  // Of the short ones only those over a hole in a dungeon have anything to clear.
+  const clears = sim.trick > 0 && sim.area.kind === 'dungeon'
+  sim.carry = clears ? HOP : 1.05
+  if (far) {
+    const twice = sim.airs ? sim.airs(long, false, atOnce, true) : long * 2, speed = WALK * to!.hard * footing(sim, p)
+    // It carries as fast as a walk, or as much faster as it takes to get there.
+    sim.carry = Math.max(1, Math.min(1.5, far / (0.9 * speed * twice)))
+    takeOff(sim, to!.x * speed * sim.carry, to!.y * speed * sim.carry, twice)
+  } else {
+    const longer = sim.airs ? sim.airs(long, clears, atOnce) / long : 1
+    p.vz = LEAP / longer
+    sim.heft = GRAVITY / longer ** 2
+  }
+  sim.leapt = true
   // Whoever asked too soon has broken off the row, though they may of course jump.
   sim.chain = atOnce || (sim.down < AGAIN.late && !sim.tried) ? sim.chain + 1 : 0
   sim.again = sim.tried = false
@@ -197,13 +222,18 @@ export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   }
   // In the air it is the leap that carries, whatever lies below; but a leap out of water carries no faster than wading.
   if (grounded(sim, p)) sim.soaked = false
-  const pace = WALK * (sim.area === sim.world ? sim.kit.pace : 1) * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? Math.max(sim.knack.wade, sim.kit.wade) : Math.max(sim.trick ? HOP : 1.05, footing(sim, p)))
+  const pace = WALK * (sim.area === sim.world ? sim.kit.pace : 1) * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? Math.max(sim.knack.wade, sim.kit.wade) : Math.max(sim.carry, footing(sim, p)))
+  if (sim.span && !grounded(sim, p)) comeDown(sim, dt)
   drive(sim, p, x * pace, y * pace, dt, grounded(sim, p) ? 24 : 7)
   if (sim.bold && !grounded(sim, p) && Math.hypot(x, y) > 0.3) bump(sim, x, y)
   const under = sim.area.hurdle[tileAt(sim.area, p.x, p.y)]
   if (!grounded(sim, p)) sim.passed ||= under > 0
   else {
-    sim.trick = 0
+    sim.trick = sim.span = p.vz = 0
+    // Also for whoever was put down somewhere else in the middle of a jump, or they would drift off the next edge.
+    sim.heft = GRAVITY
+    sim.leapt = false
+    sim.carry = 1.05
     // To come down on top and step off the far side will do as well.
     if (sim.passed && !under) { sim.passed = false; sim.happen('clear', p) }
   }
@@ -233,7 +263,7 @@ export function sprawl(sim: Sim, x: number, y: number) {
   stop(sim)
   sim.bold = sim.passed = false
   sim.coast = null
-  sim.trick = sim.oof = 0
+  sim.trick = sim.oof = sim.span = 0
   sim.bounced = { x, y }
   sim.heft = GRAVITY
   p.vz = 2.4
@@ -256,8 +286,10 @@ export function recover(sim: Sim, dt: number) {
 export function alongPath(sim: Sim, dt: number): [number, number] {
   const p = sim.player, last = sim.path.length === 1, t = sim.path[0]
   const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy)
-  sim.stuck = Math.hypot(p.vx, p.vy) < 0.4 ? sim.stuck + dt : 0
-  if (sim.stuck > 0.7) { stop(sim); return [0, 0] }
+  // By how far they really got: whoever is wedged between two stones pushes as hard as ever.
+  if (dt) { sim.stuck = Math.hypot(p.x - sim.passing.x, p.y - sim.passing.y) < 0.4 * dt ? sim.stuck + dt : 0; sim.passing = { x: p.x, y: p.y } }
+  // Not before whoever stands in something solid has been set free of it (pull).
+  if (sim.stuck > 1.1) { stop(sim); return [0, 0] }
   if (d < (last ? 0.08 : 0.25)) { sim.path.shift(); return sim.path.length ? alongPath(sim, 0) : [0, 0] }
   // Caught by the shoulder on a corner, a jump is what helps too.
   if (hurdleAhead(sim, p, dx / d, dy / d) || (!sim.knack.climbs && ledgeAhead(sim, p, dx / d, dy / d)) || sim.stuck > 0.15) leap(sim)

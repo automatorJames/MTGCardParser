@@ -120,11 +120,11 @@ export function ledgeAhead(sim: Sim, a: Actor, dx: number, dy: number): boolean 
 }
 
 /** How high the thing is that a walker's middle is over: the top of a log or a wall can be stood on. */
-export function floor(sim: Sim, a: Actor): number {
-  if (over(sim, a)) return -SINK
-  const u = sim.area.hurdle[tileAt(sim.area, a.x, a.y)]
+export function floor(sim: Sim, a: Actor, x = a.x, y = a.y): number {
+  if (over(sim, a, x, y)) return -SINK
+  const u = sim.area.hurdle[tileAt(sim.area, x, y)]
   // A stone holds up only who comes down on the middle of it: at its edge one is over it.
-  if (u === Hurdle.Low) return Math.hypot(a.x - Math.floor(a.x) - 0.5, a.y - Math.floor(a.y) - 0.5) < 0.34 ? LEDGE : 0
+  if (u === Hurdle.Low) return Math.hypot(x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5) < 0.34 ? LEDGE : 0
   return u === Hurdle.AlongX || u === Hurdle.AlongY ? LEDGE : 0
 }
 
@@ -136,10 +136,13 @@ export function fall(sim: Sim, a: Actor, dt: number) {
   if (a.vz > 0 || a.z > top || pit) {
     a.vz -= (a === sim.player ? sim.heft : a.heft ?? GRAVITY) * dt
     a.z += a.vz * dt
-    if (wet && was > SURFACE !== a.z > SURFACE) sim.happen('splash', a, a.vz < 0 ? -a.vz : 1)
+    if (wet && was > SURFACE !== a.z > SURFACE) sim.happen('splash', a, a.vz < 0 ? -a.vz * (a === sim.player && sim.span ? (sim.span * GRAVITY) / (2 * LEAP) : 1) : 1)
     if (pit && a.z < -0.05) { a.mood = 'fallen'; a.timer = 0.55; stopFor(sim, a); sim.happen('fall', a); return }
-    if (!pit && a.z <= top) {
-      if (a.vz < -3 && !wet) sim.happen('land', a)
+    // On the way up over the lip of a step a long jump only brushes it.
+    if (!pit && a.z <= top && a === sim.player && sim.span && a.vz > 0) a.z = top + 0.002
+    else if (!pit && a.z <= top) {
+      // A long jump comes down softly, but it does come down.
+      if ((a.vz < -3 || (a === sim.player && sim.span > 0)) && !wet) sim.happen('land', a)
       a.z = top
       a.vz = 0
       if (a === sim.player) sim.heft = GRAVITY

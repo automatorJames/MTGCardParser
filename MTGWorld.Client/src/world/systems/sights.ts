@@ -1,5 +1,6 @@
 import type { Site } from '../area.ts'
 import { say } from '../sim/places.ts'
+import { GRAVITY, LEAP } from '../sim/types.ts'
 import type { Sim } from '../sim.ts'
 import { type Doing, type Hop, landing, SIGHTS } from '../toys/sights.ts'
 import { FORGETS } from '../toys/sundial.ts'
@@ -59,7 +60,11 @@ export function sights(): SightsSystem {
     },
     happened(sim, h) {
       // A jump with the feather goes up as fast as ever, and takes its time over the rest.
-      if (h.kind === 'jump' && this.light > 0 && h.x === sim.player.x) sim.heft *= FEATHER
+      if (h.kind === 'jump' && this.light > 0 && h.x === sim.player.x) {
+        // That is longer than the long jump, which it takes the place of.
+        if (sim.span) { sim.span = 0; sim.player.vz = LEAP; sim.heft = GRAVITY }
+        sim.heft *= FEATHER
+      }
     },
     step(sim, dt) {
       this.light = Math.max(0, this.light - dt)

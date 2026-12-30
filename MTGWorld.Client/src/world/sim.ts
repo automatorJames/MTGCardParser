@@ -47,6 +47,8 @@ export class Sim {
   path: Point[] = []
   errand: Interest | null = null
   stuck = 0
+  /** Where the player was a moment ago on a walk they were sent on. */
+  passing = { x: 0, y: 0 }
   /** Where they stand wedged into something solid, and for how long they have. */
   readonly wedge = { x: 0, y: 0, for: 0 }
   /** What holds the player up who is led by the cursor, and the way round it. */
@@ -135,8 +137,12 @@ export class Sim {
   kit: Readonly<Kit> = BARE
   /** Whether the jump the player is in began in water, which is no way to get along faster. */
   soaked = false
-  /** How long the player's jump is to last, given how long it would, for whoever has a reason to stretch it a little; and whether there is something to clear, when it mustn't be less. */
-  airs: ((natural: number, clearing: boolean, atOnce: boolean) => number) | null = null
+  /** How long the player's jump is to last, given how long it would, for whoever has a reason to stretch it a little; and whether there is something to clear, when it mustn't be less, or it is to last for two. */
+  airs: ((natural: number, clearing: boolean, atOnce: boolean, twice?: boolean) => number) | null = null
+  /** How long the jump is to last if it is a long one (sim/flight.ts), or 0; how fast a jump carries, beside a walk; and whether the player is in the air because they jumped, and didn't merely step off an edge. */
+  span = 0
+  carry = 1.05
+  leapt = false
   /** Whether another jump is to follow as soon as the player is down; whether they have had their one try at asking for it in this jump; how long they have been down; and how many jumps have followed one another so far. */
   again = false
   tried = false
