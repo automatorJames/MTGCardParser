@@ -13,7 +13,7 @@ public sealed class SeatGuard(WorldStore store, Accounts accounts) : IHubFilter
     static readonly HashSet<string> Offered =
     [
         nameof(DuelHub.JoinSeat), nameof(DuelHub.LeaveSeat), nameof(DuelHub.Answer), nameof(DuelHub.SetStops), nameof(DuelHub.SetPassMode), nameof(DuelHub.RequestStop), nameof(DuelHub.Concede),
-        nameof(DuelHub.SetRevealAll), nameof(DuelHub.Undo), nameof(DuelHub.Redo), nameof(DuelHub.Reorder), nameof(DuelHub.Autoplay), nameof(DuelHub.EndAs),
+        nameof(DuelHub.SetRevealAll), nameof(DuelHub.Undo), nameof(DuelHub.Redo), nameof(DuelHub.Reorder), nameof(DuelHub.Autoplay), nameof(DuelHub.SetAutoplayPause), nameof(DuelHub.EndAs),
         nameof(DuelHub.SubmitDeck), nameof(DuelHub.LeaveMatch), nameof(DuelHub.SaveAndLeave), nameof(DuelHub.ReportBug), nameof(DuelHub.NextCards),
     ];
 

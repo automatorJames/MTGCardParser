@@ -36,6 +36,8 @@ export interface DuelTransport {
   reorder(): Promise<boolean>
   /** In a larger game's duel: has a bot sit in for the player, or get up again. */
   autoplay?(on: boolean): Promise<boolean>
+  /** How long (ms) each move is shown while a bot sits in: at 0 the bots play as fast as they think. */
+  setAutoplayPause?(pause: number): Promise<boolean>
   /** For whoever works on a larger game: ends the game being played as won or lost. */
   endAs?(won: boolean): Promise<boolean>
   submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
@@ -91,6 +93,7 @@ export class SignalRTransport implements DuelTransport {
   redo() { return this.connection.invoke<boolean>('Redo', this.matchId, this.seat) }
   reorder() { return this.connection.invoke<boolean>('Reorder', this.matchId, this.seat) }
   autoplay(on: boolean) { return this.connection.invoke<boolean>('Autoplay', this.matchId, this.seat, on) }
+  setAutoplayPause(pause: number) { return this.connection.invoke<boolean>('SetAutoplayPause', this.matchId, this.seat, pause) }
   endAs(won: boolean) { return this.connection.invoke<boolean>('EndAs', this.matchId, this.seat, won) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
@@ -121,6 +124,7 @@ export class WatchTransport extends SignalRTransport {
   override redo() { return Promise.resolve(false) }
   override reorder() { return Promise.resolve(false) }
   override autoplay() { return Promise.resolve(false) }
+  override setAutoplayPause() { return Promise.resolve(false) }
   override endAs() { return Promise.resolve(false) }
   override submitDeck() { return Promise.resolve(null) }
   override leave() { return Promise.resolve() }

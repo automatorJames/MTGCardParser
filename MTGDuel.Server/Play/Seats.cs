@@ -214,6 +214,9 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     /// <summary>Whether a bot is sitting in for the player.</summary>
     public bool Piloted => _pilot is not null;
 
+    /// <summary>How long (ms) the screen holds after each move while a bot sits in; null: as long as it does otherwise.</summary>
+    public int? PilotPause { get; set; }
+
     /// <summary>Has a bot answer for the player from now on, also what is being asked just now; or with null the player answers again, from the next thing asked.</summary>
     public void Pilot(Func<IDecisionMaker> create)
     {

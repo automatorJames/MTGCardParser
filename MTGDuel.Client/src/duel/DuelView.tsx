@@ -4,6 +4,7 @@ import { faceOf, pictures, scanOf, useCard } from './cards'
 import { Card } from './components/Card'
 import type { DuelTransport } from './transport'
 import { BlockAlignment, Battlefield, Hand, ZonePiles } from './components/Board'
+import { AutoPlay } from './components/AutoPlay'
 import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { DamageTray } from './components/DamageTray'
@@ -106,6 +107,7 @@ function Table({ seat, onExit, onSave, exitLabel, staked, peek, beside, ending, 
         <RememberedChoices />
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
+        {over ? null : <AutoPlay />}
         {over ? null : tools}
         <RailFooter onExit={staked && !over ? undefined : onExit} onSave={onSave} staked={staked} peek={peek} onReport={reports ? () => setReporting(true) : undefined} />
       </div>
@@ -211,7 +213,6 @@ function RailFooter({ onExit, onSave, onReport, staked, peek }: { peek?: boolean
       <button ref={gear} onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
       {aids ? <button onClick={(e) => { e.stopPropagation(); actions.undoTap() }} disabled={!undoable} aria-label="Undo" title="Undo your last step, and whatever was done in answer (Ctrl+Z). One step only: then you have to do something new first">↶</button> : null}
-      {aids ? <button onClick={(e) => { e.stopPropagation(); e.currentTarget.blur(); actions.autoplay(!aids.autoplay) }} className={aids.autoplay ? 'on' : ''} aria-pressed={aids.autoplay} title={aids.autoplay ? 'Auto-play is on: click to play on yourself' : 'Auto-play: a bot plays your deck until you click again'}>Auto</button> : null}
       {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8 or Ctrl+B)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onSave ? <button onClick={onSave} title="Save and leave: go on with this match later, from the start page">💾</button> : null}

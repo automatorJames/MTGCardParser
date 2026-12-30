@@ -57,7 +57,6 @@ function PromptBody() {
     return (
       <div className="prompt-box waiting">
         <div className="prompt-text">Auto-play is on: a bot is playing your cards.</div>
-        <div className="prompt-buttons"><button className="primary" onClick={() => actions.autoplay(false)}>I’ll play</button></div>
       </div>
     )
   if (!prompt) {

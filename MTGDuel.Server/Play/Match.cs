@@ -38,7 +38,8 @@ public sealed record MatchStatus(string Id, string Phase, int GameNumber, int Be
 }
 
 /// <summary>What is offered at the table of a duel in a larger game. <see cref="Autoplay"/>: a bot is sitting in for the player just now.</summary>
-public sealed record TableAids(bool Autoplay);
+/// <param name="Pause">How long (ms) the screen holds after each move while it does, as the player last set it; null: as usual.</param>
+public sealed record TableAids(bool Autoplay, int? Pause = null);
 
 /// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
 /// <param name="Life">What this seat starts at, where it isn't the match's starting life.</param>
@@ -267,7 +268,7 @@ public sealed class Match
 
     public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
         _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
-        _games.ToList(), _error, _setup.Debug) { Aids = Aided ? new(_seats.OfType<HumanSeat>().Any(x => x.Piloted)) : null };
+        _games.ToList(), _error, _setup.Debug) { Aids = Aided ? new(_seats.OfType<HumanSeat>().Any(x => x.Piloted), _seats.OfType<HumanSeat>().FirstOrDefault()?.PilotPause) : null };
 
     List<DeckEntry> Runnable(IEnumerable<DeckEntry> entries) => entries.Where(x => _catalog.Definition(x.Name) is not null).ToList();
 
@@ -586,6 +587,18 @@ public sealed class Match
         human.Pilot(on ? () => Bots.BotFactory.Create(spec, Seed + 104729 * (seat + 1) + _gameNumber, _botDeckModel) : null);
         if (_phase is not ("over" or "error"))
             _sink.Status(this, Status());
+        return true;
+    }
+
+    /// <summary>The longest one may have every move shown while a bot sits in.</summary>
+    public const int LongestPause = 5000;
+
+    /// <summary>How long (ms) the screen holds after each move while a bot sits in for the player; at 0 the bots play as fast as they think. It counts at once, for the move being shown too. False where that isn't offered.</summary>
+    public bool SetAutoplayPause(int seat, int pause)
+    {
+        if (!Aided || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+            return false;
+        human.PilotPause = Math.Clamp(pause, 0, LongestPause);
         return true;
     }
 
@@ -910,20 +923,30 @@ public sealed class Match
             // (Only as it's sent now: a page that reconnects isn't shown it again.)
             _sink.View(this, human.Index, entered.Count > 0 ? view with { Entered = entered } : view);
         }
-        if (!final && !republished && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
-            Thread.Sleep(pause);
+        if (!final && !republished)
+            Hold(() => PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs));
+    }
+
+    /// <summary>Waits as long as is wanted, which may come to be less or more meanwhile.</summary>
+    static void Hold(Func<int> wanted)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (wanted() - (int)watch.ElapsedMilliseconds is > 0 and var left)
+            Thread.Sleep(Math.Min(left, 50));
     }
 
     /// <summary>
     /// How long (ms) the screen holds after the bot acted: <paramref name="usual"/> for a land, attackers or blockers, and
     /// for what it put on the stack. Where every human has turned stack pauses down, a permanent spell that targets nothing
     /// doesn't hold at all, and its other spells and abilities hold for the time they chose (where they can respond, their
-    /// prompt stops anyway).
+    /// prompt stops anyway). While bots sit in for everyone it holds as long as was set for that, whatever was done.
     /// </summary>
     public static int PauseFor(bool botPermanent, bool botStacked, bool botActed, IReadOnlyList<HumanSeat> humans, int usual)
     {
         if (humans.Count == 0)
             return 0;
+        if (humans.All(h => h.Piloted) && humans.Max(h => h.PilotPause) is { } set)
+            return botPermanent || botStacked || botActed ? set : 0;
         var quiet = humans.All(h => h.Stops.Settings.NoStackPauses);
         var pause = botActed ? usual : 0;
         if (botStacked)

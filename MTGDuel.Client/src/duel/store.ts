@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { AUTO_PAUSES, notch, USUAL_SPEED } from './autospeed'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import { sortingOf } from './sorting.ts'
 import { suggestedDivision, unassigned, type Division } from './damage.ts'
@@ -281,8 +282,16 @@ export function createDuelStore(transport: DuelTransport) {
         void act(async () => { if (await transport.undo()) set({ redo: [...redo, { kind: 'rewind' }] }) })
       } else if (get().prompt?.undo) void act(() => transport.undo())
     },
-    /** In a larger game's duel: a bot sits in for the player, or gets up again. */
-    autoplay: (on: boolean) => void act(() => transport.autoplay?.(on) ?? Promise.resolve()),
+    /** In a larger game's duel: a bot sits in for the player, and goes as fast as was set last, or gets up again. */
+    autoplay: (on: boolean) => void act(async () => {
+      if (on) await transport.setAutoplayPause?.(AUTO_PAUSES[notch(get().prefs.autoSpeed)])
+      await transport.autoplay?.(on)
+    }),
+    /** How fast it goes while the bot sits in, from now on and in the duels to come. */
+    setAutoSpeed: (at: number) => {
+      actions.setPrefs({ autoSpeed: notch(at) })
+      void act(() => transport.setAutoplayPause?.(AUTO_PAUSES[notch(at)]) ?? Promise.resolve())
+    },
     /** Ctrl+Y: puts back what Ctrl+Z took back (a land tapped again for the same mana, or a rewound action), latest first. */
     redoTap: () => {
       const redo = get().redo
@@ -560,9 +569,9 @@ const MAT_BRIGHTNESS = 'mtgduel.matBrightness'
 const ASSISTANT_OPEN = 'mtgduel.assistantOpen'
 const PREFS = 'mtgduel.prefs'
 
-/** Screen preferences: the largest a card on the battlefield is drawn (px; smaller where the rows wouldn't fit), and whether "Attack with all" declares at once. */
-export interface Prefs { cardSize: number; attackAllAtOnce: boolean }
-export const DEFAULT_PREFS: Prefs = { cardSize: 170, attackAllAtOnce: true }
+/** Screen preferences: the largest a card on the battlefield is drawn (px; smaller where the rows wouldn't fit), whether "Attack with all" declares at once, and how fast it goes while a bot sits in for the player (a notch of AUTO_PAUSES). */
+export interface Prefs { cardSize: number; attackAllAtOnce: boolean; autoSpeed: number }
+export const DEFAULT_PREFS: Prefs = { cardSize: 170, attackAllAtOnce: true, autoSpeed: USUAL_SPEED }
 
 export type Redo = { kind: 'tap'; object: number; text: string } | { kind: 'rewind' }
 

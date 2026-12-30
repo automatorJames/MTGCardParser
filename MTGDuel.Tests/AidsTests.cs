@@ -187,6 +187,31 @@ public sealed class AidsTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void While_a_bot_sits_in_each_move_is_shown_for_as_long_as_the_player_says()
+    {
+        var (match, table) = Sit(theirs: "60 Forest");
+        table.Next();
+        var human = match.Seats.OfType<HumanSeat>().Single();
+        Assert.True(match.SetAutoplayPause(0, 60000));
+        Assert.Equal(Match.LongestPause, match.Status().Aids.Pause);
+        // It says nothing of duels the player plays, nor of moments in which nothing was done.
+        Assert.Equal(700, Match.PauseFor(false, false, true, [human], 700));
+        match.SetAutoplayPause(0, 0);
+        match.Autoplay(0, true);
+        Assert.Equal(0, Match.PauseFor(true, true, true, [human], 700));
+        human.PilotPause = 300;
+        Assert.Equal(300, Match.PauseFor(true, false, false, [human], 700));
+        Assert.Equal(0, Match.PauseFor(false, false, false, [human], 700));
+        human.PilotPause = null;
+        Assert.Equal(700, Match.PauseFor(false, false, true, [human], 700));
+        match.Close();
+        var (own, other) = Sit(partOf: null);
+        other.Next();
+        Assert.False(own.SetAutoplayPause(0, 0));
+        own.Close();
+    }
+
+    [Fact]
     public void The_player_takes_over_again_whenever_they_like_and_has_one_step()
     {
         var (match, table) = Sit(theirs: "60 Forest");

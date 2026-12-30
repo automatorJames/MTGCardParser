@@ -343,6 +343,9 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     /// <summary>In a larger game's duel: a bot sits in for the player, or gets up again; false where that isn't offered.</summary>
     public bool Autoplay(string matchId, int seat, bool on) => matches.Get(matchId).Autoplay(seat, on);
 
+    /// <summary>In a larger game's duel: how long (ms) the screen holds after each move while a bot sits in; false where that isn't offered.</summary>
+    public bool SetAutoplayPause(string matchId, int seat, int pause) => matches.Get(matchId).SetAutoplayPause(seat, pause);
+
     /// <summary>For whoever works on a larger game: the game being played ends as won or lost by the seat; false where that isn't offered.</summary>
     public bool EndAs(string matchId, int seat, bool won) => matches.Get(matchId).EndAs(seat, won);
 

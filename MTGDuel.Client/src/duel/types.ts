@@ -268,7 +268,7 @@ export interface MatchStatus {
   /** Playtesting: the log keeps the whole state, and the screen offers bug reports. */
   debug?: boolean
   /** What a larger game offers at the table: one step back, bug reports, and a bot to sit in, which it does now or not. Null for a duel on its own. */
-  aids?: { autoplay: boolean } | null
+  aids?: { autoplay: boolean; /** How long (ms) each move is shown while a bot sits in; not there: as usual. */ pause?: number | null } | null
 }
 
 /** A bug report as the player writes it; `client` is what the screen knew (hovered card, selection, prompt). */
