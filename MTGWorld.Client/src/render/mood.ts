@@ -42,24 +42,27 @@ export class MoodBlend {
 }
 
 type Shade = ReturnType<MoodBlend['update']>
-const MOON: RGB = [160, 192, 255], NIGHT: RGB = [96, 124, 204], DEEP: RGB = [22, 30, 64], GOLD: RGB = [255, 178, 104], ROSE: RGB = [206, 150, 186], HAZE: RGB = [236, 158, 128], FIREFLY: RGB = [226, 255, 150]
+/** The night outside the towns: how bright the ground is by its moon, how much less of the sky's light there is, and how near the mist comes. */
+const WILD = { ground: 0.62, sky: 1.08, haze: 0.8 }
+const MOON: RGB = [160, 192, 255], NIGHT: RGB = [96, 124, 204], DEEP: RGB = [22, 30, 64], BLACK: RGB = [9, 11, 26], GOLD: RGB = [255, 178, 104], ROSE: RGB = [206, 150, 186], HAZE: RGB = [236, 158, 128], FIREFLY: RGB = [226, 255, 150]
 
-/** A land's mood as the hour changes it: gold and rose at either end of the day, and a pale blue night. */
-export function atHour(m: Shade, hour: number, lamp: Lamp): Shade {
+/** A land's mood as the hour changes it: gold and rose at either end of the day, and a pale blue night, which in the wild is close to black, with the mist drawn in. */
+export function atHour(m: Shade, hour: number, lamp: Lamp, wild = false): Shade {
   const dark = gloom(hour), glow = blush(hour) * (1 - dark * 0.7)
   return {
     ...m,
     light: lamp.moon ? mix(m.light, MOON, 0.85) : mix(m.light, GOLD, glow * 0.7),
     sky: mix(mix(m.sky, ROSE, glow * 0.5), NIGHT, dark * 0.85),
-    fog: mix(mix(m.fog, HAZE, glow * 0.4), DEEP, dark * 0.9),
+    fog: mix(mix(m.fog, HAZE, glow * 0.4), wild ? BLACK : DEEP, dark * (wild ? 0.97 : 0.9)),
+    haze: wild ? m.haze + (Math.max(m.haze, WILD.haze) - m.haze) * dark : m.haze,
     mote: mix(m.mote, FIREFLY, dark * 0.75),
   }
 }
 
 /** How strong the lamp in the sky has to be for the ground to be as bright as it should, which falls off as it sinks; and the sky's own light, which makes up for it at either end of the night. */
-export function strengths(hour: number, lamp: Lamp): { sun: number; sky: number } {
-  const dark = gloom(hour), ground = lamp.moon ? 1.25 : 1.6 + 0.45 * lamp.up
-  return { sun: Math.min(lamp.moon ? 2.1 : 5, ground / Math.max(0.15, lamp.up)) * lamp.strength, sky: 1.5 - 0.5 * dark + (0.45 * (1 - lamp.up) + 0.25 * (1 - lamp.strength)) * (1 - dark * 0.7) }
+export function strengths(hour: number, lamp: Lamp, wild = false): { sun: number; sky: number } {
+  const dark = gloom(hour), ground = lamp.moon ? (wild ? WILD.ground : 1.25) : 1.6 + 0.45 * lamp.up
+  return { sun: Math.min(lamp.moon ? 2.1 : 5, ground / Math.max(0.15, lamp.up)) * lamp.strength, sky: 1.5 - (wild ? WILD.sky : 0.5) * dark + (0.45 * (1 - lamp.up) + 0.25 * (1 - lamp.strength)) * (1 - dark * 0.7) }
 }
 
 export const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`

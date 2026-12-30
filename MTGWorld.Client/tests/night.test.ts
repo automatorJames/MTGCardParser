@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DAY, hourAt } from '../src/world/day.ts'
+import { between, DAY, hourAt } from '../src/world/day.ts'
 import { ROBBERS_CAST } from '../src/world/robbers/cast.ts'
 import { ANSWER, appear, type Robbing } from '../src/world/robbers/fight.ts'
-import { slept } from '../src/world/robbers/inn.ts'
+import { gateOf, openTown, TOLL, watchOf } from '../src/world/robbers/gates.ts'
+import { slept, UP } from '../src/world/robbers/inn.ts'
+import { firstTown } from '../src/world/first/ground.ts'
+import { lookArt } from '../src/art/looks/index.ts'
 import { covers, MOVES, SET } from '../src/world/robbers/moves.ts'
 import { Sim } from '../src/world/sim.ts'
 import { HEARTS, type Night, WARNS } from '../src/world/systems/night.ts'
 import { DT, field, until, worldSeven } from './field.ts'
 
-const KEYS = ROBBERS_CAST.map(r => r.key), LATE = 337.5
+const KEYS = ROBBERS_CAST.map(r => r.key), LATE = between(hourAt(0), 22)
 const nightOf = (sim: Sim) => sim.system<Night>('night')
 
 /** One robber, who has just begun to wind up at a player in the open at ten in the evening. */
@@ -30,7 +33,7 @@ const keepUp = (sim: Sim, so: () => boolean, long: number, steer?: () => { x: nu
 test('nobody is told under the ground that evening is coming, but whoever comes up in time is', () => {
   const sim = field(), n = nightOf(sim), out = sim.world
   sim.area.deep = {} as never
-  sim.time = ((WARNS + 0.2 - hourAt(0) + 24) % 24) / 24 * DAY
+  sim.time = between(hourAt(0), WARNS + 0.2)
   n.step!(sim, DT)
   assert.equal(n.letter, 'due')
   delete sim.area.deep
@@ -153,6 +156,42 @@ test('out of hearts, one wakes in the morning outside the last inn, whole again'
   assert.ok(sim.wants.some(w => w.kind === 'ask' && w.ask === 'woke'))
 })
 
+test('some towns are shut at night, some take a few coins and some none; no two neighbors are both shut, and the first never is', () => {
+  for (const color of [0, 1, 2, 3, 4]) {
+    const sim = new Sim(7, color, worldSeven()), towns = sim.world.sites.filter(s => s.kind === 'town'), n = nightOf(sim), many = (g: string) => towns.filter(t => gateOf(sim, t) === g).length / towns.length
+    assert.ok(many('shut') > 0.12 && many('shut') < 0.35, `${many('shut')} shut`)
+    assert.ok(many('toll') > 0.15 && many('free') > 0.25, `${many('toll')} toll, ${many('free')} free`)
+    assert.equal(gateOf(sim, firstTown(sim)), 'free')
+    for (const t of towns) {
+      assert.ok(lookArt(watchOf(t).look))
+      assert.equal(n.safe(sim, t.x + 5, t.y), gateOf(sim, t) !== 'shut' || towns.some(o => gateOf(sim, o) !== 'shut' && Math.hypot(o.x - t.x - 5, o.y - t.y) < 9))
+      if (gateOf(sim, t) !== 'shut') continue
+      const by = towns.filter(o => o !== t).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0]
+      assert.notEqual(gateOf(sim, by), 'shut', `${t.name} and ${by.name}`)
+      assert.equal(openTown(sim, t)!.town, by)
+    }
+  }
+})
+
+test('by day one walks into a town, and at night there is somebody at the gate, or nobody opens', () => {
+  const sim = new Sim(7, 0, worldSeven()), towns = sim.world.sites.filter(s => s.kind === 'town'), of = (g: string) => towns.find(t => gateOf(sim, t) === g)!
+  const go = (g: string) => { const t = of(g); sim.wants.length = 0; sim.notice = null; sim.mobs.length = 0; sim.freeze = 0; sim.player.x = t.ex; sim.player.y = t.ey; sim.step(DT, { x: 0, y: 0 }); assert.equal(sim.near?.name, t.name); sim.enter() }
+  go('shut'); assert.equal(sim.area.kind, 'town'); sim.leave()
+  sim.time = LATE
+  for (const [g, toll] of [['free', 0], ['toll', TOLL]] as const) {
+    go(g)
+    assert.equal(sim.area, sim.world)
+    const w = sim.wants.find(w => w.kind === 'open' && w.screen === 'gate') as { with: { toll: number } }
+    assert.equal(w.with.toll, toll)
+  }
+  go('shut')
+  assert.equal(sim.area, sim.world); assert.ok(!sim.wants.some(w => w.kind === 'open') && /nobody in at night/.test(sim.notice!))
+  // Let in, the night is over.
+  const day = sim.day
+  sim.enterTown(of('toll')); slept(sim); sim.freeze = 0; sim.step(DT, { x: 0, y: 0 })
+  assert.ok(sim.area.kind === 'town' && sim.day === day + 1 && Math.abs(sim.hour - UP) < 0.1 && nightOf(sim).inn === of('toll').id)
+})
+
 test('after a night in a bed it is morning, and one is whole again', () => {
   const sim = field()
   sim.time = LATE
@@ -175,7 +214,7 @@ test('the creatures of the day sleep at night, whatever goes on, and are up agai
   // Pushed far enough, it goes back to where it lay.
   assert.ok(until(sim, () => sim.sinceSwing > 1 && n.sleeps(a), 6) < 6)
   assert.ok(!sim.encounter && n.robbers.length < 2)
-  sim.time = DAY * 2.35
+  sim.time = DAY * 2 + between(hourAt(0), 17)
   until(sim, () => false, 3)
   assert.ok(!n.sleeps(a))
   let y = 0

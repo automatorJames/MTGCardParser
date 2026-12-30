@@ -1,4 +1,5 @@
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type Gate, gateOf, TOLL } from '../../world/robbers/gates.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { settings } from '../../settings.ts'
 import { LANDS, type Site, type Territory } from '../../world/area.ts'
@@ -117,6 +118,7 @@ function Tip({ of, x, y, sim }: { of: NonNullable<Pointed>; x: number; y: number
   return <div className="tip" style={{ left: x, top: y, transform: `translate(${x > 560 ? 'calc(-100% - 16px)' : '16px'}, ${y > 480 ? 'calc(-100% - 8px)' : '14px'})` }}>{'site' in of ? <AboutSite s={of.site} sim={sim} /> : <AboutLand t={of.territory} sim={sim} />}</div>
 }
 
+const AFTER_DARK: Record<Gate, string> = { free: 'Lets anyone in after dark.', toll: `Lets you in after dark for ${TOLL} coins.`, shut: 'Shut after dark, and without lanterns.' }
 function AboutSite({ s, sim }: { s: Site; sim: ScreenProps['game']['sim'] }) {
   const t = s.territory ? sim.world.territories![s.territory - 1] : null, by = t && SIDES[holder(realm(sim).board, t)], { towns, threat } = linksOf(sim)
   return (
@@ -125,6 +127,7 @@ function AboutSite({ s, sim }: { s: Site; sim: ScreenProps['game']['sim'] }) {
       <p>{WHAT[s.kind] ?? 'A place'}{t ? `${s.kind === 'castle' || s.kind === 'keep' ? ' of' : ' in'} ${midway(t.name)}` : ' on nobody\u2019s land'}{s.pass ? (s.pass.closed ? ', barred' : ', open') : ''}.</p>
       {s.kind === 'castle' && <p>{fill('{by}’s banner flies over it.', { by: by! })}</p>}
       {towns.has(s.id) && <p className="friend">{'\u2665'} A friend of yours since day {towns.get(s.id)!.since + 1}.</p>}
+      {s.kind === 'town' && <p>{AFTER_DARK[gateOf(sim, s)]}</p>}
       {threat?.town === s.id && <p className="bad">The {threat.name} is at the gate.</p>}
     </>
   )

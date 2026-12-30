@@ -27,6 +27,19 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     static int Has(PlayerView x, string name) => x.Cards.FirstOrDefault(c => c.Name == name)?.Count ?? 0;
 
     [Fact]
+    public void A_town_that_takes_something_at_night_is_paid_once_and_one_without_the_coins_stays_out()
+    {
+        var x = Begin();
+        var inn = new InnModule(cards.Store, Game);
+        var had = x.Coins;
+        Assert.Equal(had, inn.Enter(x.Id, "Drypost", false).Player.Coins);
+        Assert.Equal(had - InnModule.Toll, inn.Enter(x.Id, "Drypost", true).Player.Coins);
+        cards.Store.Together(w => { w.Coins(x.Id, 1 - (had - InnModule.Toll)); return 0; });
+        Assert.Throws<RefusedException>(() => inn.Enter(x.Id, "Drypost", true));
+        Assert.Equal(1, Game.Now(x.Id).Coins);
+    }
+
+    [Fact]
     public void A_new_game_has_the_deck_the_random_cards_and_some_coins()
     {
         for (var color = 0; color < 5; color++)

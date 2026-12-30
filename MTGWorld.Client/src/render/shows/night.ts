@@ -3,12 +3,13 @@ import { heightOf } from '../../art/bestiary.ts'
 import { Model } from '../../art/models.ts'
 import { hex, lit, Pixels, type RGB } from '../../art/pixels.ts'
 import type { Overlay } from '../../overlay.ts'
-import { type Area, Ground, groundAt, Hurdle } from '../../world/area.ts'
+import { type Area, Ground, groundAt, GROWTH, Hurdle, SOLID } from '../../world/area.ts'
 import { gloom } from '../../world/day.ts'
 import { ANSWER, type Robbing } from '../../world/robbers/fight.ts'
 import { FALLS, lookOf, type NightFind } from '../../world/robbers/finds.ts'
 import { covers, type Shape } from '../../world/robbers/moves.ts'
 import { type Sim, STEP } from '../../world/sim.ts'
+import { gateOf } from '../../world/robbers/gates.ts'
 import { LIT, type Night } from '../../world/systems/night.ts'
 import { texture } from '../skins.ts'
 import type { Kit } from '../insides/inside.ts'
@@ -52,11 +53,16 @@ const PICTURES: Record<string, () => Pixels> = {
   pool() { const p = new Pixels(48, 48); p.rect(0, 0, 48, 48, (x, y) => { const d = Math.hypot(x - 23.5, y - 23.5) / 23; return d < 0.38 || (d < 0.7 && (x + y) % 2 === 0) || (d < 1 && x % 2 === 0 && y % 2 === 0) ? [255, 226, 150] : null }); return p },
 }
 
-interface Lantern { x: number; y: number; it: THREE.Group }
+interface Lantern { x: number; y: number; it: THREE.Group; town: number }
+/** Somebody looking out of the dark: where, how high and how wide the eyes stand, when they opened and until when, and in what color. */
+interface Eyes { x: number; y: number; up: number; wide: number; since: number; until: number; color: string }
+/** How many look at once, from how far off they do, and how near one may come before they shut. */
+const EYES = { most: 5, from: 5, to: 10, shy: 3.6 }
 
 export function night(): Show {
   const blows: { mesh: THREE.Mesh; map: THREE.CanvasTexture; pixels: Pixels; draw: CanvasRenderingContext2D }[] = []
   const pictures = new Map<string, THREE.Material>(), lying = new Map<number, { body: THREE.Mesh; pool: THREE.Mesh }>()
+  let eyes: Eyes[] = [], blink = 0
   let lanterns: Lantern[] = [], clock = 0, card: THREE.BufferGeometry, flat: THREE.BufferGeometry
   /** When each robber last gave its sign, by the show's clock. */
   const signs = new Map<number, number>()
@@ -138,6 +144,7 @@ export function night(): Show {
       blows.length = 0
       lying.clear()
       lanterns = []
+      eyes = []
       if (area.kind !== 'world') return
       flat = kit.keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
       card = kit.keep(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0))
@@ -161,12 +168,12 @@ export function night(): Show {
           if (!spot) continue
           const it = one.clone()
           it.position.set(spot.x, groundAt(area, spot.x, spot.y) * STEP, spot.y)
-          lanterns.push({ ...spot, it })
+          lanterns.push({ ...spot, it, town: s.id })
         }
       }
     },
     lamps(sim) {
-      const p = sim.player, n = mine(sim), near = (o: { x: number; y: number }) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 20
+      const p = sim.player, n = mine(sim), near = (o: Lantern) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 20 && gateOf(sim, { id: o.town }) !== 'shut'
       return [...lanterns.filter(near), ...n.finds.filter(f => (f.kind === 'star' && f.age > FALLS) || f.kind === 'flower'), ...n.robbers.filter(r => r.doing !== 'lurk' && !(r.kind.key === 'wick' && r.doing === 'wind')).map(r => r.a)]
     },
     frame(sim, kit, now) {
@@ -174,10 +181,11 @@ export function night(): Show {
       if (sim.area !== sim.world) return
       const n = mine(sim), p = sim.player, dark = gloom(sim.hour) > 0.1
       for (const l of lanterns) {
-        const near = dark && Math.abs(l.x - p.x) < 34 && Math.abs(l.y - p.y) < 34
+        const near = dark && Math.abs(l.x - p.x) < 34 && Math.abs(l.y - p.y) < 34 && gateOf(sim, { id: l.town }) !== 'shut'
         // There are hundreds, and those that merely can't be seen would still be gone through in every frame.
         if (near !== (l.it.parent !== null)) { if (near) kit.group.add(l.it); else l.it.removeFromParent() }
       }
+      watching(sim, n, now)
       let i = 0
       for (const b of blows) b.mesh.visible = false
       for (const r of n.robbers) if ((r.doing === 'wind' || r.doing === 'strike') && i < BLOWS) paint(blows[i++], r, sim.area)
@@ -211,6 +219,16 @@ export function night(): Show {
     },
     overlay(sim, over, view) {
       const n = mine(sim), { g } = over, p = sim.player, wide = over.canvas.width, high = over.canvas.height
+      if (sim.area === sim.world) for (const e of eyes) {
+        const at = view.project(e.x, e.y, e.up), t = clock - e.since
+        if (!at || t < 0) continue
+        // They open, blink now and then, and shut for good.
+        const open = Math.min(1, t * 3, (e.until - clock) * 5) * ((t * 1.3 + e.wide * 9) % 3.1 < 0.14 ? 0.1 : 1), tall = Math.max(1, Math.round(5 * open))
+        if (open <= 0) continue
+        g.fillStyle = e.color
+        for (const d of [-1, 1]) { g.globalAlpha = 0.22; g.fillRect(Math.round(at.x + d * e.wide) - 5, Math.round(at.y) - tall / 2 - 3, 10, tall + 6); g.globalAlpha = 0.95; g.fillRect(Math.round(at.x + d * e.wide) - 2, Math.round(at.y - tall / 2), 5, tall) }
+        g.globalAlpha = 1
+      }
       // Who is asleep.
       if (sim.area === sim.world) for (const a of sim.actors) {
         if (a.stun > 0 || Math.abs(a.x - p.x) + Math.abs(a.y - p.y) > 15 || !n.sleeps(a)) continue
@@ -254,6 +272,18 @@ export function night(): Show {
         if (at) say(over, it ? w.who : null, w.text, at.x, at.y, Math.min(1, w.left * 3, (w.long - w.left) * 8))
       }
     },
+  }
+
+  /** Has somebody look out of a wood or a thicket now and then, who is gone as one comes near. There is nobody there: it is only for show. */
+  function watching(sim: Sim, n: Night, now: number) {
+    const p = sim.player, a = sim.area, deep = gloom(sim.hour) > 0.9
+    for (const e of eyes) if (!deep || Math.hypot(e.x - p.x, e.y - p.y) < EYES.shy) e.until = Math.min(e.until, now + 0.2)
+    eyes = eyes.filter(e => e.until > now)
+    if (!deep || now < blink || eyes.length >= EYES.most) return
+    blink = now + 0.12
+    const w = Math.random() * Math.PI * 2, far = EYES.from + Math.random() * (EYES.to - EYES.from), x = Math.floor(p.x + Math.cos(w) * far), y = Math.floor(p.y + Math.sin(w) * far * 0.8), k = y * a.w + x
+    if (x < 1 || y < 1 || x >= a.w - 1 || y >= a.h - 1 || !(a.blocked[k] === SOLID || a.blocked[k] === GROWTH || a.hurdle[k] === Hurdle.Low) || a.sites.some(s => Math.hypot(s.x - x, s.y - y) < 4) || n.safe(sim, x, y)) return
+    eyes.push({ x: x + 0.5, y: y + 0.95, up: 0.4 + Math.random() * 0.5, wide: 5 + Math.random() * 3, since: now, until: now + 3 + Math.random() * 6, color: ['#ffd84a', '#ffb03a', '#ff5a3a', '#b8ff6a'][Math.floor(Math.random() * 4)] })
   }
 
   function place(o: { body: THREE.Mesh; pool: THREE.Mesh }, f: NightFind, sim: Sim) {

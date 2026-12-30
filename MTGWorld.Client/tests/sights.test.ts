@@ -56,7 +56,7 @@ test('the sundial puts up with three pushes, and throws off whoever pushes a fou
     if (i === 3) { assert.ok(Math.hypot(sim.player.x - s.ex, sim.player.y - s.ey) > 2); assert.ok(sim.hour < 0.5, `${sim.hour}`) }
   }
   // It has made its point, and starts afresh; and pushed now and then it never minds.
-  for (let i = 0; i < 6; i++) { const at = (before(sim, 2), sim.time); sim.act(); assert.ok(sim.time - at > 60); until(sim, () => false, 46) }
+  for (let i = 0; i < 6; i++) { const at = (before(sim, 2), sim.time); sim.act(); assert.ok(sim.time - at > 25); until(sim, () => false, 46) }
 })
 
 test('the sundial moves the day on, and what was tried is remembered', () => {

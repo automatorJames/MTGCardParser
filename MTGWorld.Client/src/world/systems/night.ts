@@ -7,6 +7,7 @@ import type { Actor } from '../sim/types.ts'
 import { ROBBERS_CAST } from '../robbers/cast.ts'
 import { answered, appear, knock, landing, type Loot, type Robbing, struck } from '../robbers/fight.ts'
 import { FALLS, type FindKind, type NightFind, ODD } from '../robbers/finds.ts'
+import { gateOf, openTown, TOLL } from '../robbers/gates.ts'
 import { carriedHome } from '../robbers/inn.ts'
 import type { System } from './system.ts'
 import type { Market } from './market.ts'
@@ -18,7 +19,7 @@ import type { Market } from './market.ts'
 export const HEARTS = 5
 /** From when to when robbers are about; and from when on evenings one is told of it. */
 export const DUSK = 20.4, ENDS = 5.3, WARNS = 18.2
-/** How near a town its lanterns reach, where no robber comes. */
+/** How near a town its lanterns reach, where no robber comes. One that is shut for the night has none (robbers/gates.ts). */
 export const LIT = 9
 
 export interface Word { who: string; text: string; a: Actor; x: number; y: number; left: number; long: number }
@@ -65,10 +66,12 @@ export interface Night extends System {
 /** How hard each is, from 1 to 3. */
 const TIER: Record<string, number> = { underwoods: 1, wick: 1, hush: 1, lapel: 1.4, dennis: 1.6, fingers: 1.8, crumpet: 2.2, overdue: 2.4, otherMoon: 2.6, dimity: 3 }
 const MUTTERS = ['Five more minutes.', 'Mmf.', 'Is it Tuesday?', 'I pass the turn\u2026', 'No blocks\u2026', 'Not the left sock\u2026', 'Go home. It\u2019s night.']
-const EVENINGS = ['It\u2019s getting dark. After dark there are robbers outside the towns.', 'Dusk. The creatures are going to sleep, and the robbers are getting up.', 'It is getting dark. An inn would have a bed for you.', 'Evening. You are safe in any town, and robbers walk everywhere else.']
+const EVENINGS = ['It\u2019s getting dark. After dark there are robbers outside the towns.', 'Dusk. The creatures are going to sleep, and the robbers are getting up.', 'It is getting dark. You should be behind a gate soon.', 'Evening. The robbers will be out before long.']
+/** What is to be heard in the wild at night, and how often each. */
+const SOUNDS = ['owl', 'owl', 'twig', 'twig', 'gust', 'gust', 'howl', 'whisper']
 
 export function night(): Night {
-  let dark = false, next = 9, star = 14, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
+  let dark = false, next = 9, star = 9, odd = 11, flower = 3, sound = 4, scan = 0, ids = 0, last = '', told = -1, was = false
   const asleep = new Set<Actor>()
 
   /** What a creature of the day does at night. Struck, it turns over. */
@@ -124,7 +127,7 @@ export function night(): Night {
 
   const me: Night = {
     name: 'night', hearts: HEARTS, most: HEARTS, robbers: [], finds: [], words: [], nights: 0, idle: 0, over: true, letter: 'due', inn: null, rooted: null, faint: null, stung: -9,
-    safe: (sim, x, y) => sim.world.sites.some(s => s.kind === 'town' && Math.hypot(s.x - x, s.y - y) < LIT) || sim.system<Market>('market').lights(x, y),
+    safe: (sim, x, y) => sim.world.sites.some(s => s.kind === 'town' && Math.hypot(s.x - x, s.y - y) < LIT && gateOf(sim, s) !== 'shut') || sim.system<Market>('market').lights(x, y),
     sleeps: a => a.mind === doze && a.mood !== 'home',
     say(a, text) {
       me.words = me.words.filter(o => o.a !== a)
@@ -190,7 +193,7 @@ export function night(): Night {
       if (now !== dark) { dark = now; if (now) { next = me.nights ? 5 : 8; returned(sim) } else wake(sim) }
       me.over = !now
       // Nobody sees the evening from under the ground: whoever comes up in time is told of it then.
-      if (hour >= WARNS && hour < DUSK && told !== sim.day && !sim.area.deep) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
+      if (hour >= WARNS && hour < DUSK && told !== sim.day && !sim.area.deep) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else { const o = openTown(sim, p); sim.notice = `${EVENINGS[Math.floor(sim.random() * EVENINGS.length)]}${out && o ? ` ${o.town.name}, ${o.way} of here, lets people in at night${o.gate === 'toll' ? ` for ${TOLL} coins` : ''}.` : ''}` } }
       if (me.faint !== null) {
         if ((me.faint += dt) > 1.5) {
           me.faint = null
@@ -207,13 +210,19 @@ export function night(): Night {
       if (!out) return
       if (now && (scan -= dt) < 0) { scan = 1.5; hush(sim) }
       look(sim, dt)
-      if (!now || sim.banished || sim.encounter) return
+      if (!now || sim.encounter) return
+      if ((sound -= dt) < 0) {
+        sound = 5 + sim.random() * 7
+        const way = sim.random() * Math.PI * 2, x = p.x + Math.cos(way) * 6, y = p.y + Math.sin(way) * 5, { w, h, region } = sim.world
+        if (!sim.system<Market>('market').lights(p.x, p.y)) sim.happenAt(SOUNDS[Math.floor(sim.random() * SOUNDS.length)], { x, y, region: region[tileAt(sim.world, Math.max(0, Math.min(w - 1, x)), Math.max(0, Math.min(h - 1, y)))] })
+      }
+      if (sim.banished) return
       // Nobody comes for someone who isn't there, nor into the light.
       if (me.idle > 3 || me.safe(sim, p.x, p.y)) return
       star -= dt; odd -= dt; flower -= dt
-      if (star < 0) { star = 38 + sim.random() * 24; const at = spot(sim, 7, 10); if (at) leaveOut(sim, 'star', at) }
-      if (odd < 0) { odd = 45 + sim.random() * 35; const at = spot(sim, 9, 13); if (at) leaveOut(sim, 'odd', at, ODD[Math.floor(sim.random() * ODD.length)].what) }
-      if (flower < 0) { flower = 12 + sim.random() * 8; const at = me.finds.filter(f => f.kind === 'flower').length < 4 && spot(sim, 9, 14, (x, y) => sim.world.ground[y * sim.world.w + x] === Ground.Natural); if (at) leaveOut(sim, 'flower', at) }
+      if (star < 0) { star = 22 + sim.random() * 16; const at = spot(sim, 7, 10); if (at) leaveOut(sim, 'star', at) }
+      if (odd < 0) { odd = 26 + sim.random() * 20; const at = spot(sim, 9, 13); if (at) leaveOut(sim, 'odd', at, ODD[Math.floor(sim.random() * ODD.length)].what) }
+      if (flower < 0) { flower = 7 + sim.random() * 5; const at = me.finds.filter(f => f.kind === 'flower').length < 4 && spot(sim, 9, 14, (x, y) => sim.world.ground[y * sim.world.w + x] === Ground.Natural); if (at) leaveOut(sim, 'flower', at) }
       const about = me.robbers.filter(r => r.doing !== 'thief' && r.doing !== 'leave').length, most = Math.min(3, 1 + (me.nights >= 1 ? 1 : 0) + (me.nights >= 4 ? 1 : 0))
       if ((next -= dt) > 0 || about >= most || me.robbers.length > 3) return
       const key = whom(sim), at = spot(sim, 10.5, 13.5, key === 'dennis' ? byRoad(sim) : undefined)

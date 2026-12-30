@@ -1,5 +1,5 @@
 import type { Site } from '../area.ts'
-import { DAY, dawnsBy, hourAt } from '../day.ts'
+import { between, DAY, dawnsBy, hourAt } from '../day.ts'
 import type { Sim } from '../sim.ts'
 import { move } from '../sim/places.ts'
 import type { Night } from '../systems/night.ts'
@@ -11,8 +11,7 @@ export const UP = 7
 
 /** It is the next morning, wherever the player is, and they are none the worse for the night. */
 export function morning(sim: Sim) {
-  const hour = hourAt(sim.time)
-  sim.time += (((UP - hour + 24) % 24 || 24) / 24) * DAY
+  sim.time += between(hourAt(sim.time), UP) || DAY
   const night = sim.system<Night>('night')
   night.clear(sim)
   if (dawnsBy(sim.time) > sim.day) night.hearts = night.most

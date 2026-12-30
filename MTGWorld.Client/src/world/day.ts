@@ -4,10 +4,19 @@
 export const DAY = 600
 /** When a new game begins, and when the sun rises and sets. The moon is up for the rest of it. */
 const START = 8.5, RISES = 6, SETS = 20
+/** How many of the seconds are the sun's: five to every one of the night's, whose hours go by all the faster. */
+const LIGHT = (DAY * 5) / 6
 
-export const hourAt = (time: number): number => (START + (time / DAY) * 24) % 24
+/** How many seconds it is from sunrise to an hour. */
+const since = (hour: number): number => { const h = (hour - RISES + 24) % 24, long = SETS - RISES; return h < long ? (h / long) * LIGHT : LIGHT + ((h - long) / (24 - long)) * (DAY - LIGHT) }
+export function hourAt(time: number): number {
+  const t = (since(START) + time) % DAY, long = SETS - RISES
+  return (t < LIGHT ? RISES + (t / LIGHT) * long : SETS + ((t - LIGHT) / (DAY - LIGHT)) * (24 - long)) % 24
+}
+/** How many seconds go by from one hour until it is another. */
+export const between = (from: number, to: number): number => (since(to) - since(from) + DAY) % DAY
 /** How many times the sun has come up since the game began. */
-export const dawnsBy = (time: number): number => Math.floor((START - RISES + (time / DAY) * 24) / 24)
+export const dawnsBy = (time: number): number => Math.floor((since(START) + time) / DAY)
 /** The hours at which the day can be held, to look at it. */
 export const HELD = { morning: 7.4, noon: 13, evening: 18.8, night: 22.6 } as const
 export const isNight = (hour: number): boolean => hour < RISES || hour >= SETS

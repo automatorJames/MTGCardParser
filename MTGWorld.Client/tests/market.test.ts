@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SOLID, tileAt } from '../src/world/area.ts'
-import { DAY } from '../src/world/day.ts'
+import { between } from '../src/world/day.ts'
 import { GUESTS, RUMORS, SELLERS } from '../src/world/market/cast.ts'
 import { FAR, footing, LIGHT, NEAR, STALLS, windOf } from '../src/world/market/ground.ts'
 import { makeOverworld } from '../src/world/overworld.ts'
@@ -14,7 +14,7 @@ import { walk } from './walker.ts'
 
 const still = { x: 0, y: 0 }
 /** On to when it is that hour next. */
-const to = (sim: Sim, hour: number) => { sim.time += (((hour - sim.hour + 24) % 24) / 24) * DAY; sim.step(DT, still); sim.step(DT, still) }
+const to = (sim: Sim, hour: number) => { sim.time += between(sim.hour, hour); sim.step(DT, still); sim.step(DT, still) }
 /** World 7 on the day of its first market. */
 function eve(): Sim {
   const sim = new Sim(7, 4, worldSeven())
@@ -72,7 +72,7 @@ test('it is told of at dawn, lit at dusk, and gone in the morning without a trac
   assert.equal(a.sites.length, sites + STALLS.length + 4)
   for (const k of footing(a, next)) assert.equal(a.blocked[k], SOLID)
   assert.ok(sim.mobs.some(x => x.look === 'threepence'))
-  sim.time += DAY / 4; sim.step(DT, still)
+  to(sim, 3)
   assert.ok(m.since !== null, 'still there at three in the morning')
   to(sim, 5.4)
   assert.equal(m.since, null)

@@ -71,4 +71,38 @@ const below: Track = {
   },
 }
 
-export const QUIET = { lamplight, below } satisfies Record<string, Track>
+/** Out in the wild after dark: a music box somebody has left wound up a long way off, which has forgotten most of its tune. By day nobody hears it. */
+const wilds: Track = {
+  tempo: 50, swing: 0.5, meter: 4, backing: 'dread', vol: 1.2,
+  parts: {
+    A: {
+      bars: 16,
+      chords: ['Am', 'Am', 'Am', 'Am', 'Fm', 'Fm', 'Am', 'Am', 'Bbmaj7', 'Bbmaj7', 'Am', 'Am', 'E7', 'E7', 'Am', 'Am'],
+      tune: `E5 C5 A4/2 | _/4 | _ E5/2 D#5/.5 E5/.5 | _/4 | F5 C5 Ab4/2 | _/4 | _ E5 C5/2 | _/4 | _ D5 Bb4/2 | _/4 | C5/3 _ | _/4 | _ G#4 B4/2 | _/4 | A4/3 _ | _/3 E5`,
+    },
+    B: {
+      bars: 16,
+      chords: ['Dm', 'Dm', 'Am', 'Am', 'Fm', 'Fm', 'E7', 'E7', 'Dm', 'Dm', 'Bbmaj7', 'Bbmaj7', 'E7', 'E7', 'E7', 'E7'],
+      tune: `F5 D5 A4/2 | _/4 | _ E5 C5/2 | _/4 | _ Ab5 F5/2 | _/4 | G#5/2 E5 _ | _/4 | A5 F5 D5/2 | _/4 | _ F5 D5/2 | _/4 | B4 D5 G#4/2 | _/4 | _/4 | _/3 B4`,
+    },
+  },
+  form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'glass', drums: false }],
+  night: {
+    tempo: 44, backing: 'dread', vol: 1.2,
+    parts: {
+      A: {
+        bars: 16,
+        chords: ['Am', 'Am', 'Am', 'Am', 'Fm', 'Fm', 'Am', 'Am', 'Bbmaj7', 'Bbmaj7', 'Am', 'Am', 'E7', 'E7', 'Am', 'Am'],
+        tune: `_/4 | _ E5 C5/2 | _/4 | _/2 D#5/.5 E5/1.5 | _/4 | _ C5 Ab4/2 | _/4 | _/4 | _ D5 Bb4/2 | _/4 | _/4 | C5/3 _ | _/4 | _ G#4 B4/2 | _/4 | A4/3 _`,
+      },
+      B: {
+        bars: 16,
+        chords: ['Dm', 'Dm', 'Am', 'Am', 'Fm', 'Fm', 'E7', 'E7', 'Dm', 'Dm', 'Bbmaj7', 'Bbmaj7', 'E7', 'E7', 'E7', 'E7'],
+        tune: `_/4 | F5 D5 A4/2 | _/4 | _/4 | _ Ab5 F5/2 | _/4 | _/4 | G#5/3 _ | _/4 | _ F5 D5/2 | _/4 | _ D5 Bb4/2 | _/4 | _/4 | _ B4 G#4/2 | _/4`,
+      },
+    },
+    form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'glass', drums: false }],
+  },
+}
+
+export const QUIET = { lamplight, below, wilds } satisfies Record<string, Track>

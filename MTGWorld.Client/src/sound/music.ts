@@ -111,6 +111,8 @@ const BACKINGS: Record<Backing, (u: Under) => [number, Do][]> = {
   // One soft note as the harmony changes, and nothing until it does again.
   lamp: ({ low, over, same }) => (same ? [] : [[0, (s, t) => { play(s, 'felt', low + 12, t, 0, 0.1); play(s, 'felt', over[1], t + 0.03, 0, 0.045) }]]),
   cave: ({ low, over, same, span }) => (same ? [] : [[0, (s, t, beat) => { bass(s, low, t, 0.07, 3); pad(s, [over[2]], t, span * beat * 1.4, 0.008) }]]),
+  // Far down, two notes that are nearly the same and rub on each other, and a breath of wind.
+  dread: ({ low, over, same, span }) => (same ? [] : [[0, (s, t, beat) => { for (const off of [1, 1.013]) s.tone({ type: 'triangle', from: hz(low) * off, long: span * beat * 2.1, vol: 0.055, attack: span * beat * 0.5 }, t); pad(s, [over[1] - 12], t, span * beat * 1.2, 0.006); s.hiss({ from: 260, to: 480, q: 2.5, long: span * beat * 1.8, vol: 0.022, attack: span * beat * 0.8 }, t) }]]),
   // The showdowns. The first is all heels and toes.
   sneak: ({ low, second }) => [[0, (s, t) => bass(s, low, t, 0.13, 0.16)], [2, (s, t) => bass(s, low + second, t, 0.09, 0.14)]],
   stalk: ({ low, over, second }) => [[0, (s, t) => bass(s, low, t, 0.17, 0.2)], [1.5, (s, t) => bass(s, low, t, 0.09, 0.14)], [2, (s, t) => bass(s, low + second, t, 0.14, 0.18)], ...[1, 3].map((b): [number, Do] => [b, (s, t) => stab(s, over, t, 0.022)])],
@@ -145,7 +147,7 @@ const KITS: Record<Backing, [number, Do][]> = {
   clock: [[3.5, block(2400, 0.02)], [4, thump(110, 0.1)], [7, block(1500, 0.035)], [7.5, block(2000, 0.03)]],
   engine: [0, 4].flatMap((b): [number, Do][] => [[b, thump(105, 0.12)], [b + 1, tick(0.02)], [b + 2, thump(140, 0.07)], [b + 3, block(1250, 0.03)], ...(b ? [[b + 3.5, block(1650, 0.025)] as [number, Do]] : [])]),
   idle: [[0, (s, t) => s.hiss({ from: 260, to: 520, q: 0.8, long: 2.8, vol: 0.028, attack: 1.2 }, t)], [6, block(1250, 0.014)]],
-  lamp: [], cave: [], sneak: [],
+  lamp: [], cave: [], dread: [], sneak: [],
   stalk: [...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((b): [number, Do] => [b, tick(0.016)]), [2, block(900, 0.035)], [6, block(900, 0.035)], [7.5, block(1200, 0.035)]],
   square: [0, 4].flatMap((b): [number, Do][] => [[b, thump(130, 0.16)], [b + 1.5, thump(130, 0.09)], [b + 2, block(900, 0.045)], ...[0.5, 1, 2.5, 3.5].map((o): [number, Do] => [b + o, tick(0.022)]), ...(b ? [[b + 3, thump(210, 0.08)], [b + 3.5, thump(260, 0.08)]] as [number, Do][] : [])]),
   brace: [0, 4].flatMap((b): [number, Do][] => [[b, thump(130, 0.19)], [b + 1.5, thump(130, 0.1)], [b + 2, thump(130, 0.14)], [b + 1, snare(0.05)], [b + 3, snare(0.055)], ...[0.5, 1.5, 2.5, 3.5].map((o): [number, Do] => [b + o, tick(0.022)]), ...(b ? [[b + 3.5, snare(0.035)] as [number, Do]] : [])]),

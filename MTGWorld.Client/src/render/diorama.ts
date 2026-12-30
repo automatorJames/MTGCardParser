@@ -47,10 +47,10 @@ const LOOKS = [
 ]
 
 const Lens = {
-  uniforms: { tDiffuse: { value: null }, amount: { value: 1 }, size: { value: new THREE.Vector2(1, 1) }, tint: { value: new THREE.Color(1, 1, 1) }, moonlit: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, amount: { value: 1 }, size: { value: new THREE.Vector2(1, 1) }, tint: { value: new THREE.Color(1, 1, 1) }, moonlit: { value: 0 }, wild: { value: 0 }, sight: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float amount; uniform vec2 size; uniform vec3 tint; uniform float moonlit; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float amount; uniform vec2 size; uniform vec3 tint; uniform float moonlit; uniform float wild; uniform float sight; varying vec2 vUv;
     void main() {
       float off = abs(vUv.y - 0.47);
       float r = amount * smoothstep(0.17, 0.55, off) * size.y * 0.011;
@@ -64,6 +64,9 @@ const Lens = {
       // By the moon there is little color to be seen but blue, except in what a lamp lights.
       float warm = smoothstep(0.03, 0.3, c.r - c.b), grey = dot(c, vec3(0.3, 0.55, 0.15));
       c = mix(c, grey * vec3(0.72, 1.0, 1.72) + vec3(0.0, 0.002, 0.009), moonlit * 0.72 * (1.0 - warm));
+      // Out in the wild at night one sees no further than about oneself, except what shines.
+      float far = smoothstep(0.16, 0.62, length((vUv - vec2(0.5, 0.47)) * vec2(size.x / size.y, 1.0)) / sight);
+      c *= 1.0 - wild * far * 0.72 * (1.0 - warm * 0.7);
       gl_FragColor = vec4(c * mix(tint * 0.55, vec3(1.0), v), 1.0);
     }`,
 }
@@ -909,10 +912,10 @@ export class Diorama {
     this.inside?.it.frame(sim, this.clock, dt)
     this.shows.forEach((s, i) => s.frame?.(sim, this.kits[i], this.clock, dt))
     const shut = this.inside, lamp = lampAt(hour), dark = gloom(hour)
-    const m = shut ? shut.as.mood(a) : atHour(this.mood.update(a, me.x, me.y, dt), hour, lamp)
+    const m = shut ? shut.as.mood(a) : atHour(this.mood.update(a, me.x, me.y, dt), hour, lamp, a.kind === 'world')
     if (shut) this.air.update(m, this.eye, dt, 2.7, 1.5)
     else {
-      const { sun, sky } = strengths(hour, lamp)
+      const { sun, sky } = strengths(hour, lamp, a.kind === 'world')
       // The lower the light, the softer the edge of a shadow; by the moon it is softer still, and lets more through.
       this.air.update(m, this.eye, dt, sun, sky, new THREE.Vector3(lamp.x, lamp.up, lamp.y), lamp.moon ? 6 : 1 + (1 - lamp.up) * 2.4, lamp.moon ? 0.62 : 0.94)
     }
@@ -936,6 +939,8 @@ export class Diorama {
     this.lens.uniforms.amount.value = this.focus ? l.blur * (shut ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.lens.uniforms.moonlit.value = shut ? 0 : dark
+    this.lens.uniforms.wild.value = shut || a.kind !== 'world' ? 0 : dark
+    this.lens.uniforms.sight.value = sim.kit.light ** 0.5
     moonlight(shut ? 0 : dark, lamp.x)
     this.stage.water?.tick(dt)
     this.leaveOut()

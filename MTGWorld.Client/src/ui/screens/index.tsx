@@ -17,6 +17,7 @@ import { ownShopScreens } from './ownshop.tsx'
 import type { Screen } from './screen.ts'
 import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
+import { gate } from './gate.tsx'
 import { shop, stall } from './shop.tsx'
 import { dare, maps } from './wild.tsx'
 import { swap } from './swap.tsx'
@@ -53,6 +54,7 @@ const SCREENS: Screen[] = [
   stall,
   collector,
   inn,
+  gate,
   guardian,
   prize,
   swap,

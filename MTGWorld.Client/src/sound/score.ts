@@ -8,7 +8,7 @@ export type Voice = 'musicbox' | 'ocarina' | 'pluck' | 'bells' | 'flute' | 'horn
 /** What goes on under the tune: see BACKINGS and KITS in music.ts. */
 export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock' | 'lull' | 'watch' | 'ebb' | 'creep' | 'embers' | 'unwound' | 'engine' | 'idle'
   /** The quiet ones (quiet.ts), and the showdowns from the least to the greatest (showdown.ts). */
-  | 'lamp' | 'cave' | 'sneak' | 'stalk' | 'square' | 'brace' | 'clash' | 'stairs'
+  | 'lamp' | 'cave' | 'dread' | 'sneak' | 'stalk' | 'square' | 'brace' | 'clash' | 'stairs'
 
 export interface Part {
   bars: number

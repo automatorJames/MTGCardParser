@@ -11,6 +11,7 @@ import { kindOf } from './kinds.ts'
 import { type PieceName, pieceOf } from './pieces.ts'
 import { LANDS, TOWN, type TrackName } from './score.ts'
 import { loudness, Seams } from './seams.ts'
+import type { Market } from '../world/systems/market.ts'
 import { type Grade, homeOf } from './showdown.ts'
 import { cadence, EVEN, sting } from './stings.ts'
 import { room, Synth } from './synth.ts'
@@ -179,6 +180,8 @@ export class Sound {
   private own(sim: Sim): PieceName | undefined {
     if (this.showdown) return `showdown/${this.showdown.land}/${this.showdown.grade}`
     if (this.sitting) return 'lamplight'
+    // In the wild at night no land has a tune, but by the lamps of the night market it has.
+    if (this.dark && sim.area === sim.world && !sim.system<Market>('market').lights(sim.player.x, sim.player.y)) return 'wilds'
     return ({ world: undefined, town: TOWN, room: 'lamplight', dungeon: 'below' } as const)[sim.area.kind]
   }
 

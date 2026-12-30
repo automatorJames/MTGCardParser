@@ -1,4 +1,5 @@
 import type { Night } from '../../world/systems/night.ts'
+import { TOLL } from '../../world/robbers/gates.ts'
 import { ROOM_COSTS } from '../../world/rooms/inn.ts'
 import type { WidgetProps } from './index.ts'
 import { Edge } from '../Edge.tsx'
@@ -29,7 +30,8 @@ export function evening({ game }: WidgetProps) {
       <h2>Evening is coming</h2>
       <p>After dark the creatures sleep, and robbers walk the wild ground. They don’t duel. They fight, and what touches you takes a few coins or a card, and runs. Catch it and you have it all back.</p>
       <p>They only take what you carry, and <b>never a card of your deck</b>.</p>
-      <p>The ground about a town is lit, and no robber sets foot there. At its inn a bed for the night is {ROOM_COSTS} coins.</p>
+      <p>The night is short. If you are in a town, a bed at its inn is {ROOM_COSTS} coins. If you come to one after dark, the watch at the gate lets you in until morning, some for nothing and some for {TOLL} coins.</p>
+      <p>Not every town does. Where you see <b>no lanterns</b>, the gate is shut until sunrise. Where they are lit, no robber sets foot.</p>
       <button onClick={e => { e.currentTarget.blur(); night.letter = 'read' }}>Got it</button>
     </aside></Edge>
   )

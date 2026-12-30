@@ -57,13 +57,14 @@ export class Seams {
   }
 
   private choose(dt: number, lands: readonly number[], own?: PieceName) {
-    if (own) { if (own !== this.piece) this.turn(own, true); return }
+    // Night falls slowly, and isn't a door either.
+    if (own) { if (own !== this.piece) this.turn(own, own !== 'wilds' || !(LANDS as readonly (PieceName | null)[]).includes(this.piece)); return }
     let most = 0
     for (let i = 1; i < lands.length; i++) if (lands[i] > lands[most]) most = i
     const there = LANDS[most]
     if (this.left >= 0 && lands[this.left] < BEHIND) this.left = -1
     // Out of a door there is nothing to wait for.
-    if (!this.piece || !(LANDS as readonly PieceName[]).includes(this.piece)) { this.turn(there, true); return }
+    if (!this.piece || !(LANDS as readonly PieceName[]).includes(this.piece)) { this.turn(there, this.piece !== 'wilds'); return }
     if (there === this.piece || lands[most] < MOST) { this.held = 0; return }
     if (there !== this.next) { this.next = there; this.held = 0 }
     if ((this.held += dt) < (most === this.left ? BACK : DWELL)) return

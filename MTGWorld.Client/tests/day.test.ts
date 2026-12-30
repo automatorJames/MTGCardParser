@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { blush, DAY, gloom, hourAt, isNight, lampAt } from '../src/world/day.ts'
+import { between, blush, DAY, dawnsBy, gloom, hourAt, isNight, lampAt } from '../src/world/day.ts'
 
-test('a day goes round, and there is more of it than of the night', () => {
+test('a day goes round, and is five times as long as the night', () => {
   let night = 0
   for (let t = 0; t < DAY; t++) { assert.ok(hourAt(t) >= 0 && hourAt(t) < 24); if (isNight(hourAt(t))) night++ }
   assert.ok(Math.abs(hourAt(0) - hourAt(DAY)) < 1e-6 && !isNight(hourAt(0)))
-  assert.ok(night / DAY > 0.3 && night / DAY < 0.5)
+  assert.ok(Math.abs(night - DAY / 6) <= 1, `${night}`)
+  for (const from of [0, 3, 8.5, 19.9, 20, 23]) for (const to of [0, 5, 7, 12, 20.5]) {
+    const t = between(8.5, from) + between(from, to), off = Math.abs(hourAt(t) - to)
+    assert.ok(Math.min(off, 24 - off) < 1e-6, `${from} to ${to}`)
+  }
+  assert.ok(dawnsBy(0) === 0 && dawnsBy(between(8.5, 5.9)) === 0 && dawnsBy(between(8.5, 6.1)) === 1)
 })
 
 test('shadows swing from west to east, are long at either end of the day and short at noon, and never fall towards the viewer', () => {

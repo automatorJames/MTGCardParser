@@ -23,6 +23,9 @@ export const KEEPERS: LookArt[] = [
   { look: 'waterman', dressed: () => dress('#c98f63', '#e8e4da', '#7ab0b0', '#f0e0b0', '#a88a5a', 'folk', { locks: 'none', beard: true, hat: 'brim', hatColor: hex('#e8d49a'), short: 1 }) },
   { look: 'postmistress', dressed: () => dress('#dca77f', '#7a4a34', '#3f5f54', '#e0b050', '#2f3a38', 'folk', { robe: true, locks: 'bun', hat: 'cap', hatColor: hex('#2f4a44') }) },
   { look: 'sorterman', dressed: () => dress('#7d4f33', '#c8c4bc', '#b8703a', '#f0d890', '#3f3a34', 'folk', { locks: 'short', beard: true, apron: hex('#5a4a3a'), hat: 'cap', hatColor: hex('#8a3f34'), wide: 1 }) },
+  // Those who keep the gates at night.
+  { look: 'watchman', dressed: () => dress('#c98f63', '#6a5a50', '#3a4664', '#e8c25a', '#2a2f44', 'folk', { locks: 'short', beard: true, hat: 'cap', hatColor: hex('#2a3350'), cape: hex('#26304e'), hold: 'staff', wide: 1 }) },
+  { look: 'watchwoman', dressed: () => dress('#7d4f33', '#2a211f', '#3a4664', '#e8c25a', '#2a2f44', 'folk', { locks: 'bun', hat: 'cap', hatColor: hex('#2a3350'), cape: hex('#26304e'), hold: 'staff' }) },
   { look: 'host', dressed: () => dress('#e8b98f', '#a8401f', '#7a4a34', '#f0e0b0', '#4a3a30', 'folk', { locks: 'short', beard: true, apron: hex('#f0e6d0'), wide: 2 }) },
   { look: 'hostess', dressed: () => dress('#a9714a', '#2a211f', '#8a4a4f', '#f0d890', '#4a3a3a', 'folk', { locks: 'bun', apron: hex('#f3ead0'), robe: true, wide: 1 }) },
 ]

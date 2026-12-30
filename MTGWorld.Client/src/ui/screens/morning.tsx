@@ -5,12 +5,13 @@ import { guideOf } from '../../world/systems/guide.ts'
 import './letter.css'
 import './night.css'
 
-/** How the night went: in a bed, in the stable for want of coins, or not well. */
-interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
+/** How the night went: in a bed, in the stable for want of coins, by the stove of whoever keeps the gate, or not well. */
+interface Went { how: 'slept' | 'stable' | 'gate' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
 
 const SAYS = {
   slept: ['You slept like a log.', 'You dreamed of a dragon. It wanted to know where you had put its card.', 'The bed was short, but you slept well enough, feet and all.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept deeply, and dreamed of shuffling.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You counted sheep. One of them stood in the gate, and the others had to queue.'],
   stable: ['You slept in the stable. The horse took the better half of the hay.', 'You sleep in the hay. Some of it comes with you.', 'You wake with straw in your sleeves, your boots and your ears.', 'The hay was warm. The goat was warmer.'],
+  gate: ['You dozed on a bench by the watch\u2019s stove. Somebody has put a coat over you.', 'The watch played cards all night, and let you win the last one.', 'You slept sitting up. Outside something went round the wall until it was light.', 'You wake by the stove in the watchhouse. There is tea, and the gate is open again.'],
   woke: ['The robbers knocked you out. You wake at the inn with a cold cloth on your head, and a bill.', 'The robbers knocked you out. Somebody found you by the road and carried you to the inn.'],
 }
 
@@ -34,7 +35,7 @@ const Morning = ({ with: w, onClose, open, game: { sim } }: ScreenProps) => {
       <div>
         <h2>Morning in {town}</h2>
         <p>{says}</p>
-        {coins > 0 && <p className="cost">{how === 'woke' ? 'For looking after you' : 'For the bed'}: {coins} coins</p>}
+        {coins > 0 && <p className="cost">{how === 'woke' ? 'For looking after you' : how === 'gate' ? 'For opening the gate' : 'For the bed'}: {coins} coins</p>}
         {how === 'woke' && <p className="cost">The robbers kept what they had taken. Look for your cards on the shelf in any inn: you can buy them back there.</p>}
         {post ? <button className="under-door" onClick={e => { e.stopPropagation(); open('letter') }}>There’s a letter under the door, from {post.town}</button> : null}
         <button className="go" autoFocus>Get up</button>

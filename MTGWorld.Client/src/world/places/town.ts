@@ -7,9 +7,17 @@ import { actor } from '../sim/people.ts'
 import { go } from '../sim/places.ts'
 import { ownerOf } from '../rooms/dwellings.ts'
 import type { Actor } from '../sim/types.ts'
+import { atGate, gateOf } from '../robbers/gates.ts'
+import type { Night } from '../systems/night.ts'
 import { makeTown, trodden } from '../town.ts'
 
-export const town: Place = { kind: 'town', enter: enterTown, click: 1.8, tall: 3.9, mark: { small: 4, large: 5, fill: '#fff3cf', square: true, name: 16 } }
+/** After dark whoever comes is met at the gate (robbers/gates.ts). */
+const afterDark = (sim: Sim) => sim.area === sim.world && !sim.system<Night>('night').over
+export const town: Place = {
+  kind: 'town', enter: (sim, site) => (afterDark(sim) ? atGate(sim, site) : enterTown(sim, site)),
+  prompt: (sim, site) => (!afterDark(sim) ? `Enter ${site.name}` : gateOf(sim, site) === 'shut' ? `Knock. ${site.name} is shut for the night` : `Go up to the gate of ${site.name}`),
+  click: 1.8, tall: 3.9, mark: { small: 4, large: 5, fill: '#fff3cf', square: true, name: 16 },
+}
 
 export function enterTown(sim: Sim, site: Site) {
   const a = makeTown(site), folk: Actor[] = []
