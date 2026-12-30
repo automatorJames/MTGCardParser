@@ -72,7 +72,7 @@ function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose
         <h3>{p.words}</h3>
         <div className="handed">
           {Array.from({ length: p.packs }, (_, i) => <span key={i} style={{ animationDelay: `${0.25 + i * 0.22}ms`.replace('ms', 's') }}><PackPicture set={view.set} name={view.name} scale={1} /></span>)}
-          <span className="purse" style={{ animationDelay: `${0.25 + p.packs * 0.22}s` }}><Coins n={p.coins} /></span>
+          {p.coins ? <span className="purse" style={{ animationDelay: `${0.25 + p.packs * 0.22}s` }}><Coins n={p.coins} /></span> : null}
         </div>
         {view.othersPlaying ? <p className="quiet">The others are still playing for the places above and below.</p> : null}
         <div className="buttons">

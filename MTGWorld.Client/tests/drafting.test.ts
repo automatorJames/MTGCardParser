@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { drafter, drafters } from '../src/draft/cast.ts'
-import { byColor, byCost, entries, type Laid, made, size, today } from '../src/draft/piles.ts'
+import { byColor, byCost, entries, landsFor, type Laid, made, size, today } from '../src/draft/piles.ts'
 import { PACKS } from '../src/draft/wrapper.ts'
 
 const card = (at: number, name: string, colors = '', manaValue = 0, types = 'Creature'): Laid => ({ at, name, colors: [...colors], types: types.split(' '), manaValue })
@@ -25,6 +25,13 @@ test('a deck in the making comes back from its list as it was', () => {
   assert.deepEqual(entries(POOL, m).sort((a, b) => (a.name < b.name ? -1 : 1)), list.toSorted((a, b) => (a.name < b.name ? -1 : 1)))
   // Of two alike either may be left out; the list only counts them.
   assert.deepEqual(entries(POOL, { chosen: new Set([0, 3]), lands: [0, 0, 0, 0, 0] }), [{ name: 'Hill Giant', count: 2 }])
+})
+
+test('basic lands are shared out by what the spells ask for', () => {
+  assert.deepEqual(landsFor(['{1}{G}{G}', '{G}', '{2}{R}'], 16), [0, 0, 0, 4, 12])
+  // Even a color that is only touched has a land.
+  assert.deepEqual(landsFor([...Array(30).fill('{U}'), '{5}{B}'], 17), [0, 16, 1, 0, 0])
+  for (const [costs, n] of [[['{W}', '{U}', '{B}', '{R}', '{G}'], 3], [['{3}'], 17], [[], 17], [['{W/B}{B}', '{X}{R}'], 17], [['{W}'], -4]] as const) assert.equal(landsFor(costs, n).reduce((a, b) => a + b, 0), Math.max(0, n))
 })
 
 test('a town drafts the newest set every day, and with it others that come and go', () => {

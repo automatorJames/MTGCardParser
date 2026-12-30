@@ -40,7 +40,8 @@ public sealed class DraftModule : IWorldModule, IDisposable
         player.MapGet("/draft", (int id) => _drafts.Current(id) is { } draft ? Results.Ok(draft) : Results.NoContent());
         player.MapPost("/draft", (int id, SignUp body) => _drafts.Begin(id, body));
         player.MapPost("/draft/pick", (int id, PickBody body) => _drafts.Take(id, body));
-        player.MapGet("/draft/suggest", (int id) => _drafts.Suggest(id));
+        player.MapGet("/draft/suggest", (int id, bool? main) => _drafts.Suggest(id, main == true));
+        player.MapPost("/draft/aside", (int id, AsideBody body) => _drafts.LayAside(id, body));
         player.MapPost("/draft/deck", (int id, DraftDeck body) => _drafts.Submit(id, body));
         player.MapPost("/draft/match", (int id) => _drafts.Play(id));
         player.MapPost("/draft/match/leave", (int id) => _drafts.GetUp(id));

@@ -127,6 +127,11 @@ public static class ViewProjector
             _ => !obj.FaceDown || obj.Controller == viewer && !(obj.Zone == Zone.Exile && obj.KnownTo is { Count: 0 }) || obj.IsKnownTo(viewer),
         };
 
+    /// <summary>The names of the other player's cards that <paramref name="viewer"/> sees now, wherever they are: as printed, whatever they have become a copy of, and no tokens.</summary>
+    public static IEnumerable<string> SeenBy(GameState state, PlayerId viewer) => state.Objects.Values
+        .Where(x => x.Owner != viewer && x.Zone != Zone.Outside && Visible(state, x, viewer) && !(x.OriginalCard ?? x.Card).IsToken)
+        .Select(x => (x.FrontFace ?? x.OriginalCard ?? x.Card).Name);
+
     /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else, a Room lying face down among them (a 2/2 creature with no doors).</summary>
     public static IReadOnlyList<bool> Doors(GameObject obj)
     {

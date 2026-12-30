@@ -328,9 +328,28 @@
 .next-cards { max-height: 60vh; overflow: auto; margin-top: 8px; }
 .goes-first { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
 .goes-first.mine { color: var(--accent); }
-.sideboard-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 520px; }
-.deck-column { max-height: 60vh; overflow: auto; }
-.deck-column .deck-line { cursor: pointer; }
+/* Between games: the deck, the sideboard and what the opponent has shown (Sideboarding.tsx). */
+.sideboarding { position: fixed; inset: 0; box-sizing: border-box; background: var(--panel); padding: 14px 24px; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; user-select: none; }
+.sideboarding header { display: flex; align-items: center; gap: 12px; min-height: 50px; } .sideboarding header > div:first-child { flex: 1; }
+.siding-last { opacity: 0.85; margin-top: 3px; }
+.sideboarding header .primary { font-size: 17px; padding: 8px 26px; }
+.siding-decks { display: flex; gap: 24px; flex: none; }
+.sideboarding section { box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: #0003; padding: 8px 12px; }
+.siding-main { flex: 1; min-width: 0; }
+.sideboarding h4 { margin: 0 0 6px; height: 22px; font-weight: 600; white-space: nowrap; } .sideboarding h4 b { color: var(--accent); margin-left: 6px; } .sideboarding h4 span { font-weight: 400; margin-left: 16px; opacity: 0.85; }
+.siding-row { display: flex; justify-content: space-between; gap: 14px; }
+.siding-piles { display: flex; gap: 10px; }
+.siding-pile { position: relative; flex: none; }
+.siding-head { display: flex; justify-content: space-between; height: 20px; font-size: 13px; opacity: 0.9; } .siding-head b { font-weight: 400; color: var(--accent); }
+.sideboarding .siding-one.siding-one.siding-one { display: block; padding: 0; border: none; background: none; box-shadow: none; text-align: left; }
+.siding-pile .siding-one { position: absolute; left: 0; }
+.siding-pile .siding-one:hover { filter: brightness(1.12); }
+.siding-basics { display: grid; align-content: start; gap: 8px 6px; flex: none; } .siding-basics.two { grid-template-columns: 1fr 1fr; }
+.siding-basics > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.siding-count { display: flex; align-items: center; gap: 5px; } .siding-count b { min-width: 20px; text-align: center; } .sideboarding .siding-count.siding-count.siding-count button { padding: 0; width: 22px; height: 22px; line-height: 1; }
+.siding-seen > div { display: flex; gap: 8px; justify-content: safe center; }
+.siding-seen .siding-one { flex: none; } .siding-seen .card { cursor: default; }
+.siding-look { position: fixed; z-index: 45; top: 50%; translate: 0 -50%; pointer-events: none; filter: drop-shadow(0 14px 30px #000c); } .siding-look.west { left: 26px; } .siding-look.east { right: 26px; }
 
 .arrows { position: fixed; inset: 0; pointer-events: none; z-index: 15; width: 100vw; height: 100vh; }
 .arrow { stroke-width: 3; opacity: 0.85; }

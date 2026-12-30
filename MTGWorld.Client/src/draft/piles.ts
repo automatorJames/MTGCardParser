@@ -25,6 +25,17 @@ export function byCost<T extends Laid>(cards: readonly T[]): T[][] {
   return piles.map(p => p.sort((a, b) => creature(a) - creature(b) || byCostAndName(a, b)))
 }
 
+/** Basic lands for these mana costs, so many of them altogether, by how often each color is asked for; every color asked for has one at least, if there are enough. */
+export function landsFor(costs: readonly string[], count: number): number[] {
+  const asked = [...'WUBRG'].map(c => costs.reduce((n, cost) => n + (cost.match(/\{[^}]+\}/g) ?? []).filter(s => s.includes(c)).length, 0)), all = asked.reduce((a, b) => a + b, 0)
+  if (count <= 0) return [0, 0, 0, 0, 0]
+  if (!all) return [count, 0, 0, 0, 0]
+  const lands = asked.map(n => (n ? Math.max(1, Math.floor(count * n / all)) : 0)), sum = () => lands.reduce((a, b) => a + b, 0), short = (i: number) => (asked[i] ? count * asked[i] / all - lands[i] : -Infinity)
+  while (sum() < count) lands[[0, 1, 2, 3, 4].reduce((a, b) => (short(b) > short(a) ? b : a))]++
+  while (sum() > count) lands[lands.indexOf(Math.max(...lands))]--
+  return lands
+}
+
 export interface Entry { name: string; count: number }
 /** A deck in the making: which cards of the pool are in it, by their places, and how many of each basic land. */
 export interface Making { chosen: ReadonlySet<number>; lands: readonly number[] }

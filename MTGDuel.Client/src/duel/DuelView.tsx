@@ -12,6 +12,7 @@ import { StackView } from './components/Stack'
 import { Arrows, ChoiceTray, LogPanel, MatchOverlay, TriggerOrderTray, ZoneViewer } from './components/Panels'
 import { BugReportDialog } from './components/BugReport'
 import { AssistantPane } from './components/Assistant'
+import { beside, useBothButtons } from './bothButtons'
 import './duel.css'
 
 export interface DuelViewProps {
@@ -242,76 +243,15 @@ function RailFooter({ onExit, onSave, onReport, staked, peek }: { peek?: boolean
   )
 }
 
-/**
- * MTGO's left+right click: holding both buttons on a card shows it large where it is; letting go does nothing else (no
- * cast, no selection). Still holding them, moving off the card hides it, and onto another card shows that one instead
- * (beside the pointer where it entered, then still).
- */
+/** Both buttons held on a card show it large (bothButtons.ts). */
 function useBigPreview() {
   const actions = useDuelActions()
-  useEffect(() => {
-    // Mouse events, not pointer events: a pointer event fires "down" only for the first button of a chord (the second
-    // press is a pointermove), while mousedown and mouseup fire for each button. Left and right held together, pressed in
-    // either order, show the card large; it stays until both are released, in either order. Nothing that follows (the
-    // click of the left button, the context menu of the right) reaches the card.
-    let showing = false
-    let swallow = false
-    // The card shown while both buttons are held (none, between cards).
-    let shownKey: string | null = null
-    const keyOf = (card: { object?: number; cardName?: string } | null) => (card ? `${card.object ?? ''}:${card.cardName ?? ''}` : null)
-    const cardAt = (target: EventTarget | null) => {
-      const el = target instanceof Element ? target.closest<HTMLElement>('[data-oid], [data-sid]') : null
-      const oid = el?.dataset.oid ?? el?.closest<HTMLElement>('[data-sid]')?.querySelector<HTMLElement>('[data-oid]')?.dataset.oid
-      const named = el?.dataset.sid ? el.querySelector('.card-name')?.textContent ?? undefined : undefined
-      return oid || named ? { object: oid ? Number(oid) : undefined, cardName: oid ? undefined : named } : null
-    }
-    const down = (e: MouseEvent) => {
-      if ((e.buttons & 3) !== 3 || showing) return
-      const card = cardAt(e.target)
-      if (!card) return
-      showing = swallow = true
-      shownKey = keyOf(card)
-      e.preventDefault()
-      actions.showBig({ ...card, x: e.clientX, y: e.clientY })
-    }
-    const move = (e: MouseEvent) => {
-      if (!showing || (e.buttons & 3) !== 3) return
-      const card = cardAt(e.target)
-      const key = keyOf(card)
-      if (key === shownKey) return
-      shownKey = key
-      actions.showBig(card ? { ...card, x: e.clientX, y: e.clientY } : null)
-    }
-    const up = (e: MouseEvent) => {
-      if (!swallow) return
-      e.stopPropagation()
-      if ((e.buttons & 3) !== 0) return
-      if (showing) actions.showBig(null)
-      showing = false
-      shownKey = null
-      // The click (or context menu) that follows the last release isn't one on the card.
-      window.setTimeout(() => { swallow = false }, 0)
-    }
-    const eat = (e: MouseEvent) => {
-      if (!swallow) return
-      e.stopPropagation()
-      e.preventDefault()
-    }
-    window.addEventListener('mousedown', down, true)
-    window.addEventListener('mouseup', up, true)
-    window.addEventListener('mousemove', move, true)
-    window.addEventListener('click', eat, true)
-    window.addEventListener('auxclick', eat, true)
-    window.addEventListener('contextmenu', eat, true)
-    return () => {
-      window.removeEventListener('mousedown', down, true)
-      window.removeEventListener('mouseup', up, true)
-      window.removeEventListener('mousemove', move, true)
-      window.removeEventListener('click', eat, true)
-      window.removeEventListener('auxclick', eat, true)
-      window.removeEventListener('contextmenu', eat, true)
-    }
-  }, [actions])
+  useBothButtons((target) => {
+    const el = target?.closest<HTMLElement>('[data-oid], [data-sid], [data-card]')
+    const oid = el?.dataset.oid ?? el?.closest<HTMLElement>('[data-sid]')?.querySelector<HTMLElement>('[data-oid]')?.dataset.oid
+    const named = el?.dataset.card ?? (el?.dataset.sid ? el.querySelector('.card-name')?.textContent ?? undefined : undefined)
+    return oid || named ? { key: `${oid ?? ''}:${oid ? '' : named}`, card: { object: oid ? Number(oid) : undefined, cardName: oid ? undefined : named } } : null
+  }, (at) => actions.showBig(at ? { ...at.card, x: at.x, y: at.y } : null))
 }
 
 /** The card held with both buttons, as large as the window allows, beside the pointer. */
@@ -327,9 +267,7 @@ function BigPreview() {
   const wide = pictures.scans && entry?.layout === 'split'
   const height = wide ? Math.min(window.innerHeight * 0.6, window.innerWidth * 0.45 * 0.716, 650) : Math.min(window.innerHeight * 0.8, 900)
   const width = wide ? height / 0.716 : height * 0.716
-  // Beside the pointer, on whichever side has room, and within the window.
-  const left = big.x + 20 + width < window.innerWidth ? big.x + 20 : Math.max(0, big.x - 20 - width)
-  const top = Math.max(0, Math.min(window.innerHeight - height, big.y - height / 2))
+  const { left, top } = beside(big.x, big.y, width, height)
   if (wide)
     return (
       <div className="big-preview big-preview-wide" style={{ left, top, width, height }}>

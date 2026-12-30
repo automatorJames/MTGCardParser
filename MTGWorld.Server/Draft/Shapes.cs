@@ -13,7 +13,8 @@ namespace MTGWorld.Server;
 //   GET  draft                         DraftView    the draft they are in, or have last been in and not left; 204 without one
 //   POST draft          SignUp         DraftView    pays the fee and sits down
 //   POST draft/pick     PickBody       DraftView
-//   GET  draft/suggest                 DraftDeck    a deck of their pool as one of the seven would build it
+//   POST draft/aside    AsideBody      DraftView    which of the cards picked are laid aside
+//   GET  draft/suggest                 DraftDeck    a deck of their pool as one of the seven would build it; ?main=true: of what isn't laid aside
 //   POST draft/deck     DraftDeck      DraftView    hands in the deck, which starts the tournament; also between matches, to change it
 //   POST draft/match                   DraftView    begins the next match, or goes on with it: the duel screen joins Match, as seat 0
 //   POST draft/match/leave             DraftView    gets up from the table: a match that isn't over is lost
@@ -42,13 +43,19 @@ public sealed record BuyPack(string Set, int Price);
 public sealed record OpenedView(string Set, string Name, IReadOnlyList<PackCard> Cards, int Worth, IReadOnlyList<string> New, PacksView Packs);
 
 /// <summary>A draft one can sit down to. <see cref="Packs"/> says what each of the three packs is; <see cref="Lent"/> is the same draft with cards the shop lends.</summary>
-public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, IReadOnlyList<Prize> Prizes, LentOffer Lent);
+public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, IReadOnlyList<SplitOffer> Splits, LentOffer Lent);
+
+/// <summary>One of the ways the packs are shared out (<see cref="Prize.Splits"/>), and what each place gets by it.</summary>
+public sealed record SplitOffer(string Name, IReadOnlyList<Prize> Prizes);
 
 /// <summary><see cref="Keep"/> is how many cards one takes home.</summary>
 public sealed record LentOffer(int Fee, int Keep, IReadOnlyList<Prize> Prizes);
 
-/// <summary><see cref="Games"/> to a match: 1, or 3 for the best of three.</summary>
-public sealed record SignUp(string Town, string Set, int Games, bool Lent = false);
+/// <summary><see cref="Games"/> to a match: 1, or 3 for the best of three. <see cref="Split"/>: how the prizes are shared out, if the packs are bought.</summary>
+public sealed record SignUp(string Town, string Set, int Games, bool Lent = false, string Split = null);
+
+/// <summary>Every card laid aside, by their places in the pool.</summary>
+public sealed record AsideBody(IReadOnlyList<int> Cards);
 
 /// <summary>A pick, and which: <see cref="Round"/> and <see cref="Pick"/> as the view had them, so that a double click takes one card.</summary>
 public sealed record PickBody(int Round, int Pick, string Name);
@@ -82,4 +89,4 @@ public sealed record StandingView(int Seat, string Name, bool You, int Won, int 
 public sealed record DraftView(int Id, string Phase, string Town, string Set, string Name, int Games, IReadOnlyList<string> Packs,
     int Round, int Pick, bool Left, IReadOnlyList<PackCard> Pack, IReadOnlyList<PackCard> Pool, IReadOnlyList<DrafterView> Table,
     IReadOnlyList<DeckEntry> Deck, IReadOnlyList<RoundView> Rounds, IReadOnlyList<StandingView> Standings,
-    string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, bool Lent, KeepView Keep);
+    string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, bool Lent, KeepView Keep, IReadOnlyList<int> Aside);

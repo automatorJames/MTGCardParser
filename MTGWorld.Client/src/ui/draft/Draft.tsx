@@ -10,7 +10,7 @@ import { Silent } from '../Silent.tsx'
 import { ClicksToggle, MusicToggle } from '../Toggles.tsx'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
-import { Large, type Look, type Looked } from './parts.tsx'
+import { Huge, Large, type Look, type Looked } from './parts.tsx'
 import { Poster } from './Poster.tsx'
 import { DraftTable } from './Table.tsx'
 import './draft.css'
@@ -72,8 +72,14 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
         : fresh ? (read ? <Poster {...read} onIn={v => { setView(v); noise('cardsPass') }} /> : <p className="trouble">{trouble ?? 'You aren’t in a draft. There’s a board about it by the door of every card shop.'}</p>)
         : view.phase === 'picking' ? <DraftTable view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onPick={name => void act(() => hall.pick(view, name))} />
         : building ? <Build key={`${view.id}/${view.rounds.length}`} view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onBack={view.phase === 'building' ? undefined : () => setRebuilding(false)} onDeck={m => void act(() => hall.deck(listOf(view, m)), () => setRebuilding(false))} />
-        : view.keep && choosing ? <Keeping view={view} pool={pool} busy={busy} onLook={onLook} onKeep={cards => void act(() => hall.keep(cards), () => { noise('prize'); onLook(null); say(cards.length ? 'They go into your album.' : 'The shop says thank you.') })} />
+        : view.keep && choosing ? <Keeping view={view} pool={pool} busy={busy} onLook={onLook} onKeep={cards => void act(() => hall.keep(cards), () => {
+          // The place has been cheered and the prizes seen: from here one goes straight on.
+          noise('prize'); onLook(null); say(cards.length ? 'They go into your album.' : 'The shop says thank you.')
+          const { prize } = view
+          void hall.leave().then(() => (prize?.packs ? open('packs') : onClose()), () => {})
+        })} />
         : <Hall view={view} busy={busy} onPlay={play} onChange={() => setRebuilding(true)} onChoose={() => setChoosing(true)} onHome={home} onPacks={() => { const v = view; void act(async () => (v.phase === 'over' ? hall.leave() : v), () => open('packs')) }} />}
+      <Huge pool={pool} />
       <Large at={look} width={view?.phase === 'picking' ? Math.max(190, Math.min(350, innerWidth * 0.16, innerHeight * 0.25)) : undefined} />
     </div>
   )

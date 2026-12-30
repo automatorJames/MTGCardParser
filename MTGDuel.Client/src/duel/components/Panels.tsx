@@ -1,11 +1,11 @@
 import { topOfStack } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { prefetchCards } from '../cards'
 import { shown, useDuel, useDuelActions } from '../store'
-import { stepInWords, type DeckEntry, type LogLine, type ObjectView } from '../types'
+import { stepInWords, type LogLine, type ObjectView } from '../types'
 import { Card } from './Card'
 import { useNextCards } from './NextCards'
 import { CardSlot } from './Board'
+import { Sideboarding } from './Sideboarding'
 import { sortingOf } from '../sorting'
 import { logParts } from '../logText'
 
@@ -250,7 +250,7 @@ export function MatchOverlay({ seat, onExit, exitLabel, ending }: { seat: number
   if (!status) return null
   const last = status.games[status.games.length - 1]
   const name = (s: number | null) => (s == null ? 'nobody' : status.seats[s]?.name)
-  if (status.phase === 'sideboarding') return <Sideboard seat={seat} />
+  if (status.phase === 'sideboarding') return <Sideboarding seat={seat} />
   if (status.phase === 'error') {
     return (
       <div className="modal-backdrop"><div className="modal">
@@ -277,54 +277,6 @@ export function MatchOverlay({ seat, onExit, exitLabel, ending }: { seat: number
       </div>
       {status.phase !== 'over' ? <div className="hint">Next game starting…</div> : null}
     </div></div>
-  )
-}
-
-/** Moving cards between main deck and sideboard before the next game. */
-function Sideboard({ seat }: { seat: number }) {
-  const status = useDuel((s) => s.status)
-  const actions = useDuelActions()
-  const me = status?.seats[seat]
-  const [main, setMain] = useState<DeckEntry[]>(me?.main ?? [])
-  const [side, setSide] = useState<DeckEntry[]>(me?.sideboard ?? [])
-  const [error, setError] = useState<string | null>(null)
-  useLayoutEffect(() => prefetchCards([...main, ...side].map((x) => x.name)), [main, side])
-  if (!me) return null
-  const last = status?.games.at(-1)
-  const move = (name: string, from: DeckEntry[], to: DeckEntry[], setFrom: (x: DeckEntry[]) => void, setTo: (x: DeckEntry[]) => void) => {
-    setFrom(from.flatMap((x) => (x.name !== name ? [x] : x.count > 1 ? [{ ...x, count: x.count - 1 }] : [])))
-    setTo(to.some((x) => x.name === name) ? to.map((x) => (x.name === name ? { ...x, count: x.count + 1 } : x)) : [...to, { name, count: 1 }])
-  }
-  const count = (list: DeckEntry[]) => list.reduce((n, x) => n + x.count, 0)
-  const submit = async () => setError(await actions.transport.submitDeck(main, side))
-  return (
-    <div className="modal-backdrop"><div className="modal sideboard">
-      {/* (By now the number is the coming game's.) */}
-      <div className="modal-title">Sideboarding for game {status?.gameNumber ?? 2}: click a card to move it</div>
-      {last ? <div>{last.winnerSeat == null ? 'Nobody' : status!.seats[last.winnerSeat]?.name} won the last game: {last.reason}. The score is {status!.score[seat]}–{status!.score[1 - seat]}.</div> : null}
-      {me.submitted ? <div className="hint">Submitted. Waiting for the next game…</div> : null}
-      <div className="sideboard-columns">
-        <DeckColumn title={`Main deck (${count(main)})`} list={main} onPick={(n) => move(n, main, side, setMain, setSide)} />
-        <DeckColumn title={`Sideboard (${count(side)})`} list={side} onPick={(n) => move(n, side, main, setSide, setMain)} />
-      </div>
-      {error ? <div className="error-text">{error}</div> : null}
-      <div className="modal-buttons"><button className="primary" onClick={submit}>Ready</button></div>
-    </div></div>
-  )
-}
-
-function DeckColumn({ title, list, onPick }: { title: string; list: DeckEntry[]; onPick: (name: string) => void }) {
-  const actions = useDuelActions()
-  return (
-    <div className="deck-column">
-      <div className="rail-heading">{title}</div>
-      {list.map((x) => (
-        <div key={x.name} className="deck-line" onClick={() => onPick(x.name)}
-          onMouseEnter={() => actions.hover({ cardName: x.name })} onMouseLeave={() => actions.hover(null)}>
-          {x.count} {x.name}
-        </div>
-      ))}
-    </div>
   )
 }
 

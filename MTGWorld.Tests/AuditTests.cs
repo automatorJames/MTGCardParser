@@ -219,7 +219,7 @@ public sealed class AuditTests : IDisposable
         Probe.Trouble = (w, _) => { tries++; w.Execute("rollback transaction"); };
         Hall.Leave(x);
         Assert.Equal(1, tries);
-        Assert.Equal((1, coins + Prize.For(8, Hall.Offers(x)[0].Fee).Coins), (_cards.Ledger.Count(x, "draft"), _cards.Game.Open(x).Coins));
+        Assert.Equal((1, coins), (_cards.Ledger.Count(x, "draft"), _cards.Game.Open(x).Coins));
     }
 
     [Fact]

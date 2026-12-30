@@ -18,6 +18,9 @@ public sealed record MatchRecord(string Id, MatchSetup Setup, IReadOnlyList<IRea
     /// <summary>Saved by its player to go on with later ("Save and leave"): not taken up at startup, kept until they continue or delete it.</summary>
     public bool Kept { get; init; }
 
+    /// <summary>By seat, the cards of its deck the other seat has seen (<see cref="SeatStatus.Seen"/>); null in a record from before they were kept.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Seen { get; init; }
+
     /// <summary>A deck as its id says it ("my/dsk-curated-r-w-aggro": "dsk curated r w aggro"), or "pasted deck".</summary>
     public static string DeckName(string deckId) => string.IsNullOrEmpty(deckId) ? "pasted deck" : deckId[(deckId.IndexOf('/') + 1)..].Replace('-', ' ');
 }

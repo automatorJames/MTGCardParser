@@ -17,6 +17,7 @@
 .draft .large { position: fixed; z-index: 30; top: 50%; translate: 0 -50%; pointer-events: none; filter: drop-shadow(0 14px 30px #000c); animation: larger .12s .22s both; }
 /* While one picks it stands below, beside what one has, clear of the pack. */
 .draft:has(.at-draft) .large { top: auto; bottom: 14px; translate: none; }
+.draft .huge { position: fixed; z-index: 40; pointer-events: none; filter: drop-shadow(0 14px 40px #000); }
 .draft .large.west { left: 26px } .draft .large.east { right: 26px }
 @keyframes larger { from { opacity: 0; scale: .94 } }
 
@@ -83,7 +84,11 @@
 .draft .fan .one.going { z-index: 5; translate: 0 46vh; scale: .5; opacity: .2; transition: translate .28s ease-in, scale .28s, opacity .28s; }
 .draft .fan .one.staying { opacity: .55; }
 .draft .fan .take { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; background: #6a4f86; border: 1px solid #ffd98a; border-radius: 5px; padding: 8px 20px; font-size: 18px; white-space: nowrap; box-shadow: 0 4px 10px #000a; }
-.draft .pool { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 10px 20px 4px; background: #0000003d; border-top: 1px solid #0006; display: flex; justify-content: center; }
+.draft .pool { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 10px 20px 4px; background: #0000003d; border-top: 1px solid #0006; display: flex; justify-content: center; gap: 24px; }
+.draft .pool section { flex: 1; min-width: 0; } .draft .pool .offside { flex: none; border-left: 1px solid #ffffff22; padding-left: 20px; }
+.draft .pool h4 { margin: 0; height: 26px; font-weight: 400; font-size: 17px; white-space: nowrap; } .draft .pool h4 b { font: 400 22px/1 'Jersey 10', monospace; color: #ffd98a; margin-left: 6px; } .draft .pool h4 span { margin-left: 18px; color: #e3cfae; font-size: 15px; }
+.draft .offside .quiet { margin: 8px 0; font-size: 14px; }
+.draft .pool section .piles { justify-content: flex-start; }
 .draft .pool > .quiet { margin: auto; max-width: 34em; text-align: center; font-size: 18px; }
 .draft .piles { display: flex; justify-content: center; }
 .draft .pile { position: relative; flex: none; }

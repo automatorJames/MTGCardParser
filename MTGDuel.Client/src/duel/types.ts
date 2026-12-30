@@ -252,6 +252,8 @@ export interface SeatStatus {
   main: DeckEntry[]
   sideboard: DeckEntry[]
   submitted: boolean
+  /** The nonland cards of this seat's deck the other has seen in the match, each once; from the second game on. */
+  seen?: string[] | null
 }
 
 export interface GameResult { gameNumber: number; winnerSeat: number | null; reason: string; turns: number; logPath: string }

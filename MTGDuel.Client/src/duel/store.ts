@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { AUTO_PAUSES, notch, USUAL_SPEED } from './autospeed'
+import { AUTO_PAUSES, notch, USUAL_SPEED } from './autospeed.ts'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import { sortingOf } from './sorting.ts'
 import { suggestedDivision, unassigned, type Division } from './damage.ts'

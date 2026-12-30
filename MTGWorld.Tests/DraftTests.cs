@@ -190,19 +190,20 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                 // Whichever they keep: what a card brings, less what is to be paid on it.
                 most += Enumerable.Range(0, pool.Count).Select(x => Best(pool[x]) - last.Owed([x], cards.Market)).OrderDescending().Take(Draft.Keeps).Sum() + last.PrizeFor(8).Coins;
             }
-            (sold, worth, early, honest, most) = ((sold / Drafts + Prize.For(8, fee).Coins) / fee, worth / Drafts / fee, early / Drafts / fee, honest / Drafts / fee, most / Drafts / lent);
-            var prizes = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee, Pack.IsSmall(set))).Average(x => x.Coins + x.Packs * Pack.Worth(set, cards.Market)) / fee;
+            (sold, worth, early, honest, most) = (sold / Drafts / fee, worth / Drafts / fee, early / Drafts / fee, honest / Drafts / fee, most / Drafts / lent);
+            // The leaner of the two ways to share them out.
+            var prizes = Prize.Splits.Min(s => Enumerable.Range(1, 8).Average(x => Prize.Of(s, x, Pack.IsSmall(set)).Packs * Pack.Worth(set, cards.Market))) / fee;
             var line = $"{set.Name,-18} fee {fee,4}; the dearest cards are worth {worth:P0} of it and bring {sold:P0}, those of the first pack {early:P0}; cards to play with are worth {honest:P0}, the prizes {prizes:P0} on the average; lent for {lent}, three bring {most:P0}";
             Assert.True(sold < 1.02 && early < 0.5 && most < 1, line);
-            Assert.True(honest + prizes > 1 && worth < 1.4, line);
+            Assert.True(honest + prizes > 0.85 && worth < 1.4, line);
             Assert.InRange(lent, 60, 120);
             return (line, sold, worth, honest, prizes);
         }).ToList();
         lines.ForEach(x => output.WriteLine(x.line));
         output.WriteLine($"all: brings {lines.Average(x => x.sold):P0}, worth {lines.Average(x => x.worth):P0}, to play with {lines.Average(x => x.honest):P0} and prizes {lines.Average(x => x.prizes):P0}");
         Assert.InRange(lines.Average(x => x.sold), 0.6, 0.92);
-        // To an honest player who wins as often as they lose it is worth the money, with the evening on top.
-        Assert.InRange(lines.Average(x => x.honest + x.prizes), 1.1, 1.6);
+        // To an honest player who wins as often as they lose it is about worth the money, with the evening on top: the prizes are packs and no coins.
+        Assert.InRange(lines.Average(x => x.honest + x.prizes), 0.95, 1.6);
     }
 
     [Fact]
@@ -225,14 +226,28 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_packs_are_shared_out_as_the_name_says()
+    {
+        int[] Packs(string split, bool small = false) => [.. Enumerable.Range(1, 8).Select(x => Prize.Of(split, x, small).Packs)];
+        Assert.Equal([8, 4, 0, 0, 0, 0, 0, 0], Packs("8-4"));
+        Assert.Equal([4, 3, 2, 2, 0, 0, 0, 0], Packs("4-3-2-2"));
+        Assert.Equal([16, 8, 0, 0, 0, 0, 0, 0], Packs("8-4", true));
+        // One begun before there was a choice pays what was promised.
+        Assert.Equal((4, 1), (new Draft { Set = "lea", Fee = 100 }.PrizeFor(1).Packs, new Draft { Set = "lea", Fee = 100 }.PrizeFor(6).Packs));
+    }
+
+    [Fact]
     public void A_better_place_is_never_worth_less()
     {
         foreach (var set in _calendar.Sets)
         {
             var fee = Mix.Of(set, _calendar).Fee(cards.Market);
-            var worth = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee, Pack.IsSmall(set))).Select(x => x.Packs * Pack.Price(set, cards.Market) + x.Coins).ToList();
-            Assert.Equal(worth.OrderDescending(), worth);
-            Assert.InRange(worth.Sum(), 1, 8 * fee);
+            foreach (var split in Prize.Splits)
+            {
+                var worth = Enumerable.Range(1, 8).Select(x => Prize.Of(split, x, Pack.IsSmall(set)).Packs * Pack.Price(set, cards.Market)).ToList();
+                Assert.Equal(worth.OrderDescending(), worth);
+                Assert.InRange(worth.Sum(), 1, 8 * fee);
+            }
             var lent = Enumerable.Range(1, 8).Select(x => Prize.Lent(x, Mix.Of(set, _calendar).LentFee(cards.Market))).ToList();
             foreach (var (better, worse) in lent.Zip(lent.Skip(1)))
                 Assert.True(better.Packs >= worse.Packs && better.Coins >= worse.Coins && better.Free >= worse.Free, $"{set.Name}: {better} {worse}");

@@ -68,6 +68,10 @@ public sealed class Draft
     /// <summary>Whether the cards are the shop's, and whether the player has chosen those they keep.</summary>
     public bool Lent { get; set; }
     public bool Kept { get; set; }
+    /// <summary>How the packs for the best are shared out, of a draft whose packs were bought (<see cref="Prize.Splits"/>). Null is one from before there was a choice.</summary>
+    public string Split { get; set; }
+    /// <summary>Which cards of their pool the player has laid aside, by their places in it.</summary>
+    public List<int> Aside { get; set; } = [];
     /// <summary>Whether the cards of a draft that was paid for have been handed over. Null is a draft from before they were kept back until the first match.</summary>
     public bool? Given { get; set; }
     /// <summary>Whether the player has played out a match here, well or badly. Whoever goes home before that has left the others an empty chair.</summary>
@@ -239,7 +243,17 @@ public sealed class Draft
     public const int Keeps = 3;
 
     /// <summary>What the player gets for a place in this draft.</summary>
-    public Prize PrizeFor(int place) => Lent ? Prize.Lent(place, Fee) : Prize.For(place, Fee, Pack.IsSmall(Set));
+    public Prize PrizeFor(int place) => Lent ? Prize.Lent(place, Fee) : Split is null ? Prize.For(place, Fee, Pack.IsSmall(Set)) : Prize.Of(Split, place, Pack.IsSmall(Set));
+
+    /// <summary>What the player lays aside of what they have picked, by their places in the pool: the seven don't know, and it costs nothing. The deck is begun from the rest.</summary>
+    public void LayAside(IReadOnlyList<int> cards)
+    {
+        if (Phase is not ("picking" or "building"))
+            throw new RefusedException("The deck is handed in already.");
+        if (cards is null || cards.Any(x => x < 0 || x >= Table[0].Pool.Count))
+            throw new RefusedException("You haven\u2019t picked that.");
+        Aside = [.. cards.Distinct().Order()];
+    }
 
     /// <summary>Whether the player has cards of a lent pool still to choose.</summary>
     [JsonIgnore] public bool Choosing => Lent && !Kept && Place is not null;
@@ -278,6 +292,23 @@ public sealed record Prize(int Place, int Packs, int Coins, string Words, int Fr
         7 => new(7, 0, Coin(fee, 0.07), "Second to last. Somebody did worse."),
         _ => new(8, 0, 5, "Last place, and a coin or two so that you\u2019ll come back."),
     };
+
+    /// <summary>The two ways the packs are shared out where one buys one's own, by what the first places get: nobody else gets anything.</summary>
+    public static readonly IReadOnlyList<string> Splits = ["8-4", "4-3-2-2"];
+
+    /// <param name="small">Whether the packs are eights: then there are twice as many.</param>
+    public static Prize Of(string split, int place, bool small = false)
+    {
+        var packs = split.Split('-').Select(int.Parse).ElementAtOrDefault(place - 1) * (small ? 2 : 1);
+        return new(place, packs, 0, place switch
+        {
+            <= 2 => For(place, 0).Words,
+            3 or 4 when packs > 0 => "A respectable finish.",
+            3 or 4 => "A respectable finish, but the packs go to the first two.",
+            8 => "Last place. The cards you drafted are yours all the same.",
+            _ => "No packs this time. The cards you drafted are yours all the same.",
+        });
+    }
 
     /// <summary>
     /// The prizes of a draft with lent cards. Whoever wins nothing keeps cards worth a little more than they paid to sit down, and would get

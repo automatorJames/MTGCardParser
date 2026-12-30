@@ -118,7 +118,7 @@ public sealed class Drafts
     {
         var mix = Mix.Of(x, _calendar);
         var (fee, lent) = (mix.Fee(_market), mix.LentFee(_market));
-        return new OfferView(x.Code, x.Name, fee, mix.Names, Prizes(p => Prize.For(p, fee, Pack.IsSmall(x))), new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
+        return new OfferView(x.Code, x.Name, fee, mix.Names, [.. Prize.Splits.Select(s => new SplitOffer(s, Prizes(p => Prize.Of(s, p, Pack.IsSmall(x)))))], new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
     })];
 
     /// <summary>The draft the player is in, or null. One whose other tables were being played when a server stopped has them played again.</summary>
@@ -148,6 +148,9 @@ public sealed class Drafts
             var town = body.Town?.Trim() is { Length: > 0 } named ? named[..Math.Min(named.Length, 100)] : "Somewhere";
             var draft = Draft.Begin(mix, town, body.Games >= 3 ? 3 : 1, Random.Shared.Next(), _market);
             draft.Lent = body.Lent;
+            draft.Split = body.Lent ? null : body.Split ?? Prize.Splits[^1];
+            if (draft.Split is { } split && !Prize.Splits.Contains(split))
+                throw new RefusedException("Nobody shares out the prizes like that.");
             draft.Fee = body.Lent ? mix.LentFee(_market) : mix.Fee(_market);
             var id = _world.Together(w =>
             {
@@ -205,12 +208,15 @@ public sealed class Drafts
         draft.Take(body.Name, _ratings);
     });
 
-    public DraftDeck Suggest(int player)
+    public DraftView LayAside(int player, AsideBody body) => Change(player, (_, draft) => draft.LayAside(body.Cards));
+
+    /// <param name="main">Only of the cards that aren't laid aside.</param>
+    public DraftDeck Suggest(int player, bool main = false)
     {
         var draft = _store.Current(player) is { } row ? Draft.Load(row.State) : throw new RefusedException("You are in no draft.");
         if (draft.Phase == "picking")
             throw new RefusedException("You haven\u2019t finished picking cards yet.");
-        return new DraftDeck(Drafters.Build([.. draft.Table[0].Pool.Select(x => x.Name)], _ratings));
+        return new DraftDeck(Drafters.Build([.. draft.Table[0].Pool.Where((_, i) => !main || !draft.Aside.Contains(i)).Select(x => x.Name)], _ratings));
     }
 
     public DraftView Submit(int player, DraftDeck body) => Change(player, (_, draft) =>
@@ -342,7 +348,7 @@ public sealed class Drafts
             draft.Rounds.Count == 0 ? [] : [.. draft.Standings().Select(x => new StandingView(x.Seat, Name(x.Seat), x.Seat == 0, x.Won, x.Lost, x.Best, x.Worst))],
             mine is null ? null : Name(mine.Other(0)), draft.Playing ? draft.Match : null, mine is { Winner: null }, mine is { Winner: not null },
             draft.Place, draft.Place is { } place ? draft.PrizeFor(place) : null, Coins(player),
-            draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null);
+            draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null, draft.Aside);
     }
 
     static string Stake(DraftTable x) => (x.Best, x.Of) switch

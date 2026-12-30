@@ -250,7 +250,7 @@ public sealed class DraftHallTests : IDisposable
         _output.WriteLine($"over after {clock.Elapsed.TotalSeconds:F1} s: {string.Join(", ", view.Standings.Select(s => $"{s.Best} {s.Name} {s.Won}-{s.Lost}"))}; {string.Join(", ", view.Rounds.SelectMany(r => r.Tables).CountBy(t => t.How))}");
         Assert.Equal((8, 8, 0), (view.Place, view.Standings[^1].Best, view.Standings[^1].Seat));
         var fee = Hall.Offers(x)[0].Fee;
-        Assert.Equal(5200 - fee + Prize.For(8, fee).Coins, view.Coins);
+        Assert.Equal(5200 - fee, view.Coins);
         Hall.GetUp(x);
         Assert.Equal(view.Coins, Hall.Current(x).Coins);
         Assert.Equal((1, 8), (_cards.Ledger.Count(x, "draft", "alpha"), _cards.Ledger.First(x, "draft").Get<int>("place")));
@@ -281,10 +281,31 @@ public sealed class DraftHallTests : IDisposable
                 Thread.Sleep(50);
             }
         Hall.Leave(x);
-        var prize = Prize.For(4, Hall.Offers(x)[0].Fee);
+        var prize = Prize.Of("4-3-2-2", 4);
         var packs = Hall.Packs(x);
         Assert.Equal((prize.Packs, "lea", view.Coins + prize.Coins), (Assert.Single(packs.Sealed).Count, packs.Sealed[0].Set, packs.Coins));
         Assert.Equal((4, 1), (_cards.Ledger.First(x, "draft").Get<int>("place"), _cards.Ledger.First(x, "draft").Get<int>("won")));
+    }
+
+    [Fact]
+    public void Cards_laid_aside_stay_so_and_are_left_out_of_the_deck()
+    {
+        var x = Begin();
+        Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, false, "9-9")));
+        var view = Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, false, "8-4"));
+        view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        Refused(() => Hall.LayAside(x, new AsideBody([1])));
+        Assert.Equal([0], Hall.LayAside(x, new AsideBody([0, 0])).Aside);
+        while (view.Phase == "picking")
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        Assert.Equal([0], view.Aside);
+        // Of the first thirty not one is in a deck of the rest.
+        view = Hall.LayAside(x, new AsideBody([.. Enumerable.Range(0, 15)]));
+        var rest = view.Pool.Skip(15).GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.Count());
+        Assert.All(Hall.Suggest(x, true).Main.Where(c => !Starters.IsFree(c.Name)), c => Assert.True(c.Count <= rest.GetValueOrDefault(c.Name)));
+        Hall.Submit(x, Hall.Suggest(x));
+        Refused(() => Hall.LayAside(x, new AsideBody([])));
+        Hall.Leave(x);
     }
 
     [Fact]
@@ -358,7 +379,7 @@ public sealed class DraftHallTests : IDisposable
         var opened = await Post($"packs/{packs.GetProperty("sealed")[0].GetProperty("id").GetInt32()}/open");
         Assert.Equal(15, opened.GetProperty("cards").GetArrayLength());
         Assert.Equal(HttpStatusCode.NoContent, (await http.GetAsync("draft")).StatusCode);
-        Assert.Equal(8, (await http.GetFromJsonAsync<JsonElement>("draft/offers"))[0].GetProperty("prizes").GetArrayLength());
+        Assert.Equal(8, (await http.GetFromJsonAsync<JsonElement>("draft/offers"))[0].GetProperty("splits")[0].GetProperty("prizes").GetArrayLength());
         var view = await Post("draft", new { town = "Lower Slaughter", set = "lea", games = 1 });
         while (view.GetProperty("phase").GetString() == "picking")
             view = await Post("draft/pick", new { round = view.GetProperty("round").GetInt32(), pick = view.GetProperty("pick").GetInt32(), name = view.GetProperty("pack")[0].GetProperty("name").GetString() });

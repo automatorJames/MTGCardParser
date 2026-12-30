@@ -25,7 +25,11 @@ public sealed record MatchProgress(int Game, int Turn, string Step, int ActiveSe
 /// <summary>How a game of the match ended.</summary>
 public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, int Turns, string LogPath);
 
-public sealed record SeatStatus(int Index, string Name, bool Human, string Bot, string DeckId, string Archetype, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, bool Submitted);
+public sealed record SeatStatus(int Index, string Name, bool Human, string Bot, string DeckId, string Archetype, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, bool Submitted)
+{
+    /// <summary>The cards of this seat's deck, lands apart, that the other has seen so far in the match, each once: for whoever sideboards against it. Null before there is a second game to prepare for.</summary>
+    public IReadOnlyList<string> Seen { get; init; }
+}
 
 /// <summary>The match as everyone sees it between and around games. <see cref="Phase"/>: starting, playing, sideboarding, over, error.</summary>
 public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error, bool Debug = false)
@@ -92,6 +96,10 @@ public sealed class Match
     readonly List<DeckEntry>[] _main;
     readonly List<DeckEntry>[] _side;
     readonly bool[] _submitted;
+    // By seat, the names of its nonland cards the other seat has seen (under _lines).
+    readonly SortedSet<string>[] _seen = [new(StringComparer.Ordinal), new(StringComparer.Ordinal)];
+    // By seat, its nonland cards by the engine's names for them.
+    readonly Dictionary<string, string>[] _telling;
     readonly int[] _score = new int[2];
     readonly List<GameResult> _games = [];
     readonly ManualResetEventSlim _sideboarded = new(false);
@@ -178,6 +186,10 @@ public sealed class Match
             .ToDictionary(g => g.Key, g => g.First().Printing, StringComparer.OrdinalIgnoreCase)).ToArray();
         _side = resume?.Side is { Count: 2 } side ? side.Select(x => x.ToList()).ToArray() : _decks.Select(x => x.Sideboard.ToList()).ToArray();
         _submitted = new bool[2];
+        _telling = _decks.Select(x => x.Main.Concat(x.Sideboard).Select(e => (e.Name, Card: catalog.Definition(e.Name))).Where(e => e.Card is not null && !e.Card.Types.Contains("Land"))
+            .DistinctBy(e => e.Card.Name).ToDictionary(e => e.Card.Name, e => e.Name)).ToArray();
+        for (var i = 0; i < 2; i++)
+            _seen[i].UnionWith(resume?.Seen?.ElementAtOrDefault(i) ?? []);
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
         var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format ?? setup.Among;
         // With two decks of the player's own neither says, so the bot goes by its own cards: without lists it would deal its opponent's hand
@@ -238,7 +250,7 @@ public sealed class Match
         // (Between games there's no log to take up: the next game starts from its sideboarding.)
         var log = _phase == "playing" ? FlushedLog() : null;
         _store.Save(new MatchRecord(Id, _setup with { Seed = Seed }, _main.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(),
-            _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), log, DateTime.UtcNow) { Kept = true });
+            _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), log, DateTime.UtcNow) { Kept = true, Seen = [Seen(0), Seen(1)] });
         _kept = true;
         Close();
         return true;
@@ -252,7 +264,7 @@ public sealed class Match
         try
         {
             _store.Save(new MatchRecord(Id, _setup with { Seed = Seed }, _main.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(),
-                _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), currentLog, DateTime.UtcNow));
+                _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), currentLog, DateTime.UtcNow) { Seen = [Seen(0), Seen(1)] });
         }
         catch (IOException)
         {
@@ -267,8 +279,14 @@ public sealed class Match
     }
 
     public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
-        _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
+        _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index]) { Seen = _gameNumber > 1 ? Seen(s.Index) : null }).ToList(),
         _games.ToList(), _error, _setup.Debug) { Aids = Aided ? new(_seats.OfType<HumanSeat>().Any(x => x.Piloted), _seats.OfType<HumanSeat>().FirstOrDefault()?.PilotPause) : null };
+
+    IReadOnlyList<string> Seen(int seat)
+    {
+        lock (_lines)
+            return [.. _seen[seat]];
+    }
 
     List<DeckEntry> Runnable(IEnumerable<DeckEntry> entries) => entries.Where(x => _catalog.Definition(x.Name) is not null).ToList();
 
@@ -914,6 +932,9 @@ public sealed class Match
             lock (_lines)
             {
                 _views[human.Index] = view;
+                foreach (var name in ViewProjector.SeenBy(state, PlayerOf(human.Index)))
+                    if (_telling[1 - human.Index].TryGetValue(name, out var card))
+                        _seen[1 - human.Index].Add(card);
                 if (!_lines.TryGetValue(human.Index, out var all))
                     _lines[human.Index] = all = [];
                 all.AddRange(newLines[human.Index]);

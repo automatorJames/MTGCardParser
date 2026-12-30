@@ -1,11 +1,12 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useWindow } from '../../cards/hooks.ts'
 import { SECTIONS } from '../../cards/binder.ts'
-import type { DraftView, DrafterView } from '../../draft/api.ts'
+import { type DraftView, type DrafterView, hall } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import { byColor } from '../../draft/piles.ts'
 import { settings } from '../../settings.ts'
 import type { Pool } from '@duel/decks/pool'
+import { kindsOf } from '@duel/duel/siding'
 import { Face, type Look, OneCard, Piles, type Tile, useTiles } from './parts.tsx'
 
 /** One as large as this can be read as it is. */
@@ -28,10 +29,14 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
   const take = (t: Tile) => { if (busy || going !== null) return; setGoing(t.at); onLook(null); noise('cardSlide'); onPick(t.name) }
 
   const said = useSaying(view), folk = Math.min(264, Math.round(h * 0.19)), scale = Math.max(3, Math.min(6, Math.floor(folk / 43)))
-  const below = Math.round(h * 0.285), mid = h - 56 - folk - below - 40, n = pack.length
+  const below = Math.round(h * 0.3), mid = h - 56 - folk - below - 40, n = pack.length
   // As large as they will go: in one row if that shows them larger, else in two.
   const fit = (rows: number) => Math.min(270, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)
-  const piles = useMemo(() => byColor(mine).map(p => ({ key: p.section, cards: p.cards })), [mine])
+  // What one doesn't mean to play is laid aside by a click, and taken back by another.
+  const [aside, setAside] = useState<ReadonlySet<number>>(() => new Set(view.aside)), main = useMemo(() => mine.filter(t => !aside.has(t.at)), [mine, aside]), left = useMemo(() => mine.filter(t => aside.has(t.at)), [mine, aside])
+  const lay = (t: Tile) => { const now = new Set(aside); if (!now.delete(t.at)) now.add(t.at); setAside(now); noise('cardSlide'); onLook(null); hall.aside([...now]).catch(() => {}) }
+  const piles = useMemo(() => byColor(main).map(p => ({ key: p.section, cards: p.cards })), [main]), offside = useMemo(() => byColor(left).flatMap(p => p.cards), [left])
+  const small = Math.min(160, Math.floor((below - 30) * 0.44)), sideWide = Math.max(small + 12, Math.min(Math.round(w * 0.3), Math.ceil(left.length / 5) * (small + 10)))
   return (
     <div className="at-draft">
       <div className="folk" style={{ height: folk }}>
@@ -59,7 +64,18 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
         ))}
       </div>
       <div className="pool" style={{ height: below }}>
-        {mine.length ? <Piles piles={piles} width={Math.min(160, Math.floor(below * 0.44))} high={below - 14} across={w - 40} gap={16} onLook={onLook} heads={(k, c) => <><span>{SECTIONS[k as number]}</span><b>{c.length}</b></>} />
+        {mine.length ? (
+          <>
+            <section aria-label="Your deck so far">
+              <h4>Deck <b>{main.length}</b><span>{kindsOf(main).join(', ')}</span></h4>
+              <Piles piles={piles} width={small} high={below - 42} across={w - 90 - sideWide} gap={16} onClick={lay} onLook={onLook} heads={(k, c) => <><span>{SECTIONS[k as number]}</span><b>{c.length}</b></>} />
+            </section>
+            <section className="offside" style={{ width: sideWide }} aria-label="Sideboard">
+              <h4>Sideboard <b>{left.length}</b></h4>
+              {left.length ? <Piles piles={[{ key: 0, cards: offside }]} width={small} high={below - 42} across={sideWide} gap={10} onClick={lay} onLook={onLook} /> : <p className="quiet">Click a card of your deck to lay it aside here, and again to take it back.</p>}
+            </section>
+          </>
+        )
           : <p className="quiet">What you pick is laid here, by color and cost. {oneClick ? 'Click a card to take it.' : 'Click a card to lift it, and again to take it.'} Nobody’s in a hurry.</p>}
       </div>
     </div>
