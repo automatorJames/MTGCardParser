@@ -104,6 +104,7 @@ export class Overlay {
           break
         case 'tame': for (const [u, v] of [[-2.5, 0], [-1.7, 0.15], [-2.1, 0.3]]) this.cries.push({ text: '\u2665', x: h.x + u, y: h.y + 1.6, age: -v, up: 1.4, size: 24, color: '#ff8fa8' }); break
         case 'wriggle': this.burst(h.x, h.y, 5, MOODS[h.region].leaf, 2, 3.4, 5); break
+        case 'bounce': this.burst(h.x, h.y, 8, DUST, 2.4, 1.6, 5); this.cries.push({ text: 'Boing!', x: h.x, y: h.y, age: 0, up: 2.1 * h.actor.size, size: 20 }); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
         case 'rustle': this.burst(h.x, h.y, 1, MOODS[h.region].leaf, 0.5, 1.2, 4); break

@@ -12,6 +12,7 @@ import { leaving } from './world/leaving.ts'
 import { gloom, HELD } from './world/day.ts'
 import { promptOf } from './world/places/index.ts'
 import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Snapshot, type Steer, type Want } from './world/sim.ts'
+import { inRow } from './world/sim/walk.ts'
 import type { Night } from './world/systems/night.ts'
 
 export interface Hud {
@@ -129,7 +130,7 @@ export class Game {
   /** Puts the player down at a spot, for whoever is working on the game. */
   beam(x: number, y: number) { if (this.sim.teleport(x, y)) this.view.fresh = true }
 
-  /** The music, if steps and jumps are to keep to it. */
+  /** The music, if there is any and steps and jumps are to keep to it. */
   private get pulse(): Pulse | null { return settings.get().beat ? this.sound.pulse : null }
 
   /** What time it is, or is held at. */
@@ -349,6 +350,10 @@ export class Game {
     if (sim.version !== this.keptIn || (this.sinceKept += dt) > 5) { this.onKeep(sim.version !== this.keptIn); this.keptIn = sim.version; this.sinceKept = 0 }
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     for (const w of sim.wants.splice(0)) this.onWant(w)
+    // After enough hops in time the tune is played hard for as long as the row goes on, and every landing is felt.
+    const roused = !!pulse && !this.held && inRow(sim)
+    this.sound.rouse(roused)
+    if (roused && sim.happenings.some(h => h.kind === 'land' && h.actor === sim.player)) view.jolt()
     if (sim.happenings.length) {
       view.react(sim.happenings)
       this.overlay.react(sim.happenings, sim)

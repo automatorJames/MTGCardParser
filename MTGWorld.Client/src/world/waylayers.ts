@@ -41,4 +41,4 @@ export const COURIERS: Waylayer[] = [
 ]
 
 /** Out of how many couriers caught one asks for a game, to have back what it was carrying. */
-export const SORE = 4
+export const SORE = 16

@@ -1,18 +1,15 @@
 namespace MTGWorld.Server;
 
 /// <summary>
-/// What some creatures are like at the table, by the creature whose deck they play. The salty may take a lost duel, or a won one, out on
+/// What some creatures are like at the table, by the creature whose deck they play. The salty, of whom there are few, may take a lost duel, or a won one, out on
 /// a card of the player's; the sharp-eyed may notice a fake. Both are shown over them beforehand.
 /// </summary>
 public static class Tempers
 {
     public static readonly IReadOnlySet<string> Salty = new HashSet<string>
     {
-        "Goblin King", "Goblin Balloon Brigade", "Hurloon Minotaur", "Two-Headed Giant of Foriys", "Lord of the Pit", "Shivan Dragon", "Kird Ape", "Juzám Djinn", "Atog", "Uncle Istvan",
-        "Ball Lightning", "Orgg", "Karplusan Yeti", "Knight of Stromgald", "Anaba Shaman", "Baron Sengir", "Balduvian Horde", "Gargantuan Gorilla", "Brushwagg", "Frenetic Efreet",
-        "Uktabi Orangutan", "Maraxus of Keld", "Kezzerdrix", "Mogg Fanatic", "Crovax the Cursed", "Spitting Hydra", "Carnophage", "Goblin Lackey", "Deranged Hermit", "Covetous Dragon",
-        "Squee, Goblin Nabob", "Volrath the Fallen", "Lesser Gargadon", "Tsabo Tavoc", "Flametongue Kavu", "Goblin Legionnaire", "Kamahl, Pit Fighter", "Wild Mongrel", "Faceless Butcher",
-        "Anger", "Blistering Firecat", "Phage the Untouchable", "Clickslither", "Scornful Egotist",
+        "Goblin King", "Juzám Djinn", "Uncle Istvan", "Orgg", "Balduvian Horde", "Uktabi Orangutan", "Mogg Fanatic", "Crovax the Cursed", "Deranged Hermit", "Volrath the Fallen",
+        "Flametongue Kavu", "Kamahl, Pit Fighter", "Phage the Untouchable", "Scornful Egotist",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -23,8 +20,8 @@ public static class Tempers
         "Blind Seer", "Meddling Mage", "Spectral Lynx", "Lieutenant Kirtar", "Catapult Master", "Ixidor, Reality Sculptor", "Akroma, Angel of Wrath",
     };
 
-    /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won.</summary>
-    public const double Sore = 0.45, Smug = 0.15;
+    /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>
+    public const double Sore = 0.2, Smug = 0.05;
 
     /// <summary>What they leave on it, by the color of most of their lands (<see cref="Starters.Basics"/>), and in how bad a state: points of wear.</summary>
     static readonly string[] Marks = ["crease", "ring", "crease", "scorch", "bite"];

@@ -286,3 +286,18 @@ test('a slash carried right round strikes everyone it passes, once each', () => 
   assert.ok(ring4.every(a => a.stun > 0))
   assert.equal(sim.happenings.filter(h => h.kind === 'hit').length, 4)
 })
+
+test('a blow does nothing to a courier but send it further off, running, whatever it was doing', () => {
+  for (const mood of ['idle', 'flee', 'peek', 'trip'] as const) {
+    const sim = field(), p = sim.player, a = sim.spawn('flee', p.x + 1.4, p.y, 1)
+    a.mood = mood; a.timer = 5; a.nerve = 9
+    sim.swing(0)
+    sim.happenings = []
+    const seen: string[] = []
+    for (let t = 0; t < 0.6; t += DT) { sim.step(DT, { x: 0, y: 0 }); seen.push(...sim.happenings.filter(h => h.actor === a).map(h => h.kind)); sim.happenings = []; assert.ok(a.stun <= 0, 'stunned') }
+    assert.equal(seen.filter(k => k === 'bounce').length, 1, mood)
+    assert.ok(!seen.includes('hit'))
+    assert.ok(Math.hypot(a.x - p.x, a.y - p.y) > 3.4 && a.x > p.x, `${mood}: ${Math.hypot(a.x - p.x, a.y - p.y)}`)
+    assert.ok(a.fled && sim.actors.includes(a) && !sim.encounter)
+  }
+})

@@ -25,10 +25,10 @@ public static class Condition
     /// <summary>From this much wear on a copy can't be shuffled without a sleeve.</summary>
     public const int Ragged = 50;
 
-    /// <summary>By kind; the first is none at all. Unsleeved, a mint card is lightly played after thirty duels.</summary>
+    /// <summary>By kind; the first is none at all. Without one every duel wears a card by a point: a mint one is lightly played after fifteen, and too worn to shuffle after fifty.</summary>
     public static readonly Sleeve[] Sleeves =
     [
-        new("No sleeves", 0, 0.5, 0), new("Penny sleeves", 15, 0.2, 30), new("Good sleeves", 60, 0.05, 90), new("Fine sleeves", 200, 0.01, 300),
+        new("No sleeves", 0, 1, 0), new("Penny sleeves", 15, 0.2, 30), new("Good sleeves", 60, 0.05, 90), new("Fine sleeves", 200, 0.01, 300),
         .. Swag.All.Where(x => x.Kind == "sleeves").Select(Painted),
     ];
 

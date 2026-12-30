@@ -141,6 +141,8 @@ export const OOF = 1.05
 export const LEDGE = 0.4
 /** For how long before the player comes down a jump may already be asked for, to follow at once; for how long after, one still counts as following; and for how long after taking off a press is only the finger bouncing. */
 export const AGAIN = { early: 0.16, late: 0.2, bounce: 0.12 }
+/** How many jumps have to follow one another in time before the last sounds as high as they go; from there on the tune is played hard (sound/hard.ts). */
+export const ROW = 5
 /** How long the player holds out a hand. */
 export const REACH_TIME = 0.4
 /** How high one level of ground is, in tiles. */

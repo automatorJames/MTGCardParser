@@ -1,6 +1,6 @@
 import { GRIT, PERSON } from '../mobs.ts'
 import { type Actor, type Interest, isActor, SLASH, slashFrame, sweptTo, turnTo } from './types.ts'
-import { lift } from './body.ts'
+import { grounded, lift } from './body.ts'
 import { enter, reachOut } from './places.ts'
 import { stir, stop, visit } from './walk.ts'
 import type { Sim } from '../sim.ts'
@@ -60,6 +60,7 @@ export function sweep(sim: Sim) {
     // Once to a blow; and by a run of them, no sooner again than so.
     sim.struck.set(a.id, sim.time + STRUCK_EVERY)
     sim.hitBy.set(a.id, sim.blows)
+    if (a.traits.behavior === 'flee') { bounce(sim, a); continue }
     const give = 1 - a.traits.poise
     if (give <= 0) { sim.happen('block', a); continue }
     const dx = a.x - p.x, dy = a.y - p.y, away = Math.hypot(dx, dy) > 0.01 ? Math.atan2(dy, dx) : sim.swungAt
@@ -74,6 +75,22 @@ export function sweep(sim: Sim) {
     sim.freeze = 0.05
     sim.happen('hit', a)
   }
+}
+
+/** How fast a courier is thrown by a blow, and how high it hops for it. */
+const BOUNCE = { far: 17, up: 5 }
+/** A blow does nothing to a courier but send it on its way: it bounces off like a ball, away from the slash, lands running, and is only the harder to catch. */
+function bounce(sim: Sim, a: Actor) {
+  const dx = a.x - sim.player.x, dy = a.y - sim.player.y, away = Math.hypot(dx, dy) > 0.01 ? Math.atan2(dy, dx) : sim.swungAt
+  a.kx = Math.cos(away) * BOUNCE.far
+  a.ky = Math.sin(away) * BOUNCE.far
+  if (grounded(sim, a)) a.vz = BOUNCE.up
+  a.facing = away
+  // One that lay on its face or stood about is on its feet again at once.
+  a.fled = true
+  a.stun = 0
+  if (a.mood !== 'bolt' && a.mood !== 'squeeze') { a.mood = 'flee'; a.timer = 1.7 + sim.random() * 1.7 }
+  sim.happen('bounce', a)
 }
 
 /**

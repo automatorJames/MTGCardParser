@@ -1,13 +1,14 @@
 import type { Gait } from '../gaits.ts'
 import type { TrackName } from './score.ts'
 import type { Synth } from './synth.ts'
+import { ROW } from '../world/sim/types.ts'
 
 // What each thing sounds like: small, round and a bit silly.
 
 const C = 523.25, note = (n: number) => C * 2 ** (n / 12), any = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** A hop, and the higher the more have gone before it without a pause, up to an octave. */
-export const hop = (s: Synth, chain: number) => { const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, chain)] / 12); s.tone({ from: 300 * up, to: 720 * up, long: 0.17, vol: 0.17 / up ** 0.4, attack: 0.01 }) }
+export const hop = (s: Synth, chain: number) => { const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(ROW, chain)] / 12); s.tone({ from: 300 * up, to: 720 * up, long: 0.17, vol: 0.17 / up ** 0.4, attack: 0.01 }) }
 
 /** Sounds one note, v times as loud as it is written; over is what else there is in the chord, the next two notes up. */
 type Blade = (s: Synth, f: number, v: number, over: readonly number[]) => void
@@ -54,6 +55,8 @@ export const EFFECTS = {
   swing: s => slash(s, 'glade', C),
   // A coconut.
   hit: s => { s.tone({ from: 640, to: 210, long: 0.13, vol: 0.32 }); s.tone({ type: 'square', from: 960, to: 420, long: 0.05, vol: 0.06 }); s.hiss({ from: 1800, long: 0.05, vol: 0.14 }) },
+  // A rubber ball that is glad to be asked.
+  bounce: s => { s.tone({ from: 170, to: 620, long: 0.16, vol: 0.26, attack: 0.008 }); s.tone({ from: 330, to: 900, long: 0.13, vol: 0.13, at: 0.1, attack: 0.01, waver: [26, 0.05] }) },
   block: s => { s.tone({ from: 1850, long: 0.22, vol: 0.1 }); s.tone({ from: 2790, long: 0.14, vol: 0.06 }) },
   parry: s => { [0, 4, 7, 12, 16].forEach((n, i) => s.bell(note(n + 12), 0.5, 0.12, i * 0.035)); s.hiss({ from: 5000, q: 2, long: 0.12, vol: 0.12 }) },
   die: s => { s.tone({ from: 700, to: 1500, long: 0.07, vol: 0.18 }); s.hiss({ from: 1400, to: 500, q: 0.8, long: 0.22, vol: 0.16, at: 0.05 }) },

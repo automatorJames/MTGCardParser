@@ -20,7 +20,7 @@ const saltOf = (p: Player | null) => (p?.parts?.things as Things | undefined)?.s
 /**
  * The end of a duel for an ante, told at the table: the one card that changed hands, the coins there were for
  * it, the pick of another card if it was the first such creature beaten, and what a sore one did besides. All that comes of a duel is told here, so that nothing
- * opens over the world once the player is back in it. Enter gets up, unless there is a card to pick first.
+ * opens over the world once the player is back in it. Enter gets up, unless there is a card to pick: then picking it is the only way up.
  */
 export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; exit: string; onTold: (came: Came) => void; onLook: () => void; onLeave: (take?: { pick: number; name: string }) => void }) {
   const view = useDuel(s => s.view), winner = useDuel(s => s.status?.games.at(-1)?.winnerSeat ?? null), turns = useDuel(s => s.status?.games.at(-1)?.turns ?? 0), // (Whoever loses has a line in the log that says to what. Giving up leaves none.)
@@ -73,7 +73,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
         {next.button}
         <button onClick={onLook}>Look at the board</button>
 {/* With the server slow there is still something to wait for, and it says so. */}
-        <button className={pick ? undefined : 'primary'} key={pick ? 'pick' : 'plain'} autoFocus={!pick} disabled={leaving} onClick={() => { setLeaving(true); onLeave() }}>{leaving ? 'One moment…' : pick ? 'Pick a card later' : exit}</button>
+        {pick ? null : <button className="primary" autoFocus disabled={leaving} onClick={() => { setLeaving(true); onLeave() }}>{leaving ? 'One moment…' : exit}</button>}
       </div>
     </div>
   )

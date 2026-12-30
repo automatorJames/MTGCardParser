@@ -17,7 +17,7 @@ import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
 import { whenSkipped } from './aids/skipping.ts'
 import { walking } from './aids/where.ts'
 import { ASKS } from './asks/index.ts'
-import { since, takePick } from './bounties/api.ts'
+import { picksOf, since, takePick } from './bounties/api.ts'
 import { buttons, isQuiet, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
@@ -120,6 +120,9 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
 
   // The world waits while one looks at the settings, and shows each change as it is made.
   useEffect(() => { game.current?.hold(tuning || !!panel || !!dueling) }, [tuning, panel, dueling])
+  // A pick that wasn't made at the table, as when the page was closed on it, comes before anything else.
+  const due = picksOf(player).length > 0 && !!hud && !hud.encounter && !panel && !dueling && !tuning && !finds.length && !settled
+  useEffect(() => { if (due) opens.current('pick') }, [due])
   const shaded = !!panel || !!dueling
   useEffect(() => { game.current?.shade(shaded) }, [shaded])
   const quiet = !!panel && isQuiet(panel.screen)

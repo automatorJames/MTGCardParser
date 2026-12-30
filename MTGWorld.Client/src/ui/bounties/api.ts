@@ -42,9 +42,16 @@ export const take = (town: number, townName: string, land: number, key: string) 
 export const drop = (id: number) => post(`/bounties/${id}/drop`)
 /** Hands over what was asked for, or tells of a deed done, and is paid. */
 export const hand = (id: number, copies: number[] = []) => post(`/bounties/${id}/hand`, { copies })
-/** Takes one of three. Nobody waits for the server's answer: if there is none, the player hears of it at the edge of the screen, and the pick is still to be made. */
+/** The picks for which a card has been named, whatever the server still says. */
+const named = new Set<number>()
+/** The picks still to be made, which have to be, before anything else (ui/Play.tsx). */
+export const picksOf = (p: Player | null): Pick[] => payOf(p)?.picks.filter(x => !named.has(x.id)) ?? []
+/** Takes one of three. Nobody waits for the server's answer: if there is none, the player hears of it at the edge of the screen, and is asked again. */
 export const takePick = (pick: number, name: string, say: (text: string) => void) => {
-  post(`/picks/${pick}`, { name }).then(() => say(`${name} is in your album now.`), e => say(`${(e as Error).message} You don\u2019t have ${name} yet, but your pick still waits: see \u201cPick a card\u201d at the right.`))
+  const told = () => { const now = current(); if (now) keep({ ...now }) }
+  named.add(pick)
+  told()
+  post(`/picks/${pick}`, { name }).then(() => say(`${name} is in your album now.`), e => { say(`${(e as Error).message} You don\u2019t have ${name} yet, so pick again.`); named.delete(pick); told() })
 }
 
 /** The simulation's word that a lost thing was picked up. If the server doesn't hear of it, the thing is still there to be had. */

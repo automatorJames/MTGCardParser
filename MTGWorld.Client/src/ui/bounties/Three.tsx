@@ -9,9 +9,9 @@ export interface Offered { name: string; set?: string; grade?: string; foil?: bo
 
 /**
  * Three cards face up, one of which is the player's. A click chooses one, and a second click on it or the button takes it, unless the player has set that one click is enough: onTake is called
- * in that same moment, and whoever shows this goes on at once, with the server asked behind it. later is what else there is to do.
+ * in that same moment, and whoever shows this goes on at once, with the server asked behind it. One of them has to be taken: whoever shows this offers no way to put it off.
  */
-export function Three({ cards, width, onTake, later }: { cards: Offered[]; width: number; onTake: (name: string) => void; later?: React.ReactNode }) {
+export function Three({ cards, width, onTake }: { cards: Offered[]; width: number; onTake: (name: string) => void }) {
   const { pool } = useCards(), [chosen, setChosen] = useState<string | null>(null), [taken, setTaken] = useState(false), { oneClick } = useSyncExternalStore(settings.subscribe, settings.get)
   const take = (name: string) => { if (!taken) { setTaken(true); onTake(name) } }
   return (
@@ -25,7 +25,7 @@ export function Three({ cards, width, onTake, later }: { cards: Offered[]; width
         ) })}
       </div>
       <div className="pick-take">
-        {taken ? <p>{chosen} is yours.</p> : <><button className="go" disabled={!chosen} onClick={() => take(chosen!)}>{chosen ? `Take ${chosen}` : oneClick ? 'Click a card to take it' : 'Click a card to choose it'}</button>{later}</>}
+        {taken ? <p>{chosen} is yours.</p> : <button className="go" disabled={!chosen} onClick={() => take(chosen!)}>{chosen ? `Take ${chosen}` : oneClick ? 'Click a card to take it' : 'Click a card to choose it'}</button>}
       </div>
     </>
   )

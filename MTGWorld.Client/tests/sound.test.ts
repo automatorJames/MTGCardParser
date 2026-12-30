@@ -4,6 +4,7 @@ import { REGIONS } from '../src/world/area.ts'
 import { loudness, Seams } from '../src/sound/seams.ts'
 import { Clock, swing } from '../src/sound/clock.ts'
 import { isKnown, kindOf } from '../src/sound/kinds.ts'
+import { lowOf, strokes } from '../src/sound/hard.ts'
 import { arrange, lows } from '../src/sound/music.ts'
 import { pieceOf } from '../src/sound/pieces.ts'
 import { QUIET } from '../src/sound/quiet.ts'
@@ -195,4 +196,17 @@ test('everybody one can meet has a flourish of a kind that somebody chose', () =
   for (const { key } of [...PASSES, ...KEEPS]) assert.ok(isKnown(key), key)
   assert.equal(kindOf('bounty/3', 'shivanDragon'), 'dragon')
   assert.equal(kindOf('nobody', undefined), 'beast')
+})
+
+test('played hard, a tune has a drum on every beat and a bass between them, on the root of whatever chord is on', () => {
+  for (const meter of [3, 4]) for (const slow of [false, true]) for (let beat = 0; beat < meter * 2; beat++) {
+    const all = [0, 1, 2, 3].map(q => strokes(beat, q, meter, slow))
+    assert.ok(all[0].includes('kick') && !all[0].includes('bass'), `beat ${beat} of ${meter}`)
+    assert.ok(all.slice(1).some(x => x.includes('bass') || x.includes('high')))
+    if (slow) assert.ok(all[2].includes('kick'))
+  }
+  for (const v of Object.values(LOOPS).flatMap(t => [t, t.night])) for (const c of Object.values(v.parts).flatMap(p => p.chords)) {
+    const low = lowOf(c)
+    assert.ok(low >= 29 && low <= 40 && low % 12 === readChord(c).bass, c)
+  }
 })

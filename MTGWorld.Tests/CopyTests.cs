@@ -92,7 +92,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void A_card_played_unsleeved_is_lightly_played_after_some_thirty_duels_and_one_in_good_sleeves_isnt()
+    public void Every_duel_wears_an_unsleeved_card_and_one_in_good_sleeves_hardly()
     {
         var x = Begin();
         Store.Together(w => w.Execute("update WorldCopy set Wear = 0 where PlayerId = @Id", new { x.Id }));
@@ -103,7 +103,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         for (var n = 0; n < 32; n++)
             Store.Settle(x.Id, Store.Stake(x.Id, "Juggernaut", "Forest", "Forest", null, new Staked(played, null, null, null, "the Juggernaut", 1, null)), n % 2 == 0);
         var now = Store.Copies(x.Id).ToDictionary(c => c.Id);
-        Assert.InRange(played.Skip(11).Average(id => now[id].Wear), 13, 19);
+        Assert.All(played.Skip(11), id => Assert.Equal(32, now[id].Wear));
         Assert.InRange(sleeved.Average(id => now[id].Wear), 0.3, 3.5);
         Assert.All(played, id => Assert.Equal((32, 16), (now[id].Played, now[id].Won)));
         // The sleeves had thirty-one duels left in them.

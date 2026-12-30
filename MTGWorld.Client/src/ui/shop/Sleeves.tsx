@@ -21,7 +21,7 @@ export function Sleeves({ of, coins, busy, onBuy }: { of: Sleeve[]; coins: numbe
           {x.kind < PAINTED ? <i className={`clear k${x.kind}`} /> : <Pic kind="sleeves" of={SWAG.sleeves[x.kind - PAINTED].key} width={36} />}
         </button>)}
       </div>
-      {s ? <p ref={seen}><span>{s.name}<small>last {s.duels} duels</small></span><button className="go" disabled={busy || s.price > coins} onClick={() => onBuy(s.kind)}>Buy for <Coins n={s.price} /></button></p> : null}
+      {s ? <p ref={seen}><span>{s.name}<small>last {s.duels} duels</small></span><button className="go" disabled={busy || s.price > coins} onClick={() => onBuy(s.kind)}>Buy for <Coins n={s.price} /></button></p> : <p><small>Every duel wears the cards in your deck a little. In sleeves they wear far more slowly.</small></p>}
     </div>
   )
 }

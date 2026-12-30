@@ -17,15 +17,13 @@ export function Tracker({ game, player }: WidgetProps) {
   useEffect(() => { if (pay?.fared) sought.fared(sim, pay.fared) }, [pay, sim, sought])
   const open = (screen: string) => { if (!sim.encounter) sim.wants.push({ kind: 'open', screen }) }
   const paid = usePaid(pay)
-  const picks = pay?.picks.length ?? 0
   return (
     <>
       {paid ? <Edge side="top"><p className="wages news" key={paid.id} role="status"><Coins n={paid.coins} /> for beating {paid.foe}{paid.first ? ', the first you have beaten' : ''}</p></Edge> : null}
-      {held.length || picks ? (
+      {held.length ? (
         <Edge side="right"><aside className={`tracker${folded ? ' folded' : ''}`} aria-label="Bounties">
-          <button className="fold" aria-expanded={!folded} onClick={e => { e.currentTarget.blur(); localStorage.setItem(FOLDED, folded ? 'no' : 'yes'); setFolded(!folded) }}><i aria-hidden="true" />{held.length ? 'Bounties' : 'Yours to pick'}{folded ? <span>{[held.length || null, held.some(h => h.ready) ? 'one is done' : null, picks ? 'a card is waiting' : null].filter(Boolean).join(', ')}</span> : null}</button>
+          <button className="fold" aria-expanded={!folded} onClick={e => { e.currentTarget.blur(); localStorage.setItem(FOLDED, folded ? 'no' : 'yes'); setFolded(!folded) }}><i aria-hidden="true" />Bounties{folded ? <span>{[held.length || null, held.some(h => h.ready) ? 'one is done' : null].filter(Boolean).join(', ')}</span> : null}</button>
           {folded ? null : <ul>
-            {picks ? <li><button className="ready" onClick={e => { e.currentTarget.blur(); open('pick') }}><b>Pick a card</b><span>One of three, for beating {pay!.picks.at(-1)!.foe}</span></button></li> : null}
             {held.map(h => <li key={h.id}><button className={h.ready ? 'ready' : undefined} title={h.bounty.notice} onClick={e => { e.currentTarget.blur(); open('bounties') }}><b>{h.bounty.name}</b><Way of={h} sought={sought} game={game} /></button></li>)}
           </ul>}
         </aside></Edge>
@@ -45,7 +43,7 @@ function Way({ of: h, sought, game: { sim } }: { of: Held; sought: Bounties; gam
   return <span><i className="way-arrow" style={{ transform: `rotate(${way.way}rad)` }} aria-hidden="true" />{Math.round(way.far)} paces{b.kind === 'hunt' ? <em> · {b.creature}</em> : null}</span>
 }
 
-/** The pay for the last duel, for as long as it is news. What was told at the end of the duel isn't told again, and a pick that was put off then waits at the edge: nothing opens over the world by itself. */
+/** The pay for the last duel, for as long as it is news. What was told at the end of the duel isn't told again. */
 function usePaid(pay: Pay | undefined): Pay['last'] {
   const known = useRef<number | null>(null), [news, setNews] = useState<Pay['last']>(null)
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { tileAt, WATER } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import { findPath } from '../path.ts'
-import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WALK } from './types.ts'
+import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, ROW, type Steer, WALK } from './types.ts'
 import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place, shut } from './body.ts'
 import { TOO_BIG } from '../props.ts'
 import { round, unstall } from './round.ts'
@@ -59,6 +59,9 @@ export function jump(sim: Sim) {
 
 /** Whether the player is in a jump, and not falling down a hole or being thrown about. */
 export function airborne(sim: Sim): boolean { return !sim.encounter && !sim.blown && sim.oof === null && sim.player.mood !== 'fallen' && !grounded(sim, sim.player) }
+
+/** Whether the player is in the middle of so long a row of jumps, each in time after the last, that it sounds as high as it goes. It is over once they stay down for too long. */
+export function inRow(sim: Sim): boolean { return sim.chain >= ROW && !sim.encounter }
 
 /** Asks in mid-air for another jump. It has to be done just before coming down, and there is one try to a jump, or hammering away at the key would do as well as good timing. */
 export function ask(sim: Sim) {

@@ -160,6 +160,7 @@ export class Diorama {
   private readonly stirs = new Map<number, number>()
   private clock = 0
   private shake = 0
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly air: Air
   private readonly mood = new MoodBlend()
   private readonly skins: Skins
@@ -809,7 +810,7 @@ export class Diorama {
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
     for (const h of happenings) {
-      if (h.kind === 'pop' || h.kind === 'ambush' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'pop' || h.kind === 'ambush' || h.kind === 'hit' || h.kind === 'bounce') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'land') { const f = this.folk.get(h.actor.id); if (f) f.landed = this.clock }
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
       if (h.kind === 'pop' || h.kind === 'ambush') this.shake = 0.3
@@ -832,6 +833,9 @@ export class Diorama {
       if (h.kind === 'hit') this.shake = Math.max(this.shake, 0.14)
     }
   }
+
+  /** A little jolt under the player's feet, as they land in time to the tune played hard; none for whoever asked for less motion. */
+  jolt() { if (!this.still.matches) this.shake = Math.max(this.shake, 0.13) }
 
   /** Draws a moment: the hero's legs come from their footsteps, and the light from the hour. */
   frame(sim: Sim, dt: number, gait: Pose, hour: number) {

@@ -7,8 +7,10 @@ import { type Encounter, type Happening, isActor, type Sim, type Speech } from '
 import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS, hop, slash } from './effects.ts'
 import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
+import { Hard } from './hard.ts'
 import { kindOf } from './kinds.ts'
 import { type PieceName, pieceOf } from './pieces.ts'
+import { QUIET } from './quiet.ts'
 import { LANDS, TOWN, type TrackName } from './score.ts'
 import { loudness, Seams } from './seams.ts'
 import type { Market } from '../world/systems/market.ts'
@@ -31,6 +33,8 @@ const ANSWER = 0.02
 const CUT = { fall: 0.1, rise: 0.02, first: 0.1 }
 /** How much of the way to the next piece's tempo the clock goes each time it is seen to, some sixteen times a second: it is there as the last piece is gone. */
 const GLIDE = 0.2
+/** How loud the hard drum and bass are over a quiet piece, as at night or in a room, beside what they are over a land's tune. */
+const HUSHED = 0.45
 /** How many beats somebody's own flourish lasts, before the showdown's tune comes in. */
 const STING = 2
 
@@ -81,6 +85,10 @@ export class Sound {
   /** The land about the player, whatever is played there. */
   private land: TrackName = 'glade'
   private hushed = false
+  /** What is laid over the tune as the player hops to it, and whether it is. */
+  private readonly hard: Hard
+  private readonly hardness: GainNode
+  private roused = false
   private was = ''
 
   constructor() {
@@ -109,6 +117,9 @@ export class Sound {
     this.echo = gain(stone)
     this.echo.gain.value = 0
     this.synth = this.tune.at(this.effects)
+    this.hardness = gain(this.far)
+    this.hardness.gain.value = 0
+    this.hard = new Hard(this.tune, this.hardness)
     // A browser lets nothing be heard until the player has touched the page.
     const wake = () => { if (!document.hidden && ctx.state === 'suspended') void ctx.resume() }
     const { signal } = this.stop
@@ -140,6 +151,18 @@ export class Sound {
     if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * GLIDE : tempo / sum)
     this.written = until
     if (this.playing) for (const name of this.seams.levels.keys()) { const { player, hands } = this.voice(name); player.upTo(hands, this.beat, until, this.dark) }
+    const { lead } = this.seams
+    if (this.roused && lead) { const { player } = this.voice(lead), { swing: late, meter } = pieceOf(lead); this.hard.upTo(this.beat, until, { began: player.began, late, meter, chord: beat => player.chordAt(beat) }) }
+  }
+
+  /** The player hops in time to the tune, or has left off: for so long it has a harder drum and a harder bass over it. To be called at every moment. */
+  rouse(on: boolean) {
+    const now = on && this.playing && this.ctx.state === 'running' && !this.sitting && !this.showdown && !this.atTable && !this.hushed && !!this.seams.lead
+    if (now === this.roused) return
+    this.roused = now
+    if (now) this.hard.begin(this.beat); else this.hard.rest()
+    this.hardness.gain.setTargetAtTime(now ? this.seams.lead! in QUIET ? HUSHED : 1 : 0, this.ctx.currentTime, now ? 0.004 : 0.14)
+    if (now) this.keepPlaying()
   }
 
   private smooth() {
@@ -150,9 +173,9 @@ export class Sound {
     this.even = Math.abs(off) > 0.12 ? t : this.even + off * 0.04
   }
 
-  /** Where the music has got to, for whoever would keep step with it; it goes on even when it is turned right down. */
+  /** Where the music has got to, for whoever would keep step with it. With the music off there is nothing to keep step with, and everyone walks as they please. */
   get pulse(): Pulse | null {
-    if (this.ctx.state !== 'running' || !this.written) return null
+    if (this.ctx.state !== 'running' || !this.written || !this.playing) return null
     this.smooth()
     const { lead } = this.seams
     if (!lead) return null
@@ -274,6 +297,7 @@ export class Sound {
       const mine = h.actor === me, later = mine && (h.kind === 'jump' || h.kind === 'swing' || h.kind === 'land') ? nudge(pulse, h.kind === 'land' ? 0.03 : 0.06) : 0
       if (mine && h.kind === 'swing') { this.play('swing', 1, 0, later, this.blow(later)); continue }
       if (mine && h.kind === 'jump') { this.play('jump', 1, 0, later, s => hop(s, h.force)); continue }
+      if (mine && h.kind === 'land' && this.roused) this.hard.stomp(this.ctx.currentTime + later)
       if (name && name in EFFECTS) this.play(name as Effect, near, pan, later)
       else if (name && name in NOISES) this.play(name, near, pan, later, s => NOISES[name](s, h))
     }

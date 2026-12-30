@@ -9,7 +9,7 @@ import { makeOverworld } from './overworld.ts'
 import type { Point } from './path.ts'
 import { rng } from './rng.ts'
 import { type Grade, shopGrades } from './shop.ts'
-import { type Actor, BARE, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Kit, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
+import { type Actor, AGAIN, BARE, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Kit, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
 import { act, ambusher, pressed, sweep, swing, threatened } from './sim/blow.ts'
@@ -253,7 +253,8 @@ export class Sim {
     else {
       if (this.again && grounded(this, this.player)) this.bold = leap(this, true)
       this.again = false
-      this.down += dt
+      // Down for too long, the row of jumps is over.
+      if ((this.down += dt) >= AGAIN.late) this.chain = 0
     }
     if (striking) {
       if (steer.aim !== undefined && !this.steady) {
