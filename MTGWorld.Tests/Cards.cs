@@ -50,6 +50,17 @@ public sealed class Cards : IDisposable
         SweepUp();
     }
 
+    /// <summary>What a player of these tests has to spend from the first: a new game comes without a coin.</summary>
+    public const int Purse = 200;
+
+    /// <summary>Begins a game for a test, with that in the purse.</summary>
+    public PlayerView Begin(int color, int seed, Visitor who = null, int figure = 0)
+    {
+        var x = Game.Begin(color, seed, who, figure);
+        Store.Together(w => { w.Coins(x.Id, Purse); return true; });
+        return x with { Coins = Purse };
+    }
+
     /// <summary>A run that was killed never came to dropping its table: those whose program no longer runs, and in which there is nothing, go now.</summary>
     public void SweepUp()
     {

@@ -38,6 +38,9 @@ public sealed partial class WorldStore
     internal bool IsWith(int ante, string rival, string place) =>
         Look(db => db.ExecuteScalar<int>("select count(*) from WorldAnte where AnteId = @ante and Rival = @rival and isnull(json_value(Detail, '$.place'), '') = isnull(@place, '')", new { ante, rival, place = Place(place) })) == 1;
 
+    /// <summary>Whether a duel is for no ante.</summary>
+    internal bool IsFun(int ante) => Look(db => db.ExecuteScalar<string>("select json_value(Detail, '$.kind') from WorldAnte where AnteId = @ante", new { ante })) == Balance.Fun;
+
     /// <summary>A duel that came to nothing: both keep their cards.</summary>
     public void Void(int ante)
     {

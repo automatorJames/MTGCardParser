@@ -52,7 +52,7 @@ public sealed class DuelTests : IDisposable
 
     MTGWorld.Server.PlayerView Begin(int color = 4)
     {
-        var x = _cards.Game.Begin(color, 7);
+        var x = _cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }
@@ -132,9 +132,9 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
-    public void Nobody_is_paid_off_whom_the_player_went_looking_for_nor_the_little_ones()
+    public void Nobody_is_paid_off_whom_the_player_went_looking_for()
     {
-        foreach (var with in new[] { new Challenge("Juggernaut", "Gatekeeper", 4, 34, Balance.Guardian), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Key: "bounty/1"), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "dungeon/3/1"), new Challenge("Bear Cub", "Bear Cub", 1, 10) })
+        foreach (var with in new[] { new Challenge("Juggernaut", "Gatekeeper", 4, 34, Balance.Guardian), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Key: "bounty/1"), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "dungeon/3/1") })
         {
             var x = Begin();
             var duel = _duels.Begin(x.Id, with);
@@ -155,7 +155,7 @@ public sealed class DuelTests : IDisposable
             Assert.True(PayOff.Price(strength, 2) > PayOff.Price(strength, 1));
         }
         // Whoever plays none of them is through what a game begins with within a day.
-        Assert.True(Enumerable.Range(0, 6).Sum(x => PayOff.Price(1, x)) > Starters.Coins);
+        Assert.True(Enumerable.Range(0, 6).Sum(x => PayOff.Price(1, x)) > Cards.Purse);
     }
 
     [Fact]
@@ -221,18 +221,47 @@ public sealed class DuelTests : IDisposable
         Assert.Equal((20, 0, 0), (them.Life, them.Cards, them.Lands));
     }
 
-    [Fact]
-    public void With_the_little_ones_the_ante_is_two_commons()
+    [Theory]
+    [InlineData(true, FirstModule.Prize)]
+    [InlineData(false, FirstModule.Pity)]
+    public void The_cousin_plays_for_no_ante_and_Fennel_pays_once(bool won, int coins)
     {
-        for (var color = 0; color < 5; color++)
+        var first = new FirstModule(_cards.Store, _duels);
+        var x = Begin();
+        var cards = Counts(_cards.Game.Open(x.Id)).ToList();
+        var duel = first.Begin(x.Id, "first/cousin");
+        Assert.Equal(("Peregrine", "Nothing but the Best", true, null, null, null), (duel.Foe, duel.DeckName, duel.Fun, duel.Copy, duel.PayOff, duel.Rolls));
+        Assert.Equal((Balance.RoadLife, Balance.RoadLife), (duel.You.Life, duel.Them.Life));
+        // And the player is told so, also when the page comes back to it.
+        var back = _duels.Current(x.Id);
+        Assert.Equal((duel.Id, true, duel.DeckName), (back.Id, back.Fun, back.DeckName));
+        Assert.Null(first.View(x.Id));
+        Seen(duel);
+        if (won)
+            Assert.True(_cards.Store.Settle(x.Id, duel.Id, true, 9));
+        else
         {
-            var x = Begin(color);
-            var duel = _duels.Begin(x.Id, new Challenge(Young.All[color].Name, null, 1, 10));
-            Assert.All(new[] { duel.Yours, duel.Theirs }, c => Assert.Equal((0, false), (_cards.Market.Of(c).Rarity, Starters.IsFree(c))));
-            Assert.Contains(Young.All[color].Deck, c => c.Name == duel.Theirs);
-            // And the player is told so, also when the page comes back to it.
-            Assert.True(duel.Small && _duels.Current(x.Id).Small);
+            _matches.Get(duel.Match).Concede(0);
+            Until(() => _cards.Store.Ante(x.Id, duel.Id).Won is not null, "the duel was never settled");
         }
+        var outcome = _duels.Leave(x.Id, duel.Id);
+        Assert.Equal((won, null, Cards.Purse + coins), (outcome.Won, outcome.Card, outcome.Player.Coins));
+        // No card came or went, nor anything else that a won duel brings.
+        Assert.Equal(cards, Counts(outcome.Player));
+        Assert.Equal(new CousinView(won, coins), first.View(x.Id));
+        Assert.Equal((1, coins, 0, 0), (_cards.Ledger.Count(x.Id, "duel"), _cards.Ledger.Count(x.Id, "cousin"), _cards.Ledger.Count(x.Id, "paid"), _cards.Ledger.Count(x.Id, "lost")));
+        Assert.Throws<RefusedException>(() => first.Begin(x.Id, "first/cousin"));
+    }
+
+    [Fact]
+    public void A_duel_with_the_cousin_that_came_to_nothing_is_played_again()
+    {
+        var first = new FirstModule(_cards.Store, _duels);
+        var x = Begin();
+        var duel = first.Begin(x.Id, null);
+        _cards.Store.Void(duel.Id);
+        Assert.Null(first.View(x.Id));
+        Assert.NotEqual(duel.Id, first.Begin(x.Id, null).Id);
     }
 
     [Fact]
@@ -241,7 +270,7 @@ public sealed class DuelTests : IDisposable
         var x = Begin();
         var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
         Seen(duel);
-        Assert.False(duel.Small);
+        Assert.False(duel.Fun);
         var had = Has(x.Id, duel.Yours);
         _matches.Get(duel.Match).Concede(0);
         // Settled as the match ends, with no screen to ask for it.
@@ -428,7 +457,7 @@ public sealed class DuelTests : IDisposable
     public void The_bots_guess_among_the_decks_of_this_world()
     {
         var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);
-        Assert.Equal(Rivals.All.Count + Young.All.Count + 5, likely.Count);
+        Assert.Equal(Rivals.All.Count + 5, likely.Count);
         Assert.Equal(["heuristic", "heuristic", "search", "search", "search"], Enumerable.Range(1, 5).Select(x => Duels.Player(x).Kind));
     }
 }

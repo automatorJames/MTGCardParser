@@ -5,13 +5,14 @@ import { guideOf } from '../../world/systems/guide.ts'
 import './letter.css'
 import './night.css'
 
-/** How the night went: in a bed, in the stable for want of coins, by the stove of whoever keeps the gate, or not well. */
-interface Went { how: 'slept' | 'stable' | 'gate' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
+/** How the night went: in a bed, in the stable for want of coins, by the stove of whoever keeps the gate, in one's own bed, or not well. */
+interface Went { how: 'slept' | 'stable' | 'gate' | 'home' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
 
 const SAYS = {
   slept: ['You slept like a log.', 'You dreamed of a dragon. It wanted to know where you had put its card.', 'The bed was short, but you slept well enough, feet and all.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept deeply, and dreamed of shuffling.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You counted sheep. One of them stood in the gate, and the others had to queue.'],
   stable: ['You slept in the stable. The horse took the better half of the hay.', 'You sleep in the hay. Some of it comes with you.', 'You wake with straw in your sleeves, your boots and your ears.', 'The hay was warm. The goat was warmer.'],
   gate: ['You dozed on a bench by the watch\u2019s stove. Somebody has put a coat over you.', 'The watch played cards all night, and let you win the last one.', 'You slept sitting up. Outside something went round the wall until it was light.', 'You wake by the stove in the watchhouse. There is tea, and the gate is open again.'],
+  home: ['You wake in your own bed. It has got shorter, or you have got longer.', 'Your mother has put a turnip in your bag. It\u2019s for later.', 'Drip. The bucket is full again. Otherwise you slept well.', 'You wake up because your father is trying to be quiet.'],
   woke: ['The robbers knocked you out. You wake at the inn with a cold cloth on your head, and a bill.', 'The robbers knocked you out. Somebody found you by the road and carried you to the inn.'],
 }
 

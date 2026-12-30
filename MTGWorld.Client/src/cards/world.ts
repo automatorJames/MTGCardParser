@@ -43,15 +43,15 @@ export interface Duel { key?: string | null
   learned?: boolean
   /** It isn't the duel that was asked for, but one with somebody else that the player was still in the middle of. */
   older?: boolean
-  /** Whether only commons were at stake, as against the little ones of the first minutes. */
-  small?: boolean
+  /** It is for no ante (Fennel's cousin): the stakes are two free lands, which nobody can win or lose. */
+  fun?: boolean
   /** What the player can pay not to have to play it, if that can be done, and how often they have done so within a day. */
   payOff?: { price: number; times: number } | null
   /** How often each stake can be drawn anew, by what the player wears, and what of that is of use in this duel, by key (world/gear/goods.ts). */
   rolls?: Rolls | null; gear?: string[] | null }
 export interface Rolls { yours: number; theirs: number }
 /** What is staked now that one was drawn anew: the same as in the duel. */
-export type Rolled = Pick<Duel, 'yours' | 'theirs' | 'copy' | 'theirSet' | 'small' | 'rolls'>
+export type Rolled = Pick<Duel, 'yours' | 'theirs' | 'copy' | 'theirSet' | 'rolls'>
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */

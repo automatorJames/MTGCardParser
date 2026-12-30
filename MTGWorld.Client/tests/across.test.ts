@@ -4,6 +4,7 @@ import type { ObjectView, SeatView } from '../../MTGDuel.Client/src/duel/types.t
 import { Across, DOZE, MOST, type Pose, QUIET, THINKS } from '../src/foe/act.ts'
 import { bearing, cost, glimpse, news } from '../src/foe/mood.ts'
 import { LONGEST, MOMENTS, OWN, temperOf, WORDS } from '../src/foe/words.ts'
+import { COUSIN } from '../src/world/first/cast.ts'
 import { ROSTER } from '../src/world/mobs.ts'
 import { AMBUSHERS, COURIERS, GUARDS } from '../src/world/waylayers.ts'
 import { PLEAS } from '../src/foe/rematch.ts'
@@ -114,7 +115,7 @@ test('words are few and far between, and never while they would not be read', ()
 })
 
 test('everyone has a temper and every line is short', () => {
-  const looks = new Set([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS].map(k => k.look as string))
+  const looks = new Set([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS, COUSIN].map(k => k.look as string))
   // Those the rest would do for are named as well, so a new creature is given a thought.
   for (const k of ROSTER) assert.ok(temperOf(k.look) !== 'gruff' || ['Minotaur', 'Giant', 'Orgg', 'Yeti', 'Shaman', 'Balthor', 'Kamahl', 'Horde', 'Maraxus', 'Anger'].some(n => k.name.includes(n)), `${k.name} has no temper of its own (foe/words.ts)`)
   for (const look of Object.keys(OWN)) assert.ok(looks.has(look), look)

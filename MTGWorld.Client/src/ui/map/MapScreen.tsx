@@ -16,7 +16,7 @@ import { drawChart, type Look, type Pointed, pointedAt, whereabouts } from './ch
 import './map.css'
 
 const MOST = 9
-const WHAT: Record<string, string> = { town: 'A town', keep: 'A keep', castle: 'A castle', dungeon: 'A dungeon', shrine: 'A ring of stones', landmark: 'A sight', pass: 'A gate' }
+const WHAT: Record<string, string> = { town: 'A town', keep: 'A keep', castle: 'A castle', dungeon: 'A dungeon', shrine: 'A ring of stones', landmark: 'A sight', pass: 'A gate', home: 'Your parents\u2019 house' }
 
 /** The big map: whose land is whose, where one is, and what is afoot. */
 export default function MapScreen({ with: w, game, onClose }: ScreenProps) {

@@ -70,7 +70,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         var extras = market.Draw(_chance, Starters.Extras, 0, Starters.Dearest);
         NewCopy Some(string name) => new(name, "starter", Set: store.Printings.Any(_chance, name, 0), Wear: Condition.Worn(_chance, "starter"));
         var cards = deck.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)).Concat(extras).Where(x => !Starters.IsFree(x)).Select(Some).ToList();
-        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards, who, figure == 1 ? 1 : 0)) with { Extras = extras, State = [] };
+        return View(store.Begin(color, seed, 0, Starters.Names[color], deck, cards, who, figure == 1 ? 1 : 0)) with { Extras = extras, State = [] };
     }
 
     /// <summary>Has the player look like the other of the two.</summary>
@@ -127,24 +127,12 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     /// </summary>
     public (string Yours, string Theirs) Stakes(IReadOnlyList<DeckEntry> deck, Rival rival) => (Ante.Draw(_chance, deck), Ante.Draw(_chance, rival.Deck));
 
-    /// <summary>The same, of the commons alone on either side where there are any.</summary>
-    public (string Yours, string Theirs) SmallStakes(IReadOnlyList<DeckEntry> deck, Rival rival)
-    {
-        IReadOnlyList<DeckEntry> Commons(IReadOnlyList<DeckEntry> x) => x.Where(c => !Starters.IsFree(c.Name) && market.Of(c.Name) is { Rarity: 0 }).ToList() is { Count: > 0 } some ? some : x;
-        return (Ante.Draw(_chance, Commons(deck)), Ante.Draw(_chance, Commons(rival.Deck)));
-    }
-
-    /// <summary>A card of a deck to be staked in place of that one: another, if there is one, and among the commons alone if those are what is played for.</summary>
-    public string Another(IReadOnlyList<DeckEntry> deck, string instead, bool small)
+    /// <summary>A card of a deck to be staked in place of that one: another, if there is one.</summary>
+    public string Another(IReadOnlyList<DeckEntry> deck, string instead)
     {
         IReadOnlyList<DeckEntry> others = [.. deck.Where(x => x.Name != instead)];
-        if (small && others.Where(c => !Starters.IsFree(c.Name) && market.Of(c.Name) is { Rarity: 0 }).ToList() is { Count: > 0 } commons)
-            others = commons;
         return others.Any(x => !Starters.IsFree(x.Name)) ? Ante.Draw(_chance, others) : instead;
     }
-
-    /// <summary>Whether a card of the player's was staked by those: a deck without commons stakes any of its cards even so.</summary>
-    public bool Small(string rival, string yours) => Young.Of(rival) is not null && market.Of(yours) is { Rarity: 0 };
 
     public PlayerView Grant(int id)
     {

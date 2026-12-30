@@ -21,7 +21,7 @@ const ROOTS: Record<string, string[]> = {
   'ui/bounties/bounties.css': ['bounties', 'pick-one', 'tracker', 'wages', 'pick-three', 'pick-take'],
   'ui/deep/deep.css': ['deep-door', 'deep-life'],
   'ui/draft/draft.css': ['draft'],
-  'ui/first/first.css': ['swap', 'wave-off'],
+  'ui/first/first.css': ['swap', 'family'],
   'ui/gear/gear.css': ['outfitter', 'equipment', 'new-gear', 'gear-worn'],
   'ui/guardian/guardian.css': ['guardian', 'herald'],
   'ui/judge/judge.css': ['judge'],

@@ -3,14 +3,12 @@ using MTGDuel.Server.Decks;
 namespace MTGWorld.Server;
 
 /// <summary>
-/// What a new mage sets out with: a deck of forty in their color, always the same one, and a handful of cards from
+/// What a new mage sets out with: no coins, a deck of forty in their color, always the same one, and a handful of cards from
 /// anywhere, never the same. The decks are made of cards printed in Alpha and Beta, sound but plain: each has one rare.
 /// Colors are numbered as in the client: white, blue, black, red, green.
 /// </summary>
 public static class Starters
 {
-    public const int Coins = 200;
-
     /// <summary>How many cards of each rarity (common, uncommon, rare) come with the deck.</summary>
     public static readonly int[] Extras = [8, 4, 2];
 

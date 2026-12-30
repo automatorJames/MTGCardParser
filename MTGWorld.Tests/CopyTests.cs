@@ -16,7 +16,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
 
     PlayerView Begin(int color = 4)
     {
-        var x = Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }
@@ -124,7 +124,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => Game.Sleeve(x.Id, 3, new Sleeving(1)));
         Game.Shop(x.Id, 3, 0);
         var sold = Game.Sleeve(x.Id, 3, new Sleeving(1));
-        Assert.Equal(Starters.Coins - Condition.Sleeves[1].Price, sold.Player.Coins);
+        Assert.Equal(Cards.Purse - Condition.Sleeves[1].Price, sold.Player.Coins);
         deck = Game.Carried(x.Id);
         Assert.Equal((0, 0, 23), (deck.Worn.Count, deck.Short, deck.Copies.Count(c => c.Sleeve == 1)));
         Assert.Contains("as good as new", Assert.Throws<RefusedException>(() => Game.Sleeve(x.Id, 3, new Sleeving(1))).Message);

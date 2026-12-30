@@ -46,7 +46,7 @@ public sealed class DungeonTests : IDisposable
 
     int Begin()
     {
-        var x = _cards.Game.Begin(4, 7).Id;
+        var x = _cards.Begin(4, 7).Id;
         _begun.Add(x);
         return x;
     }

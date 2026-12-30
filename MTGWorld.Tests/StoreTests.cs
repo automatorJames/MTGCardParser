@@ -115,7 +115,7 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
 
     int Begin(int coins = 20000)
     {
-        var x = cards.Game.Begin(4, 7).Id;
+        var x = cards.Begin(4, 7).Id;
         _begun.Add(x);
         cards.Store.Grant(x, coins);
         return x;

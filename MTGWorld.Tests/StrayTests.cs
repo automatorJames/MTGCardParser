@@ -15,7 +15,7 @@ public sealed class StrayTests(Cards cards, ITestOutputHelper output) : IDisposa
 
     int Begin(int sets = 0)
     {
-        var x = cards.Game.Begin(4, 7).Id;
+        var x = cards.Begin(4, 7).Id;
         _begun.Add(x);
         for (var n = 0; n < sets; n++)
             cards.Game.Release(x);

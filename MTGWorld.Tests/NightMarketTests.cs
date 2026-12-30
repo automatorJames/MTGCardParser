@@ -14,7 +14,7 @@ public sealed class NightMarketTests(Cards cards) : IDisposable
 
     int Begin(int coins = 1000)
     {
-        var x = cards.Game.Begin(4, 7);
+        var x = cards.Begin(4, 7);
         _begun.Add(x.Id);
         cards.Store.Together(w => w.Coins(x.Id, coins - x.Coins));
         return x.Id;

@@ -46,7 +46,7 @@ public static class Rivals
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
-    public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "") ?? Young.Of(name ?? "");
+    public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "");
 
     /// <summary>One of them as they are with so many sets out: one whose set is old has learned from later ones (<see cref="Learned"/>).</summary>
     public static Rival At(string name, int released) => Learned.Has(name, released) ? Learned.All[name].Deck : Of(name);

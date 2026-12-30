@@ -1,40 +1,40 @@
-import type { Rival } from '../mobs.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 
-// Who is met in the first minutes of a new game, and what they say.
+// Who is met in the first minutes of a new game besides the player's parents (family.ts), and what they say.
 
-/** Whoever wants to play first: somebody's little one, in the manner of the land, drawn as its elders are but small. Their decks are in MTGWorld.Server/First/Young.cs, by the same names. */
-export const YOUNG: Pick<Rival, 'look' | 'name' | 'girth'>[] = [
-  { look: 'savannahLions', name: 'Lion Cub', girth: [0.5, 0.95, 1.8] },
-  { look: 'lordOfAtlantis', name: 'Crown Prince of Atlantis', girth: [0.45, 0.42, 2] },
-  { look: 'sengirVampire', name: "Baron's Nephew", girth: [0.5, 0.45, 1.65] },
-  { look: 'shivanDragon', name: 'Shivan Hatchling', girth: [0.8, 1.15, 2.2] },
-  { look: 'grizzlyBears', name: 'Bear Cub', girth: [0.5, 0.95, 1.7] },
-]
-/** How large they are, beside a grown one; and the life of their bodies, which gives them four in a duel. */
-export const SMALL = 0.62, LIFE = 1
+/** Fennel's cousin, whose deck is in MTGWorld.Server/First/Cousin.cs: as strong as the weakest creature there is. */
+export const COUSIN = { name: 'Peregrine', look: 'cousin', strength: 1, life: 16 }
 
-/** What Fennel says, a line to a time. Of several, one after the other. */
+/** What Fennel gives for beating the cousin, and for having lost, as the server has it (FirstModule). */
+export const PRIZE = 200, PITY = 100
+
+/** What Fennel says. Of several lines about one thing that is over and over so, one after the other; the rest all in a row. */
 export const SAYS = {
-  stuck: ['Psst! Down here! In the brambles!', 'I only wanted a look at the berries. Now I\u2019m stuck.', 'You\u2019ve got a blade! Swing it! At the brambles!'],
+  stuck: ['Help! Over here! In the brambles!', 'I only wanted a look at the berries. Now I\u2019m stuck.', 'Can you cut me out? Swing at the brambles!'],
   hurt: ['Mind my hair!', 'The brambles! Not the Fennel!'],
-  free: 'Phew! I\u2019m Fennel. Come and see what I found!',
-  come: ['This way!', 'Come on, slowpoke!', 'It\u2019s not far!', 'Over here!'],
-  fence: 'In there! Hup, over the fence!',
-  over: ['Jump! It\u2019s only a little fence!', 'Hup! Like this!', 'There\u2019s a creature in here with a deck of its own!'],
-  near: 'It wants to duel you! It\u2019s only little. Walk up to it.',
-  won: 'You won! So you keep the card it staked. That\u2019s the rule!',
-  lost: 'It won, so it keeps the card you staked. That\u2019s the rule. Come on, I know a shop.',
-  shop: 'Now let\u2019s put a card in your deck. I know a shop!',
-  gate: 'In here! Mind the flowers.',
-  street: 'Up to the square, then left! It\u2019s the card shop.',
-  door: 'This one! Wipe your feet.',
-  deck: ['Let\u2019s see your cards! Put a good one in your deck, and take a weak one out.', 'The shopkeeper buys cards and sells them. I only look.'],
-  done: 'Ooh. Better than mine! Now go and beat creatures for their cards. Everything you do brings the NEXT SET nearer, and beating a guardian at a gate brings it nearest!',
-  wave: 'Suit yourself! I\u2019ll be in the shop.',
+  free: ['Phew! Thank you! I\u2019m Fennel.', 'Wait, is that a deck? You\u2019ve got a deck!', `Hey, if you can beat my cousin, I\u2019ll give you ${PRIZE} coins!`, 'My family has heaps of coins. Come on, it\u2019s this way!'],
+  come: ['This way!', 'Come on!', 'My cousin is just over there!'],
+  there: 'Peregrine! I\u2019ve found somebody who plays!',
+  won: ['You won! You really won! Did you see that face?', `A deal\u2019s a deal. Here, ${PRIZE} coins!`],
+  lost: ['Oh my. Your deck sucks quite a bit\u2026', `Here, take these ${PITY} coins, and buy some better cards.`],
+  drawn: ['Nobody won? I\u2019ve never seen that before.', `Here, take ${PITY} coins, and buy some better cards.`],
+  shop: (town: string) => `There\u2019s a card shop in ${town}. That\u2019s where I\u2019m going now.`,
+  what: 'Everything you do brings the NEXT SET of cards nearer. Beating a guardian at a gate brings it nearest!',
+  bye: 'See you there!',
   /** Whenever they meet again. */
-  again: ['Have you beaten a guardian yet? They\u2019re at the gates, and in the keeps! Beat one, and the next set of cards is almost here. I\u2019ve saved up four coins.', 'Every time you win a good card, swap it for a weak one in your deck. That\u2019s how mine got good.', 'The lands in that box are free. I took forty. Now I\u2019m not allowed at the box anymore.', 'I beat a wolf once. It was a small wolf. It was a dog.', 'Thanks for cutting me out of the brambles! I\u2019ve only been back in twice.'],
+  again: ['Have you beaten a guardian yet? They\u2019re at the gates, and in the keeps! Beat one, and the next set of cards is almost here.', 'Every time you win a good card, swap it for a weak one in your deck. That\u2019s how mine got good.', 'The lands in that box are free. Peregrine still paid for them.', 'Peregrine wants another duel with you. I said you were busy.'],
 } as const
 
-/** What a game that has only just begun goes on from: nothing, but for the first minutes being still to come. The place is nowhere, so the player stays where new players stand. */
-export const FRESH: Snapshot = { time: 0, where: '', at: [-1000, -1000], beaten: [], opened: [], emptied: [], insides: {}, systems: { first: { step: 'stuck' } } }
+/** What the cousin says: to whoever comes along alone, on meeting the player, at the table, and after it. */
+export const PROUD = {
+  alone: ['Have you seen Fennel? My cousin is late, as usual.', 'Please don\u2019t stand so near. This coat is new.'],
+  hail: 'This is who you found, Fennel? In those clothes?',
+  begin: 'Every card in my deck was expensive. We play without an ante, just for fun. I wouldn\u2019t want to win anything of yours.',
+  hurt: 'Mind the coat!',
+  won: 'Of course I won. I only buy the best.',
+  lost: 'That was luck! I wasn\u2019t even looking at my cards.',
+  drawn: 'I would have won on my next turn.',
+} as const
+
+/** What a game that has only just begun goes on from: nothing, but for the first minutes being still to come. The place is nowhere, as they begin by going to where they are to be. */
+export const FRESH: Snapshot = { time: 0, where: '', at: [-1000, -1000], beaten: [], opened: [], emptied: [], insides: {}, systems: { first: { step: 'home', tale: 2 } } }

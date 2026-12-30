@@ -2,6 +2,8 @@ import { type Area, REGIONS, type Site, tileAt } from './area.ts'
 import { begun } from './season.ts'
 import { dawnsBy, hourAt } from './day.ts'
 import { heldBy } from './guardians/index.ts'
+import { raiseHome } from './map/home.ts'
+import { nookSpots } from './nooks/lay.ts'
 import type { Behavior } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import type { Point } from './path.ts'
@@ -19,7 +21,7 @@ import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
 import { dismiss, settle, skip } from './sim/meeting.ts'
 import { noStall } from './sim/round.ts'
-import { actor, populate, release, spawn } from './sim/people.ts'
+import { actor, flood, populate, release, spawn } from './sim/people.ts'
 import { recall, recalled, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
 
 export type { Snapshot }
@@ -90,6 +92,8 @@ export class Sim {
   season = begun()
   /** Where the player began. */
   readonly home: { x: number; y: number }
+  /** The house of the player's parents, where a new game begins (systems/first.ts): it is always there, and theirs to go to. */
+  readonly house: Site | null
   /** How many times the sun has come up. */
   day = 0
   /** A flight through the air that isn't the player's idea, and seconds left of being black with soot after it. */
@@ -165,6 +169,7 @@ export class Sim {
     this.player.variant = figure
     this.shops = shopGrades(world, home)
     this.home = { x: this.player.x, y: this.player.y }
+    this.house = home.kind === 'town' ? raiseHome(world, home, () => nookSpots(world, flood(this))) : null
     this.released = released
     if (from) recall(this, from)
     this.day = dawnsBy(this.time)
@@ -176,10 +181,10 @@ export class Sim {
     for (const s of this.systems) s.begin?.(this)
   }
 
-  /** Sends every mob in the overworld away, or has them back where they were. Those who hold the passes stay, or there would be no getting through. */
+  /** Sends every mob in the overworld away, or has them back where they were. Those who hold the passes stay, or there would be no getting through, and so do those a new game begins with. */
   peace(on: boolean) {
     if (on === !!this.banished) return
-    if (on) { const stay = this.mobs.filter(a => heldBy(a.post)); this.banished = this.mobs.splice(0).filter(a => !stay.includes(a)); this.mobs.push(...stay) }
+    if (on) { const stay = this.mobs.filter(a => heldBy(a.post) || a.post?.startsWith('first/')); this.banished = this.mobs.splice(0).filter(a => !stay.includes(a)); this.mobs.push(...stay) }
     else { this.mobs.unshift(...this.banished!); this.banished = null; this.grace = Math.max(this.grace, 1.5) }
   }
 

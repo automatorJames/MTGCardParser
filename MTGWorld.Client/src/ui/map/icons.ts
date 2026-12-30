@@ -14,6 +14,7 @@ const PICTURES = {
   shut: ['.oooooooo.', 'oWwwwwwwwo', 'oWdgdgdgwo', 'oWdgdgdgwo', 'oWdgdgdgwo', 'oWdgdgdgwo', 'oooooooooo'],
   open: ['.oooooooo.', 'oWwwwwwwwo', 'oWwGGGGwwo', 'oWGGGGGGwo', 'oWGGGGGGwo', 'oWGGGGGGwo', 'ooo....ooo'],
   tent: ['...o....', '..ofo...', '.offFo..', '.offFFo.', 'offodFFo', 'offodFFo', 'oooooooo'],
+  home: ['......oo..', '..o...oo..', '.oRo.oro..', 'oRRRorrro.', 'oRRrrrrrro', '.oWWwwwwo.', '.oWddwGwo.', '.oWddwwwo.', '.oooooooo.'],
   heart: ['.oo.oo.', 'offoffo', 'offfffo', 'ofFFFfo', '.oFFFo.', '..oFo..', '...o...'],
 } as const
 export type Picture = keyof typeof PICTURES
@@ -43,6 +44,7 @@ export function iconOf(s: Site, list: readonly Territory[]): HTMLCanvasElement |
     case 'castle': return icon('castle', color)
     case 'keep': return icon('keep', color, color)
     case 'dungeon': case 'shrine': case 'landmark': return icon(s.kind as Picture, color)
+    case 'home': return icon('home', color, '#a08050')
     case 'pass': return icon(s.pass!.closed ? 'shut' : 'open', color)
     default: return null
   }

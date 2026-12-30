@@ -42,10 +42,10 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
 
     public void Map(RouteGroupBuilder world) => world.MapPost("/players/{id:int}/picks/{pick:int}", (int id, int pick, PickOne body) => Pick(id, pick, body.Name));
 
-    /// <summary>Guardians have prizes of their own.</summary>
+    /// <summary>Guardians have prizes of their own, and for the cousin it is Fennel who pays (<see cref="FirstModule"/>).</summary>
     public void With(Work w, Deed deed)
     {
-        if (deed.Kind != "duel" || deed.Get<bool?>("won") != true || deed.Get<string>("kind") == Balance.Guardian)
+        if (deed.Kind != "duel" || deed.Get<bool?>("won") != true || deed.Get<string>("kind") is Balance.Guardian or Balance.Fun)
             return;
         // The deed itself is among them already.
         var first = w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @Player and Kind = 'duel' and Subject = @Subject and json_value(Detail, '$.won') = 'true'", deed) == 1;

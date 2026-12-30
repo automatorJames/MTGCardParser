@@ -17,7 +17,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
 
     PlayerView Begin(int color = 4)
     {
-        var x = Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }
@@ -71,7 +71,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => Things.Buy(x.Id, 3, "matMulligan"));
         Game.Shop(x.Id, 3, 0);
         var now = Things.Buy(x.Id, 3, "matMulligan");
-        Assert.Equal(Starters.Coins - 60, now.Coins);
+        Assert.Equal(Cards.Purse - 60, now.Coins);
         Assert.Equal(("matMulligan", "mats", 1), Part(now).Swag.Select(s => (s.Key, s.Kind, s.Count)).Single());
         Assert.Contains("already", Assert.Throws<RefusedException>(() => Things.Buy(x.Id, 3, "matMulligan")).Message);
         Assert.Contains("for sale", Assert.Throws<RefusedException>(() => Things.Buy(x.Id, 3, "matMoon")).Message);
@@ -168,7 +168,7 @@ public sealed class ThingsTests(Cards cards) : IDisposable
         var judged = Things.Watch(x.Id, ante, new Fixed(0.9), (_, card) => card == "Grizzly Bears");
         Assert.Equal(("Grizzly Bears", "typo:0", "The Serra Angel"), (judged.Card, judged.Flaw, judged.Foe));
         var now = Game.Now(x.Id);
-        Assert.Equal((had - 1, false, Starters.Coins - judged.Fine), (Of(now, "Grizzly Bears").Count, Store.Ante(x.Id, ante).Won, now.Coins));
+        Assert.Equal((had - 1, false, Cards.Purse - judged.Fine), (Of(now, "Grizzly Bears").Count, Store.Ante(x.Id, ante).Won, now.Coins));
         Assert.True(judged.Fine >= 15);
         // Asked again, he says the same and takes no more.
         Assert.Equal(judged, Things.Watch(x.Id, ante, new Fixed(0), (_, _) => true));

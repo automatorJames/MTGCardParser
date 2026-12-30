@@ -14,7 +14,7 @@ public sealed class WildTests(Cards cards) : IDisposable
 
     PlayerView Begin(int color = 4)
     {
-        var x = cards.Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }

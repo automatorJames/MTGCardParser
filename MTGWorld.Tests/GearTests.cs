@@ -45,7 +45,7 @@ public sealed class GearTests : IDisposable
 
     int Begin(int color = 4)
     {
-        var x = _cards.Game.Begin(color, 7).Id;
+        var x = _cards.Begin(color, 7).Id;
         _begun.Add(x);
         return x;
     }

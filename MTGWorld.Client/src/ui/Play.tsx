@@ -148,7 +148,7 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
       since.won ||= won === true
       if (dueling.duel.older) game.current?.onSay(`That was the duel with ${foe} that you were still in the middle of.`)
       else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
-      else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
+      else game.current?.onSay(won === null ? dueling.duel.fun ? 'Nobody won.' : 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
     } catch (e) { if (game.current !== g) return; g?.onSay((e as Error).message) } finally { leaving.current = false }
     save('dueled', id, true)
     // How another duel went is nothing to whoever was met meanwhile.

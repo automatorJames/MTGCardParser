@@ -180,7 +180,7 @@ public sealed class GearModule(WorldStore store, WorldGame game) : IWorldModule
         return deed.Kind switch
         {
             // A guardian has a deed of their own.
-            "duel" when deed.Get<bool?>("won") == true && deed.Get<string>("kind") != Balance.Guardian && !place.StartsWith("hall/") && Young.Of(deed.Subject) is null =>
+            "duel" when deed.Get<bool?>("won") == true && deed.Get<string>("kind") != Balance.Guardian && !place.StartsWith("hall/") && deed.Get<string>("kind") != Balance.Fun =>
                 (inside && place.Contains("/turnkey") ? Turnkey : Duel, inside ? Deep : Road, "won", deed.Get<string>("foe") ?? deed.Subject),
             "guardian" => (1, Grand, "won", deed.Get<string>("foe")),
             "dungeon" => (deed.Get<bool>("castle") ? 1 : Dungeon, deed.Get<bool>("castle") ? Grand : Deep, "found", deed.Get<bool>("castle") ? "a castle\u2019s great chest" : "a dungeon\u2019s great chest"),

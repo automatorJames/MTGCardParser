@@ -1,4 +1,5 @@
 import { beastOf } from '../art/bestiary.ts'
+import { COUSIN } from '../world/first/cast.ts'
 import { KEEPS } from '../world/guardians/keeps.ts'
 import { PASSES } from '../world/guardians/passes.ts'
 import { ROSTER } from '../world/mobs.ts'
@@ -30,6 +31,7 @@ const LOOKS = new Map([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS].map(k =>
 export function faceOf(name: string): Face & { mute: boolean } {
   const key = plain(name), last = seated(), guardian = GUARDIANS.get(key), mute = guardian !== undefined
   if (last && plain(last.name) === key) return { look: last.look, region: last.region, variant: last.variant, mute }
+  if (name === COUSIN.name) return { look: COUSIN.look, region: 0, variant: 0, mute }
   const look = guardian ?? LOOKS.get(key)
   if (look && beastOf(look)) return { look, region: 0, variant: 0, mute }
   let n = 0

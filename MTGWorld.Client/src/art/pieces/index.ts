@@ -4,6 +4,7 @@ import { DWELLINGS_ART } from '../stores/dwellings.ts'
 import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
 import { HALL } from './hall.ts'
+import { HOVEL } from './hovel.ts'
 import { GALLERY } from './gallery.ts'
 import { SMITHY } from './smithy.ts'
 import { STORES } from './stores.ts'
@@ -29,6 +30,7 @@ const PIECES = (): PieceArt[] => [
   ...STORES,
   PACKRACK,
   ...HALL,
+  ...HOVEL,
   ...GALLERY,
   KEPTSHELF,
   ...NOOKPIECES,

@@ -82,7 +82,7 @@ public sealed class AccessTests(Cards cards) : IAsyncLifetime
 
     int Begin(Visitor who)
     {
-        var x = cards.Game.Begin(4, 7, who);
+        var x = cards.Begin(4, 7, who);
         _begun.Add(x.Id);
         return x.Id;
     }

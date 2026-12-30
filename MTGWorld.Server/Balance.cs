@@ -18,8 +18,8 @@ public sealed record SideView(int Life, int Lands, int Cards, IReadOnlyList<stri
 /// </summary>
 public static class Balance
 {
-    /// <summary>The kinds of duel (<see cref="Challenge.Kind"/>). One that isn't known here is played as on the road.</summary>
-    public const string Road = "road", Guardian = "guardian", Night = "night";
+    /// <summary>The kinds of duel (<see cref="Challenge.Kind"/>). One that isn't known here is played as on the road; for <see cref="Fun"/> neither stakes a card.</summary>
+    public const string Road = "road", Guardian = "guardian", Night = "night", Fun = "fun";
 
     /// <summary>A mage's life on the road, and for how many towns at most they have one more each.</summary>
     public const int RoadLife = 8, MostLinks = 5;

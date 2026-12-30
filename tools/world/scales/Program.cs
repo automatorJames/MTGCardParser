@@ -22,6 +22,7 @@ using MTGWorld.Server;
 //   --seconds 60          no game is begun after so long (the decks come in a mixed order, so a part of them is a fair sample)
 //   --sets Alpha,Arabian  only creatures of these files of MTGWorld.Server/Rivals and the client's src/world/rivals
 //   --waylayers 0         instead of the creatures, the guards, ambushers and couriers (MTGWorld.Server/Waylayers.cs) with the decks they have when that many sets past Alpha are out
+//   --cousin              instead of the creatures, Fennel's cousin, whom every new game begins with (MTGWorld.Server/First/Cousin.cs)
 //   --learned             creatures that learn (MTGWorld.Server/Rivals/Learned.cs) have their second deck and are one stronger; without the others
 //   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
@@ -50,10 +51,12 @@ var (threads, seconds, real, think, apiece, learned) = (8, 60.0, false, false, 1
 string all = null, quick = null, write = null, grow = null, climb = null;
 var lines = 4;
 int? waylayers = null;
+var cousin = false;
 for (var i = 0; i < args.Length; i++)
     switch (args[i])
     {
         case "--threads": threads = int.Parse(args[++i]); break;
+        case "--cousin": cousin = true; break;
         case "--seconds": seconds = double.Parse(args[++i]); break;
         case "--sets": sets.AddRange(args[++i].Split(',')); break;
         case "--deck": files.Add(args[++i]); break;
@@ -103,6 +106,8 @@ if (waylayers is { } released)
     var hard = Regex.Matches(File.ReadAllText(Path.Combine(root, "MTGWorld.Client/src/world/waylayers.ts")), @"name: '([^']*)', girth: [^}]*strength: 5").Select(x => x.Groups[1].Value).ToHashSet();
     foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? (hard.Contains(x.Name) ? 5 : 4) : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Least : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Most : Waylayers.Couriers.Contains(x) ? 12 : 24)));
 }
+else if (cousin)
+    foes.Add(new Side(FirstModule.Cousin.Name, new Deck(FirstModule.Cousin.Name, catalog.Cards(FirstModule.Cousin.Deck)), 1, 16, 16));
 else foreach (var x in Rivals.All)
 {
     if (!traits.TryGetValue(x.Name, out var t))

@@ -16,7 +16,7 @@ public sealed class WishTests(Cards cards) : IDisposable
 
     int Begin()
     {
-        var x = cards.Game.Begin(4, 7);
+        var x = cards.Begin(4, 7);
         _begun.Add(x.Id);
         cards.Store.Together(w => w.Coins(x.Id, 50000));
         return x.Id;

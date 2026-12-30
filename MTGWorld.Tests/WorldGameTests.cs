@@ -13,7 +13,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
 
     PlayerView Begin(int color = 4)
     {
-        var x = Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }
@@ -40,12 +40,12 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void A_new_game_has_the_deck_the_random_cards_and_some_coins()
+    public void A_new_game_has_the_deck_the_random_cards_and_no_coins()
     {
         for (var color = 0; color < 5; color++)
         {
             var x = Begin(color);
-            Assert.Equal(Starters.Coins, x.Coins);
+            Assert.Equal(Cards.Purse, Game.Open(x.Id).Coins);
             Assert.Equal(14, x.Extras.Count);
             // The lands are free, and not counted among one's cards.
             Assert.Equal(23 + 14, x.Cards.Sum(c => c.Count));
@@ -92,13 +92,13 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     {
         var x = Begin();
         var shop = Game.Shop(x.Id, 3, 0);
-        var card = shop.Cards.Where(c => c.Price is > 1 and <= Starters.Coins && Has(x, c.Name) == 0).MaxBy(c => c.Count);
+        var card = shop.Cards.Where(c => c.Price is > 1 and <= Cards.Purse && Has(x, c.Name) == 0).MaxBy(c => c.Count);
         var bought = Game.Buy(x.Id, 3, new Deal(card.Name, 1, card.Price));
-        Assert.Equal(Starters.Coins - card.Price, bought.Player.Coins);
+        Assert.Equal(Cards.Purse - card.Price, bought.Player.Coins);
         Assert.Equal(1, Has(bought.Player, card.Name));
         Assert.Equal(card.Count - 1, bought.Shop.Cards.FirstOrDefault(c => c.Name == card.Name)?.Count ?? 0);
         var sold = Game.Sell(x.Id, 3, new Deal(card.Name, 1, card.Price / 2));
-        Assert.Equal(Starters.Coins - card.Price + card.Price / 2, sold.Player.Coins);
+        Assert.Equal(Cards.Purse - card.Price + card.Price / 2, sold.Player.Coins);
         Assert.Equal(0, Has(sold.Player, card.Name));
         Assert.Equal(card.Count, sold.Shop.Cards.Single(c => c.Name == card.Name).Count);
     }

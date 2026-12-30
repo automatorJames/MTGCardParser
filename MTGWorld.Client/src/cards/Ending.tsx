@@ -57,12 +57,12 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
       {/* The room for it is there from the first: only what has to be asked for comes a moment later. */}
       <div className="what">
         <div className="came">
-        {won === null ? <p>You both keep your cards.</p> : !came ? <p style={{ minHeight: failed ? undefined : room * 1.4 + 40 }}>{failed ? 'The game’s server isn’t answering. The result of the duel is kept.' : '\u00a0'}</p>
+        {won === null || duel.fun ? <p>{duel.fun ? 'It was just for fun, so nobody loses a card.' : 'You both keep your cards.'}</p> : !came ? <p style={{ minHeight: failed ? undefined : room * 1.4 + 40 }}>{failed ? 'The game’s server isn’t answering. The result of the duel is kept.' : '\u00a0'}</p>
           : came.won ? came.card ? <><div className={`changed won${isNew ? ` fresh r${rarity}` : ''}`}>{card(came.card, fresh)}{isNew ? <Confetti rarity={rarity} /> : null}</div><p>You won <b>{came.card}</b> from {duel.foe.replace(/^The /, 'the ')}. {isNew ? <strong className="brand-new">New in your album!</strong> : 'It is in your album now.'}</p></> : <p>{foe} had staked only a {duel.theirs}. Basic lands are free in every card shop, so there is no card to win.</p>
           : came.card ? <><div className="changed lost">{card(came.card, copyOf(before, came.card, duel.copy))}</div><p>You lost your <b>{came.card}</b> to {duel.foe.replace(/^The /, 'the ')}.</p></> : <p>You had staked only your {duel.yours}, and you keep it.</p>}
         {dropped ? <div className="dropped">{pool?.byName.get(dropped.card) ? <PixelCard card={pool.byName.get(dropped.card)!} width={74} copy={copyOf(came!.player, dropped.card, dropped.copy)} /> : null}<p>{foe} also dropped a card out of its pocket: <b>{dropped.card}</b>. <strong className="brand-new">New in your album!</strong></p></div> : null}
         {isNew && fresh ? <Fuller set={fresh.set} came={dropped?.set === fresh.set ? 2 : 1} /> : dropped ? <Fuller set={dropped.set} /> : null}
-        {coins > 0 ? <p>You {came!.card ? 'also ' : ''}won <Coins n={coins} />.</p> : null}
+        {coins > 0 && !duel.fun ? <p>You {came!.card ? 'also ' : ''}won <Coins n={coins} />.</p> : null}
         </div>
         {pick ? <div className="first"><p>You beat {pick.foe} for the first time. Pick one more of its cards:</p><Three cards={pick.cards} width={small} onTake={name => onLeave({ pick: pick.id, name })} /></div> : null}
       </div>

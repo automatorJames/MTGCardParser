@@ -12,7 +12,7 @@ public sealed class FirstTests(Cards cards) : IDisposable
 
     PlayerView Begin(int color = 4)
     {
-        var x = cards.Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x;
     }
@@ -26,25 +26,17 @@ public sealed class FirstTests(Cards cards) : IDisposable
     SavedGame Of(int id) => _saves.Games(Visitor.Here).Single(x => x.Id == id);
 
     [Fact]
-    public void The_little_ones_play_forty_cards_that_are_out_and_that_a_new_player_can_use()
+    public void The_cousin_plays_forty_cards_that_are_out_and_a_new_player_begins_without_a_coin()
     {
-        Assert.Equal(5, Young.All.Count);
-        for (var color = 0; color < 5; color++)
-        {
-            var deck = Young.All[color].Deck;
-            Assert.Equal(40, deck.Sum(x => x.Count));
-            Assert.Empty(cards.Pool.Problems(deck, []));
-            Assert.Equal(24, deck.Single(x => x.Name == Starters.Basics[color]).Count);
-            Assert.All(deck.Where(x => !Starters.IsFree(x.Name)), x =>
-            {
-                Assert.True(cards.Services.GetRequiredService<ICalendar>().IsOut(x.Name, 0), x.Name);
-                Assert.Equal(["WUBRG"[color].ToString()], cards.Pool.Card(x.Name).Colors);
-                Assert.True(cards.Market.Of(x.Name) is { Price: > 0 and < Market.Precious }, x.Name);
-            });
-            Assert.Same(Young.All[color], Rivals.Of(Young.All[color].Name));
-        }
-        Assert.DoesNotContain(Rivals.All, x => Young.Of(x.Name) is not null || Young.All.Any(y => y.DeckName == x.DeckName));
+        var deck = FirstModule.Cousin.Deck;
+        Assert.Equal(40, deck.Sum(x => x.Count));
+        Assert.Empty(cards.Pool.Problems(deck, []));
+        Assert.All(deck, x => Assert.True(Starters.IsFree(x.Name) || cards.Services.GetRequiredService<ICalendar>().IsOut(x.Name, 0), x.Name));
+        Assert.DoesNotContain(Rivals.All, x => x.Name == FirstModule.Cousin.Name || x.DeckName == FirstModule.Cousin.DeckName);
         Assert.Null(Rivals.Of(null));
+        var x = cards.Game.Begin(1, 7);
+        _begun.Add(x.Id);
+        Assert.Equal((0, 0), (x.Coins, cards.Game.Open(x.Id).Coins));
     }
 
     [Fact]

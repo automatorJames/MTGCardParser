@@ -1,6 +1,6 @@
 import { merged } from '../../merged.ts'
 import { fetched } from './bounties.ts'
-import { snip } from './first.ts'
+import { latch, snip } from './first.ts'
 import type { Happening } from '../../world/sim.ts'
 import type { Synth } from '../synth.ts'
 import { WILD } from './wild.ts'
@@ -30,7 +30,7 @@ export const NOISES: Noises = merged<Noises[string]>('noises',
   PACKS,
   GUARDIANS,
   NIGHT,
-  { snip },
+  { snip, latch },
   SMALL,
   TALENTS,
   HIVE,

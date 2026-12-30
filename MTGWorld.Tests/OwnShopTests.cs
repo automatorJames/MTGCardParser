@@ -218,7 +218,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
 
     PlayerView Begin(int coins = 3000)
     {
-        var x = cards.Game.Begin(4, 7);
+        var x = cards.Begin(4, 7);
         _begun.Add(x.Id);
         cards.Store.Grant(x.Id, coins);
         cards.Store.Together(w => Links.Make(w, x.Id, 12, "Mossford", "bounty"));

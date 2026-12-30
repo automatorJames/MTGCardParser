@@ -16,7 +16,7 @@ public sealed class BountyTests(Cards cards) : IDisposable
 
     int Begin(int color = 4)
     {
-        var x = cards.Game.Begin(color, 7);
+        var x = cards.Begin(color, 7);
         _begun.Add(x.Id);
         return x.Id;
     }

@@ -155,7 +155,7 @@ sealed partial class Climb
             Get(x);
         List<string> beaten = [];
         HashSet<string> known = [];
-        var (wins, duels, since, coins, reach) = (0, 0, 0, Starters.Coins, 1.0);
+        var (wins, duels, since, coins, reach) = (0, 0, 0, FirstModule.Prize, 1.0);
         var (earned, bought, afford) = (0, 0, 0);
         Note();
         while (wins < Stages[^1])

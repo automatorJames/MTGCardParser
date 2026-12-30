@@ -6,6 +6,7 @@ import { deep } from './dungeons/index.ts'
 import { FurnishedRoom } from './furnished.ts'
 import { HOMES } from './homes.ts'
 import { hall } from './hall.ts'
+import { home } from './home.ts'
 import type { InsideKind } from './inside.ts'
 import { smithies } from './smithy.ts'
 import { STORES } from './stores.ts'
@@ -25,6 +26,7 @@ const INSIDES: InsideKind[] = [
   ...STORES,
   ...HOMES,
   gallery,
+  home,
   paintedMoat,
   paintedStasis,
   paintedOrb,

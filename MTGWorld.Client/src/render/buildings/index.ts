@@ -1,5 +1,6 @@
 import { castleModel } from '../../art/castles.ts'
 import { hillModel } from '../../art/hill.ts'
+import { hovelModel } from '../../art/hovel.ts'
 import { barsModel, gateModel, signModel } from '../../art/gates.ts'
 import { dungeonModel, keepModel, type Model, shrineModel, townModel } from '../../art/models.ts'
 import { sightModel } from '../../art/sights.ts'
@@ -26,6 +27,7 @@ const BUILDINGS: Building[] = [
   { kind: 'keep', model: s => keepModel(s.region) },
   { kind: 'dungeon', model: s => dungeonModel(s.region) },
   { kind: 'hive', model: () => hillModel() },
+  { kind: 'home', model: s => hovelModel(s.region) },
   { kind: 'shrine', model: s => shrineModel(s.region) },
   { kind: 'castle', model: (s, a) => castleModel(holding(s, a).native, holding(s, a).owner), key: (s, a) => `${holding(s, a).native}/${holding(s, a).owner}` },
   { kind: 'pass', model: s => gateModel(s.which!, s.pass!.half), key: s => String(s.which), bars: s => barsModel(s.which!, s.pass!.half) },

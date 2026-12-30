@@ -5,6 +5,7 @@ import { groundAt } from '../../world/area.ts'
 import { rng } from '../../world/rng.ts'
 import { STEP } from '../../world/sim.ts'
 import { firstOf } from '../../world/systems/first.ts'
+import type { Actor } from '../../world/sim/types.ts'
 import { type Kit, pixelated } from '../insides/inside.ts'
 import type { Show } from './show.ts'
 
@@ -28,7 +29,7 @@ function tangle(back: boolean): Pixels {
   return p.outline()
 }
 
-/** Fennel's brambles, and a mark over Fennel's head so that she isn't lost sight of. */
+/** Fennel's brambles, the names of Fennel and the cousin, and a mark over Fennel's head by which one finds the way to the one and then to the other. */
 export function first(): Show {
   let canes: THREE.Mesh[] = [], stirred = 0
   const card = (kit: Kit, p: Pixels) => {
@@ -51,7 +52,7 @@ export function first(): Show {
         canes[1].position.set(brambles.x, up, brambles.y + 0.3)
         kit.group.add(...canes)
       }
-      // They shake when she does.
+      // They shake when Fennel wriggles.
       if (Math.floor(clock / 1.7) !== stirred) stirred = Math.floor(clock / 1.7)
       const t = clock - stirred * 1.7
       for (const c of canes) { c.visible = !!brambles; c.rotation.z = t < 0.4 ? Math.sin(t * 40) * 0.035 * (1 - t / 0.4) : 0 }
@@ -65,13 +66,19 @@ export function first(): Show {
     },
 
     overlay(sim, over, view) {
-      const { fennel: f, stage } = firstOf(sim), p = sim.player
-      if (!f || !stage || !sim.actors.includes(f) || sim.encounter) return
-      const d = Math.hypot(f.x - p.x, f.y - p.y), top = view.project(f.x, f.y, heightOf(f.look) * f.size + 0.15 + f.z)
-      if (!top) return
-      const { g } = over, { width: w, height: h } = over.canvas, speaking = sim.speech?.of === f
-      if (sim.area === sim.world && d < 9 && !speaking) { g.textAlign = 'center'; over.text(f.name, top.x, top.y, 14, Math.min(0.95, 9 - d)) }
-      if (stage === 'over' || d < 3) return
+      const { fennel: f, cousin, stage } = firstOf(sim), p = sim.player
+      if (!stage || sim.encounter) return
+      const { g } = over, { width: w, height: h } = over.canvas
+      /** Writes the name of one of them, and says where over their head it is, and how far off they are. */
+      const named = (a: Actor | null) => {
+        const top = a && sim.actors.includes(a) ? view.project(a.x, a.y, heightOf(a.look) * a.size + 0.15 + a.z) : null, d = a ? Math.hypot(a.x - p.x, a.y - p.y) : 0
+        if (top && sim.area === sim.world && d < 9 && sim.speech?.of !== a) { g.textAlign = 'center'; over.text(a!.name, top.x, top.y, 14, Math.min(0.95, 9 - d)) }
+        return top && { top, d }
+      }
+      named(cousin)
+      const at = named(f)
+      if (!at || !['stuck', 'free', 'way'].includes(stage) || at.d < 3) return
+      const { top, d } = at, speaking = sim.speech?.of === f
       // Off the screen, it stands at the edge and points the way.
       const edge = 46, seen = top.x > edge && top.x < w - edge && top.y > edge + 40 && top.y < h - edge
       const x = Math.max(edge, Math.min(w - edge, top.x)), y = Math.max(edge + 60, Math.min(h - edge, top.y))

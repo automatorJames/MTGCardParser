@@ -166,6 +166,7 @@ export const OWN: Record<string, Partial<Said>> = {
   polarKraken: { begin: ['I\u2019ll just put my feet up. All of them.'] },
   chamberedNautilus: { begin: ['*blub, thoughtfully*'] },
   honkingWarden: { begin: ['Honk.', 'HONK. That means halt.'], hurt: ['HONK?!'], low: ['honk\u2026'], gloat: ['HONK!', '*hisses, victoriously*'], win: ['None shall pass. Honk.'], lose: ['*steps aside, with dignity*'] },
+  cousin: { begin: ['Do try to keep up.', 'These sleeves are silk.'], hurt: ['Mind the coat!', 'How rude.'], low: ['This is a warm-up.', 'My tutor will hear of this.'], gloat: ['Expensive, isn\u2019t it?', 'Ha! The best!'], win: ['Naturally.'], lose: ['I had a bad seat!', 'I want a new deck.'] },
   lampkeeper: { begin: ['Mind the step. All ninety of them.'], hurt: ['Not the lamp!'], low: ['*the light flickers*'], gloat: ['Pinch.', 'Pinch, pinch.'], win: ['Good night, all ships.'], lose: ['*turns the lamp down, and sighs*'] },
   nightPorter: { begin: ['Do you have a reservation?', 'Name? No, the other one.'], hurt: ['That comes off my tip.'], low: ['I\u2019m only bone, you know.'], gloat: ['No vacancies.'], win: ['Checkout is at eleven.'], lose: ['*tries another key*', 'Your room is ready, then.'] },
   furnaceBouncer: { begin: ['You\u2019re not on the list.', 'Not in those shoes.'], hurt: ['Mind the tie.'], low: ['I\u2019m burning low here.'], gloat: ['Sir. SIR.', 'Step back, please.'], win: ['Told you. The list.'], lose: ['\u2026Must be a different list.'] },

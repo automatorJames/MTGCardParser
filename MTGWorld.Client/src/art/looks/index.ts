@@ -11,7 +11,7 @@ import { hex } from '../pixels.ts'
 import { ROBBERS } from '../beasts/robbers.ts'
 import { ROSETTE } from '../../world/learned.ts'
 import { rosetteLook } from './rosette.ts'
-import { fennel } from './fennel.ts'
+import { cousin, father, fennel, mother } from './fennel.ts'
 import { deeps } from './deeps.ts'
 import { MARKET } from './market.ts'
 
@@ -33,6 +33,9 @@ const LOOKS = (): LookArt[] => [
   { look: 'crier', dressed: () => dress('#e8b98f', '#e9e4da', '#b8322e', '#e5c65a', '#3a3350', 'hat', { cape: hex('#7a1f28'), wide: 1, beard: true, cut: 'sash' }) },
   ...Object.entries(ROBBERS).map(([look, beast]) => ({ look, beast })),
   { look: 'fennel', dressed: fennel },
+  { look: 'cousin', dressed: cousin },
+  { look: 'mother', dressed: mother },
+  { look: 'father', dressed: father },
   ...deeps,
   ...MARKET,
 ]

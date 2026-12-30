@@ -30,7 +30,7 @@ public sealed class AidsTests(Cards cards) : IDisposable
 
     MTGWorld.Server.PlayerView Begin()
     {
-        var x = cards.Game.Begin(4, 7);
+        var x = cards.Begin(4, 7);
         _begun.Add(x.Id);
         return x;
     }

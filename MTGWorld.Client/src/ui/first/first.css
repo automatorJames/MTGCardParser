@@ -1,6 +1,27 @@
-/* The first minutes: sending Fennel off, and one card in and one out. */
-.wave-off { order: 1; font-size: 14px; color: #cfc3b4; }
-.wave-off:hover, .wave-off:focus-visible { color: #f4ead2; border-color: #a48b5f; }
+/* The first minutes: the evening with the player's parents; and at Fennel's, one card in and one out. */
+.family { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 16px; padding: 24px 24px 34px; background: linear-gradient(#17131f66, #17131fd9 45%, #17131ff2); color: #f4ead2; }
+.family .handed { flex: 1; min-height: 0; width: min(1240px, 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.family h2 { margin: 0; font-weight: 400; font-size: 32px; color: #ffd98a; }
+.family .handed > p { margin: 0; font-size: 18px; color: #cfc3b4; }
+.family .dealt { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.family .dealt > div { position: relative; animation: dealt .3s both ease-out; transition: scale .12s .12s; }
+.family .dealt > div:hover { scale: 1.9; z-index: 2; }
+.family .portrait canvas { display: block; image-rendering: pixelated; }
+.family .heirloom { gap: 14px; }
+.family .heirloom .doing { margin: 0; padding: 0; list-style: none; font-size: 20px; }
+.family .said-by { display: grid; grid-template-columns: 150px 1fr 150px; align-items: end; gap: 18px; width: min(980px, 100%); }
+.family .parent { grid-row: 1; filter: brightness(.45) saturate(.7); transition: filter .2s, translate .2s; }
+.family .parent.father { grid-column: 1; }
+.family .parent.mother { grid-column: 3; }
+.family .parent.speaks { filter: none; translate: 0 -6px; }
+.family blockquote { grid-column: 2; grid-row: 1; margin: 0; min-height: 138px; padding: 16px 20px; background: #2b2833; border: 3px solid #5b3b2b; border-radius: 6px; font-size: 22px; line-height: 1.4; display: flex; flex-direction: column; gap: 6px; animation: family-says .25s; }
+@keyframes family-says { from { opacity: 0 } }
+.family blockquote b { font-weight: 400; font-size: 17px; color: #ffd98a; }
+.family .row { display: flex; gap: 14px; align-items: center; justify-content: flex-end; width: min(980px, 100%); }
+.family .row .go { min-width: 150px; }
+.family .row .skip { font-size: 15px; color: #a99cab; }
+@media (max-width: 760px) { .family .said-by { grid-template-columns: 1fr 1fr; } .family blockquote { grid-column: 1 / -1; grid-row: 2; font-size: 19px; } .family .parent.mother { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .family .dealt > div, .family blockquote { animation: none; } }
 .swap .swap-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
 .swap h3 { margin: 0 0 8px; font-weight: 400; font-size: 18px; color: #cfc3b4; display: flex; gap: 16px; align-items: center; min-height: 36px; }
 .swap .pocket { position: relative; border: 0; background: none; padding: 3px; border-radius: 9px; transition: transform .12s; }

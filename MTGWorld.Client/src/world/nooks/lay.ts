@@ -134,6 +134,9 @@ function places(a: Area, reached: Uint8Array): (number | null)[] {
   return found
 }
 
+/** Where they are to be, before anything new stands about that would make them move, and with how much ground each. */
+export const nookSpots = (a: Area, reached: Uint8Array): { x: number; y: number }[] => places(a, reached).flatMap(k => (k === null ? [] : [{ x: (k % a.w) + 0.5, y: Math.floor(k / a.w) + 0.5 }]))
+
 /** Puts them into a world, once, and says whether it did. reached is what of it can be come to on foot. */
 export function layNooks(a: Area, reached: Uint8Array): boolean {
   if (before.has(a)) return false

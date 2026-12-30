@@ -11,7 +11,7 @@ public sealed class CauseTests(Cards cards) : IDisposable
 {
     const string Text = "Something came of something, on the road by the town, and somebody ought to see to it before the week is out.";
     static readonly HashSet<string> None = [];
-    readonly int _player = cards.Game.Begin(4, 7).Id;
+    readonly int _player = cards.Begin(4, 7).Id;
     BountyModule Bounties => cards.Services.GetRequiredService<BountyModule>();
     BountyBoards Boards => Bounties.Boards;
     public void Dispose() => Assert.True(cards.Store.End(_player));

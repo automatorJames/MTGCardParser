@@ -1,3 +1,4 @@
+import { nookSpots } from '../nooks/lay.ts'
 import { type Area, Ground, GROWTH, Hurdle, type PropType, SOLID } from '../area.ts'
 import { rng } from '../rng.ts'
 
@@ -68,9 +69,9 @@ const CLEAR = 6, APART = 15
 /** Each land has so many times as many of a scene as is said there. */
 const TIMES = 2
 
-/** Sets every scene down, and what grew there underfoot makes way. */
+/** Sets every scene down, clear of the places there are and of the nooks still to come, and what grew there underfoot makes way. */
 export function layOut(a: Area, reached: Uint8Array): Thing[] {
-  const { w, h, blocked, hurdle, ground, level, region, sites } = a, r = rng(a.seed * 7919 + 41), things: Thing[] = [], middles: { x: number; y: number }[] = [], grows = new Map<number, PropType>()
+  const { w, h, blocked, hurdle, ground, level, region } = a, sites = [...a.sites, ...nookSpots(a, reached)], r = rng(a.seed * 7919 + 41), things: Thing[] = [], middles: { x: number; y: number }[] = [], grows = new Map<number, PropType>()
   for (const p of a.props) grows.set(Math.floor(p.y) * w + Math.floor(p.x), p.type)
   const open = (k: number, high: number) => !blocked[k] && !hurdle[k] && level[k] === high && !!reached[k]
   const near = (x: number, y: number, far: number, so: (k: number) => boolean) => { for (let v = -far; v <= far; v++) for (let u = -far; u <= far; u++) if (so((y + v) * w + x + u)) return true; return false }

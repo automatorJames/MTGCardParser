@@ -31,7 +31,7 @@ function painting(sim: Sim): HTMLCanvasElement {
 export const whereabouts = (sim: Sim): { x: number; y: number } => (sim.trail.length ? sim.trail[0].by : sim.player)
 export const onScreen = (l: Look, w: number, h: number, x: number, y: number) => ({ u: w / 2 + (x - l.x) * l.zoom, v: h / 2 + (y - l.y) * l.zoom })
 
-const seenSites = (sim: Sim) => sim.world.sites.filter(s => s.kind !== 'sign' && placeOf(s).mark && (s.kind === 'keep' || chartOf(sim).has(s.x, s.y)))
+const seenSites = (sim: Sim) => sim.world.sites.filter(s => s.kind !== 'sign' && placeOf(s).mark && (s.kind === 'keep' || s.kind === 'home' || chartOf(sim).has(s.x, s.y)))
 /** How large the little pictures are drawn. */
 const sizeOf = (zoom: number) => (zoom < 2.7 ? 1.5 : zoom < 5 ? 2 : 3)
 

@@ -10,6 +10,7 @@ import { FALLS, type FindKind, type NightFind, ODD } from '../robbers/finds.ts'
 import { gateOf, openTown, TOLL } from '../robbers/gates.ts'
 import { carriedHome } from '../robbers/inn.ts'
 import type { System } from './system.ts'
+import type { First } from './first.ts'
 import type { Market } from './market.ts'
 
 // The night, which is another game: nobody duels, the day's creatures are asleep, and robbers are about, who fight for what
@@ -184,6 +185,8 @@ export function night(): Night {
       me.words = []
     },
     step(sim, dt) {
+      // The evening a new game begins with is no night yet: it isn't warned of, and there is nobody about.
+      if (sim.system<First>('first').stage === 'home') return
       const p = sim.player, { hour } = sim, out = sim.area === sim.world
       me.idle = Math.hypot(sim.course.x, sim.course.y) > 0.05 || sim.sinceSwing < 0.2 || sim.sinceReach < 0.2 || sim.path.length ? 0 : me.idle + dt
       for (const o of me.words) { o.left -= dt; if (o.a.traits && sim.actors.includes(o.a)) { o.x = o.a.x; o.y = o.a.y } }

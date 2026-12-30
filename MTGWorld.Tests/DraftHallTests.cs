@@ -62,7 +62,7 @@ public sealed class DraftHallTests : IDisposable
 
     int Begin(int coins = 5000)
     {
-        var x = _cards.Game.Begin(4, 7).Id;
+        var x = _cards.Begin(4, 7).Id;
         _begun.Add(x);
         if (coins > 0)
             _cards.Store.Grant(x, coins);

@@ -36,7 +36,7 @@ public sealed class GuardianTests : IDisposable
 
     int Begin()
     {
-        var x = _cards.Game.Begin(4, 7);
+        var x = _cards.Begin(4, 7);
         _begun.Add(x.Id);
         return x.Id;
     }
