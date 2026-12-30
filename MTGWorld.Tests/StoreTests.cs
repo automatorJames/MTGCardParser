@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 using Xunit.Abstractions;
@@ -287,6 +288,14 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
         Assert.Contains(after.Store.Cards, c => c.Name == "Shivan Dragon");
         Assert.Contains(after.Player.Cards.First(c => c.Name == ware.Name).Copies, c => c.How == "swapped");
         Assert.DoesNotContain(after.Player.Cards.SelectMany(c => c.Copies), c => c.Id == dear);
+        // A swap can be undone like anything else over the counter, and then done again.
+        var regret = cards.Services.GetRequiredService<RegretModule>();
+        Assert.Equal(new BackView(6, "swapped", ware.Name, 1, 0), regret.View(id));
+        var again = regret.Back(id, 6);
+        Assert.Contains(again.Cards.SelectMany(c => c.Copies), c => c.Id == dear);
+        Assert.Contains(Stores.View(id, 6).Cards, c => c.Id == ware.Id);
+        Assert.DoesNotContain(Stores.View(id, 6).Cards, c => c.Name == "Shivan Dragon");
+        after = Stores.Swap(id, 6, Deal(0, ware.Id, copies: dear));
         // One card of little worth doesn't move the twig.
         var least = Give(id, "Fog", 90);
         var best = after.Store.Cards.MaxBy(c => c.Price);

@@ -39,11 +39,13 @@ public sealed partial class WorldStore
         // The price is the one the player saw, or there is no deal.
         if (there.FirstOrDefault(x => asks(x) == price) is not { } one)
             throw new RefusedException("The price has changed. Have another look.");
+        var since = RegretModule.Last(w, player);
         w.Execute("delete WorldShelf where PlayerId = @player and ShopId = @shop and WareId = @Id", new { player, shop, one.Id });
         w.Coins(player, -price);
         var id = w.Gain(player, new NewCopy(one.Name, "bought", where, one.Set, one.Foil, one.Wear), shop, -price);
         Receipts.Write(w, player, id, shop, price);
         w.Deed(player, "bought", one.Name, 1, new { shop, coins = price, set = one.Set });
+        RegretModule.Bought(w, player, shop, since, price, [one], [id]);
         return id;
     });
 
@@ -68,6 +70,7 @@ public sealed partial class WorldStore
             throw new RefusedException("The price has changed. Have another look.");
         if (w.Scalar<int?>("select 1 from WorldShop with (updlock) where PlayerId = @player and ShopId = @shop", new { player, shop }) is null)
             throw new RefusedException("There is no one here to sell to.");
+        var since = RegretModule.Last(w, player);
         List<int> wares = [];
         foreach (var x in sold)
         {
@@ -75,7 +78,7 @@ public sealed partial class WorldStore
             wares.Add(w.Scalar<int>("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) output inserted.WareId values (@player, @shop, @Name, @Set, @Foil, @Wear)", new { player, shop, x.Name, x.Set, x.Foil, x.Wear }));
         }
         w.Coins(player, price);
-        RegretModule.Remember(w, player, new Sale(shop, price, sold, wares));
+        RegretModule.Sold(w, player, shop, since, price, sold, wares);
         w.Deed(player, "sold", name, count, new { shop, coins = price });
     });
 }

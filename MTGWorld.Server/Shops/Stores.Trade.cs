@@ -40,7 +40,8 @@ public sealed partial class Stores
     /// <summary>Whether the player is no stranger here: the town is a friend of theirs, they have brought what was missing, or they have simply been in often enough.</summary>
     bool Known(Open x) => x.Kept.Favors > 0 || store.Together(w =>
         w.Scalar<int>("select count(*) from WorldLink where PlayerId = @id and Town = @shop", new { id = x.Player.PlayerId, shop = x.Shop }) > 0
-        || w.Scalar<int>("select isnull(sum(abs(Coins)), 0) from WorldTrade where PlayerId = @id and ShopId = @shop", new { id = x.Player.PlayerId, shop = x.Shop }) >= Regular);
+        // (What was undone counts for nothing.
+        || w.Scalar<int>("select isnull(sum(iif(Kind = 'back', -1, 1) * abs(Coins)), 0) from WorldTrade where PlayerId = @id and ShopId = @shop", new { id = x.Player.PlayerId, shop = x.Shop }) >= Regular);
 
     GlassView Cabinet(Open x) => x.Kept.Glass is not { } g ? null : new(g.Name, g.Set, g.Foil, !g.Sold && Known(x) ? g.Price : null, g.Sold);
 

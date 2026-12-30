@@ -39,6 +39,11 @@
 .ware .price.dear { opacity: .5; }
 .ware:hover .pixel-card { filter: brightness(1.08); translate: 0 -3px; }
 .ware.out { outline: 3px solid #ffd98a; }
+/* While Ctrl is held a click buys or sells at once, and every card says which. */
+.ware .at-once { position: absolute; z-index: 3; left: 50%; top: 17%; translate: -50% 0; padding: 4px 12px; background: #ffd98a; color: #241b30; font: 400 22px/1 'Jersey 10', monospace; box-shadow: 0 0 0 2px #241b30; opacity: .85; }
+.ware:hover .at-once { background: #7dff8a; opacity: 1; scale: 1.15; }
+.shop.quick .wares { box-shadow: 0 0 0 2px #ffd98a; }
+.ware:active .at-once { scale: 1; }
 .ware.used .pixel-card { opacity: .6; }
 .talk { align-items: center; gap: 12px; text-align: center; }
 .talk > p { margin: 0; }

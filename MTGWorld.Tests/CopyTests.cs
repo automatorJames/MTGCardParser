@@ -154,7 +154,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void The_last_thing_sold_can_be_bought_back_just_as_it_was_for_just_what_was_paid()
+    public void What_was_sold_can_be_had_back_just_as_it_was_for_just_what_was_paid()
     {
         var x = Begin();
         var regret = cards.Services.GetRequiredService<RegretModule>();
@@ -168,7 +168,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
         var price = Fetches("Shivan Dragon", worn, foil);
         Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 2, price, Copies: [worn, foil]));
-        Assert.Equal(new BackView(3, "Shivan Dragon", 2, price), regret.View(x.Id));
+        Assert.Equal(new BackView(3, "sold", "Shivan Dragon", 2, price), regret.View(x.Id));
         Assert.Throws<RefusedException>(() => regret.Back(x.Id, 4));
         // The very same copies, story, sleeves and all, and not a coin more or less.
         Assert.Equal(coins, regret.Back(x.Id, 3).Coins);
@@ -176,15 +176,69 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Assert.DoesNotContain(Game.Shop(x.Id, 3, 0).Cards, c => c.Name == "Shivan Dragon" && c.Wear == 40);
         Assert.Null(regret.View(x.Id));
         Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
-        // Only the last, and only while it lies there.
-        Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, Fetches("Shivan Dragon", worn), Copies: [worn]));
-        Game.Sell(x.Id, 3, new Deal("Fog", 1, Fetches("Fog", other), Copies: [other]));
-        Assert.Equal("Fog", ((BackView)regret.View(x.Id)).Name);
+        // One after the other, the latest first, and only while it lies there.
+        void SellBoth()
+        {
+            Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, Fetches("Shivan Dragon", worn), Copies: [worn]));
+            Game.Sell(x.Id, 3, new Deal("Fog", 1, Fetches("Fog", other), Copies: [other]));
+            Assert.Equal("Fog", ((BackView)regret.View(x.Id)).Name);
+        }
+        SellBoth();
+        regret.Back(x.Id, 3);
+        Assert.Equal("Shivan Dragon", ((BackView)regret.View(x.Id)).Name);
+        Assert.Equal(coins, regret.Back(x.Id, 3).Coins);
+        Assert.Equal(had, Had());
+        SellBoth();
         Store.Together(w => w.Execute("delete WorldShop where PlayerId = @Id", new { x.Id }));
         Assert.Null(regret.View(x.Id));
         Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
         // What was sold isn't for the page to write.
         Assert.Throws<RefusedException>(() => { Store.Keep(x.Id, RegretModule.At, System.Text.Json.JsonDocument.Parse("{}").RootElement); });
+    }
+
+    [Fact]
+    public void What_was_bought_can_be_taken_back_for_just_what_it_cost_while_nothing_has_come_of_it()
+    {
+        var x = Begin();
+        var regret = cards.Services.GetRequiredService<RegretModule>();
+        void Rich() => Store.Together(w => w.Execute("update WorldPlayer set Coins = 5000 where PlayerId = @Id", new { x.Id }));
+        Copy[] Had() => [.. Store.Copies(x.Id).OrderBy(c => c.Id)];
+        Rich();
+        Game.Shop(x.Id, 3, 0);
+        var (had, shelf) = (Had(), Game.Shop(x.Id, 3, 0).Cards);
+        var (one, two) = (shelf[0], shelf[1]);
+        void Buy(ShopCard c) => Game.Buy(x.Id, 3, new Deal(c.Name, 1, c.Price, Ware: c.Id));
+        Buy(one);
+        Buy(two);
+        Assert.Equal(new BackView(3, "bought", two.Name, 1, two.Price), regret.View(x.Id));
+        Assert.Equal(5000 - one.Price, regret.Back(x.Id, 3).Coins);
+        // Bought and sold again: both are undone, one after the other, though the copy and the ware have been away meanwhile.
+        var copy = Had().Except(had).Single();
+        Game.Sell(x.Id, 3, new Deal(one.Name, 1, Market.Gives(Of(Game.Now(x.Id), one.Name).Copies.Single(c => c.Id == copy.Id).Worth), Copies: [copy.Id]));
+        regret.Back(x.Id, 3);
+        Assert.Equal(5000, regret.Back(x.Id, 3).Coins);
+        Assert.Equal(had, Had());
+        Assert.Equal(shelf.Select(c => (c.Id, c.Name, c.Price, c.Count)).Order(), Game.Shop(x.Id, 3, 0).Cards.Select(c => (c.Id, c.Name, c.Price, c.Count)).Order());
+        Assert.Null(regret.View(x.Id));
+
+        // Played with, or an album page paid for: it stays bought.
+        Buy(one);
+        copy = Had().Except(had).Single();
+        Set(copy.Id, "Played = 1");
+        Assert.Null(regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        Set(copy.Id, "Played = 0");
+        Assert.NotNull(regret.View(x.Id));
+        Store.Together(w => w.Deed(x.Id, "prize", "page/lea/1"));
+        Assert.Null(regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        // A deal elsewhere, and what was done here is settled.
+        Buy(two);
+        var there = Game.Shop(x.Id, 4, 0).Cards[0];
+        Game.Buy(x.Id, 4, new Deal(there.Name, 1, there.Price, Ware: there.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        regret.Back(x.Id, 4);
+        Assert.Null(regret.View(x.Id));
     }
 
     [Fact]

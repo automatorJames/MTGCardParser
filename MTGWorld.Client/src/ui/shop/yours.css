@@ -1,0 +1,31 @@
+/* The player's own cards at a shop's counter, what they are chosen by, and the two helps in the head of the page. */
+.your-cards h3 input { flex: 1; min-width: 60px; }
+.your-cards .order { display: flex; font-size: 14px; }
+.your-cards :is(.order, .sieve) button { padding: 4px 8px; font-size: 14px; line-height: 18px; white-space: nowrap; color: #cfc3b4; background: #1f1829; border: 1px solid #55465f; border-radius: 4px; }
+.your-cards .order button:first-child { border-radius: 4px 0 0 4px; }
+.your-cards .order button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.your-cards :is(.order, .sieve) button[aria-pressed='true'] { color: #241b30; background: #ffd98a; border-color: #ffd98a; }
+.your-cards .sieve { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 9px; font-size: 14px; }
+.your-cards .sieve > span { display: flex; flex-wrap: wrap; gap: 3px; }
+.your-cards .sieve select { font: inherit; padding: 4px 6px; max-width: 170px; color: inherit; background: #1f1829; border: 1px solid #55465f; border-radius: 4px; }
+.your-cards .sieve .hue { padding: 3px 4px; line-height: 0; }
+.your-cards .sieve .hue:not([aria-pressed='true']) img { opacity: .55; }
+.your-cards .sieve .hue .mana-symbol { width: 19px; height: 19px; }
+.your-cards .sieve .r1:not([aria-pressed='true']) { color: #b9d2de; }
+.your-cards .sieve .r2:not([aria-pressed='true']) { color: #e6c66a; }
+.your-cards .sieve .r3:not([aria-pressed='true']) { color: #f0965a; }
+.your-cards .sieve label { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.your-cards .sieve label input { width: 16px; height: 16px; margin: 0; accent-color: #ffd98a; }
+.your-cards .sieve .clear { background: none; border-color: #0000; text-decoration: underline; }
+
+/* Undo, and the lamp that is lit while Ctrl is held. */
+.counter-helps { display: flex; align-items: center; gap: 12px; font-size: 14px; white-space: nowrap; }
+.counter-helps kbd { margin: 0; }
+.counter-helps .undo { display: flex; align-items: center; gap: 8px; padding: 6px 11px !important; }
+.counter-helps .undo b { font: 700 20px/16px Georgia, serif; }
+.counter-helps .undo span { overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+.counter-helps .undo:disabled { opacity: .45; }
+.counter-helps .lamp { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #55465f; border-radius: 4px; color: #a99fae; }
+.counter-helps .lamp i { width: 9px; height: 9px; border-radius: 50%; background: #2a2134; box-shadow: 0 0 0 1px #8d8194; }
+.counter-helps .lamp.on { color: #241b30; background: #ffd98a; border-color: #fff3cf; box-shadow: 0 0 14px #ffd98a88; }
+.counter-helps .lamp.on i { background: #d8382f; box-shadow: 0 0 0 1px #7a1a14; }

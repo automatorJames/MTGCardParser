@@ -241,6 +241,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         store.Together(w =>
         {
             var one = OnShelf(w, id, shop, deal.Ware);
+            var since = RegretModule.Last(w, id);
             var four = w.Query<int>("select top 4 WareId from WorldShelf with (updlock) where PlayerId = @id and ShopId = @shop and Name = @Name and [Set] = @Set and Foil = @Foil and Wear = @Wear order by WareId", new { id, shop, one.Name, one.Set, one.Foil, one.Wear });
             if (four.Count < 4)
                 throw new RefusedException("There aren\u2019t four of those left.");
@@ -248,12 +249,15 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
                 throw new RefusedException("The price has changed. Have another look.");
             w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId in @four", new { id, shop, four });
             w.Coins(id, -deal.Price);
+            List<int> got = [];
             for (var i = 0; i < 4; i++)
             {
                 var paid = deal.Price * (i + 1) / 4 - deal.Price * i / 4;
-                Receipts.Write(w, id, w.Gain(id, new NewCopy(one.Name, "bought", deal.Where, one.Set, one.Foil, one.Wear), shop, -paid), shop, paid);
+                got.Add(w.Gain(id, new NewCopy(one.Name, "bought", deal.Where, one.Set, one.Foil, one.Wear), shop, -paid));
+                Receipts.Write(w, id, got[i], shop, paid);
             }
             w.Deed(id, "bought", one.Name, 4, new { shop, coins = deal.Price, set = one.Set });
+            RegretModule.Bought(w, id, shop, since, deal.Price, [.. four.Select(x => one with { Id = x })], got);
         });
         return Answer(id, shop);
     }
@@ -290,14 +294,18 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             var (asks, paid) = (x.Terms.Asks(Worth(x, one)), Receipts.Of(w, id, shop));
             if (given.Sum(c => Gives(x, c, false, null, paid)) < asks)
                 throw new RefusedException("Your cards aren\u2019t worth enough for that one yet. Add another.");
+            var since = RegretModule.Last(w, id);
+            List<int> laid = [];
             foreach (var c in given)
             {
                 w.Take(id, c.Id, "swapped", shop);
-                w.Execute("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) values (@id, @shop, @Name, @Set, @Foil, @Wear)", new { id, shop, c.Name, c.Set, c.Foil, c.Wear });
+                laid.Add(w.Scalar<int>("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) output inserted.WareId values (@id, @shop, @Name, @Set, @Foil, @Wear)", new { id, shop, c.Name, c.Set, c.Foil, c.Wear }));
             }
             w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId = @ware", new { id, shop, ware = one.Id });
-            Receipts.Write(w, id, w.Gain(id, new NewCopy(one.Name, "swapped", deal.Where, one.Set, one.Foil, one.Wear), shop), shop, asks);
+            var got = w.Gain(id, new NewCopy(one.Name, "swapped", deal.Where, one.Set, one.Foil, one.Wear), shop);
+            Receipts.Write(w, id, got, shop, asks);
             w.Deed(id, "swapped", one.Name, 1, new { shop, gave = given.Select(c => c.Name) });
+            RegretModule.Swapped(w, id, shop, since, given, laid, one, got);
         });
         return Answer(id, shop);
     }
