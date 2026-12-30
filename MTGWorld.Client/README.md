@@ -618,6 +618,8 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 
 ## Light
 
+**Memory on the card.** Only the scene is drawn with more than one sample to a pixel, not what is done to the whole picture afterwards, which comes out the same to the last bit. At 4K that is still a quarter of a gigabyte, and where another program holds the card's memory (ComfyUI did, on 2026-12-30) it lands in the computer's own and the game falls from 140 pictures a second to 8. So `Smoothing` (`src/render/smoothing.ts`) goes from four samples to two when the pictures come too slowly for a second or two; a new page tries four again. To see whether that is what is wrong: `nvidia-smi dmon -s t` shows gigabytes a second going to and fro.
+
 Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lamps, runes, the fire in cracks, and couriers with rare or mythic loot.
 
 ### Seeing, and being led round

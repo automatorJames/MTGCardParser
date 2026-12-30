@@ -12,6 +12,7 @@ import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Si
 import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
 import { REEL, SAT } from '../art/legs.ts'
+import { Smoothing } from './smoothing.ts'
 import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
 import { houseModel } from '../art/houses/index.ts'
@@ -138,6 +139,7 @@ export class Diorama {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 130)
   private readonly composer: EffectComposer
+  private readonly smoothing = new Smoothing()
   private readonly lens = new ShaderPass(Lens)
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0)
   private stage!: Stage
@@ -250,7 +252,10 @@ export class Diorama {
     this.foam = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: foamTexture(), transparent: true, depthWrite: false }))
     this.foam.visible = false
     this.scene.add(this.ring, this.washed, this.foam)
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }))
+    // Only the scene has edges to smooth, and it is always drawn into the second of the two, as they change places twice to a picture. The first is for what is done to the whole picture, and has no use for depth either.
+    this.composer.renderTarget2.samples = this.smoothing.samples
+    this.composer.renderTarget1.depthBuffer = false
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom.materialHighPassFilter.fragmentShader = BLOOM_FROM_LIGHTS
     this.composer.addPass(this.bloom)
@@ -1052,6 +1057,14 @@ export class Diorama {
     this.arm.scale.set((s.x * ARM) / SPRITE_W, (s.y * ARM) / SPRITE_H, 1)
   }
 
+  /** Has the scene drawn with as many samples as it now should. */
+  private smooth() {
+    const drawn = this.composer.renderTarget2, { samples } = this.smoothing
+    if (drawn.samples !== samples) { drawn.samples = samples; drawn.dispose() }
+  }
+  /** Hears how long the last picture took to come (smoothing.ts). */
+  took(ms: number) { if (this.smoothing.took(ms)) this.smooth() }
+
   /** Leaves out what the player has chosen to do without. */
   apply(s: Settings) {
     this.focus = s.focus
@@ -1062,8 +1075,8 @@ export class Diorama {
     this.bloom.enabled = s.bloom
     this.air.sun.castShadow = s.shadows
     this.air.points.visible = s.motes
-    const samples = s.smooth ? 4 : 0
-    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose() }
+    this.smoothing.want(s.smooth)
+    this.smooth()
     if (this.renderer.getPixelRatio() !== s.resolution) {
       this.renderer.setPixelRatio(s.resolution)
       this.composer.setPixelRatio(s.resolution)

@@ -320,6 +320,7 @@ export class Game {
     if (!this.pacer.ready(now)) return
     // A frame's time can lie a moment before the one the game began at, and nothing here is ready for a clock below nought.
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000))
+    if (!this.shaded) this.view.took(now - this.last)
     this.last = now
     this.advance(dt)
     this.frames++
