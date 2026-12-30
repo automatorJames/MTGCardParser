@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chooser, Mark, setName } from '../../cards/Copies.tsx'
 import { useCards, useCtrl, useEscape, useMine, useWindow } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
+import { CardSize } from '../../cards/CardSize.tsx'
+import { Huge } from '../../cards/Huge.tsx'
 import { kept, type Pile } from '../../cards/shelf.ts'
+import { useCardSize, widthOf } from '../../cards/size.ts'
 import { type Copy, current, usePlayer } from '../../cards/world.ts'
 import { paying } from '../../sound/noises/trade.ts'
 import type { Sim, Want } from '../../world/sim.ts'
@@ -34,7 +37,7 @@ export function StoreScreen({ with: at, onClose, sim, noise }: { with: AtStore; 
   const { pool, values, error } = useCards(), mine = useMine(pool, values), player = usePlayer(), { w, h } = useWindow(), graded = slips(player)
   const [store, setStore] = useState<Store | null>(null), [says, setSays] = useState(at.says), [pick, setPick] = useState<Pick | null>(null), [offer, setOffer] = useState<number[]>([])
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null)
-  const land = at.land, swaps = land === 4, patter = PATTER[land], [heard, setHeard] = useState(0)
+  const land = at.land, swaps = land === 4, patter = PATTER[land], [heard, setHeard] = useState(0), [size, setSize] = useCardSize()
   useEscape(onClose)
   useEffect(() => {
     let live = true
@@ -91,12 +94,15 @@ export function StoreScreen({ with: at, onClose, sim, noise }: { with: AtStore; 
     setOffer([...offer, next.id]); setSays(wordOn(c.card))
   }
 
-  const middle = 340, side = Math.floor((w - middle - 90) / 2), inner = side - 54, columns = Math.max(2, Math.floor(inner / 146)), width = Math.min(170, Math.floor(inner / columns) - 14)
+  const middle = 340, side = Math.floor((w - middle - 90) / 2), inner = side - 54, columns = Math.max(2, Math.floor(inner / 146)), width = widthOf(size, Math.min(170, Math.floor(inner / columns) - 14), side - 56)
   const tip = ware && swaps ? Math.max(-1, Math.min(1, (weighs - ware.price) / Math.max(ware.price, 1))) : 0
+  // The card in the middle, small enough in a low window that the button below it is in sight.
+  const large = Math.max(150, Math.min(234, Math.floor((h - 440) * 63 / 88)))
   return (
     <div className={`sheet shop store land-${land}${quick ? ' quick' : ''}`} role="dialog" aria-label={at.name}>
       <header>
         <h2>{at.name}</h2>
+        {store ? <CardSize width={width} onSize={setSize} /> : null}
         {store ? <span className="quiet">{swaps ? 'Nothing is sold here. Cards are swapped for cards. ' : ''}New cards in {store.minutesLeft === 1 ? 'a minute' : `${store.minutesLeft} minutes`}.</span> : null}
         <span className="grow" />
         {store ? <Helps shop={at.shop} quick={swaps ? null : quick} onBack={async word => { setStore(await enter(at)); noise('sweptBack'); setPick(null); setSays(word) }} onNo={setSays} /> : null}
@@ -143,25 +149,25 @@ export function StoreScreen({ with: at, onClose, sim, noise }: { with: AtStore; 
                   <figure className="pan"><div className="heap">{offered.length ? offered.slice(-5).map(({ c, x }, i) => <div key={x.id} style={{ translate: `${i * 9}px ${i * 6}px` }}><PixelCard card={c.card} width={104} /></div>) : <span className="quiet">Nothing yet</span>}</div><figcaption>counts {weighs}</figcaption></figure>
                 </div>
                 <button className="go" disabled={busy || weighs < ware.price || !offer.length} onClick={() => void deal('swap', { ware: ware.id, copies: offer, price: 0 }, any(ware.price >= 100 ? patter.dear : patter.buy))}>{weighs < ware.price ? `${ware.price - weighs} short` : 'Swap'}</button>
-                {weighs > ware.price * 1.5 + 5 ? <p className="quiet">That is a good deal more than it asks.</p> : null}
                 {offer.length ? <button onClick={() => setOffer([])}>Take yours back</button> : <p className="quiet">Click your own cards to offer them.</p>}
+                {weighs > ware.price * 1.5 + 5 ? <p className="quiet">That is a good deal more than it asks.</p> : null}
               </>
             ) : ware ? (
               <>
-                <div className="shown small"><PixelCard card={ware.card} width={234} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
-                <p className="quiet">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
+                <div className="shown small"><PixelCard card={ware.card} width={large} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
+                <p className="quiet of-card">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void buy(ware)}>Buy for <Coins n={ware.price} /></button>
                 {land === 0 && ware.count >= 4 ? <button disabled={busy || ware.price * 3 > coins} onClick={() => void buy(ware, true)}>All four for <Coins n={ware.price * 3} /></button> : null}
               </>
             ) : held && one && !swaps ? (
               <>
-                <div className="shown small"><PixelCard card={held.card} width={234} copy={one} /><Mark of={one} />{graded[one.id] ? <span className="slip">{graded[one.id]}</span> : null}</div>
-                <Chooser copies={hand} chosen={one.id} onChoose={copy => setPick({ from: 'mine', name: held.name, copy })} />
-                <p className="quiet">You have {held.count}{held.carried ? `, and your deck uses ${held.carried}` : held.used ? `, and another deck of yours uses ${held.used}` : ''}.</p>
-                {wanted?.copy && wanted.name === held.name ? <button className="go" disabled={busy || spare < 1} onClick={() => void deal('missing', { id: wanted.copy }, thanksWords(land))}>Hand over the missing one for <Coins n={wanted.pays} /></button> : null}
+                <div className="shown small"><PixelCard card={held.card} width={large} copy={one} /><Mark of={one} />{graded[one.id] ? <span className="slip">{graded[one.id]}</span> : null}</div>
+                <p className="quiet of-card">You have {held.count}{held.carried ? `, and your deck uses ${held.carried}` : held.used ? `, and another deck of yours uses ${held.used}` : ''}.</p>
                 <button className="go" disabled={busy || spare < 1} onClick={() => void sell([one], gives([one]))}>{spare < 1 ? 'Your deck needs it' : <>Sell for <Coins n={gives([one])} /></>}</button>
                 {set.length ? <button disabled={busy} onClick={() => void sell(set, gives(set, store.fours))}>Sell {set.length === 4 ? 'the four' : `all ${set.length}`} as a set for <Coins n={gives(set, store.fours)} /></button>
                   : spare > 1 ? <button disabled={busy} onClick={() => void sell(hand.slice(0, spare), gives(hand.slice(0, spare)))}>Sell all {spare} spare for <Coins n={gives(hand.slice(0, spare))} /></button> : null}
+                {wanted?.copy && wanted.name === held.name ? <button className="go" disabled={busy || spare < 1} onClick={() => void deal('missing', { id: wanted.copy }, thanksWords(land))}>Hand over the missing one for <Coins n={wanted.pays} /></button> : null}
+                <Chooser copies={hand} chosen={one.id} onChoose={copy => setPick({ from: 'mine', name: held.name, copy })} />
               </>
             ) : (
               <>
@@ -175,6 +181,7 @@ export function StoreScreen({ with: at, onClose, sim, noise }: { with: AtStore; 
             onPick={(p, e) => { if (swaps) lay(p); else if (e.ctrlKey || e.metaKey) { const one = p.copies.find(c => !going.current.has(`c${c.id}`)); if (one) once(`c${one.id}`, () => sell([one], gives([one]))) } else { setPick({ from: 'mine', name: p.card.name, copy: p.low.id }); remark(store.signs.copies[p.low.id], 'copy', p.low.id) } }} />
         </div>
       )}
+      <Huge />
     </div>
   )
 }

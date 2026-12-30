@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Says } from '../shop/Says.tsx'
 import type { AtStore } from '../shop/StoreScreen.tsx'
 import { enter } from '../shop/stores.ts'
 import { type Seller, Stall } from './Stall.tsx'
@@ -14,7 +15,7 @@ export default function Rack({ with: of, onClose }: { with?: unknown; onClose():
   return (
     <div className="sheet shop" role="dialog" aria-label="The swag rack">
       <header><h2>{at.name}</h2><span className="quiet">The swag rack</span><span className="grow" /><button className="close" onClick={onClose}>Leave the rack</button></header>
-      <blockquote className="till-says"><b>{at.keeper}</b>{says}</blockquote>
+      <Says className="till-says" name={at.keeper} says={says} />
       {shop ? <Stall shop={shop} onSays={setSays} onTraded={setShop} onClose={onClose} /> : null}
     </div>
   )

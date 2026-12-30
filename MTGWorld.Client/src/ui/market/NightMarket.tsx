@@ -3,12 +3,14 @@ import { beastOf } from '../../art/bestiary.ts'
 import { paintSwag, SWAG } from '../../art/swag/index.ts'
 import { Mark, setName, Story } from '../../cards/Copies.tsx'
 import { useCards } from '../../cards/hooks.ts'
+import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { current, usePlayer } from '../../cards/world.ts'
 import { SELLERS, type StallKey } from '../../world/market/cast.ts'
 import { ROBBERS_CAST } from '../../world/robbers/cast.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { Portrait } from '../shop/Keeper.tsx'
+import { Says } from '../shop/Says.tsx'
 import { Creature, Sprite } from '../small/Sprite.tsx'
 import { deal, fetchBack, look, type MarketView, type Pawned, shelf } from './api.ts'
 import './market.css'
@@ -32,6 +34,7 @@ function Stall({ title, cloth, look: who, name, hello, coins, sections, close, b
   return (
     <div className="sheet late-market" role="dialog" aria-label={title} style={{ '--one': cloth[0], '--two': cloth[1] } as React.CSSProperties}>
       <header><h2>{title}</h2><span className="grow" /><Coins n={coins} /><button className="close" onClick={onClose}>{close}</button></header>
+      <Huge />
       <div className="late-awning" aria-hidden="true" />
       <div className="late-body">
         <div className="late-goods">
@@ -46,7 +49,7 @@ function Stall({ title, cloth, look: who, name, hello, coins, sections, close, b
           ))}
         </div>
         <aside>
-          <div className="late-keeper">{beastOf(who) ? <Creature look={who} k={5} /> : <Portrait look={who} region={4} k={6} whole />}<blockquote key={says}><b>{name}</b>{says}</blockquote></div>
+          <div className="late-keeper">{beastOf(who) ? <Creature look={who} k={5} /> : <Portrait look={who} region={4} k={6} whole />}<Says name={name} says={says} /></div>
           {it ? <div className="late-one"><h3>{it.name}</h3>{it.about}<button className="go" disabled={busy || (!pays && it.price > coins)} onClick={() => void take()}>{!pays && it.price > coins ? 'You haven’t the coins' : <>{it.go} for <Coins n={it.price} /></>}</button></div> : null}
         </aside>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mark, setName } from '../../cards/Copies.tsx'
 import { useCards, useEscape } from '../../cards/hooks.ts'
+import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import { ROSTER } from '../../world/mobs.ts'
@@ -10,6 +11,7 @@ import { townsfolk } from '../../world/people.ts'
 import { rng } from '../../world/rng.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { Portrait } from '../shop/Keeper.tsx'
+import { Says } from '../shop/Says.tsx'
 import { Creature } from '../small/Sprite.tsx'
 import { own, ownPart } from './api.ts'
 import './ownshop.css'
@@ -39,11 +41,12 @@ export default function Counter({ onClose, game }: ScreenProps) {
   }
   return (
     <div className="sheet own-shop caller" role="dialog" aria-label={beast?.name ?? one.name}>
+      <Huge />
       <div className="paper">
         <div className="own-face">{beast ? <Creature look={beast.look} k={5} still={!!over} /> : <Portrait look="villager" region={c.seed % 5} variant={one.variant} k={6} whole />}<h2>{beast?.name ?? one.name}</h2></div>
         <div className="deal">
-          <blockquote key={says}>{says}</blockquote>
-          {card ? <div className="own-wanted"><PixelCard card={card} width={186} copy={{ id: c.copy || c.seed, wear: c.wear }} offered={sells && !over ? c.set ?? true : undefined} /><Mark of={{ grade, foil: c.foil }} /></div> : null}
+          <Says says={says} />
+          {card ? <div className="own-wanted"><PixelCard card={card} width={186} copy={{ id: c.copy || c.seed, wear: c.wear, grade, foil: c.foil }} offered={sells && !over ? c.set ?? true : undefined} /><Mark of={{ grade, foil: c.foil }} /></div> : null}
           {card && !over ? (
             <>
               <p>{sells ? 'Theirs' : 'On your shelf'}: {grade}{c.foil ? ' foil' : ''}{c.set ? `, ${setName(pool, c.set)}` : ''}. It goes for about <Coins n={c.worth} />.</p>
@@ -51,7 +54,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
                 <span className="theirs" style={{ left: `${((c.theirs - at) / span) * 100}%` }}>{sells ? 'They ask' : 'They offer'} <b>{c.theirs}</b></span>
                 <span className="own-yours" style={{ left: `${((c.yours - at) / span) * 100}%` }}>{sells ? 'You offer' : 'You ask'} <b>{c.yours}</b></span>
               </div>
-              {c.restless ? <p className="restless">The customer is about to leave. This is your last try.</p> : null}
+              <p className="restless">{c.restless ? 'The customer is about to leave. This is your last try.' : '\u00a0'}</p>
               <div className="own-moves">
                 <button className="go" disabled={busy || (sells && coins < c.theirs)} onClick={() => void say('take')}>Shake on <Coins n={c.theirs} /></button>
                 {c.yours !== c.theirs ? <button disabled={busy} onClick={() => void say('half')}>Meet halfway<small>{Math[sells ? 'floor' : 'ceil']((c.yours + c.theirs) / 2)}</small></button> : null}

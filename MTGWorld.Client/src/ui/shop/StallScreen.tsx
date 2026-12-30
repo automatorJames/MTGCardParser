@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Pool } from '@duel/decks/pool'
 import { Mark, setName } from '../../cards/Copies.tsx'
 import { useCards, useEscape, useMine } from '../../cards/hooks.ts'
+import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { Stall } from '../../world/shops/uses.ts'
@@ -215,6 +216,7 @@ export function StallScreen({ with: at, onClose }: { with: Stall; onClose: () =>
           <Bench at={at} store={store} pool={pool} coins={player?.coins ?? 0} busy={busy} say={setSays} go={go} onClose={onClose} />
         </div>
       )}
+      <Huge />
     </div>
   )
 }

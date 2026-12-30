@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { paintCharacter } from '../../art/characters.ts'
 import type { Look } from '../../world/sim/types.ts'
+import { Says } from './Says.tsx'
 
 /** Somebody as they stand in the world, larger, from the front: the whole of them, or down to the waist. */
 export function Portrait({ look, region, variant = 0, k = 5, whole = false, title }: { look: string; region: number; variant?: number; k?: number; whole?: boolean; title?: string }) {
@@ -18,6 +19,6 @@ export function Portrait({ look, region, variant = 0, k = 5, whole = false, titl
 export const Keeper = ({ look, land, name, says, variant }: { look: string | null; land: number; name: string; says: string; variant?: number }) => (
   <div className="keeper">
     {look ? <Portrait look={look} region={land} variant={variant} /> : null}
-    <blockquote key={says}><b>{name}</b>{says}</blockquote>
+    <Says name={name} says={says} />
   </div>
 )

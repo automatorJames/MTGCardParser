@@ -3,7 +3,10 @@ import { SWAG } from '../../art/swag/index.ts'
 import { sought } from '../../cards/binder.ts'
 import { Chooser, Mark, setName } from '../../cards/Copies.tsx'
 import { type Mine, useCards, useEscape, useMine, useWindow } from '../../cards/hooks.ts'
+import { CardSize } from '../../cards/CardSize.tsx'
+import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
+import { useCardSize, widthOf } from '../../cards/size.ts'
 import { type Copy, FREE, RARITY, usePlayer } from '../../cards/world.ts'
 import { EMBLEMS, PAINT_NAMES, PAINTS, PAPERS, trophyOf } from '../../world/ownshop/look.ts'
 import { type Guard, LABELS, type OwnPart, type OwnRate, type OwnShop, rateAt } from '../../world/ownshop/types.ts'
@@ -19,7 +22,7 @@ type Tab = 'shelves' | 'looks'
 
 /** Behind the counter with nobody before it: the shelves and their prices, the box, and how the place looks. */
 export default function Desk({ with: at, onClose, say }: ScreenProps) {
-  const player = usePlayer(), part = ownPart(player), shop = part?.shop, [tab, setTab] = useState<Tab>((at as { tab?: Tab } | undefined)?.tab ?? 'shelves'), [trouble, setTrouble] = useState<string | null>(null)
+  const player = usePlayer(), part = ownPart(player), shop = part?.shop, [tab, setTab] = useState<Tab>((at as { tab?: Tab } | undefined)?.tab ?? 'shelves'), [trouble, setTrouble] = useState<string | null>(null), [size, setSize] = useCardSize()
   useEscape(onClose)
   if (!part || !shop) return null
   const go = async (what: Promise<unknown>) => { try { await what; setTrouble(null); return true } catch (e) { setTrouble((e as Error).message); return false } }
@@ -31,13 +34,15 @@ export default function Desk({ with: at, onClose, say }: ScreenProps) {
         <nav>{(['shelves', 'looks'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'shelves' ? 'The shelves' : 'The place'}</button>)}</nav>
         <span className="standing" title={`${shop.standing} of 100`}><i style={{ width: `${shop.standing}%` }} /><b>{standingWord(shop.standing)}</b></span>
         {shop.rush ? <span className="rush">A rush for the new set, {shop.rush.minutes} minutes yet</span> : null}
+        {tab === 'shelves' ? <CardSize width={size || 130} onSize={setSize} /> : null}
         <span className="grow" />
         <button onClick={() => void empty()} disabled={!shop.till}>Empty the box: <Coins n={shop.till} /></button>
         <Coins n={player!.coins} />
         <button className="close" onClick={onClose}>Close the ledger</button>
       </header>
       {trouble ? <p className="trouble own-trouble">{trouble}</p> : null}
-      {tab === 'shelves' ? <Shelves shop={shop} resale={part.resale} go={go} /> : <Place shop={shop} part={part} coins={player!.coins} go={go} />}
+      <Huge />
+      {tab === 'shelves' ? <Shelves shop={shop} resale={part.resale} size={size} go={go} /> : <Place shop={shop} part={part} coins={player!.coins} go={go} />}
     </div>
   )
 }
@@ -49,7 +54,7 @@ const seen = (c: Copy) => c.how === 'bought' || c.how === 'swapped'
 const feel = (price: number, most: number) => { const k = price / Math.max(1, most); return k <= 0.7 ? 'Very cheap. It will be gone by lunch.' : k <= 0.9 ? 'Cheap. It will sell quickly.' : k <= 1.06 ? 'About what it goes for.' : k <= 1.2 ? 'Rather dear. It may take a while to sell.' : k <= 1.4 ? 'Very dear. People will look, and few will buy.' : 'Far too dear. Nobody will buy it.' }
 
 /** The shelves to the left, the album to the right, and between them one card with its price on a slider beside the going rate. */
-function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }) {
+function Shelves({ shop, resale, size, go }: { shop: OwnShop; resale: number; size: number; go: Go }) {
   const { pool, values, error } = useCards(), mine = useMine(pool, values), { w, h } = useWindow(), [words, setWords] = useState('')
   const [pick, setPick] = useState<{ name: string; copy: number } | null>(null), [asks, setAsks] = useState<{ copy: number; price: number; label: number } | null>(null), [busy, setBusy] = useState(false)
   // Until the town's own prices have come, a card is taken for what it is worth elsewhere.
@@ -62,7 +67,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
   const held = pick && mine.find(c => c.name === pick.name), copy = held?.copies.find(c => c.id === pick!.copy), there = copy && laid.get(copy.id)
   const grade = copy ? gradeOf(copy) : 0, own_ = copy && (asks?.copy === copy.id ? asks : { copy: copy.id, price: there?.price ?? Math.max(1, Math.round(goes(copy) * (seen(copy) ? resale / 100 : 1))), label: there?.label ?? grade })
   const rate = copy && own_ ? rateAt(goes(copy), grade, own_.label) : 0, most = copy && seen(copy) ? Math.max(1, Math.floor((rate * resale) / 100)) : rate, top = Math.max(6, Math.ceil(rate * 1.8))
-  const middle = 340, side = Math.floor((w - middle - 90) / 2), columns = Math.max(2, Math.floor((side - 54) / 128)), width = Math.min(150, Math.floor((side - 54) / columns) - 14)
+  const middle = 340, side = Math.floor((w - middle - 90) / 2), columns = Math.max(2, Math.floor((side - 54) / 128)), width = widthOf(size, Math.min(150, Math.floor((side - 54) / columns) - 14), side - 56)
   const set = (more: Partial<{ price: number; label: number }>) => { if (own_) setAsks({ ...own_, ...more }) }
   const run = async (what: Promise<unknown>) => { setBusy(true); const fine = await go(what); setBusy(false); return fine }
   const lay = async () => { if (own_ && await run(own_.label === grade ? own.lay([{ copy: own_.copy, price: own_.price }]) : own.lay([own_])) && !there) { setPick(null); setAsks(null) } }

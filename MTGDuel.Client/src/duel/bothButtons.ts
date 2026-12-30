@@ -18,6 +18,7 @@ export function useBothButtons<T>(cardAt: (target: Element | null) => Under<T>, 
     // click of the left button, the context menu of the right) reaches the card.
     let showing = false
     let swallow = false
+    let ended = -Infinity
     // The card shown while both buttons are held (none, between cards).
     let shownKey: string | null = null
     const under = (e: MouseEvent) => now.current.cardAt(e.target instanceof Element ? e.target : null)
@@ -46,13 +47,13 @@ export function useBothButtons<T>(cardAt: (target: Element | null) => Under<T>, 
       shownKey = null
       // The click (or context menu) that follows the last release isn't one on the card.
       window.setTimeout(() => { swallow = false }, 0)
+      ended = e.timeStamp
     }
-    const eat = (e: MouseEvent) => {
-      if (!swallow) return
-      e.stopPropagation()
-      e.preventDefault()
-    }
-    const all = { mousedown: down, mouseup: up, mousemove: move, click: eat, auxclick: eat, contextmenu: eat }
+    const stop = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault() }
+    const eat = (e: MouseEvent) => { if (swallow) stop(e) }
+    // Nor does it make a double click with the click after it, or with another look at the card.
+    const twice = (e: MouseEvent) => { if (swallow || e.timeStamp - ended < 700) stop(e) }
+    const all = { mousedown: down, mouseup: up, mousemove: move, click: eat, auxclick: eat, contextmenu: eat, dblclick: twice }
     for (const [name, f] of Object.entries(all)) window.addEventListener(name, f as EventListener, true)
     return () => { for (const [name, f] of Object.entries(all)) window.removeEventListener(name, f as EventListener, true) }
   }, [])

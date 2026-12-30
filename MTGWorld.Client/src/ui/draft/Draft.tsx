@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCards, useEscape } from '../../cards/hooks.ts'
 import { insist } from '../../cards/insist.ts'
+import { Huge } from '../../cards/Huge.tsx'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type DraftView, hall } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
@@ -10,7 +11,7 @@ import { Silent } from '../Silent.tsx'
 import { ClicksToggle, MusicToggle } from '../Toggles.tsx'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
-import { Huge, Large, type Look, type Looked } from './parts.tsx'
+import { Large, type Look, type Looked } from './parts.tsx'
 import { Poster } from './Poster.tsx'
 import { DraftTable } from './Table.tsx'
 import './draft.css'
@@ -79,7 +80,7 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
           void hall.leave().then(() => (prize?.packs ? open('packs') : onClose()), () => {})
         })} />
         : <Hall view={view} busy={busy} onPlay={play} onChange={() => setRebuilding(true)} onChoose={() => setChoosing(true)} onHome={home} onPacks={() => { const v = view; void act(async () => (v.phase === 'over' ? hall.leave() : v), () => open('packs')) }} />}
-      <Huge pool={pool} />
+      <Huge />
       <Large at={look} width={view?.phase === 'picking' ? Math.max(190, Math.min(350, innerWidth * 0.16, innerHeight * 0.25)) : undefined} />
     </div>
   )

@@ -12,7 +12,7 @@
 .late-market .late-odd b { font-weight: 400; font-size: 17px; }
 .late-market aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
 .late-market .late-keeper { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.late-market .late-keeper blockquote { width: 100%; box-sizing: border-box; margin: 0; padding: 12px 15px; min-height: 74px; background: #fff3d2; color: #2a1f33; font-size: 17px; line-height: 1.35; box-shadow: 0 0 0 3px #1d1426; animation: late-says .18s ease-out; }
+.late-market .late-keeper blockquote { width: 100%; box-sizing: border-box; margin: 0; padding: 12px 15px; background: #fff3d2; color: #2a1f33; font-size: 17px; line-height: 1.35; box-shadow: 0 0 0 3px #1d1426; animation: late-says .18s ease-out; }
 .late-market .late-keeper blockquote b { display: block; font-size: 14px; opacity: .72; }
 .late-market .late-one { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .late-market .late-one h3 { margin: 0; font-weight: 400; font-size: 21px; }
