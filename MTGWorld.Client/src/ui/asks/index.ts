@@ -8,7 +8,6 @@ import { OWN_SHOP } from './ownshop.ts'
 import { SMALL_ASKS } from './small.ts'
 import { deep } from './deep.ts'
 import { marketAsk } from './market.ts'
-import { beard } from './beard.ts'
 import { MARVEL_ASKS } from './marvels.ts'
 import { cache } from './cache.ts'
 
@@ -35,7 +34,6 @@ export const ASKS: Record<string, Ask> = merged<Ask>('asks',
   deep,
   OWN_SHOP,
   { soup: marketAsk },
-  { beard },
   MARVEL_ASKS,
   { cache },
 )

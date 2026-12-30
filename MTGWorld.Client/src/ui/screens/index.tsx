@@ -20,7 +20,7 @@ import { inn } from './inn.tsx'
 import { shop, stall } from './shop.tsx'
 import { dare, maps } from './wild.tsx'
 import { swap } from './swap.tsx'
-import { hatter } from './hatter.tsx'
+import { equipment, outfitter } from './gear.tsx'
 import { mirror } from './mirror.tsx'
 import { mulligan } from './mulligan.tsx'
 import { scarecrow } from './scarecrow.tsx'
@@ -56,7 +56,8 @@ const SCREENS: Screen[] = [
   guardian,
   prize,
   swap,
-  hatter,
+  equipment,
+  outfitter,
   mirror,
   mulligan,
   scarecrow,
@@ -69,7 +70,7 @@ const SCREENS: Screen[] = [
 ]
 
 /** Those one sits over for a while and thinks, which have the quiet music. Under any other, which is only looked at, the music goes on. */
-const QUIET = new Set(['book', 'decks', 'draft', 'drafttable', 'packs', 'packrack', 'shop', 'stall', 'collector', 'swag', 'bench', 'rack', 'hatter', 'mulligan', 'owndeed', 'ownshop', 'nightmarket', 'keptshelf', 'pick', 'prize'])
+const QUIET = new Set(['book', 'decks', 'draft', 'drafttable', 'packs', 'packrack', 'shop', 'stall', 'collector', 'swag', 'bench', 'rack', 'equipment', 'outfitter', 'mulligan', 'owndeed', 'ownshop', 'nightmarket', 'keptshelf', 'pick', 'prize'])
 export const isQuiet = (s: Screen): boolean => QUIET.has(s.name)
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

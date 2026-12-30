@@ -10,6 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- What equipment there is, which the client reads from the same file. -->
+    <EmbeddedResource Include="Gear\gear.json" LogicalName="gear.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The card pool, the card catalog and reading deck lists; and, one day, the duels themselves. -->
     <ProjectReference Include="..\MTGDuel.Server\MTGDuel.Server.csproj" />
   </ItemGroup>

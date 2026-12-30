@@ -230,7 +230,7 @@ export const ADS: Ad[] = [
   { title: 'Temporary', body: 'Volcano-sitter, two weeks. It mostly sleeps. Water the geraniums, not the volcano.' },
   { title: 'Notice', body: 'The Duelists’ Ring is shut on Tuesday for sweeping. Found so far: nine counters, a glove, and somebody’s nerve.' },
   { title: 'Opponent wanted', body: 'About as good as I am. The last four were better. I’d like to see what it’s like from the other side.' },
-  { title: 'Hats', body: 'There was more to this advertisement, but the wind had it. The Hatter.' },
+  { title: 'Equipment', body: 'Nothing that you find is too strange for me to buy. Some of it is too strange for me to keep. The Outfitter, on the square.' },
   { title: 'For sale', body: 'Eleven chairs, never sat on, by order. Callers will be expected to stand.' },
   { title: 'Free to good home', body: 'Kittens. When we said that last month, they were kittens. Please hurry. Bring a cart.' },
   { title: 'Gormagog', body: 'WILL CRUSH THIS TOWN ON SATURDAY! Or Sunday, if it’s uphill! Would somebody at the inn kindly wind the key!' },

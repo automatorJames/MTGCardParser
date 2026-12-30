@@ -13,7 +13,7 @@ import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
 import { passerWidget } from './passer.tsx'
 import { catchWidget } from './catch.tsx'
-import { newHat } from './newhat.tsx'
+import { newGear } from './newgear.tsx'
 import { wished } from './wished.tsx'
 import { heard } from './voices.tsx'
 import { Life } from '../deep/Life.tsx'
@@ -40,7 +40,7 @@ export const WIDGETS: Widget[] = [
   { name: 'evening', component: evening },
   goodbye,
   timekeeper,
-  newHat,
+  newGear,
   wished,
   heard,
   catchWidget,

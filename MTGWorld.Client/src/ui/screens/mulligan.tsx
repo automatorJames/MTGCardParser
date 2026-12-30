@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { beastOf, paintBeast } from '../../art/bestiary.ts'
 import { paintCharacter } from '../../art/characters.ts'
 import { engraved } from '../../art/engraving.ts'
-import { wear } from '../../art/hats.ts'
 import { small } from '../../cards/small.ts'
 import { usePlayer } from '../../cards/world.ts'
 import { KEEPS } from '../../world/guardians/keeps.ts'
@@ -12,7 +11,6 @@ import { ROBBERS_CAST } from '../../world/robbers/cast.ts'
 import type { Look } from '../../world/sim/types.ts'
 import { lookOf } from '../../world/company/who.ts'
 import type { Edition, Piece } from '../../world/mulligan/edition.ts'
-import { hatsOn } from '../../world/systems/hats.ts'
 import { NOBODY, paperOn } from '../../world/systems/paper.ts'
 import type { Game } from '../../game.ts'
 import { Sprite } from '../small/Sprite.tsx'
@@ -28,14 +26,13 @@ const BOARD = ['r..k..Rr', 'pp.b.ppp', '..n.p...', '.q.pP...', 'P..P.nQ.', '.PN.
 /** What somebody in a story looks like, by the name the paper has for them: a guardian, a robber, or a creature by its card, with or without its article. */
 const faceOf = (foe: string) => [...KEEPS, ...PASSES, ...ROBBERS_CAST].find(g => g.name === foe)?.look ?? lookOf(foe) ?? lookOf(foe.replace(/^(the|an?) /i, ''))
 
-/** Whom the picture on the front is of: the other one, if the first story is of one, or else the player as they are, hat and all. */
+/** Whom the picture on the front is of: the other one, if the first story is of one, or else the player as they are. */
 function Front({ lead, game, name, n }: { lead: Piece; game: Game; name: string; n: number }) {
-  const known = lead.foe && faceOf(lead.foe), look = known && (beastOf(known) || lookArt(known)?.dressed) ? known : null, hat = hatsOn(game.sim).worn
+  const known = lead.foe && faceOf(lead.foe), look = known && (beastOf(known) || lookArt(known)?.dressed) ? known : null
   const of = useMemo(() => {
     if (look) { const p = beastOf(look) ? paintBeast(look, 'front', 0) : paintCharacter(look as Look, 4, 'front', 0), k = p.h > 60 ? 3 : p.h > 44 ? 4 : 5; return engraved(p, k) }
-    const p = paintCharacter('hero', game.sim.color, 'quarter', 1)
-    return engraved(hat ? wear(p, hat, 'quarter', 1) : p, 8, 24)
-  }, [look, hat, game])
+    return engraved(paintCharacter('hero', game.sim.color, 'quarter', 1), 8, 24)
+  }, [look, game])
   return <figure><Sprite of={of} k={1} label={look ? lead.foe! : name} /><figcaption><b>{look ? lead.foe : name}</b>, {CAPTIONS[n % CAPTIONS.length]}</figcaption></figure>
 }
 

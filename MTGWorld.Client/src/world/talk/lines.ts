@@ -361,7 +361,26 @@ export const LINES = {
   ],
   galleryThere: ['There’s a gallery in {town}, {way}, where you can jump right into the paintings. I’d go again tomorrow.'],
   well: ['Our well answers questions. Give it a coin, ask it anything, and it answers with the name of a card.', ...by('Child', 'The well TALKS! You give it a coin and ask it something, and it says a card!')],
-  hatter: ['There’s a hatter on the square, if you’d like a hat. People do look at you differently in a good one.'],
+  outfitter: [
+    'There’s an outfitter on the square who sells equipment. You can only wear two things at a time, so choose well.',
+    'Have you been to the outfitter’s cart yet? It’s never the same four things for long.',
+    ...by('Smith', 'The outfitter buys old equipment too, if you’ve something that you don’t wear. You get half of what it cost.'),
+    ...by('Watch', 'Whatever you’re wearing, it’s no use to you in the Duelists’ Hall. In there it’s only cards.'),
+  ],
+  gearWorn: [
+    'I like your {gear}! Is that from the outfitter, or is there a story to it?',
+    'My aunt used to wear exactly the same as you: {gear}. She never lost a duel. She never played one either.',
+    'I see that you’re wearing something new. {gear}, isn’t it? I’d be afraid of breaking it.',
+    ...by('Smith', 'Let me see your {gear}. Good work, that. Not mine, but good.'),
+    ...by('Child', 'Can I hold your {gear}? I almost never drop things!'),
+  ],
+  gearFine: [
+    '{gear}! I thought that was only in stories. I’d keep that under your coat if I were you.',
+    'Somebody told me that you were walking about with your own {gear}. I called it nonsense, and now I have to apologize.',
+    'How does one come by something like your {gear}? No, don’t tell me. I’d only go and try it.',
+    ...by('Smith', 'Nobody knows how to make another {gear}. If it breaks, please don’t bring it to me.'),
+    ...by('Child', 'Mom says that I can’t touch your {gear}. Can I touch it?'),
+  ],
   chest: ['There’s a chest with a card in it in one of the houses here. People don’t lock their doors, and you’re welcome to look.', ...by('Watch', 'One of the houses here has a chest with a card in it, and it’s for whoever finds it. So no, it isn’t stealing.')],
   lying: ['You’re looking for {thing}, aren’t you? I saw something like it, {way}.', ...by('Hunter', 'I passed something lying in the grass, {way}. It could be {thing}, the one that you’re after.')],
 

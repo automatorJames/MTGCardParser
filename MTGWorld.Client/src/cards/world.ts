@@ -44,7 +44,12 @@ export interface Duel { key?: string | null
   /** Whether only commons were at stake, as against the little ones of the first minutes. */
   small?: boolean
   /** What the player can pay not to have to play it, if that can be done, and how often they have done so within a day. */
-  payOff?: { price: number; times: number } | null }
+  payOff?: { price: number; times: number } | null
+  /** How often each stake can be drawn anew, by what the player wears, and what of that is of use in this duel, by key (world/gear/goods.ts). */
+  rolls?: Rolls | null; gear?: string[] | null }
+export interface Rolls { yours: number; theirs: number }
+/** What is staked now that one was drawn anew: the same as in the duel. */
+export type Rolled = Pick<Duel, 'yours' | 'theirs' | 'copy' | 'theirSet' | 'small' | 'rolls'>
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
@@ -112,6 +117,8 @@ export const world = {
   },
   /** Pays to be let off a duel that hasn't begun (Duel.payOff). */
   payOff: async (duel: number) => keep(await ask<Player>(mine(`/duels/${duel}/payoff`), 'POST')),
+  /** Has one of the two stakes drawn anew before the duel, theirs or the player's own. */
+  reroll: (duel: number, theirs: boolean) => ask<Rolled>(mine(`/duels/${duel}/reroll`), 'POST', { theirs }),
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
   /** Buys or sells for the price of them all: that ware, or those copies. */

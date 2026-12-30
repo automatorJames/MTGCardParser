@@ -49,9 +49,12 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     /// spell the keeper was last brought what they were missing (<see cref="Market.Spell"/>), and how often that has been.
     /// </remarks>
     sealed record Kept(long Stocked, IReadOnlyList<Lot> Lots, IReadOnlyList<Doubt> Tray, Throw Throw, int Day = 0, IReadOnlyList<int> Near = null, Glass Glass = null, int Given = -1, int Favors = 0);
-    sealed record Open(WorldPlayer Player, int Shop, int Grade, Terms Terms, Place Place, IReadOnlyList<Shelved> Shelf, DateTime Stocked, Kept Kept)
+    sealed record Open(WorldPlayer Player, int Shop, int Grade, Terms Terms, Place Place, IReadOnlyList<Shelved> Shelf, DateTime Stocked, Kept Kept, Does Does)
     {
         public int Released => Place.Released;
+        /// <summary>What is asked for a card worth so much. Where they swap there are no coins to be saved.</summary>
+        public int Asks(int worth) => Gear.Asks(Terms.Asks(worth), worth, Terms.Land == Terms.Green ? 0 : Does.Buy);
+        public int Four(int worth) => Asks(worth) * 3;
     }
 
     readonly Random _chance = Random.Shared;
@@ -90,7 +93,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
                 else
                     Keep(w, id, shop, kept);
             }
-            return new Open(player, shop, kind, Terms.Of(player.Seed, shop, where), place, shelf, stocked, kept);
+            return new Open(player, shop, kind, Terms.Of(player.Seed, shop, where), place, shelf, stocked, kept, Gear.On(w, id));
         });
     }
 
@@ -192,7 +195,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         var paid = Paid(x.Player.PlayerId, x.Shop);
         int Give(Copy c) => Gives(x, c, false, slips, paid);
         ShopCard[] wares = Locked(x, worth) ? [] :
-            [.. x.Shelf.Where(c => market.Of(c.Name) is not null).GroupBy(c => (c.Name, c.Set, c.Foil, c.Wear)).Select(c => new ShopCard(c.First().Id, c.Key.Name, c.Count(), x.Terms.Asks(Worth(x, c.First())), c.Key.Set, c.Key.Foil, c.Key.Wear, Condition.Of(c.Key.Wear).Name))];
+            [.. x.Shelf.Where(c => market.Of(c.Name) is not null).GroupBy(c => (c.Name, c.Set, c.Foil, c.Wear)).Select(c => new ShopCard(c.First().Id, c.Key.Name, c.Count(), x.Asks(Worth(x, c.First())), c.Key.Set, c.Key.Foil, c.Key.Wear, Condition.Of(c.Key.Wear).Name))];
         return new StoreView(x.Shop, x.Grade, x.Terms.Land, Market.Grades[x.Grade].Name, x.Terms.Percent, x.Terms.Taste.Words, wares, copies.ToDictionary(c => c.Id, Give),
             x.Terms.Land == Terms.White ? copies.GroupBy(c => c.Name).Where(c => c.Count() >= 4).SelectMany(c => c).ToDictionary(c => c.Id, c => Gives(x, c, true, slips, paid)) : [],
             Math.Max(1, (int)Math.Ceiling((x.Stocked.AddMinutes(Day) - DateTime.UtcNow).TotalMinutes)), Locked(x, worth) ? Market.Grades[x.Grade].Worth : null,
@@ -209,7 +212,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     int Gives(Open x, Copy c, bool four, IReadOnlyDictionary<int, decimal> slips, IReadOnlyDictionary<int, int> paid)
     {
         var (worth, well) = (market.Here(x.Place, c), four || Well(x.Terms, c, slips));
-        return Capped(x.Terms.Land == Terms.Green ? Terms.Counts(worth, well) : Terms.Gives(worth, well), c, paid);
+        return Capped(x.Terms.Land == Terms.Green ? Terms.Counts(worth, well) : Gear.Sells(Terms.Gives(worth, well), worth, x.Does.Sell), c, paid);
     }
 
     /// <summary>The slips the player has from grading booths, by the copy.</summary>
@@ -233,7 +236,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         if (!deal.Four)
         {
             var name = x.Shelf.FirstOrDefault(c => c.Id == deal.Ware)?.Name ?? throw new RefusedException("That one is gone.");
-            store.Buy(id, shop, name, deal.Ware, deal.Price, c => x.Terms.Asks(Worth(x, c)), deal.Where);
+            store.Buy(id, shop, name, deal.Ware, deal.Price, c => x.Asks(Worth(x, c)), deal.Where);
             return Answer(id, shop);
         }
         if (x.Terms.Land != Terms.White)
@@ -245,7 +248,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             var four = w.Query<int>("select top 4 WareId from WorldShelf with (updlock) where PlayerId = @id and ShopId = @shop and Name = @Name and [Set] = @Set and Foil = @Foil and Wear = @Wear order by WareId", new { id, shop, one.Name, one.Set, one.Foil, one.Wear });
             if (four.Count < 4)
                 throw new RefusedException("There aren\u2019t four of those left.");
-            if (x.Terms.Four(Worth(x, one)) != deal.Price)
+            if (x.Four(Worth(x, one)) != deal.Price)
                 throw new RefusedException("The price has changed. Have another look.");
             w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId in @four", new { id, shop, four });
             w.Coins(id, -deal.Price);
@@ -291,7 +294,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         {
             var one = OnShelf(w, id, shop, deal.Ware);
             var given = Receipts.Offered(w, id, deal.Copies, "One of those cards is a fake. I only swap for real ones.");
-            var (asks, paid) = (x.Terms.Asks(Worth(x, one)), Receipts.Of(w, id, shop));
+            var (asks, paid) = (x.Asks(Worth(x, one)), Receipts.Of(w, id, shop));
             if (given.Sum(c => Gives(x, c, false, null, paid)) < asks)
                 throw new RefusedException("Your cards aren\u2019t worth enough for that one yet. Add another.");
             var since = RegretModule.Last(w, id);

@@ -38,7 +38,7 @@ export function collectors(): Collectors {
       const who = me.here?.who
       if (!who?.said) return
       who.said = 0
-      // They have been spoken to, and didn't only call something out themselves (hats).
+      // They have been spoken to, and didn't only call something out themselves.
       if (sim.sinceReach > 0.1) return
       sim.speech = null
       sim.wants.push({ kind: 'open', screen: 'collector', with: { who: me.here!.is.key, town: sim.town!.id, day: sim.day, region: sim.town!.region } satisfies Swapping })

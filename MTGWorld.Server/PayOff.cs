@@ -33,7 +33,7 @@ public static class PayOff
             || Young.Of(row.Rival) is not null || staked.Place is { } place && (place.StartsWith("dungeon/") || place.StartsWith("castle/")))
             return null;
         var times = w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'payoff' and At > @from", new { player, from = row.At - Day });
-        return new(Price(PayModule.Strength(w, player, row.Rival, null, staked.Strength), times), times);
+        return new(Math.Max(1, Price(PayModule.Strength(w, player, row.Rival, null, staked.Strength), times) * (100 - Gear.On(w, player).PayOff) / 100), times);
     }
 
     /// <summary>Pays for it, once. The match it was to be played on is no longer for anything.</summary>

@@ -5,7 +5,9 @@ import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { type Copy, type Duel, type Player, usePlayer } from './world.ts'
+import { type Copy, type Duel, type Player, type Rolled, usePlayer, world } from './world.ts'
+import { gearOf } from '../world/gear/goods.ts'
+import { Worn } from '../ui/gear/parts.tsx'
 import { Skip } from '../ui/aids/Dev.tsx'
 
 /** The player's own copy of a card: the one of that id, or the one that came last. */
@@ -17,8 +19,11 @@ function useCopy(name: string, id?: number | null): Copy | undefined {
 export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string; says?: string }
 
 /** What the duel is for, laid on the table before it begins. */
-export function Ante({ duel, foe, onBegin, onPay }: { duel: Duel; foe: Foe; onBegin: () => void; onPay: () => Promise<void> }) {
-  const { pool } = useCards(), staked = useCopy(duel.yours, duel.copy)
+export function Ante({ duel, foe, onBegin, onPay, onRolled }: { duel: Duel; foe: Foe; onBegin: () => void; onPay: () => Promise<void>; onRolled: (now: Rolled) => void }) {
+  const { pool } = useCards(), staked = useCopy(duel.yours, duel.copy), [rolling, setRolling] = useState(false), [trouble, setTrouble] = useState<string | null>(null)
+  /** What is worn that draws a stake anew, by name. */
+  const by = (of: 'rollYours' | 'rollTheirs') => duel.gear?.map(gearOf).filter(g => g?.does[of]).map(g => g!.name).join(' or ')
+  const roll = (theirs: boolean) => { setRolling(true); setTrouble(null); world.reroll(duel.id, theirs).then(onRolled, e => setTrouble((e as Error).message)).finally(() => setRolling(false)) }
   return (
     <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
       <h2>{duel.foe}</h2>
@@ -27,11 +32,13 @@ export function Ante({ duel, foe, onBegin, onPay }: { duel: Duel; foe: Foe; onBe
       {foe.says && <blockquote>{foe.says}</blockquote>}
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
-          const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose === 'Their ante' && isIt(foe.deck ?? '') ? 'Its ante' : whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
+          const card = pool?.byName.get(name), own = whose === 'Your ante', left = (own ? duel.rolls?.yours : duel.rolls?.theirs) ?? 0
+          return <figure key={whose}><figcaption>{whose === 'Their ante' && isIt(foe.deck ?? '') ? 'Its ante' : whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div>
+            {left > 0 ? <button disabled={rolling} onClick={() => roll(!own)} title={`By your ${by(own ? 'rollYours' : 'rollTheirs')}.`}>Draw another card{left > 1 ? ` (${left} times left)` : ''}</button> : null}</figure>
         })}
       </div>
-      <p>The winner keeps both.</p>
+      <p>{trouble ?? 'The winner keeps both.'}</p>
+      {duel.gear?.length ? <Worn keys={duel.gear} /> : null}
       {duel.small ? <p className="gentle">{duel.foe} is only little, so you both stake just a common card. Against anybody else, your ante can be any card in your deck.</p> : null}
       <Lot duel={duel} />
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}

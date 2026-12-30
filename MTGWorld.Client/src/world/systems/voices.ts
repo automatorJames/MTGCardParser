@@ -23,9 +23,9 @@ export interface Voices extends System {
   /** What the player lays their cards out on, for the page to say. */
   mat: string | null
   /** What one of them says next: the most pressing of what they haven't said, and what others in the town haven't, in words of their own. */
-  speak(sim: Sim, soul: Soul, who?: Actor): string
+  speak(sim: Sim, soul: Soul): string
   /** All they could say, the most pressing first, in the order they would come to it. */
-  sayable(sim: Sim, soul: Soul, who?: Actor): Fact[]
+  sayable(sim: Sim, soul: Soul): Fact[]
   /** What the server has to tell, the latest first. It knows which card went with a duel, and what was sold where. */
   heard(sim: Sim, news: readonly News[]): void
 }
@@ -75,7 +75,7 @@ export function voices(): Voices {
   const me: Voices = {
     name: 'voices', mat: null,
     get deeds() { return deeds },
-    sayable(sim, soul, who) {
+    sayable(sim, soul) {
       const town = others(soul), times = new Map<string, number>(), alike = new Map<string, number>()
       for (const m of town) for (const k of m.keys()) { times.set(k, (times.get(k) ?? 0) + 1); alike.set(sort(k), (alike.get(sort(k)) ?? 0) + 1) }
       // One good piece of advice from each is enough, and not the same again in the next town.
@@ -85,10 +85,10 @@ export function voices(): Voices {
         return f.weight * trade * (f.weight >= 90 ? 1 : 0.82 + 0.36 * luckOf(f.key, soul)) * (f.weight < 90 && heard < 14 ? 0.6 : f.weight < 90 && heard < 40 ? 0.85 : 1) * (f.weight >= 90 ? 0.7 : STALE) ** (times.get(f.key) ?? 0) * tipped(f) * (can.every(i => town.some(m => m.get(f.key) === i)) ? 0.3 : 1) * (f.weight >= 90 ? 1 : ALIKE ** Math.min(6, alike.get(sort(f.key)) ?? 0))
       }
       const know = { deeds, run, mat: me.mat, spoke: (id: string) => said.has(id), market, word }
-      return factsFor(sim, soul, know, who).filter(f => f.weight > 0 && ways(f, soul).length).map(f => ({ f, w: wish(f) })).sort((a, b) => b.w - a.w).map(({ f }) => f)
+      return factsFor(sim, soul, know).filter(f => f.weight > 0 && ways(f, soul).length).map(f => ({ f, w: wish(f) })).sort((a, b) => b.w - a.w).map(({ f }) => f)
     },
-    speak(sim, soul, who) {
-      const all = me.sayable(sim, soul, who), mine = said.get(soul.id) ?? new Map<string, number>()
+    speak(sim, soul) {
+      const all = me.sayable(sim, soul), mine = said.get(soul.id) ?? new Map<string, number>()
       let f = all.find(o => !mine.has(o.key))
       // All of it has been said: they begin again, but not with what they have only just said.
       if (!f) { const last = [...mine.keys()].at(-1); mine.clear(); f = all.find(o => o.key !== last) ?? all[0] }

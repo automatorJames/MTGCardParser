@@ -4,7 +4,8 @@ namespace MTGEngine.Core;
 /// <param name="Lands">How many basic lands of their own library begin in play, of different types as far as it has them.</param>
 /// <param name="Cards">How many cards more their opening hand has, after a mulligan too.</param>
 /// <param name="InPlay">Permanents they begin with that aren't from their deck. They are cards like any other from then on.</param>
-public sealed record HeadStart(int Lands = 0, int Cards = 0, IReadOnlyList<CardDefinition> InPlay = null);
+/// <param name="Worn">What they wear: rules that hold for the whole game for them alone, from outside the battlefield, where nothing can remove them.</param>
+public sealed record HeadStart(int Lands = 0, int Cards = 0, IReadOnlyList<CardDefinition> InPlay = null, IReadOnlyList<HouseRule> Worn = null);
 
 /// <summary>
 /// A rule of the house: a card whose abilities hold for the whole game, for both players, from outside the battlefield,
@@ -16,8 +17,8 @@ public sealed record HouseRule(CardDefinition Card, bool Each = false, string Te
 
 public sealed partial class Game
 {
-    /// <summary>What marks an object as a rule of the house, and no card of anyone's.</summary>
-    public const string OfTheHouse = "OfTheHouse";
+    /// <summary>What marks an object as a rule of the house ("true") or as something a player wears ("worn"), and no card of anyone's.</summary>
+    public const string OfTheHouse = "OfTheHouse", Worn = "worn";
 
     /// <summary>Hands are dealt with something in play already, which has no say in it.</summary>
     bool _dealing;
@@ -31,15 +32,11 @@ public sealed partial class Game
         foreach (var rule in house ?? [])
         {
             var players = rule.Each ? State.PlayerIds.ToList() : [State.PlayerIds.First()];
-            Emit(new HouseRuled(rule.Card.Name, rule.Text, [.. players.Select((_, i) => new ObjectId(State.NextObjectId + i))]));
-            // An emblem in all but name.
-            var card = rule.Card with { Supertypes = [], Types = ["Emblem"], Subtypes = [] };
-            var text = ImmutableDictionary<string, string>.Empty.Add(OfTheHouse, "true");
-            if (rule.Text is not null)
-                text = text.Add(Interpreter.EmblemTextKey, rule.Text);
-            foreach (var player in players)
-                Emit(new ObjectCreated(new GameObject(new ObjectId(State.NextObjectId), card, player, player, Zone.Command, Choices: text)));
+            Hold(rule, players, new HouseRuled(rule.Card.Name, rule.Text, [.. players.Select((_, i) => new ObjectId(State.NextObjectId + i))]), "true");
         }
+        foreach (var (start, player) in (ahead ?? []).Zip(State.PlayerIds.ToList()))
+            foreach (var worn in start?.Worn ?? [])
+                Hold(worn, [player], new HouseRuled(worn.Card.Name, worn.Text, [new ObjectId(State.NextObjectId)], player), Worn);
         foreach (var (start, player) in (ahead ?? []).Zip(State.PlayerIds.ToList()))
         {
             if (start is null or { Lands: <= 0, Cards: <= 0, InPlay: null or { Count: 0 } })
@@ -59,5 +56,17 @@ public sealed partial class Game
             Emit(new SummoningSicknessCleared(player));
         }
         _pending.Clear();
+
+        void Hold(HouseRule rule, IReadOnlyList<PlayerId> players, HouseRuled said, string how)
+        {
+            Emit(said);
+            // An emblem in all but name.
+            var card = rule.Card with { Supertypes = [], Types = ["Emblem"], Subtypes = [] };
+            var text = ImmutableDictionary<string, string>.Empty.Add(OfTheHouse, how);
+            if (rule.Text is not null)
+                text = text.Add(Interpreter.EmblemTextKey, rule.Text);
+            foreach (var player in players)
+                Emit(new ObjectCreated(new GameObject(new ObjectId(State.NextObjectId), card, player, player, Zone.Command, Choices: text)));
+        }
     }
 }

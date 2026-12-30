@@ -168,6 +168,7 @@ public static class LogFormatter
             PlayerCountersChanged { Delta: not 0 } counted => ("counter", $"{P(counted.Player)} {(counted.Delta > 0 ? "got" : "lost")} {Math.Abs(counted.Delta)} {counted.Kind.ToLowerInvariant()} counter{(Math.Abs(counted.Delta) == 1 ? "" : "s")}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
             BeganAhead b => ("setup", $"{P(b.Player)} {(b.Player == viewer ? "begin" : "begins")} with {HeadStartWording.Of(Naming(b.InPlay), b.Cards)}", b.Objects.Select(x => x.Value).ToList()),
+            HouseRuled { Wearer: { } wearer } h => ("setup", $"{P(wearer)} {(wearer == viewer ? "wear" : "wears")} {Naming([h.Name])[0]}{(h.Text is { Length: > 0 } does ? $" ({does})" : "")}", h.Objects.Select(x => x.Value).ToList()),
             HouseRuled h => ("setup", $"The rule of the house: {Naming([h.Name])[0]}{(h.Text is { Length: > 0 } text ? $" ({text})" : "")}", h.Objects.Select(x => x.Value).ToList()),
             ObjectCreated { Object: { Zone: Zone.Command } set } when ToldAlready(set.Id) => (null, null, null),
             ZoneMoved { To: Zone.Battlefield } set when ToldAlready(set.Object) => (null, null, null),

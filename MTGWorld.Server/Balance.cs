@@ -4,11 +4,12 @@ using MTGDuel.Server.Play;
 namespace MTGWorld.Server;
 
 /// <summary>What one side of a duel begins with, as the screen before it tells: life, basic lands and other permanents in play, cards more in hand.</summary>
-public sealed record SideView(int Life, int Lands, int Cards, IReadOnlyList<string> InPlay)
+/// <param name="Worn">Equipment with a rule of its own (<see cref="Gear"/>), by name.</param>
+public sealed record SideView(int Life, int Lands, int Cards, IReadOnlyList<string> InPlay, IReadOnlyList<string> Worn = null)
 {
-    public SeatAhead Ahead() => Lands > 0 || Cards > 0 || InPlay.Count > 0 ? new SeatAhead(Lands, Cards, InPlay) : null;
+    public SeatAhead Ahead() => Lands > 0 || Cards > 0 || InPlay.Count > 0 || Worn is { Count: > 0 } ? new SeatAhead(Lands, Cards, InPlay, Worn) : null;
 
-    public static SideView Of(SeatSetup seat, int usual) => new(seat.Life ?? usual, seat.Ahead?.Lands ?? 0, seat.Ahead?.Cards ?? 0, seat.Ahead?.InPlay ?? []);
+    public static SideView Of(SeatSetup seat, int usual) => new(seat.Life ?? usual, seat.Ahead?.Lands ?? 0, seat.Ahead?.Cards ?? 0, seat.Ahead?.InPlay ?? [], seat.Ahead?.Worn);
 }
 
 /// <summary>

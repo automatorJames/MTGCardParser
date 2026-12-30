@@ -11,7 +11,7 @@ export interface Matter {
   then?: (sim: Sim) => void
 }
 export type Asks = (sim: Sim, soul: Soul, who: Actor) => Matter | null
-/** Asked in order; the first that has something is what is said, before hats, ties, news and the rest. */
+/** Asked in order; the first that has something is what is said, before ties, news and the rest. */
 export const MATTERS: Asks[] = []
 /** What one of the townsfolk has to say to the player on a matter of theirs, if there is any. */
 export const matterOf = (sim: Sim, soul: Soul, who: Actor): Matter | null => { for (const ask of MATTERS) { const m = ask(sim, soul, who); if (m) return m } return null }

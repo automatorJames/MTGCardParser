@@ -28,7 +28,7 @@ import { smash } from './smash.ts'
 import { touches } from './touches.ts'
 import { tidings } from './tidings.ts'
 import { fishing } from './fishing.ts'
-import { hats } from './hats.ts'
+import { gear } from './gear.ts'
 import { hill } from './hive.ts'
 import { ownshop } from './ownshop.ts'
 import { paintings } from './paintings.ts'
@@ -69,7 +69,7 @@ export const makeSystems = (): System[] => [
   paintings(),
   sights(),
   toys(),
-  hats(),
+  gear(),
   company(),
   collectors(),
   talents(),

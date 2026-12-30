@@ -205,7 +205,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {/* A card that comes is seen to come: not under a screen that is open or while two meet, but after it. */}
       {shaded || hud?.encounter || !game.current ? null : finds[0] ? <Arrival key={finds[0].n} of={finds[0]} game={game.current} onGone={gone} /> : settled && <Arrival key={settled.n} of={{ n: settled.n, card: settled.card, coins: 0 }} foe={settled.foe} lost={!settled.won} game={game.current} onGone={unsettle} />}
-      {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} onPay={payOff} />}
+      {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} onPay={payOff} onRolled={now => setDueling(d => d && { ...d, duel: { ...d.duel, ...now } })} />}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {dueling && silent && <Silent onLeave={onLeave} />}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}

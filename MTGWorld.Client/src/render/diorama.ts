@@ -11,7 +11,6 @@ import { realm } from '../world/systems/territories.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
 import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast } from '../art/bestiary.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
-import { type HatArt, HATS, hatTick, wear, WORN_H, WORN_W } from '../art/hats.ts'
 import { REEL, SAT } from '../art/legs.ts'
 import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
@@ -26,7 +25,6 @@ import type { Settings } from '../settings.ts'
 import { buildingOf } from './buildings/index.ts'
 import { insideOf } from './insides/index.ts'
 import { type Inside, Kit } from './insides/inside.ts'
-import { type Hats, hatsOn } from '../world/systems/hats.ts'
 import type { Night } from '../world/systems/night.ts'
 import { atHour, MoodBlend, strengths } from './mood.ts'
 import { makeShows } from './shows/index.ts'
@@ -187,8 +185,6 @@ export class Diorama {
   readonly shows = makeShows()
   private kits: Kit[] = []
   private sooty = false
-  /** What the hero has on their head. */
-  private hat: Hats['worn'] = null
   private area!: Area
   private look = 0
   /** How far through a flight across a dragon's chamber the player is. */
@@ -508,18 +504,17 @@ export class Diorama {
     const step = a.pose ?? (beast ? null : this.poise(a, f, trick)) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : beast?.flies ? Math.floor(this.clock * (Math.hypot(a.vx, a.vy) > 1.6 ? 9 : 5.5) + a.id * 1.7) % 4 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3 + (beast?.glow ?? 0)
-    const hat = eight ? this.hat : null, tick = hat ? hatTick(hat, this.clock) : 0
     const sooty = eight && this.sooty
-    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}/${hat}/${tick}`
+    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}`
     let m = this.sprites.get(key)
     if (!m) {
       if (this.sprites.size >= SPRITES.most) this.unseen()
-      const drawn = beast ? paintBeast(a.look as BeastLook, view as BeastView, step) : paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), topped = hat ? wear(drawn, hat, view, step, left, tick) : drawn, p = left ? topped.mirror() : topped, map = texture(p.canvas())
+      const drawn = beast ? paintBeast(a.look as BeastLook, view as BeastView, step) : paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
         at: 0,
         shade: cardShade(),
-        body: moonlit(shining(body, hat ? (HATS[hat] as HatArt).glow ?? shine : shine, true)),
+        body: moonlit(shining(body, shine, true)),
         ghost: eight ? moonlit(new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] }), true)
           // A courier in the thick of a wood shows through it, or no one would see it struggle.
           : a.traits?.behavior === 'flee' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
@@ -671,7 +666,7 @@ export class Diorama {
     // It stretches as it bursts out or takes a blow. In a jump it hardly does: what is seen of that is in the legs.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
     const tall = o.stun > 0 ? 0.94 + Math.sin(this.clock * 22) * 0.03 : 1 + Math.max(-0.03, Math.min(0.05, o.vz * 0.008)) + wobble
-    const frame = hero && this.hat ? { w: WORN_W, h: WORN_H, k: 1 } : frameOf(o.look), hover = beastOf(o.look)?.flies ? (0.16 + Math.sin(this.clock * 3.1 + o.id) * 0.07) * o.size * (o.stun > 0 ? 0.3 : 1) : 0
+    const frame = frameOf(o.look), hover = beastOf(o.look)?.flies ? (0.16 + Math.sin(this.clock * 3.1 + o.id) * 0.07) * o.size * (o.stun > 0 ? 0.3 : 1) : 0
     f.body.scale.set((frame.w / PX) * frame.k * o.size * (2 - tall), (frame.h / PX) * frame.k * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z + hover - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
@@ -846,7 +841,6 @@ export class Diorama {
     this.sudden = false
     const seen = new Set<number>()
     this.sooty = sim.soot > 0
-    this.hat = hatsOn(sim).worn
     this.tumble = sim.tumbling
     this.oof = sim.oof
     this.ring.visible = false
@@ -930,7 +924,8 @@ export class Diorama {
       if (p) l.position.set(p.x, groundAt(a, p.x, p.y) * STEP + 1.7, p.y + 0.35)
     })
     // Drifting, or it would jump where one land meets another.
-    const glim = shut || a.kind !== 'world' ? 0 : GLIM.strong * dark * this.bears(me.x, me.y) ** 1.5
+    const glim = shut || a.kind !== 'world' ? 0 : GLIM.strong * dark * this.bears(me.x, me.y) ** 1.5 * sim.kit.light ** 0.6
+    this.glim.distance = GLIM.reach * sim.kit.light
     this.glim.intensity += (glim - this.glim.intensity) * (1 - Math.exp(-dt * 3))
     this.glim.position.set(hero.body.position.x, hero.body.position.y + GLIM.up, me.y + GLIM.before)
     const haze = color(m.fog)
@@ -1040,9 +1035,7 @@ export class Diorama {
     let m = this.arms.get(key)
     if (!m) this.arms.set(key, (m = moonlit(shining(new THREE.MeshLambertMaterial({ map: texture(paintArm(me.region, at, of).canvas()), alphaTest: 0.5, side: THREE.DoubleSide, color: this.sooty ? 0x5e5560 : 0xffffff }), 0, true))))
     this.arm.material = m
-    const { view, left } = TURN[Math.max(0, hero.dir)], [u, v] = shoulder(view, left), { x: w, y: h } = hero.body.scale
-    // With a hat on the picture is larger, and the shoulder is where it was.
-    const s = this.hat ? { x: (w * SPRITE_W) / WORN_W, y: (h * SPRITE_H) / WORN_H } : { x: w, y: h }
+    const { view, left } = TURN[Math.max(0, hero.dir)], [u, v] = shoulder(view, left), s = hero.body.scale
     this.arm.position.copy(hero.body.position)
     this.arm.position.x += ((left ? SPRITE_W - u : u) / SPRITE_W - 0.5) * s.x
     this.arm.position.y += (1 - v / SPRITE_H) * s.y

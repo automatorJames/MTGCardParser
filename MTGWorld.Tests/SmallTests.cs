@@ -4,12 +4,11 @@ using Xunit;
 
 namespace MTGWorld.Tests;
 
-/// <summary>Hats, the paper, fishing, riddles, the well and the sights, as far as they are the server's.</summary>
+/// <summary>The paper, fishing, riddles, the well and the sights, as far as they are the server's.</summary>
 [Collection(WithCards.Name)]
 public sealed class SmallTests(Cards cards) : IDisposable
 {
     readonly List<int> _begun = [];
-    Hats Hats => cards.Services.GetRequiredService<Hats>();
     Toys Toys => cards.Services.GetRequiredService<Toys>();
 
     int Begin(int color = 4)
@@ -27,52 +26,6 @@ public sealed class SmallTests(Cards cards) : IDisposable
 
     int Coins(int player) => cards.Store.Player(player).Coins;
     void Duel(int player, string foe, bool won) => cards.Store.Together(w => w.Deed(player, "duel", foe, 1, new { won, foe, card = "Lightning Bolt", turns = 7 }));
-    string[] Owned(int player) => [.. Hats.Owned(player).Select(x => x.Key)];
-
-    [Fact]
-    public void A_hat_is_bought_once_for_its_price_and_only_from_what_is_out()
-    {
-        var x = Begin();
-        cards.Store.Together(w => w.Coins(x, 500));
-        var (before, straw) = (Coins(x), Hats.All.First(h => h.Key == "straw"));
-        Hats.Buy(x, new("straw", 3));
-        Assert.Equal(before - straw.Price, Coins(x));
-        Assert.Equal(["straw"], Owned(x));
-        Assert.Throws<RefusedException>(() => Hats.Buy(x, new("straw", 3)));
-        Assert.Throws<RefusedException>(() => Hats.Buy(x, new("crown", 3)));
-        Assert.Equal(before - straw.Price, Coins(x));
-    }
-
-    [Fact]
-    public void A_hat_that_costs_too_much_stays_with_the_hatter()
-    {
-        var x = Begin();
-        cards.Store.Together(w => w.Coins(x, 10 - Coins(x)));
-        Assert.Throws<RefusedException>(() => Hats.Buy(x, new("propeller", 3)));
-        Assert.Empty(Owned(x));
-    }
-
-    [Fact]
-    public void Guardians_hats_are_never_for_sale_and_the_stock_changes()
-    {
-        var stocks = Enumerable.Range(0, 40).Select(i => Hats.Stock(5, 3, DateTime.UnixEpoch.AddHours(i))).ToList();
-        Assert.All(stocks, s => { Assert.Equal(6, s.Hats.Count); Assert.DoesNotContain(s.Hats, Hats.Trophy); });
-        Assert.True(stocks.SelectMany(s => s.Hats).Select(h => h.Key).Distinct().Count() == Hats.All.Count(h => !Hats.Trophy(h)));
-    }
-
-    [Fact]
-    public void A_creature_beaten_three_times_has_lost_its_hat_and_a_lost_duel_wins_none()
-    {
-        var x = Begin();
-        for (var i = 0; i < 4; i++)
-            Duel(x, "Serra Angel", false);
-        Assert.Empty(Owned(x));
-        for (var i = 0; i < 3; i++)
-            Duel(x, "Serra Angel", true);
-        Assert.Equal(["halo"], Owned(x));
-        Duel(x, "ossric", true);
-        Assert.Contains("crown", Owned(x));
-    }
 
     [Fact]
     public void The_paper_hears_of_what_was_done_with_the_card_and_its_price()

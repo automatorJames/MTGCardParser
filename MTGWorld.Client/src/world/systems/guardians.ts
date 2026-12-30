@@ -193,7 +193,7 @@ export function guardians(): Guardians {
     if (at(FALL.last)) say(sim, who, lines.lose[lines.lose.length - 1])
     if (f.t < FALL.over) return
     self.fall = sim.scene = null
-    sim.shield = SHIELD
+    sim.shield = SHIELD + sim.kit.calm
     sim.wants.push({ kind: 'ask', ask: 'guardian-spoils', with: { key: g.key } })
   }
 

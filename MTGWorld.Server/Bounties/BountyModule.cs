@@ -179,6 +179,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
             else if (row.State != "ready")
                 throw new RefusedException(bounty.Kind == BountyBoards.Hunt ? $"{bounty.Name} hasn\u2019t been beaten yet." : "You haven\u2019t got it yet.");
             w.Execute("update WorldBounty set State = 'done', Closed = sysutcdatetime() where HeldId = @id", new { id });
+            coins = coins * (100 + Gear.On(w, player).Bounty) / 100;
             w.Coins(player, coins);
             w.Note(player, "bounty", null, null, 0, coins);
             if (prize.Card is not null)

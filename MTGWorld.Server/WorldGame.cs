@@ -126,6 +126,15 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         return (Ante.Draw(_chance, Commons(deck)), Ante.Draw(_chance, Commons(rival.Deck)));
     }
 
+    /// <summary>A card of a deck to be staked in place of that one: another, if there is one, and among the commons alone if those are what is played for.</summary>
+    public string Another(IReadOnlyList<DeckEntry> deck, string instead, bool small)
+    {
+        IReadOnlyList<DeckEntry> others = [.. deck.Where(x => x.Name != instead)];
+        if (small && others.Where(c => !Starters.IsFree(c.Name) && market.Of(c.Name) is { Rarity: 0 }).ToList() is { Count: > 0 } commons)
+            others = commons;
+        return others.Any(x => !Starters.IsFree(x.Name)) ? Ante.Draw(_chance, others) : instead;
+    }
+
     /// <summary>Whether a card of the player's was staked by those: a deck without commons stakes any of its cards even so.</summary>
     public bool Small(string rival, string yours) => Young.Of(rival) is not null && market.Of(yours) is { Rarity: 0 };
 

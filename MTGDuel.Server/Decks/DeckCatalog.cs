@@ -33,6 +33,10 @@ public sealed class DeckCatalog
     readonly Dictionary<string, CardDefinition> _definitions = new();
     readonly Lock _lock = new();
 
+    // What can be worn (gear.jsonl), by name: rules for one player that belong to a thing called after a card and say what it does for its
+    // wearer. They aren't cards, and no deck can have them.
+    readonly Dictionary<string, HouseRule> _worn = new();
+
     public IReadOnlyList<DeckList> NetDecks { get; private set; }
 
     public DeckCatalog(string rulesPath, string decksFolder)
@@ -55,6 +59,9 @@ public sealed class DeckCatalog
                 _loose.TryAdd(Loose(key), rules.Name);
             }
         }
+        if (Path.Combine(decksFolder, "gear.jsonl") is var gear && File.Exists(gear))
+            foreach (var rules in File.ReadLines(gear).Where(x => !string.IsNullOrWhiteSpace(x)).Select(IrJson.Deserialize<CardRules>).Where(x => InterpretReport.BlockersOf(x).Count == 0))
+                _worn[rules.Name] = new HouseRule(CardDefinition.From(rules), true, Play.SeatAhead.Said(rules));
         var decks = new List<DeckList>();
         if (Directory.Exists(decksFolder))
             foreach (var path in Directory.EnumerateFiles(decksFolder, "*.txt", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
@@ -76,6 +83,9 @@ public sealed class DeckCatalog
     /// </summary>
     public void Add(string format, IEnumerable<(string Name, IReadOnlyList<DeckEntry> Main)> decks) =>
         NetDecks = [.. NetDecks, .. decks.Select(x => new DeckList($"{format}/{x.Name}", format, x.Name, null, x.Main, [], x.Main.Where(c => Definition(c.Name) is null).Select(c => c.Name).ToList()))];
+
+    /// <summary>What a thing that is worn does for whoever wears it, or null if there is no such thing.</summary>
+    public HouseRule Worn(string name) => _worn.GetValueOrDefault(name);
 
     public int CardCount => _known.Count;
 

@@ -9,13 +9,15 @@ import { draftWord } from '../ui/shop/draftword.ts'
 import { Helps } from '../ui/shop/Regret.tsx'
 import { useSift, YourCards } from '../ui/shop/YourCards.tsx'
 import { kept } from './shelf.ts'
+import { sells, sumOf, wornBy } from '../world/gear/goods.ts'
 import { type Copy, current, gives, type Shop, usePlayer, world } from './world.ts'
 
 type Trade = Extract<Want, { kind: 'trade' }>
 type Pick = { from: 'case'; ware: number } | { from: 'mine'; name: string; copy?: number }
 /** What will be missed least first, of what one has by one. */
 const least = (copies: Copy[]) => copies.filter(c => !c.stored).sort((a, b) => a.worth - b.worth || b.wear - a.wear)
-const brings = (c: Copy) => gives(c.worth)
+/** What a copy brings here, with what the player wears. */
+const brings = (c: Copy) => sells(gives(c.worth), c.worth, sumOf(wornBy(current()), 'sell'))
 
 /** Across the counter: the shop's case on the left, the player's own cards on the right, and between them the one being talked about. */
 export function ShopScreen({ with: at, onClose, sim, noise }: { with: Trade; onClose: () => void; sim: Sim; noise(name: string): void }) {
@@ -39,7 +41,7 @@ export function ShopScreen({ with: at, onClose, sim, noise }: { with: Trade; onC
   const ware = pick?.from === 'case' ? wares.find(c => c.id === pick.ware) : undefined, held = pick?.from === 'mine' ? mine.find(c => c.name === pick.name) : undefined
   const coins = player?.coins ?? 0, hand = held ? least(held.copies) : [], spare = held ? hand.length - kept(held, sift) : 0
   // The one talked about is the one picked, or else the one that is missed least.
-  const one = pick?.from === 'mine' ? hand.find(c => c.id === pick.copy) ?? hand[0] : undefined, sum = (some: Copy[]) => some.reduce((n, c) => n + gives(c.worth), 0)
+  const one = pick?.from === 'mine' ? hand.find(c => c.id === pick.copy) ?? hand[0] : undefined, sum = (some: Copy[]) => some.reduce((n, c) => n + brings(c), 0)
 
   // One after the other, however fast one clicks.
   const queue = useRef(Promise.resolve()), going = useRef(new Set<string>())
@@ -103,7 +105,7 @@ export function ShopScreen({ with: at, onClose, sim, noise }: { with: Trade; onC
                 <div className="shown small"><PixelCard card={held.card} width={262} copy={one} /><Mark of={one} /></div>
                 <Chooser copies={hand} chosen={one.id} onChoose={copy => setPick({ from: 'mine', name: held.name, copy })} />
                 <p className="quiet">You have {held.count}{held.carried ? `, and your deck uses ${held.carried}` : held.used ? `, and another deck of yours uses ${held.used}` : ''}.</p>
-                <button className="go" disabled={busy || spare < 1} onClick={() => void deal('sell', { name: held.name, price: gives(one.worth), copies: [one.id] })}>{spare < 1 ? 'Your deck needs it' : <>Sell for <Coins n={gives(one.worth)} /></>}</button>
+                <button className="go" disabled={busy || spare < 1} onClick={() => void deal('sell', { name: held.name, price: brings(one), copies: [one.id] })}>{spare < 1 ? 'Your deck needs it' : <>Sell for <Coins n={brings(one)} /></>}</button>
                 {spare > 1 ? <button disabled={busy} onClick={() => { const all = hand.slice(0, spare); void deal('sell', { name: held.name, price: sum(all), count: spare, copies: all.map(c => c.id) }) }}>Sell all {spare} spare for <Coins n={sum(hand.slice(0, spare))} /></button> : null}
               </>
             ) : (

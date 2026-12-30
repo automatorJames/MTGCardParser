@@ -52,6 +52,8 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
         var strength = Strength(w, deed.Player, deed.Subject, deed.Get<string>("key"), deed.Get<int>("strength"));
         var foe = deed.Get<string>("foe") ?? deed.Subject;
         var coins = For(strength, first);
+        if (Gear.Works(deed.Get<string>("kind"), deed.Get<string>("place")))
+            coins = coins * (100 + Gear.On(w, deed.Player).Coins) / 100;
         w.Coins(deed.Player, coins);
         w.Note(deed.Player, "pay", null, null, 0, coins);
         if (first && (Rivals.At(deed.Subject, w.Released(deed.Player)) ?? Waylayers.Of(deed.Subject)?.At(w.Released(deed.Player))) is { } rival && Offer(Random.Shared, rival, w.Released(deed.Player), deed.Get<string>("card")) is { Count: > 0 } cards)

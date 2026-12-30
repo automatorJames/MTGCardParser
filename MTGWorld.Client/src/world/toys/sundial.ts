@@ -6,15 +6,15 @@ import type { Doing } from './sights.ts'
 const PATIENCE = 3
 export const FORGETS = 45
 
-/** Leans on the hand of the sundial, and the day goes on by three hours. Whoever keeps at it is thrown off, and finds out where all that time has gone. */
+/** Leans on the hand of the sundial, and the day goes on by three hours. Whoever keeps at it is thrown off, and then it is midnight. */
 export function leanOn(d: Doing) {
   const me = d.sim.system<SightsSystem>('sights')
   if (++me.hurry > PATIENCE) {
     me.hurry = 0
     d.noise('dialback')
     d.fly({ ...d.land(Math.PI / 2, 4.6), high: 2.6, long: 1.1 })
-    d.say('You pushed the hand once too often. It swings back, and all those hours land on you at once.', 'The sundial has had enough of being pushed. It pushes you.', 'The sundial throws you off, and says something rude in Latin.')
-    d.later(1.2, () => d.sim.wants.push({ kind: 'ask', ask: 'beard' }))
+    d.say('You pushed the hand once too often. It swings back and throws you off, and out of spite it makes it midnight.', 'The sundial has had enough of being pushed. It pushes you, and it is suddenly the middle of the night.', 'The sundial throws you off, says something rude in Latin and puts out the sun.')
+    d.later(1.2, () => { d.sim.time += ((24 - d.sim.hour) / 24) * DAY })
     return
   }
   d.noise('dial')

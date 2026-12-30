@@ -68,6 +68,8 @@ public sealed partial class WorldStore
             w.Gain(player, new NewCopy(card, "won", staked.Foe, staked.Set ?? printings.Of(card, w.Released(player), printings.SetOf(row.Rival)), Condition.IsFoil(Random.Shared), Condition.Worn(Random.Shared, "won")));
         }
         // It may have been sold since, by someone who saw it coming: then another of those played goes, or whichever is left. There is no taking what isn't there.
+        else if (!won && !Starters.IsFree(row.Yours) && Gear.Works(staked.Kind, staked.Place) && Gear.On(w, player).Keep is > 0 and var keep && Random.Shared.Next(100) < keep)
+            w.Deed(player, "kept", row.Yours, 1, new { ante, foe = staked.Foe });
         else if (!won && !Starters.IsFree(row.Yours)
             && w.Copies(player, row.Yours).OrderByDescending(x => x.Id == staked.Copy).ThenByDescending(x => staked.Copies.Contains(x.Id)).ThenBy(x => x.Stored).FirstOrDefault() is { } lost)
         {

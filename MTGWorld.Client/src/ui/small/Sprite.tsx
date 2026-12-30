@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { paintBeast } from '../../art/bestiary.ts'
-import { paintCharacter, type View } from '../../art/characters.ts'
-import { hatAlone, type HatKey, hatTick, wear, WORN_H, WORN_W } from '../../art/hats.ts'
+import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../../art/characters.ts'
 import type { Pixels } from '../../art/pixels.ts'
 import './small.css'
 
@@ -19,16 +18,11 @@ export function useClock(rate = 8): number {
   return t
 }
 
-export function HatPicture({ hat, k = 3, dark = false, clock = 0 }: { hat: HatKey; k?: number; dark?: boolean; clock?: number }) {
-  const tick = dark ? 0 : hatTick(hat, clock), of = useMemo(() => { const p = hatAlone(hat, 'front', tick); return dark ? p.shadow() : p }, [hat, tick, dark])
-  return <Sprite of={of} k={k} className={dark ? 'unknown' : undefined} />
-}
-
 /** Which picture is of someone turned that way, an eighth of the way round at a time, from the east by way of the south. */
 const TURNED: [View, boolean][] = [['side', false], ['quarter', false], ['front', false], ['quarter', true], ['side', true], ['away', true], ['back', false], ['away', false]]
 
 /** The player before a mirror: they turn to the cursor, and walk on the spot. */
-export function Hero({ region, hat, k = 9 }: { region: number; hat: HatKey | null; k?: number }) {
+export function Hero({ region, k = 9 }: { region: number; k?: number }) {
   const at = useRef<HTMLDivElement>(null), [turn, setTurn] = useState(2), clock = useClock(8)
   useEffect(() => {
     const f = (e: PointerEvent) => {
@@ -40,12 +34,12 @@ export function Hero({ region, hat, k = 9 }: { region: number; hat: HatKey | nul
     addEventListener('pointermove', f)
     return () => removeEventListener('pointermove', f)
   }, [])
-  const [view, left] = TURNED[turn], step = Math.floor(clock * 4) % 4, tick = hat ? hatTick(hat, clock) : 0
+  const [view, left] = TURNED[turn], step = Math.floor(clock * 4) % 4
   const of = useMemo(() => {
-    const p = paintCharacter('hero', region, view, step, left), topped = hat ? wear(p, hat, view, step, left, tick) : p
-    return left ? topped.mirror() : topped
-  }, [region, view, left, step, hat, tick])
-  return <div className="hero" ref={at} style={{ width: WORN_W * k, height: WORN_H * k }}><Sprite of={of} k={k} label="You, in the mirror" /></div>
+    const p = paintCharacter('hero', region, view, step, left)
+    return left ? p.mirror() : p
+  }, [region, view, left, step])
+  return <div className="hero" ref={at} style={{ width: SPRITE_W * k, height: SPRITE_H * k }}><Sprite of={of} k={k} label="You, in the mirror" /></div>
 }
 
 /** A creature as it goes about, by its look. */

@@ -7,7 +7,7 @@ import { makeOverworld } from './overworld.ts'
 import type { Point } from './path.ts'
 import { rng } from './rng.ts'
 import { type Grade, shopGrades } from './shop.ts'
-import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
+import { type Actor, BARE, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Kit, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
 import { act, ambusher, pressed, sweep, swing, threatened } from './sim/blow.ts'
@@ -127,6 +127,8 @@ export class Sim {
   away = false
   /** What a small one's talent does for the player's legs just now. */
   knack: Readonly<Knack> = NO_KNACK
+  /** What their equipment does for them. */
+  kit: Readonly<Kit> = BARE
   /** Whether the jump the player is in began in water, which is no way to get along faster. */
   soaked = false
   /** How long the player's jump is to last, given how long it would, for whoever has a reason to stretch it a little; and whether there is something to clear, when it mustn't be less. */

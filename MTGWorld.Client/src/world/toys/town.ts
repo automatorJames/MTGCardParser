@@ -7,15 +7,15 @@ import { spotsNear } from '../town.ts'
 
 // What stands about in every town, in the first of its places that has room.
 
-/** Where the hatter stands, and the paper: by the square, somewhat apart, and not before a door. */
+/** Where the outfitter stands, and the paper: by the square, somewhat apart, and not before a door. */
 const beside = (town: Area, way: number, wide: number): [number, number] | null => {
   const { x, y } = town.square!
   return spot(town, spotsNear(town, x + way * 5, y + 1, 10, (u, v) => Math.hypot(u - x, v - y) > 3.6 + wide && !town.sites.some(s => s.kind === 'thing' && Math.hypot(s.x - u, s.y - v) < 1.7 + wide) && !town.sites.some(s => (s.kind === 'door' || s.kind === 'shopfront') && Math.abs(s.ex - u) < 1.6 + wide && v > s.y - 1 && v < s.ey + 2)), wide)
 }
 
 export function townToys(sim: Sim, town: Area) {
-  const by = sim.town!, side = (by.id * 7) % 3 ? 1 : -1, hatter = beside(town, side, 1)
-  if (hatter) put(town, { piece: 'hatter', name: 'The Hatter', tall: 2.9, reach: 2.1, prompt: 'Try a hat on', act: s => { s.wants.push({ kind: 'open', screen: 'hatter', with: { town: by.id, name: by.name } }) } }, ...hatter, 1)
+  const by = sim.town!, side = (by.id * 7) % 3 ? 1 : -1, cart = beside(town, side, 1)
+  if (cart) put(town, { piece: 'outfitter', name: 'The Outfitter', tall: 2.9, reach: 2.1, prompt: 'Look at the equipment', act: s => { s.wants.push({ kind: 'open', screen: 'outfitter', with: { town: by.id, name: by.name } }) } }, ...cart, 1)
   const paper = beside(town, -side, 0)
   if (paper) put(town, { piece: 'newsstand', name: 'The Daily Mulligan', tall: 2.4, reach: 2.1, prompt: 'Read the paper', act: s => { s.happenAt('paper', s.near ?? s.player); s.wants.push({ kind: 'open', screen: 'mulligan' }) } }, ...paper)
   // Whoever was standing there steps aside.

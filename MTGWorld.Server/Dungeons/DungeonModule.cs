@@ -31,6 +31,7 @@ public sealed class DungeonModule : IWorldModule
         if object_id('WorldDungeonRun') is null create table WorldDungeonRun (
             PlayerId int not null constraint PK_WorldDungeonRun primary key constraint FK_WorldDungeonRun_Player references WorldPlayer on delete cascade, [Key] varchar(40) not null,
             Life int not null, Most int not null, Drunk bit not null, Dueling bit not null);
+        if col_length('WorldDungeonRun', 'Flasks') is null alter table WorldDungeonRun add Flasks int not null constraint DF_WorldDungeonRun_Flasks default 0;
         """;
 
     public void Map(RouteGroupBuilder world)
@@ -38,6 +39,7 @@ public sealed class DungeonModule : IWorldModule
         world.MapPost("/players/{id:int}/dungeon/look", (int id, DungeonDoor body) => Look(id, body));
         world.MapPost("/players/{id:int}/dungeon/enter", (int id, DungeonDoor body) => Enter(id, body));
         world.MapPost("/players/{id:int}/dungeon/drink", (int id) => Drink(id));
+        world.MapPost("/players/{id:int}/dungeon/flask", (int id) => Flask(id));
         world.MapPost("/players/{id:int}/dungeon/open", (int id, DungeonBoxed body) => Open(id, body));
         world.MapPost("/players/{id:int}/dungeon/leave", (int id) => Leave(id));
     }
@@ -48,10 +50,11 @@ public sealed class DungeonModule : IWorldModule
         public DungeonPrize What => JsonSerializer.Deserialize<DungeonPrize>(Prize, WorldStore.Json);
         public string Boss => Bosses.Of(Kind, Door.Castle, Land).Name;
     }
-    sealed record RunRow(string Key, int Life, int Most, bool Drunk, bool Dueling);
+    /// <summary>Flasks is how many of theirs they have drunk.</summary>
+    sealed record RunRow(string Key, int Life, int Most, bool Drunk, bool Dueling, int Flasks);
 
     static Row Known(Work w, int player, string key) => w.Single<Row>("select [Key], Kind, Depth, Land, Prize, Beaten, Taken from WorldDungeon with (updlock, holdlock) where PlayerId = @player and [Key] = @key", new { player, key });
-    static RunRow Running(Work w, int player) => w.Single<RunRow>("select [Key], Life, Most, Drunk, Dueling from WorldDungeonRun with (updlock) where PlayerId = @player", new { player });
+    static RunRow Running(Work w, int player) => w.Single<RunRow>("select [Key], Life, Most, Drunk, Dueling, Flasks from WorldDungeonRun with (updlock) where PlayerId = @player", new { player });
 
     /// <summary>What is there, which is settled the first time anyone looks.</summary>
     Row Settled(Work w, int player, DungeonDoor at)
@@ -74,7 +77,18 @@ public sealed class DungeonModule : IWorldModule
         at = Dungeons.Checked(at);
         var (row, released) = _store.Together(w => (Settled(w, player, at), w.Released(player)));
         var with = Dungeons.Boss(row.Door, released);
-        return new(row.Key, with.Foe, with.Own.DeckName, Balance.Sides(with, 0).Theirs, Dungeons.Life(row.Door), row.What, Named(row.What.Pack), row.Beaten is not null);
+        var worn = _store.Together(w => Gear.Worn(w, player));
+        return new(row.Key, with.Foe, with.Own.DeckName, Gear.Dress(worn, new(0, 0, 0, []), Balance.Sides(with, 0).Theirs, true).Theirs, Most(row.Door, Gear.Sum(worn)), row.What, Named(row.What.Pack), row.Beaten is not null);
+    }
+
+    /// <summary>The life one goes down with, wearing that.</summary>
+    static int Most(DungeonDoor at, Does does) => Dungeons.Life(at) + does.Life + does.Deep;
+
+    /// <summary>The player has changed what they wear: if they are in a dungeon, they can have so much life there from now on, but what they had lost doesn't come back.</summary>
+    internal static void Refit(Work w, int player)
+    {
+        if (Running(w, player) is { } run && Known(w, player, run.Key) is { } row)
+            w.Execute("update WorldDungeonRun set Most = @most, Life = iif(Life > @most, @most, Life) where PlayerId = @player", new { player, most = Most(row.Door, Gear.On(w, player)) });
     }
 
     /// <summary>The player goes down: with all their life, whatever was before.</summary>
@@ -84,7 +98,7 @@ public sealed class DungeonModule : IWorldModule
         _store.Together(w =>
         {
             var row = Settled(w, player, at);
-            return w.Execute("delete WorldDungeonRun where PlayerId = @player; insert WorldDungeonRun (PlayerId, [Key], Life, Most, Drunk, Dueling) values (@player, @Key, @life, @life, 0, 0)", new { player, at.Key, life = Dungeons.Life(row.Door) });
+            return w.Execute("delete WorldDungeonRun where PlayerId = @player; insert WorldDungeonRun (PlayerId, [Key], Life, Most, Drunk, Dueling) values (@player, @Key, @life, @life, 0, 0)", new { player, at.Key, life = Most(row.Door, Gear.On(w, player)) });
         });
         return _game.Now(player);
     }
@@ -96,6 +110,20 @@ public sealed class DungeonModule : IWorldModule
             throw new RefusedException("You have all your life already. Save the fountain for when you\u2019ve lost some.");
         if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Draught })) == 0)
             throw new RefusedException("You have drunk from this fountain already.");
+        return _game.Now(player);
+    }
+
+    /// <summary>A sip of what the player carries, which does as much as the fountain: so often each time one goes down.</summary>
+    public PlayerView Flask(int player)
+    {
+        _store.Together(w =>
+        {
+            if (Running(w, player) is not { } run || run.Flasks >= Gear.On(w, player).Flask)
+                throw new RefusedException("You have nothing left to drink.");
+            if (run.Life >= run.Most)
+                throw new RefusedException("You have all your life already. Save it for when you\u2019ve lost some.");
+            return w.Execute("update WorldDungeonRun set Flasks += 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player", new { player, more = Dungeons.Draught });
+        });
         return _game.Now(player);
     }
 
@@ -165,6 +193,8 @@ public sealed class DungeonModule : IWorldModule
                 _store.Together(w =>
                 {
                     var relief = status.Score[0] > status.Score[1] && Running(w, ante.PlayerId) is { } run && Dungeons.IsTurnkey(run.Key, w.Scalar<string>("select json_value(Detail, '$.place') from WorldAnte where AnteId = @AnteId", new { ante.AnteId })) ? Dungeons.Relief : 0;
+                    if (status.Score[0] > status.Score[1])
+                        relief += Gear.On(w, ante.PlayerId).Mend;
                     return w.Execute("update WorldDungeonRun set Life = iif(@life + @relief > Most, iif(@life > Most, @life, Most), @life + @relief), Dueling = 0 where PlayerId = @player and Dueling = 1", new { player = ante.PlayerId, life = Math.Max(1, you.Life), relief });
                 });
         }
@@ -188,5 +218,5 @@ public sealed class DungeonModule : IWorldModule
             w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, run.Key });
     }
 
-    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player)) is { } x ? new(x.Key, x.Life, x.Most, x.Drunk, x.Dueling) : null);
+    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player) is { } x ? new DungeonRunView(x.Key, x.Life, x.Most, x.Drunk, x.Dueling, Math.Max(0, Gear.On(w, player).Flask - x.Flasks)) : null));
 }

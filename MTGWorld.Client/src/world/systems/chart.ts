@@ -17,11 +17,11 @@ export const chartOf = (sim: Sim): Chart => sim.system<Chart>('chart')
 export function chart(): Chart {
   let wide = 0, last = -1
   const look = (sim: Sim) => {
-    const { x, y } = sim.player, at = Math.floor(y / SQUARE) * wide + Math.floor(x / SQUARE)
+    const { x, y } = sim.player, sight = SIGHT * sim.kit.chart, at = Math.floor(y / SQUARE) * wide + Math.floor(x / SQUARE)
     if (at === last) return
     last = at
-    const { seen } = me, tall = seen.length / wide, from = (n: number) => Math.max(0, Math.floor((n - SIGHT) / SQUARE)), to = (n: number, most: number) => Math.min(most - 1, Math.floor((n + SIGHT) / SQUARE))
-    for (let j = from(y); j <= to(y, tall); j++) for (let i = from(x); i <= to(x, wide); i++) if (Math.hypot((i + 0.5) * SQUARE - x, (j + 0.5) * SQUARE - y) < SIGHT + SQUARE / 2) seen[j * wide + i] = 1
+    const { seen } = me, tall = seen.length / wide, from = (n: number) => Math.max(0, Math.floor((n - sight) / SQUARE)), to = (n: number, most: number) => Math.min(most - 1, Math.floor((n + sight) / SQUARE))
+    for (let j = from(y); j <= to(y, tall); j++) for (let i = from(x); i <= to(x, wide); i++) if (Math.hypot((i + 0.5) * SQUARE - x, (j + 0.5) * SQUARE - y) < sight + SQUARE / 2) seen[j * wide + i] = 1
   }
   const size = (a: Area) => { wide = Math.ceil(a.w / SQUARE); return wide * Math.ceil(a.h / SQUARE) }
   const me: Chart = {

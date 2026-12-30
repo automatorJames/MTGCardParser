@@ -65,7 +65,7 @@ export function sweep(sim: Sim) {
     const dx = a.x - p.x, dy = a.y - p.y, away = Math.hypot(dx, dy) > 0.01 ? Math.atan2(dy, dx) : sim.swungAt
     a.kx = Math.cos(away) * (5 + give * 7)
     a.ky = Math.sin(away) * (5 + give * 7)
-    a.stun = 0.5 + give * 1.3
+    a.stun = (0.5 + give * 1.3) * sim.kit.stun
     // Every blow counts, however soon after the last, and before long it has had enough.
     if (a.traits.behavior === 'roam' && !a.fedUp && a.numb <= 0) {
       a.grit ||= GRIT[Math.floor(sim.random() * GRIT.length)]

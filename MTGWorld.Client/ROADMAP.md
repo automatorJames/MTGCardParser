@@ -135,7 +135,7 @@ What the user added on 2026-12-25. The first two are laid down with the groundwo
 | **N9 Swag** | Sleeves, playmats, deck boxes and dice, won or bought, and seen in every duel. | |
 | **N10 Company** | A small copy of a beaten creature trots along behind. A kind beaten often enough lends its one talent: a spider's climbing, a merfolk's swimming, a balloon's drifting, a juggernaut's way with trees. | |
 | **N11 The Daily Mulligan** | The towns' newspaper reports the player's real duels, badly. | Reads the ledger. |
-| **N12 Hats** | Creatures drop what they wore. Everyone has an opinion. | |
+| **N12 Equipment** | Two slots, and eighty things to put in them after real artifacts, each with an effect in duels or in the world. Bought from an outfitter, found and won. | In place of the hats, which the user didn't like. How strong the pieces are is still to be measured. |
 | **N13 Paintings** | A few frames in the world can be jumped into: a small place made from one card's painting, where its rule holds. | Five, by hand. |
 
 ## In what order

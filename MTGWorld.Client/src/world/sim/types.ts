@@ -153,6 +153,9 @@ export const BRUSH = 0.6
 /** What the one along with the player does for their legs (systems/talents.ts): how fast they go in water, and on a road; the trees that let them through, a byte to a tile; whether they needn't jump a rise; and from how much of the usual distance they are noticed. */
 export interface Knack { wade: number; road: number; woods: Uint8Array | null; climbs: boolean; seen: number }
 export const NO_KNACK: Readonly<Knack> = { wade: WADE, road: 1, woods: null, climbs: false, seen: 1 }
+/** What the player's equipment does for them on foot (systems/gear.ts): how much faster they go in the open, and on a road; how fast in water at least; from how much of the usual distance they are noticed; how much further their light and their map reach; how many seconds longer they are left alone after a duel; and how much longer whoever they strike is stunned. */
+export interface Kit { pace: number; road: number; wade: number; seen: number; light: number; chart: number; calm: number; stun: number }
+export const BARE: Readonly<Kit> = { pace: 1, road: 1, wade: 0, seen: 1, light: 1, chart: 1, calm: 0, stun: 1 }
 /** A blow, which is drawn just as it strikes: how far it reaches, how wide to each side, how high; how long the slash takes to open, in how many jumps, and how long it lasts in all; and how fast it can be swung about meanwhile, in radians a second. */
 export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, open: 0.16, frames: 4, time: 0.4, turn: 30 }
 /** How many of its jumps the slash has opened by, from 1 to all of them, or 0 when the blow is over. */

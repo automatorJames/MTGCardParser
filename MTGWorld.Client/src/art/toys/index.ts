@@ -1,7 +1,7 @@
 import type { Site } from '../../world/area.ts'
 import type { Model } from '../models.ts'
 import { boastModel } from '../towns/boasts.ts'
-import { hatterModel } from './hatter.ts'
+import { outfitterModel } from './outfitter.ts'
 import { jettyModel } from './jetty.ts'
 import { newsstandModel } from './newsstand.ts'
 import { scarecrowModel } from './scarecrow.ts'
@@ -10,7 +10,7 @@ import { scarecrowModel } from './scarecrow.ts'
 
 export const TOYS: Record<string, (s: Site) => Model> = {
   boast: s => boastModel(s.region, s.which!),
-  hatter: s => hatterModel(s.region),
+  outfitter: s => outfitterModel(s.region),
   jetty: s => jettyModel(s.which!),
   newsstand: s => newsstandModel(s.region),
   scarecrow: s => scarecrowModel(s.region),

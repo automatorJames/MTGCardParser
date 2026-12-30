@@ -340,7 +340,7 @@ Before and after:
 
 #### For whoever edits after this
 
-The lines of the paper (`world/mulligan/pages.ts`), the notes on creatures, the hats, the robbers and the guardians were read and left nearly as they were: they are clear as comedy, and one knows what one is reading. `C:/tmp/ow/plain/ex.py <regex>` prints every line of the client's files whose path fits, for the next reading.
+The lines of the paper (`world/mulligan/pages.ts`), the notes on creatures, the robbers and the guardians were read and left nearly as they were: they are clear as comedy, and one knows what one is reading. `C:/tmp/ow/plain/ex.py <regex>` prints every line of the client's files whose path fits, for the next reading.
 
 #### Speech and instructions apart
 
@@ -463,7 +463,7 @@ On one night of every three (one of the first two, to begin with) lamps are lit 
 - **What is on the stalls**: `MTGWorld.Server/Night/MarketModule.cs`, drawn once a night and kept in `WorldNightMarket` (one row to a player). Prices hang on `Terms.Best`: other people's cards cost 8 hundredths more than any store gives, so that nothing can be carried from here for a living. Doubtful cards come with their `Flaw`, which the screen shows: a careful eye can tell. The one who buys what no store wants takes fakes (15 coins at the most, less than one costs to make) and copies worn past `Condition.Ragged`. The odd stall sells the swag marked `night`, which is had nowhere else.
 - **By day** the player's own things stand on a shelf at every inn (`keptshelf` in `rooms/inn.ts`), at 45 hundredths of their worth and not a third.
 - **Packs**: a guardian's fall brings one of the latest set (`GuardianModule.Packs`), and every set that comes out one of its own, besides those of the album, the bounties and the dungeons.
-- **The sundial** (`world/toys/sundial.ts`) takes three pushes and throws off whoever gives it a fourth within a few minutes, with a beard, which is a hat (`from: 'sundial'`, never sold, `POST players/{id}/hats/grown`).
+- **The sundial** (`world/toys/sundial.ts`) takes three pushes and throws off whoever gives it a fourth within a few minutes; then it is midnight.
 - **`world/leaving.ts`** words the button that leaves a place.
 
 ## Surprises on the road
@@ -500,12 +500,11 @@ On one night of every three (one of the first two, to begin with) lamps are lit 
 
 ## Little things
 
-What one comes across by the way, all of it beside the point. On the server it is in `MTGWorld.Server/Small` (hats, the company, the paper's news, fishing, riddles, the well, the sights: what any of them pays is settled there), and the page asks for it through `src/cards/small.ts`.
+What one comes across by the way, all of it beside the point. On the server it is in `MTGWorld.Server/Small` (the company, the paper's news, fishing, riddles, the well, the sights: what any of them pays is settled there), and the page asks for it through `src/cards/small.ts`.
 
-- **Hats** (`art/hats`, `systems/hats`): dropped by creatures or sold by the hatter in each town, worn in all eight directions, and remarked on by townsfolk (`world/hats/words`). A drop follows from a deed in the ledger (`Small/Hats.cs`, `On`): a won duel, or a deed of kind `guardian`, `bounty` or `robber`.
-- **The one that trots behind** (`systems/company`, habits in `world/company/habits`): chosen on the page of the mirror at three wins over a kind.
+- **The one that trots behind** (`systems/company`, habits in `world/company/habits`): chosen on the Company screen (`ui/screens/mirror.tsx`) at three wins over a kind.
 - **The Daily Mulligan** (`world/mulligan`): `pages.ts` has the words, `edition.ts` fills them from the ledger's news (`GET players/{id}/mulligan`, `Small/Mulligan.cs`), the same paper all day long. A new kind of deed gets a line in `Mulligan.cs` and stories in `pages.ts`.
-- **Small things that stand about** (`world/toys`): `put` and `spot` set one down in a town; its looks are in `art/toys` by its `piece`. Jetties, scarecrows and the hatter are such; the well is the one that was there.
+- **Small things that stand about** (`world/toys`): `put` and `spot` set one down in a town; its looks are in `art/toys` by its `piece`. Jetties, scarecrows and the outfitter's cart are such; the well is the one that was there.
 - **Fishing** (`systems/fishing`): the action button casts, and strikes while the bob is under.
 - **Paintings** (`world/paintings`, `systems/paintings`): the gallery is behind the sixth door of the first town of each land. `canvas()` makes the place inside a painting, its rule steps in `systems/paintings`, and `render/insides/painted.ts` draws it. A painting whose set isn't out hangs under a cloth.
 - **The eighteen sights** (`world/toys/sights`, `art/sights`, `render/shows/sights`): each has its words and what it does in the first, its model and its moving parts in the second, and how those move in the third, by its number. `fly` sends the player on a row of leaps.
@@ -517,6 +516,17 @@ What one comes across by the way, all of it beside the point. On the server it i
 - **Where the small one has to be** for its talent is `company.lead`, which goes before its habits. The drifting jump asks `sim.airs` for its length like any jump, so it comes down on the beat; to let go of the mouse is to come down at once.
 - **Bushes bowled over** lie flat for 40 seconds (`talents.flat`, `Diorama.press`), and get up when nobody is on them; they are all up again after a town.
 - **The hive** (`world/dungeons/hive.ts`, a seventh kind, with its Style, `art/beasts/hive.ts` for the Queen, `art/hill.ts` for the hill): one to a world, raised by `map/hive.ts` when everything else is where it is, so that no other site changes its number. `wayInto` gives it the key `dungeon/hive`; a kind may name who stands in the way in it (`Kind.brood`). It is shut until `OPENS` = 13, Stronghold, on the page and on the server (`Dungeons.Open`), and `systems/hive.ts` tells the news when its lid comes off. The prize is always Sliver Queen.
+
+## Equipment
+
+The player wears up to two pieces of equipment, eighty of them in all, after real artifacts and equipment cards, each with a picture of its own (`src/art/gear.ts`, 32 by 32, after the card's painting). They took the place of the hats, which the user didn't like. What there is and what it does is one file, `MTGWorld.Server/Gear/gear.json`, read by the server and the page both; what it does in words is `src/world/gear/goods.ts` (`doing`), and nowhere else is an effect described.
+
+- **Where it counts.** In every duel that begins with two lands in play, on the road and in dungeons. Not in the Duelists' Hall, at drafts, or against guardians, who play by the rules of the table (`Gear.Works`). The screen before a duel lists what is of use in it.
+- **In a duel** (`Gear.Dress`): life, lands, cards or permanents to begin with; less life for the other; less damage from a color, a type or anything (`ward`); a rule for one's side (`rule`, `charm`). Those with a rule are emblems, whose cards are `decks/gear.jsonl`, written from gear.json by `tools/world/gear_rules.py`: run that again after a change to a `ward`, `rule` or `charm`.
+- **Around a duel.** Either ante drawn anew (`POST duels/{id}/reroll`), a chance to keep one's ante on a loss, less to pay for walking away. In dungeons more life to go in with, some back for each duel won, and a flask to drink from (`POST dungeon/flask`), once or twice for each dungeon.
+- **In the world.** More coins from duels and bounties, better prices in shops (never so good that cards could be bought and sold at a profit, `Gear.Sells` and `Gear.Asks`; the page works out the first for itself, `sells`), robbers who get nothing, more equipment found. On foot (`sim.kit`, `systems/gear.ts`): speed, roads, water, being noticed, light at night, the map, peace after a duel, stunned creatures.
+- **Where it comes from** (`GearModule.Odds`): a guardian and a castle's great chest always have a piece; a dungeon's great chest, a hoard, a torn map's hole, a turnkey, a robber and a bounty sometimes; a duel or a chest on the road one time in twenty-five. The outfitter in each town has four, others with every restocking, and buys any for half its price. The Black Lotus and its like come only from guardians and castles until three sets are out. Every color begins with a small one: Ivory Cup, Crystal Rod, Throne of Bone, Iron Star, Wooden Sphere. Old games were given theirs as well.
+- Nothing is changed or sold while a duel is on. How strong it all is hasn't been measured in play: the numbers are guesses, in gear.json.
 
 ## Sound
 

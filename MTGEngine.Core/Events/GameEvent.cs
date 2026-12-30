@@ -10,8 +10,8 @@ public abstract record GameEvent;
 public sealed record GameStarted(int Seed, ImmutableArray<string> PlayerNames) : GameEvent;
 /// <summary>A player begins with these in play and so many cards more in hand (<see cref="HeadStart"/>). Said before they are put there.</summary>
 public sealed record BeganAhead(PlayerId Player, ImmutableList<string> InPlay, int Cards, ImmutableList<ObjectId> Objects) : GameEvent;
-/// <summary>A rule of the house (<see cref="HouseRule"/>), and the objects that hold it. Said before they are made.</summary>
-public sealed record HouseRuled(string Name, string Text, ImmutableList<ObjectId> Objects) : GameEvent;
+/// <summary>A rule of the house (<see cref="HouseRule"/>), and the objects that hold it. Said before they are made. With a <paramref name="Wearer"/> it is what that player wears, and holds for them alone.</summary>
+public sealed record HouseRuled(string Name, string Text, ImmutableList<ObjectId> Objects, PlayerId? Wearer = null) : GameEvent;
 /// <param name="Extra">An extra turn ("take an extra turn after this one"), not the one turn order gave.</param>
 public sealed record TurnBegan(int Turn, PlayerId Player, bool Extra = false) : GameEvent;
 public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;

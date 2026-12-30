@@ -90,6 +90,8 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market,
         var kept = deck?.Copies.Concat(deck.Side).Select(x => x.Id).ToHashSet();
         var loot = store.Together(w =>
         {
+            if (_chance.Next(100) < Gear.On(w, player).Theft)
+                return null;
             var spare = kept is null ? [] : w.Copies(player).Where(x => !x.Stored && !kept.Contains(x.Id) && !Starters.IsFree(x.Name) && market.Worth(x) <= Dearest).ToList();
             var purse = w.Scalar<int>("select Coins from WorldPlayer with (updlock) where PlayerId = @player", new { player });
             if (spare.Count > 0 && (takes == "card" || purse == 0 || _chance.Next(100) < 45))

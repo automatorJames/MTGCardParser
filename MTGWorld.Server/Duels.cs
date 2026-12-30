@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using MTGDuel.Server.Bots;
@@ -36,9 +37,17 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>), and
 /// <see cref="Small"/> that only commons were at stake (<see cref="WorldGame.SmallStakes"/>), which the player is told.
 /// <see cref="PayOff"/> is what the player can pay instead of playing, where that can be done.
+/// <see cref="Rolls"/> is how often the player can still have either stake drawn anew, by what they wear, and <see cref="Gear"/> what of that is of use here, by key.
 /// <see cref="Older"/> says that it isn't the duel that was asked for, but one with somebody else that the player was still in the middle of.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Small = false, bool Older = false, PayOffView PayOff = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Small = false, bool Older = false, PayOffView PayOff = null, RollsView Rolls = null, IReadOnlyList<string> Gear = null);
+
+/// <summary>How often each stake can be drawn anew before the duel.</summary>
+public sealed record RollsView(int Yours, int Theirs);
+/// <summary>What is staked now that a card was drawn anew, as <see cref="DuelView"/> has it.</summary>
+public sealed record RolledView(string Yours, string Theirs, int? Copy, string TheirSet, bool Small, RollsView Rolls);
+/// <summary>Which stake is to be drawn anew: the other's, or one's own.</summary>
+public sealed record Roll(bool Theirs);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -117,6 +126,8 @@ public sealed class Duels
                 (yours, staked) = (risk.Name, risk.Id);
             var set = with.StakeSet ?? _store.Printings.Of(theirs, _store.Released(player), _store.Printings.SetOf(rival.Name));
             var (you, them) = Balance.Sides(with, Links(player));
+            IReadOnlyList<Gear> worn = Gear.Works(with.Kind, with.Place) ? _store.Together(w => Gear.Worn(w, player)) : [];
+            (you, them) = Gear.Dress(worn, you, them, with.Carried is not null);
             var house = with.House ?? [];
             var learned = own is null && Learned.Has(with.Rival, released);
             Match match;
@@ -133,8 +144,8 @@ public sealed class Duels
             }
             try
             {
-                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, _game.Small(rival.Name, yours), PayOff: _store.Together(w => PayOff.For(w, player, ante)));
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set, Firm: with.Stake is not null || with.Risk is not null));
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, _game.Small(rival.Name, yours), PayOff: _store.Together(w => PayOff.For(w, player, ante)), Rolls: _store.Together(w => Rolls(w, player, ante)), Gear: worn.Count > 0 ? [.. worn.Select(x => x.Key)] : null);
             }
             catch
             {
@@ -158,7 +169,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? [], Small: _game.Small(ante.Rival, ante.Yours), PayOff: _store.Together(w => PayOff.For(w, player, ante.AnteId)));
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? [], Small: _game.Small(ante.Rival, ante.Yours), PayOff: _store.Together(w => PayOff.For(w, player, ante.AnteId)), Rolls: _store.Together(w => Rolls(w, player, ante.AnteId)));
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);
@@ -220,6 +231,57 @@ public sealed class Duels
                 _matches.Discard(match);
         }
         return _game.Now(player);
+    }
+
+    static Staked StakedOn(Work w, int player, int ante) =>
+        w.Single<string>("select Detail from WorldAnte with (updlock) where AnteId = @ante and PlayerId = @player and Won is null and MatchId is not null", new { player, ante }) is { } json ? JsonSerializer.Deserialize<Staked>(json, WorldStore.Json) : null;
+
+    /// <summary>How often a stake can still be drawn anew, or null for never.</summary>
+    static RollsView Rolls(Work w, int player, int ante)
+    {
+        if (StakedOn(w, player, ante) is not { Firm: false } staked || !Gear.Works(staked.Kind, staked.Place))
+            return null;
+        var does = Gear.On(w, player);
+        var (yours, theirs) = (Math.Max(0, does.RollYours - staked.RolledYours), Math.Max(0, does.RollTheirs - staked.RolledTheirs));
+        return yours + theirs > 0 ? new(yours, theirs) : null;
+    }
+
+    /// <summary>Before the player has sat down, and with something on that lets them: another card of the same deck is staked instead.</summary>
+    public RolledView Reroll(int player, int id, Roll which)
+    {
+        lock (_beginning)
+        {
+            var ante = _store.Ante(player, id);
+            if (ante is not { Won: null, MatchId: { } table } || Find(table) is not { } match)
+                throw new RefusedException("That duel is over already.");
+            if (_matches.Presence.Here(table) || match.CurrentTurn > 1)
+                throw new RefusedException("The duel has begun, so the ante stays as it is.");
+            var small = Young.Of(ante.Rival) is not null;
+            _store.Together(w =>
+            {
+                if (Rolls(w, player, id) is not { } left || (which.Theirs ? left.Theirs : left.Yours) == 0)
+                    throw new RefusedException("You can\u2019t draw that one again.");
+                var staked = StakedOn(w, player, id);
+                if (which.Theirs)
+                {
+                    var theirs = _game.Another(match.Status().Seats[1].Main, ante.Theirs, small);
+                    var set = _store.Printings.Of(theirs, w.Released(player), _store.Printings.SetOf(ante.Rival));
+                    ante = ante with { Theirs = theirs };
+                    staked = staked with { Set = set, RolledTheirs = staked.RolledTheirs + 1 };
+                }
+                else
+                {
+                    var those = w.Copies(player).Where(x => staked.Copies.Contains(x.Id)).ToList();
+                    var yours = _game.Another(match.Status().Seats[0].Main, ante.Yours, small);
+                    var copies = those.Where(x => x.Name == yours).ToList();
+                    ante = ante with { Yours = yours };
+                    staked = staked with { Copy = copies.Count > 0 ? copies[Random.Shared.Next(copies.Count)].Id : null, RolledYours = staked.RolledYours + 1 };
+                }
+                w.Execute("update WorldAnte set Yours = @Yours, Theirs = @Theirs, Detail = @detail where AnteId = @AnteId", new { ante.Yours, ante.Theirs, ante.AnteId, detail = JsonSerializer.Serialize(staked, WorldStore.Json) });
+            });
+            var staked = _store.Together(w => StakedOn(w, player, id));
+            return new(ante.Yours, ante.Theirs, staked.Copy, staked.Set, _game.Small(ante.Rival, ante.Yours), _store.Together(w => Rolls(w, player, id)));
+        }
     }
 
     static int? Turns(MatchStatus status) => status.Games is [.., { } last] ? last.Turns : null;

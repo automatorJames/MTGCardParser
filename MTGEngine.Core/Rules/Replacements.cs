@@ -740,7 +740,7 @@ public sealed partial class Game
     /// <summary>Prevention stated as a replacement by permanents on the battlefield ("if damage would be dealt to this creature, prevent that damage").</summary>
     IEnumerable<PreventionShield> ReplacementShields()
     {
-        foreach (var source in State.Battlefield.ToList())
+        foreach (var source in State.Battlefield.Concat(State.Emblems).ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, source))
             {
                 var (effect, holds) = ability switch

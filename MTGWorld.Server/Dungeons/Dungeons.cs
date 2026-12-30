@@ -18,8 +18,8 @@ public sealed record DungeonPrize(string Card = null, string Pack = null, int Pa
 /// <param name="PackName">The name of the set the packs are of.</param>
 public sealed record DungeonView(string Key, string Boss, string DeckName, SideView Them, int Life, DungeonPrize Prize, string PackName, bool Done);
 
-/// <summary>The dungeon the player is in the middle of: the life they have left, of how much, whether they have drunk from the fountain, and whether a duel is on there that hasn't been played out.</summary>
-public sealed record DungeonRunView(string Key, int Life, int Most, bool Drunk, bool Dueling = false);
+/// <summary>The dungeon the player is in the middle of: the life they have left, of how much, whether they have drunk from the fountain, whether a duel is on there that hasn't been played out, and how often they can still drink of what they carry themselves.</summary>
+public sealed record DungeonRunView(string Key, int Life, int Most, bool Drunk, bool Dueling = false, int Flasks = 0);
 
 public sealed record DungeonPart(DungeonRunView Run);
 

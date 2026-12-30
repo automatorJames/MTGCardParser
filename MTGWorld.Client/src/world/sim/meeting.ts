@@ -31,7 +31,7 @@ export function dismiss(sim: Sim, won = true) {
   }
   const { foe, how } = sim.encounter
   sim.encounter = null
-  sim.shield = SHIELD
+  sim.shield = SHIELD + sim.kit.calm
   sim.away = true
   slipAway(sim, foe)
   if (won) fall(sim, foe)
@@ -52,7 +52,7 @@ export function skip(sim: Sim) {
   const post = sim.against, foe = sim.encounter?.foe ?? (post ? [...sim.mobs, ...sim.actors].find(a => a.post === post) : undefined)
   sim.encounter = null
   sim.against = null
-  sim.shield = SHIELD
+  sim.shield = SHIELD + sim.kit.calm
   sim.away = true
   if (!foe || sim.systems.some(s => s.skipped?.(sim, foe))) return
   if (!foe.post && foe.traits?.behavior !== 'guard' || sim.area.deep && foe.post && !foe.post.endsWith('/boss')) kill(sim, foe)

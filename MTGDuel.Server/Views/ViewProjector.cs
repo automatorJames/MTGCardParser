@@ -235,7 +235,7 @@ public static class ViewProjector
             Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
             Buffs: obj.Zone == Zone.Battlefield && creature ? Buffs(state, obj, viewer) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null,
-            House: obj.Zone == Zone.Command && obj.Chosen(Game.OfTheHouse) is not null ? true : null,
+            House: obj.Zone == Zone.Command && obj.Chosen(Game.OfTheHouse) is { } how && how != Game.Worn ? true : null,
             Copier: obj.OriginalCard is { } own && own.Name != cardName && !obj.FaceDown ? own.Name : null,
             TokenAbilities: obj.IsToken ? card.Abilities.Count : null);
     }

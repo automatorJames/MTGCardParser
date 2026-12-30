@@ -294,7 +294,8 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
         var again = regret.Back(id, 6);
         Assert.Contains(again.Cards.SelectMany(c => c.Copies), c => c.Id == dear);
         Assert.Contains(Stores.View(id, 6).Cards, c => c.Id == ware.Id);
-        Assert.DoesNotContain(Stores.View(id, 6).Cards, c => c.Name == "Shivan Dragon");
+        // (The shop may have one of its own.)
+        Assert.Equal(x.Cards.Where(c => c.Name == "Shivan Dragon").Sum(c => c.Count), Stores.View(id, 6).Cards.Where(c => c.Name == "Shivan Dragon").Sum(c => c.Count));
         after = Stores.Swap(id, 6, Deal(0, ware.Id, copies: dear));
         // One card of little worth doesn't move the twig.
         var least = Give(id, "Fog", 90);

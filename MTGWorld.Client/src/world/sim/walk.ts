@@ -194,7 +194,7 @@ export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   }
   // In the air it is the leap that carries, whatever lies below; but a leap out of water carries no faster than wading.
   if (grounded(sim, p)) sim.soaked = false
-  const pace = WALK * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? sim.knack.wade : Math.max(sim.trick ? HOP : 1.05, footing(sim, p)))
+  const pace = WALK * (sim.area === sim.world ? sim.kit.pace : 1) * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? Math.max(sim.knack.wade, sim.kit.wade) : Math.max(sim.trick ? HOP : 1.05, footing(sim, p)))
   drive(sim, p, x * pace, y * pace, dt, grounded(sim, p) ? 24 : 7)
   if (sim.bold && !grounded(sim, p) && Math.hypot(x, y) > 0.3) bump(sim, x, y)
   const under = sim.area.hurdle[tileAt(sim.area, p.x, p.y)]

@@ -1,9 +1,9 @@
 import type { Noises } from './index.ts'
 
-/** What the small things sound like: hats going on and off, and one that has been won. */
+/** What the small things sound like: equipment put on and off, and a piece that has been found. */
 export const SMALL: Noises = {
-  hat: s => { s.hiss({ from: 900, to: 400, type: 'bandpass', long: 0.09, vol: 0.16 }); s.tone({ type: 'sine', from: 300, to: 190, long: 0.08, vol: 0.2, at: 0.05 }) },
-  unhat: s => s.tone({ type: 'sine', from: 190, to: 420, long: 0.09, vol: 0.16 }),
+  equip: s => { s.hiss({ from: 900, to: 400, type: 'bandpass', long: 0.09, vol: 0.16 }); s.tone({ type: 'sine', from: 300, to: 190, long: 0.08, vol: 0.2, at: 0.05 }) },
+  unequip: s => s.tone({ type: 'sine', from: 190, to: 420, long: 0.09, vol: 0.16 }),
   pet: s => { s.tone({ type: 'sine', from: 520, to: 880, long: 0.12, vol: 0.13 }); s.tone({ type: 'sine', from: 700, to: 1180, long: 0.14, vol: 0.12, at: 0.13 }) },
   scrabble: s => s.hiss({ from: 700, to: 260, type: 'bandpass', long: 0.08, vol: 0.12 }),
   paper: s => { s.hiss({ from: 2600, to: 1500, type: 'bandpass', long: 0.14, vol: 0.14 }); s.hiss({ from: 1800, to: 3000, type: 'bandpass', long: 0.1, vol: 0.12, at: 0.13 }) },
@@ -49,6 +49,5 @@ export const SMALL: Noises = {
   unplug: s => { s.tone({ type: 'sawtooth', from: 110, to: 28, long: 0.6, vol: 0.1 }); s.tone({ type: 'triangle', from: 300, to: 130, long: 0.09, vol: 0.24, at: 0.35 }) },
   wind: s => { for (let i = 0; i < 12; i++) s.hiss({ from: 1500, to: 900, type: 'bandpass', long: 0.03, vol: 0.14, at: i * 0.07 }); [523, 659, 587, 784, 698, 880].forEach((f, i) => s.tone({ type: 'sine', from: f * 2, long: 0.4, vol: 0.05, at: 1 + i * 0.24 })) },
   poof: s => s.hiss({ from: 1400, to: 300, type: 'bandpass', long: 0.18, vol: 0.16 }),
-  newhat: s => [523, 659, 784, 1047].forEach((f, i) => s.tone({ type: 'triangle', from: f, long: 0.16, vol: 0.14, at: i * 0.075 })),
-  crow: s => { for (const [f, to, at, long] of [[620, 760, 0, 0.12], [640, 820, 0.16, 0.12], [780, 1050, 0.32, 0.22], [1040, 560, 0.54, 0.5]] as const) s.tone({ pulse: 0.3, from: f, to, long, vol: 0.09, at }) },
+  newgear: s => [523, 659, 784, 1047].forEach((f, i) => s.tone({ type: 'triangle', from: f, long: 0.16, vol: 0.14, at: i * 0.075 })),
 }

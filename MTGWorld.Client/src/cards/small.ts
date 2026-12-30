@@ -3,13 +3,10 @@ import { call, current, keep, mine, type Player } from './world.ts'
 
 // What the small things ask of the game's server (MTGWorld.Server/Small).
 
-export interface OwnedHat { key: string; how: string; from: string; at: string }
-export interface HatStock { hats: { key: string; price: number; from: string }[]; minutesLeft: number }
 export interface Catch { kind: 'fish' | 'junk' | 'coins' | 'card'; name: string; says: string; inches: number; record: boolean; coins: number; card: string | null }
 export interface Riddle { riddle: number; text: string; choices: string[]; pays: boolean; solved: number; of: number }
 
 /** What the server says of each, as part of all the player has. */
-export const hatsOf = (p: Player | null): OwnedHat[] => (p?.parts?.hats as { owned: OwnedHat[] } | undefined)?.owned ?? []
 export const beatenOf = (p: Player | null) => (p?.parts?.company as { needs: number; kinds: { creature: string; won: number }[] } | undefined) ?? { needs: 3, kinds: [] }
 export const toysOf = (p: Player | null) => (p?.parts?.toys as { sights: number[]; caught: number; longest: number; riddles: number } | undefined) ?? { sights: [], caught: 0, longest: 0, riddles: 0 }
 
@@ -21,8 +18,6 @@ async function change<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const small = {
-  hats: (town: number) => call<HatStock>(mine(`/hats/${town}`)),
-  buyHat: async (key: string, town: number) => { keep(await call<Player>(mine('/hats'), 'POST', { key, town })) },
   news: () => call<News[]>(mine('/mulligan')),
   fish: () => change<Catch>('/fish'),
   riddle: () => call<Riddle>(mine('/riddle')),

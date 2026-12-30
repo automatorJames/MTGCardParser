@@ -59,7 +59,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
   if (['flee', 'peek', 'trip', 'squeeze', 'bolt'].includes(a.mood)) a.nerve -= dt
   if (a.fled && a.nerve < -LATEST) { flown(sim, a); return }
   // Couriers run from the player whatever the player has just been through.
-  const sight = t.sight * sim.knack.seen, flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
+  const sight = t.sight * sim.knack.seen * sim.kit.seen, flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
   const wary = sim.grace <= 0 && p.mood !== 'fallen' && !spared
   if (spared && (a.mood === 'chase' || a.mood === 'notice' || a.mood === 'fume')) { a.mood = 'home'; a.timer = 2 }
   if (sim.away && !flees && a.mood !== 'hidden' && a.mood !== 'bolt' && a.mood !== 'squeeze' && keepOff(sim, a, toPlayer, dt)) return

@@ -13,9 +13,9 @@ export function over(sim: Sim, a: Actor, x = a.x, y = a.y): boolean { return a =
 
 export function footing(sim: Sim, a: Actor): number {
   const me = a === sim.player, k = tileAt(sim.area, a.x, a.y)
-  if (over(sim, a) && grounded(sim, a)) return sim.knack.wade
+  if (over(sim, a) && grounded(sim, a)) return Math.max(sim.knack.wade, sim.kit.wade)
   if (me && sim.area.blocked[k] === GROWTH) return BRUSH
-  return (sim.area.kind !== 'dungeon' && sim.area.region[k] === Black ? 0.85 : 1) * (me && (sim.area.ground[k] === Ground.Road || sim.area.ground[k] === Ground.Bridge) ? sim.knack.road : 1)
+  return (sim.area.kind !== 'dungeon' && sim.area.region[k] === Black ? 0.85 : 1) * (me && (sim.area.ground[k] === Ground.Road || sim.area.ground[k] === Ground.Bridge) ? sim.knack.road * sim.kit.road : 1)
 }
 
 /** How high an actor's feet are, wherever it is. */

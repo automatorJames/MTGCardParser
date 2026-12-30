@@ -66,7 +66,7 @@ public sealed class AheadTests(Corpus corpus) : IClassFixture<Corpus>
 
     static MatchSetup Setup(int bestOf = 1, int seed = 5) => new(
     [
-        new SeatSetup("You", true, null, null, Bears, Life: 6, Ahead: new SeatAhead(2)),
+        new SeatSetup("You", true, null, null, Bears, Life: 6, Ahead: new SeatAhead(2, Worn: ["Darksteel Plate"])),
         new SeatSetup("Uncle Istvan", false, new BotSpec("heuristic"), null, Undead, Life: 9, Ahead: new SeatAhead(1, 1, ["drudge skeletons", "Air Elemental"])),
     ], bestOf, Seed: seed, House: ["Howling Mine", "Castle"]);
 
@@ -83,6 +83,7 @@ public sealed class AheadTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Null(status.Error);
         var texts = sink.Lines.Select(x => x.Text).ToList();
         Assert.Contains("You begin with two Forests in play", texts);
+        Assert.Contains("You wear Darksteel Plate (Creatures you control get +0/+1.)", texts);
         Assert.Contains("Uncle Istvan begins with a Mountain, a Drudge Skeletons and an Air Elemental in play, and an extra card", texts);
         Assert.Contains(texts, x => x.StartsWith("The rule of the house: Howling Mine (At the beginning of each player's draw step,"));
         Assert.Contains(texts, x => x.StartsWith("Howling Mine triggered"));
@@ -90,7 +91,8 @@ public sealed class AheadTests(Corpus corpus) : IClassFixture<Corpus>
         var first = sink.Views.First();
         Assert.Equal([(6, 2, 7), (9, 3, 8)], first.Players.OrderBy(p => p.Name == "You" ? 0 : 1).Select(p => (p.Life, first.Objects.Count(o => o.Zone == "Battlefield" && o.Controller == p.Id), p.Hand.Count)));
         // Castle says "you", so there is one for each.
-        Assert.Equal(["Castle", "Castle", "Howling Mine"], first.Objects.Where(o => o.Zone == "Command").Select(o => o.Name).Order());
+        Assert.Equal(["Castle", "Castle", "Darksteel Plate", "Howling Mine"], first.Objects.Where(o => o.Zone == "Command").Select(o => o.Name).Order());
+        Assert.Equal([(true, "You")], first.Objects.Where(o => o.Name == "Darksteel Plate").Select(o => (o.House is null, first.Players.Single(p => p.Id == o.Controller).Name)));
 
         var replay = GameReplay.Read(status.Games[0].LogPath);
         var again = replay.Run(corpus.Catalog);

@@ -30,7 +30,7 @@ export function reachOut(sim: Sim, toward?: number, to: Interest | null = sim.ta
     const soul = soulOf(sim.world, to.soul), matter = soul && matterOf(sim, soul, to)
     if (matter) { say(sim, to, matter.says); matter.then?.(sim) }
     // Those who live in a town say what they know; everybody else, what they always say.
-    else if (soul && to.said >= to.lines.length) say(sim, to, voicesOf(sim).speak(sim, soul, to))
+    else if (soul && to.said >= to.lines.length) say(sim, to, voicesOf(sim).speak(sim, soul))
     else say(sim, to, to.lines[to.said++ % to.lines.length])
   } else placeOf(to).enter(sim, to)
 }

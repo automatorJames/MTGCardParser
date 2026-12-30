@@ -46,19 +46,17 @@ test('the swing carries a good way, and the feather makes a jump last', () => {
   assert.ok(long() > plain * 1.6)
 })
 
-test('the sundial puts up with three pushes, and throws off whoever pushes a fourth time', () => {
-  const sim = begun(), beards = () => sim.wants.filter(w => w.kind === 'ask' && w.ask === 'beard').length
+test('the sundial puts up with three pushes, and throws off whoever pushes a fourth time, and makes it midnight', () => {
+  const sim = begun()
   for (let i = 0; i < 4; i++) {
     const s = before(sim, 2), at = sim.time
     sim.act()
     assert.equal(sim.time - at > 60, i < 3)
     until(sim, () => false, 4)
-    assert.equal(beards(), i < 3 ? 0 : 1)
-    if (i === 3) assert.ok(Math.hypot(sim.player.x - s.ex, sim.player.y - s.ey) > 2)
+    if (i === 3) { assert.ok(Math.hypot(sim.player.x - s.ex, sim.player.y - s.ey) > 2); assert.ok(sim.hour < 0.5, `${sim.hour}`) }
   }
   // It has made its point, and starts afresh; and pushed now and then it never minds.
-  for (let i = 0; i < 6; i++) { before(sim, 2); sim.act(); until(sim, () => false, 46) }
-  assert.equal(beards(), 1)
+  for (let i = 0; i < 6; i++) { const at = (before(sim, 2), sim.time); sim.act(); assert.ok(sim.time - at > 60); until(sim, () => false, 46) }
 })
 
 test('the sundial moves the day on, and what was tried is remembered', () => {

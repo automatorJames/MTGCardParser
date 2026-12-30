@@ -16,7 +16,8 @@ import type { Bounties } from '../systems/bounties.ts'
 import { catsOf } from '../systems/cats.ts'
 import { chartOf } from '../systems/chart.ts'
 import { companyOn } from '../systems/company.ts'
-import { hatsOn } from '../systems/hats.ts'
+import { gearOf } from '../gear/goods.ts'
+import { gearOn } from '../systems/gear.ts'
 import { landsOpen, linksOf } from '../systems/links.ts'
 import { marketOf, OPENS as LAMPS } from '../systems/market.ts'
 import { ownShopOf } from '../systems/ownshop.ts'
@@ -102,8 +103,8 @@ function relation(t: Tie, me: Soul): string {
 }
 const KINDS: Partial<Record<number, Topic>> = { [White]: 'crypt', [Blue]: 'library', [Black]: 'catacomb', [Red]: 'foundry', [Green]: 'cellar', [Colorless]: 'archive' }
 
-/** All that this one could say to the player just now. who is them, as they stand there. */
-export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
+/** All that this one could say to the player just now. */
+export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
   const { world, day } = sim, home = me.town, here = { x: home.ex, y: home.ey }, open = landsOpen(sim), all: Fact[] = []
   const cellOf = (p: At): number => world.cell?.[tileAt(world, p.x, p.y)] ?? 0, there = (s: Site) => ({ x: s.ex, y: s.ey + 0.5 })
   /** Whether one can come to it, and whether the player has been so near that they will have seen it. */
@@ -244,7 +245,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   else for (const s of sites('town').filter(s => canGo(s) && hasGallery(world, s) && far(s) < HEARD_OF).slice(0, 1)) add('gallery', 'galleryThere', 42, { town: s.name, way: way(s) })
   if (me.spot === 'street' || me.spot === 'inn') {
     add('well', 'well', 36)
-    add('hatter', 'hatter', 33)
+    add('outfitter', 'outfitter', 38)
     if (!sim.emptied.has(`chest/${home.id}`)) add('chest', 'chest', 42)
   }
   for (const h of sim.system<Bounties>('bounties').held) {
@@ -279,8 +280,8 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   if (know.mat) add(`mat/${know.mat}`, 'mat', 44, { mat: know.mat })
   const count = travelsOf(sim).count.towns.length
   if (count >= 5) add(`towns/${Math.floor(count / 5)}`, 'seenTowns', 42, { n: words(count) })
-  const hat = who && hatsOn(sim).opinion(sim, who)
-  if (hat) all.push({ key: `hat/${hatsOn(sim).worn}/${day}`, lines: [hat], weight: hatsOn(sim).worn && luck(day + 52) < 0.35 ? 77 : 38, b: {} })
+  const worn = gearOn(sim).worn, piece = worn.length ? gearOf(worn[Math.floor(luck(day + 53) * worn.length)]) : undefined
+  if (piece) add(`gear/${piece.key}`, piece.tier > 2 ? 'gearFine' : 'gearWorn', luck(day + 52) < 0.25 ? 72 : 38, { gear: piece.name })
 
   // What is always so where they are.
   if (me.nth === 0 && me.spot !== 'street' && me.spot !== 'store') add(`own/${me.spot}`, me.spot, 45)

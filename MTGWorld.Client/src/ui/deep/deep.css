@@ -35,5 +35,7 @@
 .deep-life b { font-weight: 400; font-size: 23px; }
 .deep-life small { color: #b3a7ad; font-size: 14px; }
 .deep-life .vial { grid-column: 2; font-size: 14px; line-height: 1.1; color: #a8dcf4; }
+.deep-life .flask { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; margin-top: 6px; padding: 3px 10px 3px 5px; background: #251d30; border: 1px solid #8a7440; border-radius: 4px; font-size: 14px; }
+.deep-life .flask:disabled { opacity: .5; }
 .deep-life .vial.dry { color: #857a8a; }
 @media (prefers-reduced-motion: reduce) { .deep-door article, .deep-life .low { animation: none; } }
