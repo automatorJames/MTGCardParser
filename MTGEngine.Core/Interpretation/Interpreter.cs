@@ -4643,6 +4643,9 @@ public static class Interpreter
             {
                 var firstMade = state.NextObjectId;
                 ImmutableList<TargetRef> forAll = null;
+                // "For each creature you control, you may search your library for a creature card with the same name …. Put those cards onto the
+                // battlefield" (Doubling Chant): all that were found.
+                ImmutableList<TargetRef> foundForAll = forEach.Effect is SearchLibrary { Placement: null } or Optional { Effect: SearchLibrary { Placement: null } } ? [] : null;
                 // "For each opponent, …": each player; otherwise each object.
                 var items = each.Filter?.Kinds is [{ Value: nameof(ObjectKind.Player) }] ? Resolver.Players(each, ctx).Select(TargetRef.Of).ToList() : Resolver.Objects(each, ctx).Select(TargetRef.Of).ToList();
                 foreach (var item in items)
@@ -4655,6 +4658,8 @@ public static class Interpreter
                         ctx = ctx with { Affected = [item] };
                     var before = ctx.Affected;
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
+                    if (foundForAll is not null && !ReferenceEquals(ctx.Affected, before))
+                        foundForAll = foundForAll.AddRange((ctx.Affected ?? []).Where(x => !foundForAll.Contains(x)));
                     if (item.IsPlayer && !ReferenceEquals(ctx.Affected, before))
                         forAll = (forAll ?? []).AddRange((ctx.Affected ?? []).Where(x => forAll?.Contains(x) != true));
                 }
@@ -4662,6 +4667,8 @@ public static class Interpreter
                 // Buzzcrusher): of every player's, not only the last one's.
                 if (forAll is not null)
                     ctx = ctx with { Affected = forAll };
+                if (foundForAll is not null)
+                    return ctx with { Affected = foundForAll, Last = foundForAll };
                 return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 
