@@ -12,6 +12,7 @@ import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filter
 import { usePool, type PoolCard } from './pool'
 import { PrintingPicker } from './PrintingPicker'
 import { printingFor, printingLabel, printingUrl, usePrintings } from './printings'
+import { useAsk } from '../ask'
 import './decks.css'
 
 /** A larger game the builder is opened in, where the player has cards of their own and decks kept with them. */
@@ -91,6 +92,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   const [picking, setPicking] = useState<string | null>(null)
   const [decks, setDecks] = useState<Awaited<ReturnType<BuilderGame['decks']['list']>>>([])
   const [importing, setImporting] = useState(false)
+  const { ask, asking } = useAsk()
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
 
@@ -99,11 +101,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
 
   useEffect(() => { localStorage.setItem(DRAFT, JSON.stringify(draft)) }, [DRAFT, draft])
   useEffect(() => { localStorage.setItem(VIEW, JSON.stringify(view)) }, [VIEW, view])
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirty && deck.main.length + deck.sideboard.length > 0) e.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty, deck])
+  // (Nobody is asked before the page closes: the draft is kept in the browser at every step, and is there again afterwards.)
 
   const flash = useCallback((text: string, bad = false) => {
     setToast({ text, bad })
@@ -213,30 +211,30 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
     }
   }, [busy, deck, deckId, flash, kept, onOpen, refreshDecks])
 
-  const leaveDeck = () => !dirty || deck.main.length + deck.sideboard.length === 0 || window.confirm(`${deck.name} has unsaved changes. Leave it anyway?`)
+  const leaveDeck = async () => !dirty || deck.main.length + deck.sideboard.length === 0 || await ask({ title: `Leave ${deck.name}?`, text: 'What you have changed in it since it was last saved is lost.', yes: 'Leave it', no: 'Stay', grave: true })
 
   // In a game a changed deck that can be played is kept as one walks off with it; only one that can't be is asked about.
   const leaveBuilder = async () => {
     if (game && dirty && problems.length === 0) {
       try { const { deck: saved } = await kept.save(deck); localStorage.setItem(DRAFT, JSON.stringify({ deck: saved, saved })) } catch (e) { flash(e instanceof Error ? e.message : String(e), true); return }
       onExit()
-    } else if (leaveDeck()) onExit()
+    } else if (await leaveDeck()) onExit()
   }
 
-  const newDeck = () => {
-    if (!leaveDeck()) return
+  const newDeck = async () => {
+    if (!await leaveDeck()) return
     setDraft({ deck: emptyDeck(), saved: null })
     setHistory([], [])
     onOpen(null)
   }
 
-  const openDeck = (id: string) => {
-    if (!id || id === deck.id || !leaveDeck()) return
+  const openDeck = async (id: string) => {
+    if (!id || id === deck.id || !await leaveDeck()) return
     onOpen(id)
   }
 
   const removeDeck = async () => {
-    if (!deck.id || !window.confirm(`Delete ${deck.name}? This can't be undone.`)) return
+    if (!deck.id || !await ask({ title: `Delete ${deck.name}?`, text: "This can't be undone.", yes: 'Delete it', no: 'Keep it', grave: true })) return
     try {
       await kept.remove(deck.id)
       flash(`Deleted ${deck.name}`)
@@ -312,18 +310,19 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
 
   return (
     <div className="builder">
+      {asking}
       <div className="builder-top">
         <button disabled={busy} onClick={() => void leaveBuilder()} title={game ? undefined : 'Back to the duel setup'}>← {game?.back ?? 'Duel'}</button>
         <input className="deck-name" value={deck.name} onChange={(e) => setDraft((d) => ({ ...d, deck: { ...d.deck, name: e.target.value } }))} aria-label="Deck name" />
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● unsaved' : 'saved'}</span>
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
-        <select value={deck.id ?? ''} onChange={(e) => openDeck(e.target.value)} title="Open a saved deck">
+        <select value={deck.id ?? ''} onChange={(e) => void openDeck(e.target.value)} title="Open a saved deck">
           <option value="">Open a deck</option>
           {/* The decks the setup screen lists (the bot playtests' too only when it shows them), and the one open. */}
           {deck.id && !decks.some((d) => d.id === deck.id) ? <option value={deck.id}>{deck.name}</option> : null}
           {decks.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ' ⚠' : ''}</option>)}
         </select>
-        <button onClick={newDeck}>New</button>
+        <button onClick={() => void newDeck()}>New</button>
         <button onClick={() => setImporting(true)} title="Add cards from a pasted list">Import</button>
         {/* The tooltip sits on a wrapper: a disabled button doesn't get the pointer in every browser. */}
         <span className="tip-wrap" title={exportBlocked ?? 'Copy the list to the clipboard and download it as text'}>

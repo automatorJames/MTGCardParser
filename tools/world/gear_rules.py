@@ -48,13 +48,38 @@ def pump(more, **what):
 
 
 UPKEEP = {"$kind": "PhaseEvent", "At": {"Phase": "Upkeep", "Part": "Beginning", "Whose": YOU, "Next": False}}
+MINE = {"Controller": {"Player": YOU, "Relation": "Control", "Negated": False}}
+
+
+def whenever(what, event, effect):
+    """Whenever that happens to one of them, or to a land, of the wearer's."""
+    return {"$kind": "TriggeredAbility", "Trigger": {"$kind": "ObjectEvent", "Subject": {**objects("Any", what, "CardType", **MINE), "Binding": "#1"}, "Events": [event]}, "Effect": effect}
+
+
+def gain(n):
+    return {"$kind": "GainLife", "Player": YOU, "Amount": number(n)}
+
+
+ATTACKING = {"Qualifiers": [{"Quality": "Attacking", "Negated": False, "Vocabulary": "CombatState"}]}
+DRAW = {"$kind": "Draw", "Player": YOU, "Count": ONE, "UpTo": False, "Additional": False}
 HAND = objects("All", "Card", "ObjectKind", Zone={"Zone": "Hand", "Owner": YOU})
 RULES = {
     "tower": ("at the beginning of your upkeep, you gain x life, where x is the number of cards in your hand minus 4.", {"$kind": "TriggeredAbility", "Trigger": UPKEEP, "Effect": {"$kind": "LetVariable",
         "Effect": {"$kind": "GainLife", "Player": YOU, "Amount": {"$kind": "Variable", "Name": "X"}}, "Name": "X", "Definition": {"$kind": "Arithmetic", "Left": {"$kind": "CountOf", "Of": HAND}, "Operator": "Minus", "Right": number(4)}}}),
     "scry": ("at the beginning of your upkeep, scry 1.", {"$kind": "TriggeredAbility", "Trigger": UPKEEP, "Effect": {"$kind": "KeywordAction", "Actions": [{"Keyword": "Scry", "Amount": ONE}]}}),
-    "haste": ("creatures you control have haste.", pump({}, Keywords=[{"Keyword": "Haste"}])),
     "tough": ("creatures you control get +0/+1.", pump({}, Power=number(0), Toughness=ONE)),
+    "vigil": ("creatures you control have vigilance.", pump({}, Keywords=[{"Keyword": "Vigilance"}])),
+    "chill": ("attacking creatures your opponents control get -1/-0.", {"$kind": "StaticAbility", "Effect": {"$kind": "Pump", "Objects": {**objects("All", "Creature", "CardType", **ATTACKING, Controller={"Player": {"$kind": "PlayerSelector",
+        "Kind": "YourOpponents"}, "Relation": "Control", "Negated": False}), "Binding": "#1"}, "Power": number(-1), "Toughness": number(0), "Remove": False}}),
+    "sprout": ("whenever a land you control enters, you gain 1 life.", whenever("Land", "EntersTheBattlefield", gain(1))),
+    "sip": ("whenever a creature you control deals combat damage to a player, you gain 1 life.", whenever("Creature", "DealsCombatDamageToAPlayer", gain(1))),
+    "clamp": ("whenever a creature you control dies, you may pay {2}. if you do, draw a card.", whenever("Creature", "Dies", {"$kind": "Sequence", "Steps": [
+        {"$kind": "Optional", "Effect": {"$kind": "PayCost", "Cost": {"$kind": "PayMana", "Symbols": ["{2}"]}, "Player": YOU}, "Chooser": YOU},
+        {"$kind": "Conditional", "If": {"$kind": "OutcomeCondition", "Player": YOU, "Result": "Did"}, "Then": DRAW}]})),
+    "strike": ("attacking creatures you control get +1/+1.", pump(ATTACKING, Power=ONE, Toughness=ONE)),
+    "smash": ("attacking creatures you control get +1/+0 and have trample.", pump(ATTACKING, Power=ONE, Toughness=number(0), Keywords=[{"Keyword": "Trample"}])),
+    "alone": ("whenever a creature you control attacks alone, it gets +1/+0 until end of turn.", whenever("Creature", "AttacksAlone", {"$kind": "Pump", "Objects": {"$kind": "Reference", "Binding": "#1", "Text": "it", "Antecedent": "creature"},
+        "Power": ONE, "Toughness": number(0), "Remove": False, "Duration": {"$kind": "UntilPhase", "Phase": {"Phase": "EndOfTurn", "Next": False}}})),
     "attack": ("attacking creatures you control get +1/+0.", pump({"Qualifiers": [{"Quality": "Attacking", "Negated": False, "Vocabulary": "CombatState"}]}, Power=ONE, Toughness=number(0))),
 }
 

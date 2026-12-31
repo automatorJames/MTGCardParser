@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAsk } from '../ask'
 
 interface SavedMatch { id: string; savedUtc: string; game: number; bestOf: number; seat: number; seats: { name: string; deck: string }[] }
 
@@ -35,6 +36,7 @@ export function SavedMatches({ onContinue }: { onContinue: (matchId: string, sea
 /** The matches left with "Save and leave", to go on with or delete; nothing when there are none. */
 function KeptMatches({ onContinue }: { onContinue: (matchId: string, seat: number) => void }) {
   const [saved, setSaved] = useState<SavedMatch[]>([])
+  const { ask, asking } = useAsk()
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => {
     fetch('/api/saved-matches').then((x) => (x.ok ? x.json() : [])).then(setSaved).catch(() => {})
@@ -48,12 +50,13 @@ function KeptMatches({ onContinue }: { onContinue: (matchId: string, seat: numbe
     load()
   }
   const remove = async (m: SavedMatch) => {
-    if (!window.confirm('Delete this saved match?')) return
+    if (!await ask({ title: 'Delete this saved match?', text: m.seats.map((s) => `${s.name} (${s.deck})`).join(' vs '), yes: 'Delete it', no: 'Keep it', grave: true })) return
     await fetch(`/api/saved-matches/${m.id}`, { method: 'DELETE' })
     load()
   }
   return (
     <div className="saved-matches">
+      {asking}
       <h3>Saved matches</h3>
       {saved.map((m) => (
         <div key={m.id} className="saved-match">

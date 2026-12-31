@@ -84,6 +84,8 @@ export interface Actor {
   /** Whether it was going round something when last looked at. */
   round: boolean
   vain: number
+  /** For how many seconds one that hunts has had no way to a player who is far off. */
+  lost?: number
   /** Where it last was more than a step away from, and for how long it has been no further. */
   pin?: { x: number; y: number; long: number }
   antic: Antic

@@ -54,7 +54,10 @@ function wards({ by, from }: Ward): string {
 }
 const RULES: Record<string, string> = {
   tower: 'At the start of each of your turns, gain 1 life for each card in your hand past four.', scry: 'At the start of each of your turns, look at the top card of your deck. You may put it on the bottom.',
-  haste: 'Your creatures can attack on the turn they come into play.', tough: 'Your creatures get +0/+1.', attack: 'Your creatures get +1/+0 while they attack.',
+  vigil: 'Your creatures don\u2019t tap when they attack.', chill: 'Creatures that attack you get -1/-0.', sprout: 'Whenever a land of yours comes into play, you gain 1 life.',
+  sip: 'Whenever a creature of yours deals combat damage to your opponent, you gain 1 life.', clamp: 'Whenever a creature of yours dies, you may pay 2 mana to draw a card.',
+  strike: 'Your creatures get +1/+1 while they attack.', smash: 'Your creatures get +1/+0 and trample while they attack.', alone: 'A creature of yours that attacks alone gets +1/+0.',
+  tough: 'Your creatures get +0/+1.', attack: 'Your creatures get +1/+0 while they attack.',
 }
 
 /** What it does, a line to each thing. duel says whether that is of use in a duel, or else about the world. */

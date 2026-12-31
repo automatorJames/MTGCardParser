@@ -13,6 +13,7 @@ import { Arrows, ChoiceTray, LogPanel, MatchOverlay, TriggerOrderTray, ZoneViewe
 import { BugReportDialog } from './components/BugReport'
 import { AssistantPane } from './components/Assistant'
 import { beside, useBothButtons } from './bothButtons'
+import { useAsk } from '../ask'
 import './duel.css'
 
 export interface DuelViewProps {
@@ -192,6 +193,7 @@ function RailFooter({ onExit, onSave, onReport, staked, peek }: { peek?: boolean
   const aids = useDuel((s) => (s.status?.phase === 'playing' ? s.status.aids : null))
   const undoable = useDuel((s) => !!s.prompt?.undo || !!s.prompt?.actions?.some((x) => x.kind === 'untap'))
   const [menu, setMenu] = useState(false)
+  const { ask, asking } = useAsk()
   const settings = useRef<HTMLDivElement>(null)
   const gear = useRef<HTMLButtonElement>(null)
   // The settings panel closes on a press anywhere outside it (the ⚙ toggles it itself), or on Escape.
@@ -211,11 +213,12 @@ function RailFooter({ onExit, onSave, onReport, staked, peek }: { peek?: boolean
   }, [menu])
   return (
     <div className="rail-footer">
+      {asking}
       <button ref={gear} onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
       {aids ? <button onClick={(e) => { e.stopPropagation(); actions.undoTap() }} disabled={!undoable} aria-label="Undo" title="Undo your last step, and whatever was done in answer (Ctrl+Z). One step only: then you have to do something new first">↶</button> : null}
       {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8 or Ctrl+B)" className="report-bug">🐞</button> : null}
-      {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
+      {actions.transport.interactive ? <button onClick={(e) => { e.stopPropagation(); void ask({ title: 'Concede this game?', text: staked ? 'You lose the duel, and the card you staked.' : 'You lose it.', yes: 'Concede', no: 'Go on playing', grave: true }).then((yes) => { if (yes) void actions.concede() }) }} title="Concede">🏳</button> : null}
       {onSave ? <button onClick={onSave} title="Save and leave: go on with this match later, from the start page">💾</button> : null}
       {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (

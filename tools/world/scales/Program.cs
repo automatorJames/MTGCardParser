@@ -36,6 +36,12 @@ using MTGWorld.Server;
 //                         only those, against every deck that has nine sets or more out
 //   --hold 6              with --climb: how they fare in the keeps, each with one life for all of it (Gauntlet.cs), when they meet so many who have no key; 6,34,16 for
 //                         other numbers than the game's, life and what the fountain gives. With names of keeps (spire) only those
+//   --castle 5            instead: how the starters, and with --climb the players' decks, fare in a castle, with one life for all of it (Gauntlet.cs), when they meet so many who have no
+//                         key; 5,3 how deep it is; with the word plain, against the decks the creatures have on the roads, with solo, the champion alone; --castle 2,0,6 duels:
+//                         single duels with sixteen life at that depth, with so many of the creature's cards better than outside
+//   --swaps 6             with --castle or --hold: so many cards of a creature's deck are better than outside, instead of what the game has (Dwellers.cs)
+//   --gear                instead: what each piece of equipment is worth in duels (or only those named, by key), to the starters, or with --climb to the players' decks
+//   --wear skullclamp     with --castle: what the player wears
 //   --guardians a.json    instead: the guardians as GET /api/world/guardians?released=0 of a running server gives them, against the players' decks at
 //                         twenty life, with all they begin with. By name (keys) only those named; may be given again, for other times
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
@@ -52,7 +58,10 @@ List<Rules> ways = [];
 var (threads, seconds, real, think, apiece, learned) = (8, 60.0, false, false, 1, false);
 string all = null, quick = null, write = null, grow = null, climb = null;
 var lines = 4;
-int[] hold = null;
+int[] hold = null, castle = null;
+var gears = false;
+int? swaps = null;
+List<Gear> worn = [];
 int? waylayers = null;
 var cousin = false;
 for (var i = 0; i < args.Length; i++)
@@ -70,6 +79,10 @@ for (var i = 0; i < args.Length; i++)
         case "--grow": grow = args[++i]; break;
         case "--climb": climb = args[++i]; break;
         case "--hold": hold = [.. args[++i].Split(',').Select(int.Parse)]; break;
+        case "--castle": castle = [.. args[++i].Split(',').Select(int.Parse)]; break;
+        case "--swaps": swaps = int.Parse(args[++i]); break;
+        case "--gear": gears = true; break;
+        case "--wear": worn.AddRange(args[++i].Split(',').Select(x => Gear.Of(x) ?? throw new ArgumentException($"No equipment {x}"))); break;
         case "--lines": lines = int.Parse(args[++i]); break;
         case "--write": write = args[++i]; break;
         case "--real": real = true; break;
@@ -140,19 +153,28 @@ if (players.Count == 0)
     players = [.. Starters.Names.Select((x, i) => new Side(x, new Deck("You", catalog.Cards(Starters.Deck(i)))))];
 Console.WriteLine($"{foes.Count} creatures, {players.Count} decks to play them with; read in {clock.Elapsed.TotalSeconds:F0}s");
 
-if (grow is not null || climb is not null)
+if (grow is not null || climb is not null || castle is not null || gears)
 {
     var life = new Climb(settings, catalog, traits, (yours, theirs, with, links, seed) =>
     {
         var (you, them) = Balance.Sides(with, links);
-        HeadStart Start(SideView x) => new(x.Lands, x.Cards, [.. x.InPlay.Select(catalog.Definition)]);
+        if (with.Kind != Balance.Guardian)
+            (you, them) = Gear.Dress(Climb.Trying.Value ?? worn, you, them, with.Carried is not null);
+        HeadStart Start(SideView x) => new(x.Lands, x.Cards, [.. x.InPlay.Select(catalog.Definition)], x.Worn?.Select(catalog.Worn).ToList());
         var house = with.House is { Count: > 0 } ? SeatAhead.House(catalog, with.House) : null;
         var state = Sit(yours, theirs, with.Strength, (you.Life, them.Life), (Start(you), Start(them)), house, seed, real ? apiece : 0, null).State;
         return (state.Winner is { } winner ? state.Player(winner).Name == "You" : null, state.Turn, state.Players.First(x => x.Name == "You").Life);
     }, threads, seconds);
     if (grow is not null)
         life.Grow(grow, lines);
-    if (hold is not null)
+    life.Swaps = swaps;
+    if (castle is not null && names.Contains("duels"))
+        life.Duels(climb, castle[0], castle[1..]);
+    else if (gears)
+        life.Pieces(climb, names.Count > 0 ? [.. names.Select(x => Gear.Of(x) ?? throw new ArgumentException($"No equipment {x}"))] : [.. Gear.All]);
+    else if (castle is not null)
+        life.Castle(climb, castle[0], castle.Length > 1 ? castle[1] : 1, names.Contains("plain"), names.Contains("solo"));
+    else if (hold is not null)
         life.Hold(climb, [.. names], hold[0], hold.Length > 1 ? hold[1] : null, hold.Length > 2 ? hold[2] : null, hold.Length > 3 ? hold[3] : 0, hold.Length > 4 ? hold[4] : 2, hold.Length > 5 ? hold[5] : 0);
     else if (climb is not null)
         life.Weigh(climb, names.Contains("guardians"), [.. names.Except(["guardians"])]);
@@ -244,15 +266,16 @@ DeckCatalog Read()
 {
     // Those who grow may come by any card there is in the game.
     var pages = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Calendar", "sets.json"));
-    var every = grow is null && climb is null ? [] : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement[]>(pages).SelectMany(x => new[] { "common", "uncommon", "rare" }.SelectMany(r => x.GetProperty(r).EnumerateArray())).Select(x => new DeckEntry(x.GetString(), 1))
+    var every = grow is null && climb is null && castle is null && !gears ? [] : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement[]>(pages).SelectMany(x => new[] { "common", "uncommon", "rare" }.SelectMany(r => x.GetProperty(r).EnumerateArray())).Select(x => new DeckEntry(x.GetString(), 1))
         .Concat(Guardians.All.Concat(Guardians.Lodgers).SelectMany(x => new[] { x.Early, x.Middle, x.Late }).SelectMany(x => new Rival("", "", x.Deck).Deck.Concat((x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest").Select(c => new DeckEntry(c, 1)))));
-    var wanted = Duels.Decks.SelectMany(x => x.Main).Concat(Learned.All.Values.SelectMany(x => x.Deck.Deck)).Concat(waylayers is { } late ? Waylayers.All.SelectMany(x => x.At(late).Deck) : []).Concat(every).Select(x => x.Name).Concat(lairs.SelectMany(x => System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(x), System.Text.Json.JsonSerializerOptions.Web)).SelectMany(x => x.Deck.Select(c => c.Name).Concat(x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest"))).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
+    var wanted = Duels.Decks.SelectMany(x => x.Main).Concat(Learned.All.Values.SelectMany(x => x.Deck.Deck)).Concat(waylayers is { } late ? Waylayers.All.SelectMany(x => x.At(late).Deck) : []).Concat(every).Select(x => x.Name).Concat(Gear.All.SelectMany(x => x.Does.Play ?? [])).Concat(lairs.SelectMany(x => System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(x), System.Text.Json.JsonSerializerOptions.Web)).SelectMany(x => x.Deck.Select(c => c.Name).Concat(x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest"))).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
     var folder = Directory.CreateTempSubdirectory("scales").FullName;
     try
     {
         var path = Path.Combine(folder, "rules.jsonl");
         File.WriteAllLines(path, new[] { settings.RulesPath, Path.Combine(settings.DecksFolder, "vanilla.jsonl") }.Where(File.Exists).SelectMany(File.ReadLines).Where(line =>
             Regex.Match(line, @"^\{""Name"":(""(?:[^""\\]|\\.)*"")") is { Success: true } x && DeckCatalog.Normalize(System.Text.Json.JsonSerializer.Deserialize<string>(x.Groups[1].Value)) is var name && (wanted.Contains(name) || wanted.Contains(name.Split('/')[0]))));
+        File.Copy(Path.Combine(settings.DecksFolder, "gear.jsonl"), Path.Combine(folder, "gear.jsonl"));
         return new DeckCatalog(path, folder);
     }
     finally

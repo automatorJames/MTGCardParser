@@ -1,3 +1,4 @@
+import { prowls } from '../world/mobs.ts'
 import * as THREE from 'three'
 import { type Blaze, Hues, PLAIN } from '../art/hues.ts'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -695,7 +696,7 @@ export class Diorama {
     // Head over heels.
     if (hero && this.tumble > 0) { f.body.rotation.z = -this.tumble * Math.PI * 4; f.body.position.y += 0.5 }
     // Surging, a mob throws itself forward; flagging, it sags.
-    if (o.mood === 'chase' && o.stun <= 0 && o.traits?.behavior === 'roam') {
+    if (o.mood === 'chase' && o.stun <= 0 && prowls(o.traits)) {
       f.body.rotation.z = -Math.sign(o.vx) * Math.min(1, Math.abs(o.vx) / 3) * Math.max(-0.4, Math.min(1, (o.gaitPace - 1) * 2)) * 0.2
       if (o.gait === 'flag') f.body.scale.y *= 0.95 + Math.sin(this.clock * 15) * 0.03
     }

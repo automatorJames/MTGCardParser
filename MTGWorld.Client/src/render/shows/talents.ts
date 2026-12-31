@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { frameOf, heightOf, paintBeast } from '../../art/bestiary.ts'
 import { hex } from '../../art/pixels.ts'
 import { groundAt, wetAt } from '../../world/area.ts'
+import { prowls } from '../../world/mobs.ts'
 import { STEP, SURFACE } from '../../world/sim/types.ts'
 import { companyOn } from '../../world/systems/company.ts'
 import { FLAT, RISES, talentsOn } from '../../world/systems/talents.ts'
@@ -131,7 +132,7 @@ export function talents(): Show {
           if (wetAt(sim.area, p.x, p.y)) break
           for (let i = 0; i < 9; i++) { const w = i * 0.7 + clock * 0.35 * (i % 2 ? 1 : -1), far = 0.35 + (i % 3) * 0.28; glow(g, up(p.x + Math.cos(w) * far, p.y + Math.sin(w) * far * 0.8, 0.12 + Math.sin(clock + i) * 0.06), 44, night ? '120,104,168' : '74,58,110', 0.5, 0.55) }
           // Those who would have seen the player, but for it, and think that they did.
-          for (const a of sim.actors) { const t = a.traits; if (t?.behavior !== 'roam' || a.mood !== 'idle' || a.mind) continue; const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < t.sight && d > t.sight * 0.4 && (clock + a.id) % 3 < 1.3) { const at = up(a.x, a.y, heightOf(a.look) * a.size + 0.3); if (at) over.text('?', at.x, at.y - Math.sin(((clock + a.id) % 3) * 2) * 4, 22, 0.9, '#cbb8ff') } }
+          for (const a of sim.actors) { const t = a.traits; if (!t || !prowls(t) || a.mood !== 'idle' || a.mind) continue; const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < t.sight && d > t.sight * 0.4 && (clock + a.id) % 3 < 1.3) { const at = up(a.x, a.y, heightOf(a.look) * a.size + 0.3); if (at) over.text('?', at.x, at.y - Math.sin(((clock + a.id) % 3) * 2) * 4, 22, 0.9, '#cbb8ff') } }
           break
         }
         case 'gallop': if (me.busy && (sent -= dt) <= 0) { sent = 0.07; for (const o of [p, pet]) over.burst(o.x - Math.cos(me.way) * 0.25, o.y - Math.sin(me.way) * 0.25, 2, hex('#dcc59a'), 0.9, 1.3, 5) } break

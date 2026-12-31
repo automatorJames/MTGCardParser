@@ -43,6 +43,7 @@ sealed partial class Climb
     readonly Printings _printings;
     readonly Ratings _ratings;
     readonly Guardians _guardians;
+    readonly Dwellers _dwellers;
     readonly PayModule _pay;
     readonly Dictionary<string, (string Set, int Strength, int Least, int Most)> _traits;
     readonly CardCatalog _catalog;
@@ -66,6 +67,7 @@ sealed partial class Climb
         }, _calendar);
         _ratings = new Ratings(_pool, catalog, decks, _market);
         _guardians = new Guardians(_pool, catalog, decks, _market, _calendar);
+        _dwellers = new Dwellers(_pool, catalog, decks, _market, _calendar);
         _pay = new PayModule(null, null, _market, _calendar, _printings);
     }
 

@@ -76,6 +76,9 @@ public sealed class GearTests : IDisposable
             // It is called after a card there is, and what is in play is a card that can be played.
             Assert.True(_cards.Pool.Card(x.Name) is not null, x.Name);
             Assert.All(x.Does.Play ?? [], p => Assert.NotNull(_cards.Decks.Definition(p)));
+            // Nothing that is in play from the start can be equipped with, or turns creatures or lands into something else for next to nothing: that wins by itself.
+            Assert.All(x.Does.Play ?? [], p => Assert.DoesNotContain("Equipment", _cards.Pool.Card(p).TypeLine));
+            Assert.DoesNotContain("Zuran Orb", x.Does.Play ?? []);
             Assert.Equal(x.Does.Rules, _cards.Decks.Worn(x.Name) is not null);
         });
         foreach (var tier in new[] { 1, 2, 3 })
@@ -147,7 +150,7 @@ public sealed class GearTests : IDisposable
         _duels.Leave(x, bare.Id);
         Wear(x, "Gilded Lotus", "Sol Ring");
         var one = _duels.Begin(x, Lions());
-        Assert.Equal((bare.You.Life + 1, bare.You.Lands + 1, "Sol Ring"), (one.You.Life, one.You.Lands, string.Join(",", one.You.InPlay)));
+        Assert.Equal((bare.You.Life, bare.You.Lands + 1, "Sol Ring"), (one.You.Life, one.You.Lands, string.Join(",", one.You.InPlay)));
         Assert.Null(one.You.Worn);
         _duels.Leave(x, one.Id);
         Wear(x, "Hematite Talisman", "Leonin Scimitar");

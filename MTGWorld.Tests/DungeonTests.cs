@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MTGDuel.Server;
+using MTGDuel.Server.Cards;
 using MTGDuel.Server.Hubs;
 using MTGDuel.Server.Play;
 using MTGDuel.Server.Views;
@@ -258,5 +259,39 @@ public sealed class DungeonTests : IDisposable
         Assert.Equal(1, _cards.Ledger.Count(x, "dungeon"));
         _dungeons.Leave(x);
         Assert.Null(Run(x));
+    }
+
+    /// <summary>What a creature plays in there: still its own deck, of forty cards that are out and can be played, and better than outside, but with nothing in it that is beyond price.</summary>
+    [Fact]
+    public void Those_who_live_in_there_have_better_decks_than_outside()
+    {
+        var dwellers = new Dwellers(_cards.Pool, _cards.Services.GetRequiredService<CardCatalog>(), _cards.Decks, _cards.Market, _cards.Calendar);
+        var ratings = new Ratings(_cards.Pool, _cards.Services.GetRequiredService<CardCatalog>(), _cards.Decks, _cards.Market);
+        double Worth(Rival x) => x.Deck.Sum(c => c.Count * ratings.Of(c.Name).Score);
+        var (wrong, same, all) = (new List<string>(), 0, 0);
+        foreach (var released in new[] { 0, 3, 8, 14, 29 })
+            foreach (var rival in Rivals.All.Where(x => _cards.Services.GetRequiredService<MTGWorld.Server.Printings>().SetOf(x.Name) is { } set && set.Index <= released))
+            {
+                var (was, now) = (Rivals.At(rival.Name, released), dwellers.At(Fort, rival.Name, released));
+                var had = was.Deck.ToDictionary(x => x.Name, x => x.Count);
+                // (Of what has no color there is little to choose from at first.)
+                if (was.Deck.Any(c => !Starters.IsFree(c.Name) && _cards.Pool.Card(c.Name).Colors.Count > 0))
+                {
+                    all++;
+                    if (Worth(now) < Worth(was) + 5)
+                        same++;
+                }
+                if (now.Name != rival.Name || now.DeckName != was.DeckName || now.Deck.Sum(x => x.Count) != was.Deck.Sum(x => x.Count) || now.Deck.FirstOrDefault(x => x.Name == rival.Name)?.Count < had.GetValueOrDefault(rival.Name))
+                    wrong.Add($"{rival.Name} at {released} isn't itself any more");
+                if (Balance.Burns(now.Deck) > Math.Max(Balance.MostQuickBurn, Balance.Burns(was.Deck)))
+                    wrong.Add($"{rival.Name} at {released} burns too much");
+                wrong.AddRange(now.Deck.Where(x => x.Count > 4 && !Starters.IsFree(x.Name) && x.Count > had.GetValueOrDefault(x.Name) || !had.ContainsKey(x.Name) && (_cards.Decks.Definition(x.Name) is null || !_cards.Calendar.IsOut(x.Name, released) || _cards.Market.Of(x.Name).Price >= Market.Precious))
+                    .Select(x => $"{rival.Name} at {released} has {x.Count} {x.Name}"));
+            }
+        Assert.Empty(wrong);
+        // A few are as good as they can be already.
+        Assert.InRange(same, 0, all / 10);
+        Assert.Equal(dwellers.At(Fort, "Craw Wurm", 0).Deck, dwellers.At("Craw Wurm", 0, Dwellers.Swaps(Fort)).Deck);
+        Assert.Equal(Rivals.At("Craw Wurm", 0).Deck, dwellers.At("Craw Wurm", 0, 0).Deck);
     }
 }

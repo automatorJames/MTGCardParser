@@ -4,6 +4,7 @@ import { SetupScreen } from './app/SetupScreen'
 import { ReplayBrowser } from './app/Replays'
 import { PlaytestDashboard } from './app/Playtest'
 import { DeckBuilder } from './decks/DeckBuilder'
+import { useAsk } from './ask'
 
 type Route = { page: 'setup' } | { page: 'match'; id: string; seat: number; watch?: boolean } | { page: 'replays'; file?: string } | { page: 'decks'; id?: string } | { page: 'playtest' }
 
@@ -46,6 +47,7 @@ export default function App() {
 function LiveMatch({ id, seat, watch, onExit }: { id: string; seat: number; watch?: boolean; onExit: () => void }) {
   const [transport, setTransport] = useState<DuelTransport | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { ask, asking } = useAsk()
   useEffect(() => {
     hubConnection().then((c) => setTransport(watch ? new WatchTransport(c, id, seat) : new SignalRTransport(c, id, seat))).catch((e) => setError(String(e)))
   }, [id, seat, watch])
@@ -57,8 +59,11 @@ function LiveMatch({ id, seat, watch, onExit }: { id: string; seat: number; watc
       if (!(await transport.saveAndLeave!())) await transport.leave()
       onExit()
     } catch (e) {
-      window.alert(`The match couldn't be saved: ${e instanceof Error ? e.message : String(e)}`)
+      void ask({ title: "The match couldn't be saved", text: e instanceof Error ? e.message : String(e), yes: 'Go on playing' })
     }
   }
-  return <DuelView transport={transport} seat={seat} onExit={() => { void transport.leave().catch(() => {}); onExit() }} onSave={watch ? undefined : () => void save()} />
+  return <>
+    <DuelView transport={transport} seat={seat} onExit={() => { void transport.leave().catch(() => {}); onExit() }} onSave={watch ? undefined : () => void save()} />
+    {asking}
+  </>
 }

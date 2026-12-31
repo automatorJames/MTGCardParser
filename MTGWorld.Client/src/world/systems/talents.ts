@@ -1,6 +1,7 @@
 import { KNEE, STAR } from '../../art/legs.ts'
 import { Ground, groundAt, GROWTH, Hurdle, SOLID, tileAt, wetAt } from '../area.ts'
 import { rankOf, type Talent, TALENTS, talentOf } from '../company/talents.ts'
+import { prowls } from '../mobs.ts'
 import { pick } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { drive, grounded, lift, shut } from '../sim/body.ts'
@@ -181,7 +182,7 @@ export function talents(): Talents {
     hush(sim) {
       const p = sim.player
       me.busy = true
-      if (sim.actors.some(a => a.traits?.behavior === 'roam' && a.mood === 'idle' && Math.hypot(a.x - p.x, a.y - p.y) < a.traits.sight)) speak(sim)
+      if (sim.actors.some(a => prowls(a.traits) && a.mood === 'idle' && Math.hypot(a.x - p.x, a.y - p.y) < a.traits!.sight)) speak(sim)
     },
     gallop(sim, _, __, go) {
       const p = sim.player, g = sim.area.ground[tileAt(sim.area, p.x, p.y)], along = companyOn(sim), v = Math.hypot(p.vx, p.vy)
@@ -214,7 +215,7 @@ export function talents(): Talents {
       rest = Math.max(0, rest - dt)
       if (me.poke) me.poke.age += dt
       if (rest > 0 || sim.shield > 0 || Math.hypot(pet.x - p.x, pet.y - p.y) > 4) return
-      const foe = sim.actors.filter(a => a.mood === 'chase' && a.traits?.behavior === 'roam' && !a.mind && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < POKE).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+      const foe = sim.actors.filter(a => a.mood === 'chase' && prowls(a.traits) && !a.mind && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < POKE).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
       if (!foe) return
       rest = REST
       me.busy = true

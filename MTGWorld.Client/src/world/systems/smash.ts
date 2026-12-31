@@ -1,6 +1,7 @@
 import { type Area, GROWTH, groundAt, Hurdle, type Prop, type PropType, tileAt, WATER, wetAt } from '../area.ts'
 import { DAY } from '../day.ts'
 import { COLD, layOut, LEAVES, OCCUPIED, SMASHABLE, type SmashKind, stand, type Thing } from '../marvels/things.ts'
+import { prowls } from '../mobs.ts'
 import { hash2 } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { crosses } from '../sim/blow.ts'
@@ -69,7 +70,7 @@ export function smash(): Smash {
       // One sets off the next, all round the ring, and whoever stands in it sneezes and forgets what they were about.
       const ring = me.things.filter(o => o.scene === t.scene && o.gone === null && o !== t && !chain.some(c => c.t === o)), next = ring.sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0]
       if (next) chain.push({ t: next, left: 0.13 })
-      for (const a of sim.actors) if (a.traits && a.traits.behavior === 'roam' && a.mood !== 'hidden' && Math.hypot(a.x - t.x, a.y - t.y) < 1.7) { a.stun = Math.max(a.stun, 1.2); a.numb = Math.max(a.numb, 6); sim.happen('atchoo', a) }
+      for (const a of sim.actors) if (a.traits && prowls(a.traits) && a.mood !== 'hidden' && Math.hypot(a.x - t.x, a.y - t.y) < 1.7) { a.stun = Math.max(a.stun, 1.2); a.numb = Math.max(a.numb, 6); sim.happen('atchoo', a) }
       if (ring.length) return
     }
     if (t.kind === 'hive') touchesOn(sim).swarm(sim, t.x, t.y)

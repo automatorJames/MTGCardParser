@@ -59,6 +59,17 @@ The late guardians as they are now, every one of them against twelve decks of pl
 - **Nobody is burned out at once.** Against the starters no creature tried wins by the second turn of each side more than two times in a hundred. By the third it is one duel in a hundred in Alpha (761 games). Fast decks of later sets do it more often: Phyrexian Negator 18 of 86, Selenia 16, Serendib Efreet, Grim Lavamancer and Maraxus 12 each. That is starters against creatures met much later.
 - **Second decks** (`Rivals/Learned.cs`) are more than one strength harder: starters beat them 58, 41, 37 and 23 of a hundred at strengths 2 to 5, and first decks of those strengths 81, 70, 54 and 25. That was before the burn was cut.
 
+## Castles
+
+Measured on December 30 (`--castle 5,1`, with and without `--climb`): the nearest castle with one life for all of it, five creatures, two turnkeys, the fountain and the champion, nobody walked past. *Before* the creatures had the decks they have on the roads.
+
+| deck | all the way, before | all the way, now |
+|---|---|---|
+| a starter's | 6 of 105 | 1 of 438 |
+| after 50 wins | 7% (75 runs, depth 2) | 5% (60 runs, depth 1) |
+
+A single creature there is beaten by a starter 60 to 65 times in a hundred, where it was 78 to 83, and a turnkey 23, where it was 54. The strongholds (`--hold 6`) stayed at 2 to 4 of a hundred, with two better cards to a deck and none for turnkeys; with four and turnkeys as well it was one in 220.
+
 ## How sure it is
 
 Both sides are played by the simple bots, and they are the weak point. **A player who looks ahead wins more:** with `--real` (32 rollouts for the player, the game's own bots for the creatures) the starters won 88 of a hundred against Alpha's creatures (72 to 95; only 32 games), where the simple bots won 64 (60 to 67). Take the tables for how things compare, not for what a good player will meet: for one, the roads may be too easy.

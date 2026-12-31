@@ -40,11 +40,14 @@ import { AMBUSHERS, COURIERS, GUARD_LIFE, GUARDS } from './waylayers.ts'
 
 /**
  * roam: wanders, and gives chase to whoever comes near.
+ * hunt: lives in a dungeon or a castle, goes for whoever comes into the room, and doesn't leave off, whatever it is hit with.
  * guard: stands at its post and never leaves it; it fights when challenged.
  * ambush: lies hidden until someone is close, then springs, too fast to get away from; but it can be parried in its leap.
  * flee: carries something worth having, and runs from the player; but it is nervous, and looks back, and trips.
  */
-export type Behavior = 'roam' | 'guard' | 'ambush' | 'flee'
+export type Behavior = 'roam' | 'hunt' | 'guard' | 'ambush' | 'flee'
+/** Whether it goes about on its feet and gives chase, in whatever way. */
+export const prowls = (t: Traits | null | undefined): boolean => t?.behavior === 'roam' || t?.behavior === 'hunt'
 
 export interface Traits {
   behavior: Behavior
@@ -195,6 +198,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
       return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
+    case 'hunt': return hunting(rollMob('roam', region, strength, r, loot, released, how))
     case 'guard': return mob({ ...GUARDS[region], strength: Math.max(GUARDS[region].strength ?? 4, strength), deck: GUARDS[region].name, life: Math.round(between(r, GUARDS[region].life ?? GUARD_LIFE)), pace: 0, poise: 1, sight: 5 })
     case 'ambush': return mob({ ...AMBUSHERS[region], deck: AMBUSHERS[region].name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
@@ -203,6 +207,13 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
     }
   }
 }
+
+/**
+ * What living in a dungeon makes of one that would else roam: so much faster than its kind, and never slower than so, which is more than the player walks. least and most are as
+ * Traits.pace is; surge is how much of a surge (GAITS) is left to it, being fast already; and sight is how far it sees in the room it is in.
+ */
+export const HUNT = { pace: 1.25, least: 1.15, most: 1.42, surge: 0.5, sight: 12, near: 6 }
+export const hunting = (t: Rolled): Rolled => ({ ...t, behavior: 'hunt', pace: Math.max(HUNT.least, Math.min(HUNT.most, t.pace * HUNT.pace)), wind: Infinity, sight: Math.max(t.sight, HUNT.near) })
 
 /**
  * How a mob runs from one moment to the next in a pursuit. It presses on, then surges, then flags, over and over, so that

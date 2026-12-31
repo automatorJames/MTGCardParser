@@ -1,6 +1,7 @@
 import { groundAt, GROWTH, Hurdle, SOLID, tileAt, WATER } from '../area.ts'
-import { GAITS, LOOT, nextGait, runningPace, strayedBy, SULK, TETHER } from '../mobs.ts'
+import { GAITS, HUNT, LOOT, nextGait, prowls, runningPace, strayedBy, SULK, TETHER } from '../mobs.ts'
 import { findTiles } from '../path.ts'
+import { roomAt } from '../dungeons/deep.ts'
 import { type Actor, type Antic, GRAVITY, LEAP, STEP, TRIP, turnTo, WALK } from './types.ts'
 import { remove } from './blow.ts'
 import { barred, climbOut, drive, footing, grounded, hurdleAhead, lift, open, shut } from './body.ts'
@@ -28,6 +29,8 @@ const SPRING = { gather: 0.25, high: 1.15, long: 0.7, grasp: 0.1 }
 const STUMBLE = { near: 2.3, odds: 0.6, late: 0.95, after: 2, rest: 2 }
 /** Having used up so much of its breath, a mob goes after no one who is further ahead than this. */
 const HEART = { breath: 0.6, gap: 2.3 }
+/** After so many seconds without a way to a player who is far off, one that hunts stays where it is until it sees them again. */
+const LOST = 2.5
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 /** For how many seconds beyond its nerve a courier may go on being about, whatever holds it up, before it is gone. */
@@ -61,7 +64,8 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
   // Couriers run from the player whatever the player has just been through.
   const sight = t.sight * sim.knack.seen * sim.kit.seen, flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
   const wary = sim.grace <= 0 && p.mood !== 'fallen' && !spared
-  if (spared && (a.mood === 'chase' || a.mood === 'notice' || a.mood === 'fume')) { a.mood = 'home'; a.timer = 2 }
+  const hunts = t.behavior === 'hunt'
+  if (spared && (a.mood === 'chase' || a.mood === 'notice' || a.mood === 'fume')) { if (hunts) settleHere(a); else { a.mood = 'home'; a.timer = 2 } }
   if (sim.away && !flees && a.mood !== 'hidden' && a.mood !== 'bolt' && a.mood !== 'squeeze' && keepOff(sim, a, toPlayer, dt)) return
   if (!['chase', 'flee', 'peek', 'trip', 'bolt', 'squeeze'].includes(a.mood)) a.running = Math.max(0, a.running - dt * 1.5)
 
@@ -84,9 +88,11 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + sim.random() * 1.2; a.sure = 0; a.gait = 'press'; a.gaitPace = a.gaitGoal = 1; a.gaitLeft = 0.5 }
       return
     case 'chase': {
-      if (toPlayer > (t.behavior === 'ambush' ? 14 : 10)) { a.mood = 'home'; a.timer = 5; return }
+      if (!hunts && toPlayer > (t.behavior === 'ambush' ? 14 : 10)) { a.mood = 'home'; a.timer = 5; return }
       // So far from home, or over the border, it thinks better of it, even hard on their heels.
-      if (fromHome(a) > TETHER.far || abroad(a) > TETHER.abroad) { quit(sim, a, 4); return }
+      if (!hunts && (fromHome(a) > TETHER.far || abroad(a) > TETHER.abroad)) { quit(sim, a, 4); return }
+      // One that hunts is only shaken off where there is no way to go after them.
+      if (hunts) { a.lost = toPlayer > 10 && !a.route.length && !wayClear(sim, a, p.x, p.y) ? (a.lost ?? 0) + dt : 0; if (a.lost > LOST) { settleHere(a); return } }
       if (a.gather) {
         drive(sim, a, 0, 0, dt, 14)
         a.facing = Math.atan2(p.y - a.y, p.x - a.x)
@@ -109,7 +115,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       if ((a.vain > PATIENCE || a.pin.long > PATIENCE * 2.5) && grounded(sim, a)) { a.pin = undefined; a.mood = 'fume'; a.antic = 'glare'; a.timer = ANTICS.glare; sim.happen('fume', a); return }
       if (t.behavior === 'ambush' && !grounded(sim, a)) spring(sim, a, dt)
       else {
-        if (t.behavior === 'roam') vary(sim, a, toPlayer, dt)
+        if (prowls(t)) vary(sim, a, toPlayer, dt)
         const [x, y] = pursue(sim, a, dt)
         run(sim, a, x, y, dt)
       }
@@ -175,16 +181,25 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       break
     }
   }
-  if (wary && toPlayer < sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush' && (flees || (a.numb <= 0 && fromHome(a) < TETHER.near && abroad(a) < 1))) {
+  if (wary && (hunts ? hasSeen(sim, a, toPlayer) : toPlayer < sight) && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush' && (flees || hunts || (a.numb <= 0 && fromHome(a) < TETHER.near && abroad(a) < 1))) {
     a.mood = 'notice'
     if (flees) a.fled = true
-    a.timer = t.behavior === 'flee' ? 0.25 : 0.5
+    a.timer = flees ? 0.25 : hunts ? 0.35 : 0.5
     sim.happen('notice', a)
     return
   }
   if (t.still && a.mood === 'idle') drive(sim, a, 0, 0, dt, 10)
   else stroll(sim, a, dt, 1.6)
 }
+
+/** One that hunts sees whoever is in the same room, and from elsewhere whoever is near with nothing between them. */
+function hasSeen(sim: Sim, a: Actor, toPlayer: number): boolean {
+  const p = sim.player, d = sim.area.deep, seen = sim.knack.seen * sim.kit.seen, room = d && roomAt(d, a.x, a.y)
+  return (toPlayer < HUNT.sight * seen && !!room && room === roomAt(d, p.x, p.y)) || (toPlayer < a.traits!.sight * seen && wayClear(sim, a, p.x, p.y))
+}
+
+/** Wherever it has got to, there it is at home: the way back may be a long one, round many corners. */
+function settleHere(a: Actor) { a.mood = 'idle'; a.timer = 1; a.hx = a.tx = a.x; a.hy = a.ty = a.y; a.route = []; a.lost = 0 }
 
 /** One that ran is gone for good, out of sight or out of patience. */
 export function flown(sim: Sim, a: Actor) {
@@ -249,18 +264,21 @@ export function wayClear(sim: Sim, a: Actor, x: number, y: number): boolean {
   return true
 }
 
-/** Changes how it runs as the chase goes on. Just as it has the player, it may stumble. */
+/** Changes how it runs as the chase goes on. Just as it has the player, it may stumble; but one that hunts neither stumbles nor flags. */
 export function vary(sim: Sim, a: Actor, gap: number, dt: number) {
   a.sure = (a.sure ?? 0) - dt
-  if (gap < STUMBLE.near && a.sure < 0) {
+  const hunts = a.traits!.behavior === 'hunt'
+  if (!hunts && gap < STUMBLE.near && a.sure < 0) {
     a.sure = STUMBLE.rest
     if (sim.random() < (a.running > STUMBLE.after ? STUMBLE.late : STUMBLE.odds)) { a.gait = 'flag'; a.gaitGoal = 0.35; a.gaitPace = Math.min(a.gaitPace, 0.8); a.gaitLeft = 0.45 + sim.random() * 0.3; sim.happen('stumble', a) }
   }
   if ((a.gaitLeft -= dt) < 0) {
     const was = a.gait
     a.gait = nextGait(was, gap, sim.random)
+    if (hunts && a.gait === 'flag') a.gait = 'press'
     const { pace, time } = GAITS[a.gait]
     a.gaitGoal = pace[0] + sim.random() * (pace[1] - pace[0])
+    if (hunts) a.gaitGoal = 1 + (a.gaitGoal - 1) * HUNT.surge
     a.gaitLeft = time[0] + sim.random() * (time[1] - time[0])
     if (a.gait === 'surge') sim.happen('surge', a)
   }
@@ -361,7 +379,7 @@ export function run(sim: Sim, a: Actor, dx: number, dy: number, dt: number) {
   const t = a.traits!
   a.running += dt
   const pace = WALK * (a.mood === 'bolt' ? BOLT : 1) * runningPace(t, {
-    gait: a.mood === 'chase' && t.behavior === 'roam' ? a.gaitPace : 1, footing: footing(sim, a), running: a.running, onHomeGround: sim.area.region[tileAt(sim.area, a.x, a.y)] === a.region,
+    gait: a.mood === 'chase' && prowls(t) ? a.gaitPace : 1, footing: footing(sim, a), running: a.running, onHomeGround: sim.area.region[tileAt(sim.area, a.x, a.y)] === a.region,
     strayed: a.mood === 'chase' && t.behavior === 'roam' ? strayedBy(fromHome(a), abroad(a)) : null,
   })
   const want = Math.atan2(dy, dx)

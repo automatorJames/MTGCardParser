@@ -2,7 +2,7 @@ import type { Site } from '../area.ts'
 import { type Deep, freeLink, passed, type Turnkey, unlock } from '../dungeons/deep.ts'
 import { heldBy } from '../guardians/index.ts'
 import { type Way, kindOf, lordOf, makeDeep, reveal, wayInto } from '../dungeons/index.ts'
-import { rollMob, type Rolled, ROSTER } from '../mobs.ts'
+import { hunting, rollMob, type Rolled, ROSTER } from '../mobs.ts'
 import { rng, type Rng } from '../rng.ts'
 import { unique } from '../bounties/causes.ts'
 import { actor } from '../sim/people.ts'
@@ -95,9 +95,9 @@ export const deep: Plan = {
     const one = ROSTER.find(k => k.name === kindOf(d.kind).brood), chance = (n: number) => rng(sim.world.seed * 6151 + door.id * 97 + n)
     const roll = (strength: number, r: Rng): Rolled => ({ ...rollMob('roam', d.land, Math.min(5, strength), r, 0, sim.released), ...(one && { look: one.look, name: one.name, deck: one.name, strength: one.strength, girth: one.girth, set: one.set, size: 0.92 }) })
     const post = (at: string, t: Rolled, x: number, y: number) => { if (!sim.beaten.has(at)) all.push(Object.assign(actor(sim, t.look, d.land, t.name, t, x, y), { post: at })) }
-    d.foes.forEach(([x, y], i) => post(`${d.key}/${i}`, roll(d.depth + (i % 2), chance(i)), x, y))
+    d.foes.forEach(([x, y], i) => post(`${d.key}/${i}`, hunting(roll(d.depth + (i % 2), chance(i))), x, y))
     // Those who go about (systems/deep.ts), who can't be of a kind that never stirs.
-    d.wanderers.forEach(([x, y], i) => post(`${d.key}/w${i}`, { ...roll(d.depth + (i % 2), chance(40 + i)), still: false }, x, y))
+    d.wanderers.forEach(([x, y], i) => post(`${d.key}/w${i}`, { ...hunting(roll(d.depth + (i % 2), chance(40 + i))), still: false }, x, y))
     for (const k of d.turnkeys) {
       const r = chance(70 + k.n)
       // There are many more duels in a keep than in a dungeon, so nobody there is quite as strong (tools/world/scales --hold).

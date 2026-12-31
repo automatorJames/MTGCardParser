@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Card } from '../duel'
 import { faceOf, scanOf, useCard } from '../duel/cards'
 import { reportKindLabel } from '../duel/reportKinds'
+import { useAsk } from '../ask'
 import './playtest.css'
 
 // ---- What the server sends (MTGDuel.Server/Playtest/Dashboard.cs) ----------------------------------------------------
@@ -136,6 +137,7 @@ const SERIES = [
  */
 export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onWatch: (match: string) => void }) {
   const [data, setData] = useState<DashboardData | null>(null)
+  const { ask, asking } = useAsk()
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -166,19 +168,19 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t) }, [])
 
   const stop = async (id: string, nowToo: boolean) => {
-    if (nowToo && !window.confirm('Stop this run now? Its games in flight are ended (their matches stopped) and not audited.')) return
+    if (nowToo && !await ask({ title: 'Stop this run now?', text: 'Its games in flight are ended (their matches stopped) and not audited.', yes: 'Stop it', no: 'Let it run', grave: true })) return
     await fetch(`/api/playtest/runs/${id}/stop?now=${nowToo}`, { method: 'POST' })
     refresh()
   }
   const stopAll = async () => {
-    if (!window.confirm('Stop every run now? Games in flight are ended and not audited.')) return
+    if (!await ask({ title: 'Stop every run now?', text: 'Games in flight are ended and not audited.', yes: 'Stop them all', no: 'Let them run', grave: true })) return
     await fetch('/api/playtest/runs/stop-all', { method: 'POST' })
     refresh()
   }
 
   const auditable = data?.audits?.auditable ?? 0
   const auditAll = async () => {
-    if (!window.confirm(`Audit ${auditable} game${auditable === 1 ? '' : 's'} with ${agentText({ platform: auditor.auditor, model: auditor.auditorModel || null, effort: auditor.auditorEffort || null })}, ${auditor.parallel} at a time? Each audit spends the auditor's tokens.`)) return
+    if (!await ask({ title: `Audit ${auditable} game${auditable === 1 ? '' : 's'}?`, text: `With ${agentText({ platform: auditor.auditor, model: auditor.auditorModel || null, effort: auditor.auditorEffort || null })}, ${auditor.parallel} at a time. Each audit spends the auditor's tokens.`, yes: 'Audit', no: 'Not now' })) return
     setAuditError(null)
     try {
       await json('/api/playtest/audits', {
@@ -196,6 +198,7 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
 
   return (
     <div className="setup playtest">
+      {asking}
       <div className="pt-header">
         <h1>Playtest dashboard</h1>
         <button className="link" onClick={onExit}>← Back to setup</button>

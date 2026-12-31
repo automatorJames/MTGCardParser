@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MTGDuel.Server.Cards;
+using MTGDuel.Server.Decks;
 using MTGDuel.Server.Hubs;
 using MTGDuel.Server.Play;
 
@@ -18,10 +19,12 @@ public sealed class DungeonModule : IWorldModule
     readonly Calendar _calendar;
     readonly MatchRegistry _matches;
     readonly CardPool _pool;
+    readonly Dwellers _dwellers;
 
-    public DungeonModule(WorldStore store, WorldGame game, Market market, Calendar calendar, MatchRegistry matches, CardPool pool)
+    public DungeonModule(WorldStore store, WorldGame game, Market market, Calendar calendar, MatchRegistry matches, CardPool pool, CardCatalog catalog, DeckCatalog decks)
     {
         (_store, _game, _market, _calendar, _matches, _pool) = (store, game, market, calendar, matches, pool);
+        _dwellers = new Dwellers(pool, catalog, decks, market, calendar);
         _matches.Ended += x => Over(_matches, x);
     }
 
@@ -233,10 +236,14 @@ public sealed class DungeonModule : IWorldModule
             if (Running(w, player) is not { } run || !place.StartsWith($"{run.Key}/"))
                 return null;
             w.Execute("update WorldDungeonRun set Dueling = 1 where PlayerId = @player", new { player });
-            var who = place == $"{run.Key}/boss" ? Dungeons.Boss(Known(w, player, run.Key).Door, w.Released(player))
-                : Dungeons.IsTurnkey(run.Key, place) ? Dungeons.Keyed(Known(w, player, run.Key).Door, with)
-                : with with { Kind = Balance.Road, More = 0, Ahead = null, House = null };
-            return who with { Carried = run.Life };
+            var (door, released) = (Known(w, player, run.Key).Door, w.Released(player));
+            if (place == $"{run.Key}/boss")
+                return Dungeons.Boss(door, released) with { Carried = run.Life };
+            var turnkey = Dungeons.IsTurnkey(run.Key, place);
+            var who = turnkey ? Dungeons.Keyed(door, with) : with with { Kind = Balance.Road, More = 0, Ahead = null, House = null };
+            // They have better decks than their like outside. What the page calls them is cut short, as it is elsewhere.
+            var deck = _dwellers.At(door, with.Rival, released, turnkey);
+            return who with { Carried = run.Life, Own = deck, Foe = deck is null ? with.Foe : Duels.Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : deck.Name) };
         });
     }
 

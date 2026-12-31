@@ -32,7 +32,7 @@ export const den: Plan = {
     area.den!.posts.forEach(([x, y], i) => {
       const post = `dungeon/${door.id}/${i}`
       if (sim.beaten.has(post)) return
-      const t = rollMob('roam', door.region, 2, sim.random, 0, sim.released)
+      const t = rollMob('hunt', door.region, 2, sim.random, 0, sim.released)
       all.push(Object.assign(actor(sim, t.look, door.region, t.name, t, x, y), { post }))
     })
     return all
