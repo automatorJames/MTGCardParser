@@ -53,7 +53,7 @@ export interface Person {
   size: number
 }
 
-export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1000) % 100]
+export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1000) % 100] ?? TRADES[0]
 /** Those of the names that are men's. */
 export const MEN = new Set('Bram Dorin Garrick Hale Joss Marten Perrin Tobias Corin Finnian Kai Marlow Teague Wade Ansgar Drusk Ivo Lorn Osric Yorick Brannoc Farrow Hask Jarl Orrin Torvald Cedric Eamon Gwill Linden Nolan Rowan Oakley Arden Carrow Hob Innes Lachlan Ronan Abel Calder Esker Lorne Nadir Quill Sandor Zeph Axel Bolton Clement Ferris Gimble Knurl Lathe Otto Piston Rivet Cobb Emmet Flange Hollis Kelvin Lumen Pascal Sterling Nickel Oswin Pomfrey'.split(' '))
 /** Whether a number is a man's or a woman's, if it says: 100000 more is a man, and 200000 a woman. */

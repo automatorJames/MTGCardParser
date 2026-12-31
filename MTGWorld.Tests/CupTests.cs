@@ -21,7 +21,7 @@ public sealed class CupTests : IDisposable
     MatchRegistry _matches;
     CupModule _module;
     Cups Hall => _module.Cups;
-    static readonly CupLocal[] Folk = [new("Alda the Baker", 0, 3), new("Bryn the Smith", 0, 14), new("Alda the Baker", 0, 3), new("Corin the Fisher", 0, 25), new("Dela the Healer", 0, 36), new("Edda the Hunter", 0, 47), new("  ", 0, 1), new("Rook", 0, 1)];
+    static readonly CupLocal[] Folk = [new("Alda the Baker", 0, 3), new("Bryn the Smith", 0, 201_014), new("Alda the Baker", 0, 3), new("Corin the Fisher", 0, 25), new("Dela the Healer", 0, 36), new("Edda the Hunter", 0, 47), new("  ", 0, 1), new("Rook", 0, 1)];
     static CupEntry At(int town = 30, int day = 4, int grade = 0, int? deck = null) => new("Nether Wallop", town, day, grade, Folk, deck);
 
     public CupTests(Cards cards, ITestOutputHelper output)
@@ -123,6 +123,8 @@ public sealed class CupTests : IDisposable
         int Tuned(int grade) => Hall.Field(7, At(grade: grade), 8).Count(x => CupDecks.Of(x.Deck).Kind == CupDecks.Tuned);
         Assert.True(Tuned(0) < Tuned(1) && Tuned(1) < Tuned(2));
         Assert.Equal(7, Hall.Field(7, At() with { Locals = null }, 0).Count);
+        // Whether somebody is a man or a woman is in the hundred-thousands of what they look like, and has to come back as it was.
+        Assert.Contains(Enumerable.Range(0, 40).SelectMany(n => Hall.Field(n, At(), 0)), x => x.Name == "Bryn the Smith" && x.Variant == 201_014);
     }
 
     [Fact]

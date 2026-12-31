@@ -69,7 +69,7 @@ public sealed class Cups
     {
         var chance = new Random(SeedOf(seed, at.Id, at.Day));
         var grade = Math.Clamp(at.Grade, 0, 2);
-        var locals = (at.Locals ?? []).Where(x => x?.Name?.Trim() is { Length: > 0 and <= 60 }).Select(x => new CupSeat { Name = x.Name.Trim(), Region = Math.Clamp(x.Region, 0, 8), Variant = Math.Clamp(x.Variant, 0, 99_999), Skill = Math.Min(5, 2 + chance.Next(3) + grade / 2) })
+        var locals = (at.Locals ?? []).Where(x => x?.Name?.Trim() is { Length: > 0 and <= 60 }).Select(x => new CupSeat { Name = x.Name.Trim(), Region = Math.Clamp(x.Region, 0, 8), Variant = Math.Clamp(x.Variant, 0, 299_999), Skill = Math.Min(5, 2 + chance.Next(3) + grade / 2) })
             .DistinctBy(x => x.Name).Where(x => x.Name != "You" && !Drafters.Townsfolk.Any(t => t.Name == x.Name)).Take(12).ToArray();
         var known = Drafters.Townsfolk.ToArray();
         chance.Shuffle(locals);

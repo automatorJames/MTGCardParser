@@ -101,3 +101,7 @@ test('a man and a woman of each calling, as old games know them', () => {
   assert.deepEqual(FIGURES.map(sexOfFigure), [MAN, WOMAN, MAN, WOMAN])
   for (const color of COLORS) for (const calling of HEROES[color]) { assert.notEqual(calling.man.sex, 'f'); assert.equal(calling.woman.sex, 'f') }
 })
+
+test('whoever comes with a trade that there is none of is painted all the same', () => {
+  for (const variant of [99999, 199999, 299999, 0]) assert.ok(paintCharacter('villager', 0, 'front', 0, false, false, variant).w > 0)
+})
