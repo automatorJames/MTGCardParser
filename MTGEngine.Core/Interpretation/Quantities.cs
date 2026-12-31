@@ -1219,7 +1219,7 @@ public static class Conditions
                     .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastOnStackOf(x.Id) is { } spellWas && spellWas.ZoneChangeCount == x.ZoneChangeCount - 1 ? spellWas
                         : x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
                 // "If this spell's additional cost was paid": the optional one, recorded as it was (Casting.PlanAdditional).
-                var how = cast.How == "Foretell" ? "Foretold" : cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How;
+                var how = Game.OptionOf(cast.How);
                 return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
             }
             // "If you search your library this way" (Unlucky Cabbage Merchant), of the player and not of a permanent.

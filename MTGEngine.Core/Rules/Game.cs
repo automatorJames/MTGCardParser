@@ -1702,9 +1702,10 @@ public sealed partial class Game
             // A spell whose targets depend on x ("with mana value x or less") is judged with the largest x it could be cast for.
             var spellSlots = SpellSlots(card);
             var xCost = XCostOf(card);
-            var largestX = xCost.X > 0 && spellSlots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable))
-                ? PayableX(obj, player, MaxXReduced(obj, player, xCost)) : 0;
-            if (!TargetsAvailable(spellSlots, player, id, largestX) || !ModesAvailable(card, player, id))
+            var largestX = xCost.X > 0 && NamesX(spellSlots) ? PayableX(obj, player, MaxXReduced(obj, player, xCost)) : 0;
+            // ("Target spell with mana value x": with any it could be cast for.)
+            if (!TargetsAvailable(spellSlots, player, id, largestX) && !Enumerable.Range(0, largestX).Any(x => TargetsAvailable(spellSlots, player, id, x)) && !TargetsWithOption(obj, player)
+                || !ModesAvailable(card, player, id))
                 continue;
             if (onlyFree)
             {
@@ -2015,9 +2016,12 @@ public sealed partial class Game
     /// The targets a spell asks for: its effects' target selectors, or for an aura what it enchants. <paramref name="casting"/>: as it is
     /// cast, when "you can't choose an untapped creature as this spell's target as you cast it" narrows them too.
     /// </summary>
+    static bool NamesX(IEnumerable<TargetSlot> slots) => slots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable));
+
     List<TargetSlot> SpellSlots(CardDefinition card, bool casting = true)
     {
-        var slots = SpellSlotsOf(card);
+        // (As it's cast, with none of its optional costs paid: PaidForTargets sees to the others.)
+        var slots = casting && !card.IsPermanentCard ? [.. PlainSlots(card)] : SpellSlotsOf(card);
         if (!casting || card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CastTargetRestriction>().FirstOrDefault() is not { Filter.Qualifiers: { Count: > 0 } narrower })
             return slots;
         return slots.Select(slot => slot.Selector is ObjectSelector { Filter: { } filter } objects
@@ -2317,7 +2321,7 @@ public sealed partial class Game
         return most;
     }
 
-    bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
+    bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, bool conditionsMet = false)
     {
         // Whether some choice of targets fills every slot, in order, each slot judged with what was chosen before it. A
         // slot's candidates depend on earlier choices only where its selector reads them ("target creature that player
@@ -2357,16 +2361,17 @@ public sealed partial class Game
             chosen.Remove(slot.Selector);
             return slot.UpTo && (branch || candidates.Count == 0) && Fits(index + 1);
         }
-        return Fits(0) && (!slots.Skip(1).Any(s => !s.UpTo && TargetSlots.SaysOther(s.Selector)) || reads.Contains(true) || ApartEnough(slots, player, source, x));
+        return Fits(0) && (!slots.Skip(1).Any(s => !s.UpTo && TargetSlots.SaysOther(s.Selector)) || reads.Contains(true) || ApartEnough(slots, player, source, x, conditionsMet));
     }
 
     /// <summary>
     /// Whether there are enough different objects or players for a first target and each "another target" after it (601.2c: Incremental
-    /// Growth needs three creatures). One said only on a condition ("if it was kicked, another target creature …") isn't counted.
+    /// Growth needs three creatures). One said only on a condition ("if it was kicked, another target creature …") isn't counted, unless
+    /// <paramref name="conditionsMet"/>: the slots are those of the spell as it would be cast (PaidForTargets).
     /// </summary>
-    bool ApartEnough(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x)
+    bool ApartEnough(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, bool conditionsMet)
     {
-        var onCondition = source is { } id && State.Object(id) is { } from
+        var onCondition = !conditionsMet && source is { } id && State.Object(id) is { } from
             ? from.Card.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).Where(n => n is Conditional or Instead).SelectMany(n => MTGRulesIR.Lowering.NodeWalker.Nodes(n)).ToHashSet(ReferenceEqualityComparer.Instance) : [];
         var apart = slots.Where((s, at) => !s.UpTo && s.Sized is null && s.Selector is ObjectSelector && !onCondition.Contains(s.Selector) && (at == 0 || TargetSlots.SaysOther(s.Selector))).ToList();
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);

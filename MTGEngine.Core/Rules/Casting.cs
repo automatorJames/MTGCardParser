@@ -172,6 +172,9 @@ public sealed partial class Game
         // "Can't cast spells with even mana values", "… with mana value greater than …": the X's it could be cast for, X in its mana value.
         var openX = !free && maxX > 0 && card.ManaCost.X > 0 && RestrictionsOn(player).Any(r => r.Verb is "Cast" or "Play")
             ? Enumerable.Range(0, maxX + 1).Where(n => !Forbidden(player, obj, n)).ToList() : null;
+        // "Counter target spell with mana value x": the X's there is a target for.
+        if (maxX > 0 && alternative == -1 && !free && card.ManaCost.X > 0 && PlainSlots(card) is { Length: > 0 } aimedSlots && NamesX(aimedSlots) && !card.SpellEffects.Any(e => e is ModalEffect))
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => TargetsAvailable(SpellSlots(card), player, id, n)).ToList();
         // "X can't be 0" (Mind Grind).
         if (!free && maxX > 0 && XCantBeZero(card))
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n > 0).ToList();
@@ -293,7 +296,11 @@ public sealed partial class Game
         if (alternative == ForetoldCast && (ForetellCost(card) ?? ForetoldCost(obj)) is { } foretold)
         {
             options.Add("Foretold");
-            if (!PlanAdditional(foretold, player, id, 0, ref mana, actions, options))
+            // "Foretell {x}{x}{w}" (Starnheim Unleashed): X is chosen as it's cast, as much as can be paid for at most.
+            if (foretold is PayMana { Symbols: var foretoldSymbols } && ManaCost.Parse(string.Concat(foretoldSymbols)) is { X: > 0 } foretoldCost
+                && ManaPayment.MaxX(State, player, CostToCast(obj, player, foretoldCost, null), SpellPurpose(obj)) is var foretoldMost and > 0)
+                x = Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, foretoldMost)).Number, 0, foretoldMost);
+            if (!PlanAdditional(foretold, player, id, x, ref mana, actions, options))
                 return;
         }
 
@@ -395,7 +402,7 @@ public sealed partial class Game
             // ("Kicker {x}. X can't be 0": Thieving Skydiver isn't kicked for nothing.)
             if ((listedKicker.X == 0 || x > 0 || !card.Abilities.OfType<ActivationLimits>().Any(a => a.Timings.Any(t => t is { Kind: "XCantBeZero", Keyword: "Kicker" })))
                 && (listedKicker.X > 0 ? KickerWithX(card, listedKicker, x, player, obj, mana) : listedKicker) is { } kicker
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && (PaidForTargets(card, player, id, x, options, "Kicked") ?? Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes))
             {
                 mana = mana.Plus(kicker);
                 // A second kicker paid ("kicker {b} and/or {r}") is "kicked twice", numbered as multikicker's payments are;
@@ -413,7 +420,7 @@ public sealed partial class Game
             var planned = new List<Effect>();
             var extra = ImmutableHashSet.CreateBuilder<string>();
             if (AdditionalPayable(keyword.Cost, player, id, 0) && PlanAdditional(keyword.Cost, player, id, 0, ref trial, planned, extra)
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && Decide(new YesNo(player, "Pay kicker?")).Yes)
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && (PaidForTargets(card, player, id, x, options, "Kicked") ?? Decide(new YesNo(player, "Pay kicker?")).Yes))
             {
                 mana = trial;
                 actions.AddRange(planned);
@@ -523,8 +530,8 @@ public sealed partial class Game
         }
 
         // Bargain: the caster may sacrifice an artifact, enchantment or token as the spell is cast (chosen as the cost is paid).
-        if (card.Keywords.Contains("Bargain") && State.Battlefield.Any(x => x.Controller == player && (x.Card.IsArtifact || x.Card.IsEnchantment || x.IsToken))
-            && Decide(new YesNo(player, "Bargain: sacrifice an artifact, enchantment or token?")).Yes)
+        if (BargainOpen(card, player)
+            && (PaidForTargets(card, player, id, x, options, "Bargained") ?? (NeededForMana(obj, player, mana, options) || Decide(new YesNo(player, "Bargain: sacrifice an artifact, enchantment or token?")).Yes)))
         {
             actions.Add(_bargainCost);
             options.Add("Bargained");
@@ -548,7 +555,7 @@ public sealed partial class Game
         if (!PlanCasualty(card, player, id, ref mana, actions, options))
             return;
         PlanConspire(card, player, id, actions, options);
-        PlanTeamwork(card, player, options);
+        PlanTeamwork(card, player, options, PaidForTargets(card, player, id, x, options, "Teamwork"));
 
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
@@ -640,7 +647,7 @@ public sealed partial class Game
             mana = mana.Plus(ManaCost.Parse(string.Concat(unwaived.Symbols)));
         // Cast without paying its mana cost, what is left (kicker, additional costs) still takes cost increases and reductions
         // (rule 601.2f): Thalia's {1} and Sphere of Resistance's are due on a free noncreature spell too.
-        var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
+        var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
         while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay)) || LifeShort(actions, player, id, x, bySelector))
@@ -650,7 +657,7 @@ public sealed partial class Game
             targets = targets.RemoveAt(end - 1);
             targetCounts = targetCounts.SetItem(trim, targetCounts[trim] - 1);
             bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
-            total = CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
+            total = CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
         }
         // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
         total = TakeLifeForMana(obj, player, total, actions, options);
@@ -1140,7 +1147,7 @@ public sealed partial class Game
     /// Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more, chosen
     /// one at a time (the strongest offered first) until there's enough, recorded as "Teamwork".
     /// </summary>
-    void PlanTeamwork(CardDefinition card, PlayerId player, ImmutableHashSet<string>.Builder options)
+    void PlanTeamwork(CardDefinition card, PlayerId player, ImmutableHashSet<string>.Builder options, bool? decided)
     {
         if (KeywordAmount(card, "Teamwork") is not { } power)
             return;
@@ -1148,7 +1155,7 @@ public sealed partial class Game
         // (Cast when only a teamwork spell could be, it is one.)
         var needed = !SorceryTimingNow(player) && !card.IsInstant && !card.Keywords.Contains("Flash")
             && card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self }, While: WasCastWith { How: "Teamwork" } });
-        if (!TeamworkOpen(card, player) || !needed && !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
+        if (!TeamworkOpen(card, player) || !needed && !(decided ?? Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes))
             return;
         var total = 0;
         while (total < power && untapped.Count > 0)
@@ -1490,7 +1497,7 @@ public sealed partial class Game
     /// Reductions take generic mana only. <paramref name="manaCostUnpaid"/>: the spell is cast without paying its mana cost,
     /// which <paramref name="cost"/> already leaves out.
     /// </summary>
-    public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets, bool manaCostUnpaid = false)
+    public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets, bool manaCostUnpaid = false, ICollection<string> options = null)
     {
         var asSpell = AsCast(spell, player);
         // "The first creature spell you cast during each of your turns costs {1} less to cast": it is being cast now, in this turn.
@@ -1510,7 +1517,7 @@ public sealed partial class Game
                     withoutManaCost = true;
                 return;
             }
-            if (modification.Condition is { } condition && Conditions.Evaluate(condition, ctx) != true)
+            if (modification.Condition is { } condition && !(modification.Spells is Self ? CostConditionHolds(condition, ctx, spell, player, options) : Conditions.Evaluate(condition, ctx) == true))
                 return;
             var times = modification.PerEach is null ? 1
                 : PerExiledThisWay(modification) && modification.Spells is Self ? _exiledForCost ?? ExilableForCost(spell, player).Count
@@ -1997,8 +2004,11 @@ public sealed partial class Game
             }
             case ActionCost { Action: Optional optional }:
             {
-                var inner = optional.Effect is PayCost pay ? pay.Cost : new ActionCost(optional.Effect);
-                if (!AdditionalPayable(inner, player, spell, x) || !AffordsOnTop(inner, mana, player, spell) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Said(optional, optional.Effect)}?")).Yes)
+                var inner = PaidIn(optional);
+                if (!AdditionalPayable(inner, player, spell, x) || !AffordsOnTop(inner, mana, player, spell) || State.Object(spell) is { } asked
+                    && !(PaidForTargets(asked.Card, player, spell, x, options, "AdditionalCost")
+                        ?? (optional.Effect is KeywordAction { Actions: [{ Keyword: "CollectEvidence" }] } && ManaIn(inner).IsFree && AdditionalManaOf(asked.Card).IsFree && NeededForMana(asked, player, mana, options)
+                            || Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Said(optional, optional.Effect)}?")).Yes)))
                     return true;
                 options.Add("AdditionalCost");
                 // "If you revealed a dragon card as you cast this spell": the optional reveal that was.
@@ -2417,7 +2427,7 @@ public sealed partial class Game
             case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional when !cast.How.StartsWith("ManaFrom"):
             {
                 // "If this spell's additional cost was paid": the optional one, recorded as "AdditionalCost".
-                var taken = options.Contains(cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How) != cast.Negated;
+                var taken = options.Contains(OptionOf(cast.How)) != cast.Negated;
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.

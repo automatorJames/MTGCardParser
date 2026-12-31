@@ -177,7 +177,7 @@ public sealed partial class Game
 
     /// <summary>Split second: while a spell with it is on the stack, players can't cast spells or activate abilities other than mana abilities.</summary>
     bool SplitSecond() =>
-        State.Stack.Any(x => x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } id && State.Object(id) is { } spell && SpellHas(State, spell, "SplitSecond", x.Controller));
+        State.Stack.Any(x => x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } id && State.Object(id) is { } spell && (SpellHas(State, spell, "SplitSecond", x.Controller) || SplitSecondAsCast(spell)));
 
     bool IsManaAbility(ActivateAbility activate) =>
         State.Object(activate.Source) is { } obj && Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect);
