@@ -5008,12 +5008,14 @@ public sealed partial class Game
     /// Panharmonicon and its kin: "if an artifact or creature entering (a creature dying, a creature attacking) causes a triggered
     /// ability of a permanent you control to trigger, that ability triggers an additional time": the triggers an event caused, again.
     /// </summary>
-    IEnumerable<PendingTrigger> AdditionalTriggersFor(GameEvent evt, List<PendingTrigger> fromEvent, GameState after)
+    /// <remarks>What leaves the battlefield does so with what left it together (<paramref name="leaving"/>, each with the state it left): "a creature dying at the same time as
+    /// Drivnod (including Drivnod itself dying) …".</remarks>
+    IEnumerable<PendingTrigger> AdditionalTriggersFor(GameEvent evt, List<PendingTrigger> fromEvent, GameState after, IEnumerable<(GameObject Object, GameState Before)> leaving)
     {
         if (fromEvent.Count == 0)
             yield break;
-        foreach (var holder in after.Battlefield.ToList())
-            foreach (var ability in Characteristics.AbilitiesOf(after, holder).OfType<StaticAbility>())
+        foreach (var (holder, there) in after.Battlefield.Select(x => (x, after)).Concat(leaving).ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(there, holder).OfType<StaticAbility>())
             {
                 if (ability.Effect is not AdditionalTriggers more)
                     continue;
@@ -5297,7 +5299,7 @@ public sealed partial class Game
                 // (Sacrificed or destroyed, it is about to go to its graveyard: "put that card onto the battlefield" is the card there,
                 // It That Betrays and Tergrid, who left everything where it was.)
                 .Select(x => evt is not (Sacrificed or Destroyed) && x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x).ToList();
-            var extra = AdditionalTriggersFor(evt, fromEvent, after);
+            var extra = AdditionalTriggersFor(evt, fromEvent, after, lookBack is null ? [] : before.Object((evt as ZoneMoved)?.Object ?? default) is { } itself ? lookBack.Append((itself, before)) : lookBack);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
             if (evt is DamageDealt damage)
