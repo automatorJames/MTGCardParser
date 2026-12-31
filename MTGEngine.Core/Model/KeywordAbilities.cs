@@ -911,6 +911,8 @@ public static class KeywordAbilities
             "Equipment" => new Term(value, "ArtifactType"),
             // "Affinity for outlaws": each Assassin, Mercenary, Pirate, Rogue, and/or Warlock.
             "Outlaw" => new Term(value, "CreatureTypeGroup"),
+            // "Affinity for tokens" (Junk Winder): whatever else they are.
+            "Token" => new Term(value, "ObjectKind"),
             _ => new Term(value, "CreatureType"),
         };
         // "Affinity for snow lands": of the supertype too.
