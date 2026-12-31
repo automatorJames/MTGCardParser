@@ -1203,9 +1203,17 @@ public sealed record Characteristics(
         }
         if (Retyped(state, found) is { Count: > 0 } retyped)
             found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToArray();
+        // (The counter gives it, not an ability of the equipment, which may have lost them all.)
+        if (state.Battlefield.Any(Honed))
+            found = [.. found, .. state.Battlefield.Where(Honed).Select(x => ((Effect)new Pump(_wearer, new Fixed(x.CountersOf("hone")), new Fixed(0)), (Selector)_wearer, x))];
         state.Answers.Statics = found;
         return found;
     }
+
+    static readonly ObjectSelector _wearer = new(Quantifier.Attached, null);
+
+    /// <summary>An attached equipment with hone counters: each gives the equipped creature +1/+0 (Dwalin, Weaponmaster).</summary>
+    static bool Honed(GameObject x) => x.AttachedTo is not null && x.CountersOf("hone") > 0 && x.Card.Subtypes.Contains("Equipment");
 
     /// <summary>
     /// The lands another effect gives a land type ("nonbasic lands are mountains", "enchanted land is an island", "each land
