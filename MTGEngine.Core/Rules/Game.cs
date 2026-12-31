@@ -1582,8 +1582,11 @@ public sealed partial class Game
                 : null;
             var readFor = new EffectContext(this, restriction.Controller, restriction.Source,
                 new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings);
+            // ("More than one noncreature spell each turn": of those it names, each as it was on the stack.)
             if (restriction.MoreThan is { } most
-                && State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == player) < (Quantities.Evaluate(most, readFor) ?? 1))
+                && State.ThisTurnEventList.OfType<SpellCast>().Count(c => c.Item.Controller == player && (restriction.What is not ObjectSelector { Filter: { } counted }
+                    || c.Item.Spell is not { } castId || (State.Object(castId) is { Zone: Zone.Stack } there ? there : State.LastOnStackOf(castId) ?? State.Object(castId)) is not { } earlier
+                    || Filters.Matches(State, counted with { Zone = null }, earlier with { Zone = Zone.Stack, Controller = player }, restriction.Controller, restriction.Source, ctx: readFor))) < (Quantities.Evaluate(most, readFor) ?? 1))
                 continue;
             // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.
             if (restriction.What is ObjectSelector { Filter.Zone: { Zone: { } fromName } } && Enum.TryParse<Zone>(fromName, out var from) && card.Zone != from)
