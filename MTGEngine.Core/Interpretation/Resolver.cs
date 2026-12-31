@@ -1241,6 +1241,10 @@ public static class Resolver
                 // About something of yours, whose controller the text would call "you", "they" is another player:
                 if (controller == ctx.Controller)
                 {
+                    // "When a spell or ability an opponent controls causes you to discard this card, that player loses 5 life" (Psychic Purge).
+                    if (subject.IsObject && subject.Object == ctx.Source && ctx.State.Object(ctx.Source.Value) is not { Zone: Zone.Battlefield or Zone.Stack }
+                        && ctx.State.ThisTurnEventList.OfType<Discarded>().LastOrDefault(x => x.Card == ctx.Source) is { By: { } causing } && causing != ctx.Controller)
+                        return [TargetRef.Of(causing)];
                     // "Whenever this creature attacks, defending player chooses an untapped creature they control", "it deals
                     // damage to target player equal to the number of nonbasic lands that player controls", "… to each opponent
                     // and each creature they control": the player the effect names.
