@@ -5,10 +5,11 @@ import { beside, firstTown, open, roomAt, roundAbout, wayTo } from '../first/gro
 import type { Point } from '../path.ts'
 import { HOME_SPOTS } from '../rooms/home.ts'
 import type { Sim } from '../sim.ts'
+import { pressed, swing } from '../sim/blow.ts'
 import { drive, grounded, hurdleAhead } from '../sim/body.ts'
 import { actor, spawn } from '../sim/people.ts'
 import { goInside, say } from '../sim/places.ts'
-import { type Actor, LEAP, MEETING, turnTo, WALK } from '../sim/types.ts'
+import { type Actor, LEAP, MEETING, SLASH, turnTo, WALK } from '../sim/types.ts'
 import { stop } from '../sim/walk.ts'
 import { gearOn } from './gear.ts'
 import type { System } from './system.ts'
@@ -58,6 +59,8 @@ export function first(): First {
   let quiet: Actor[] = [], how: Went | null = null, script: Line[] = [], scripted = false, chase: Point[] = []
 
   const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+  /** Whether a blow would get to the brambles from here. */
+  const atBrambles = (sim: Sim) => !!brambles && sim.area === sim.world && gap(brambles, sim.player) < SLASH.reach + 0.25
   const inShop = (sim: Sim) => { const by = sim.trail.at(-1)?.by; return sim.area.kind === 'room' && by?.kind === 'door' && by.id === 0 && sim.town?.id === town?.id }
   const inHouse = (sim: Sim) => sim.trail.at(-1)?.by === sim.house && !!sim.house
   const next = (lines: readonly string[]) => lines[turn++ % lines.length]
@@ -380,12 +383,14 @@ export function first(): First {
     skipped(_, foe) { if (foe !== cousin || !at) return; how ??= { won: false }; return true },
 
     act(sim) {
+      // Whatever else stands there, it is the brambles that the button is for.
+      if (atBrambles(sim) && !pressed(sim)) { swing(sim, Math.atan2(brambles!.y - sim.player.y, brambles!.x - sim.player.x)); return true }
       if (!fennel || !sim.calm || sim.target !== fennel || !inShop(sim)) return false
       show(sim)
       return true
     },
     prompt(sim) {
-      if (brambles && sim.area === sim.world && gap(brambles, sim.player) < 2) return 'Cut the brambles'
+      if (atBrambles(sim)) return 'Cut the brambles'
       return fennel && sim.calm && sim.target === fennel && inShop(sim) ? 'Show Fennel your cards' : null
     },
     marks: sim => (at && fennel && ['stuck', 'free', 'way'].includes(at.step) && gap(fennel, sim.player) > 5 ? [{ x: fennel.x, y: fennel.y, wide: 2.5, color: '#ffe08a', name: 'Fennel' }] : []),

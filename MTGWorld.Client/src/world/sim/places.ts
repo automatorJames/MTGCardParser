@@ -63,8 +63,8 @@ export const EMPTIED = 'This chest is empty. You have already taken what was in 
 /** What was in a chest never got to the player, as the game's server didn't answer: it is shut again, with everything still in it. */
 export function unopen(sim: Sim, where: string) { sim.opened.delete(where); sim.emptied.delete(where) }
 
-/** Says something more over the chest the player has just opened, if they are still at it. */
-export function sayOfChest(sim: Sim, text: string) { const of = sim.speech?.of; if (of && !isActor(of) && of.piece === 'chest') say(sim, of, text) }
+/** Says something more over a chest the player has opened, if they are still at it, and not at another one by now. */
+export function sayOfChest(sim: Sim, text: string, chest: Site | undefined) { if (chest && sim.speech?.of === chest) say(sim, chest, text) }
 
 /** Nothing said is no speech, and no empty balloon either: whoever is spoken to and says nothing has an answer of their own coming (Fennel). */
 export function say(sim: Sim, of: Interest, text: string) { sim.speech = text ? { of, text, left: 1.8 + text.length * 0.055 } : null }

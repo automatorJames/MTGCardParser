@@ -7,8 +7,10 @@ import type { Sleepers } from '../src/world/dungeons/cellar.ts'
 import type { Bells } from '../src/world/dungeons/crypt.ts'
 import { type Deep, freeLink, KIND_OF, type KindName, unlock, within } from '../src/world/dungeons/deep.ts'
 import { beat, heat, type Forge } from '../src/world/dungeons/foundry.ts'
-import { about, depthOf, keyed, makeDeep, many, restingPlaces, reveal, wayInto } from '../src/world/dungeons/index.ts'
+import { about, depthOf, keyed, kindOf, makeDeep, many, restingPlaces, reveal, wayInto } from '../src/world/dungeons/index.ts'
+import { KEEP_OF } from '../src/world/dungeons/keeps/index.ts'
 import type { Waters } from '../src/world/dungeons/library.ts'
+import { promptOf } from '../src/world/places/index.ts'
 import { goInside } from '../src/world/sim/places.ts'
 import { Sim, type Steer } from '../src/world/sim.ts'
 import type { Deeps } from '../src/world/systems/deep.ts'
@@ -226,6 +228,31 @@ test('each door sleeps in its own way, and gives way to what it minds', () => {
     assert.ok(until(sim, () => o.link.open, 14) < 14)
     assert.ok(until(sim, () => !o.link.open, 4) < 4)
   }
+  // From as far off as the prompt is to be read, whichever way the cursor points.
+  const again = below('cellar'), o = (again.area.deep!.trick as Sleepers).doors.find(o => o.temper === 'log')!, u = o.site.ex - o.link.x, v = o.site.ey - o.link.y, k = 2 / Math.hypot(u, v)
+  at(again, o.link.x + u * k, o.link.y + v * k); until(again, () => false, 0.1)
+  assert.equal(promptOf(again, again.near!), 'Knock on the door')
+  for (let n = 0; n < 3; n++) { assert.ok(!o.up); again.act(Math.atan2(v, u)); until(again, () => false, 0.5) }
+  assert.ok(o.up && o.link.open)
+})
+
+test('whatever a blow does to a thing in a dungeon, the button that reads and opens things does too', () => {
+  const doors = Object.entries(KEEP_OF).map(([land]) => ({ kind: 'keep', region: +land })), all = [...LAND.map(([, region]) => ({ kind: 'dungeon', region })), ...doors, { kind: 'hive', region: Colorless }]
+  let tried = 0
+  for (const door of all) {
+    const sim = new Sim(7, 4, worldSeven()), into = sim.world.sites.find(s => s.kind === door.kind && (door.kind === 'hive' || s.region === door.region))!
+    goInside(sim, into)
+    const { area } = sim, d = area.deep!, state = () => JSON.stringify([kindOf(d.kind).save?.(d), /* A yawner opens by itself. */ d.kind !== 'cellar' && d.links.map(l => l.open)]).replace(/\d+\.\d+/g, '')
+    for (const s of area.sites.filter(s => s.kind === 'thing' && s.piece !== 'chest' && s.piece !== 'fountain')) {
+      const go = (how: () => void) => { let changed = false; for (let n = 0; n < 3; n++) { sim.actors.length = 0; sim.encounter = null; sim.blown = null; at(sim, s.ex, s.ey); sim.freeze = 0; until(sim, () => false, 0.06); if (sim.near !== s || sim.area !== area) return changed; const was = state(); sim.sinceSwing = 9; how(); until(sim, () => false, 0.45); changed ||= state() !== was } return changed }
+      const before = state(), did = go(() => sim.act())
+      // A car takes a while to get there, and what was pumped up a while to run out again.
+      if (!did) until(sim, () => state() !== before, 14)
+      if (did || state() !== before) { tried++; continue }
+      assert.ok(!go(() => sim.swing(Math.atan2(s.y - sim.player.y, s.x - sim.player.x))), `${d.kind}: a blow does something to ${s.name}, and the button only \u201c${promptOf(sim, s)}\u201d`)
+    }
+  }
+  assert.ok(tried > 40, `${tried}`)
 })
 
 test('the car takes one along, stops where there are rooms, and goes no further than one is filed for', () => {

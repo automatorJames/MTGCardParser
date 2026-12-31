@@ -20,8 +20,10 @@ export interface Answering {
   say(text: string): void
   /** Opens a screen (ui/screens). */
   open(screen: string, with_?: unknown): void
-  /** Shows a card coming to the player (cards/Arrival.tsx). line: what happened, in a sentence, where the copy itself doesn't tell (cards/arriving.ts). */
-  found(card: string, coins: number, line?: string): void
+  /** Shows a card coming to the player (cards/Arrival.tsx). line: what happened, in a sentence, where the copy itself doesn't tell (cards/arriving.ts). chest: which chest it was in, if any. */
+  found(card: string, coins: number, line?: string, chest?: string): void
+  /** What was in a chest has got to the player: what is still to be seen of those before it makes way. */
+  opened(chest: string): void
 }
 export type Ask = (with_: unknown, page: Answering) => void | Promise<void>
 

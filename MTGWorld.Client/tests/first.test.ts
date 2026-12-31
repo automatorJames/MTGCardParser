@@ -36,6 +36,8 @@ function cut(sim: Sim) {
   assert.ok(walk(sim, b.x, b.y, () => gap(sim.player, b) < 1.3, 20), 'one can walk to the brambles')
   wait(sim, 0.5)
   assert.equal(f.prompt!(sim), 'Cut the brambles')
+  // Also with something to read just there.
+  sim.near = sim.world.sites.find(s => s.kind === 'sign')!
   sim.act(Math.atan2(b.y - sim.player.y, b.x - sim.player.x))
   wait(sim, 0.5)
   assert.equal(f.brambles, null)

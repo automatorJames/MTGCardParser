@@ -24,17 +24,18 @@ export const deep: Record<string, Ask> = {
   },
   'deep-out': () => current() ? next(async () => world.has(await world.ask<Player>('/dungeon/leave', {}))) : none,
   'deep-drink': () => current() ? next(async () => world.has(await world.ask<Player>('/dungeon/drink', {}))) : none,
-  'deep-box': (box, { game: { sim }, say, found }) => {
+  'deep-box': (box, { game: { sim }, say, found, opened }) => {
     if (!current()) { say('This chest is empty, as there are no cards in a game without the game\u2019s server.'); return }
     // What was in it is told as it gets to the player.
-    const flown = new Promise(f => setTimeout(f, FLIGHT * 1000)), { deep } = sim.area
+    const flown = new Promise(f => setTimeout(f, FLIGHT * 1000)), { deep } = sim.area, { key, box: n } = box as { key: string; box: number }, chest = `${key}/${n}`, site = deep?.boxes.find(o => o.n === n)?.site
     return next(async () => {
-      const b = await world.ask<Box>('/dungeon/open', box).catch((e: Error) => { const one = deep?.boxes.find(o => o.n === (box as { box: number }).box); if (one) one.open = false; throw new Error(`${e.message} ${STILL}`) })
+      const b = await world.ask<Box>('/dungeon/open', box).catch((e: Error) => { const one = deep?.boxes.find(o => o.n === n); if (one) one.open = false; throw new Error(`${e.message} ${STILL}`) })
       await flown
       world.has(b.player)
-      if (b.card) { sayOfChest(sim, ''); found(b.card, b.coins); for (const c of b.more ?? []) found(c, 0); return }
+      opened(chest)
+      if (b.card) { sayOfChest(sim, '', site); found(b.card, b.coins, undefined, chest); for (const c of b.more ?? []) found(c, 0, undefined, chest); return }
       const text = b.pack ? `You found ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}. ${b.packs === 1 ? 'It is' : 'They are'} yours now.` : b.coins ? `You found ${b.coins} coins. They are yours now.` : EMPTIED
-      sayOfChest(sim, text); say(text)
+      sayOfChest(sim, text, site); say(text)
     })
   },
 }

@@ -1,12 +1,13 @@
 import { Green, type Site } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import { grounded } from '../sim/body.ts'
-import { say } from '../sim/places.ts'
+import { swing } from '../sim/blow.ts'
+import { lookAt, say } from '../sim/places.ts'
 import { type Deep, freeLink, type Kind, type Link, onward, put, shutLink, stand } from './deep.ts'
 
 // The green root cellar, whose doors were trees and are asleep. Each sleeps in its own way. One yawns, and while it does one can
 // run in at its mouth. One sleeps like a log, and has to be knocked up. And one sleeps so lightly that it only lets go when it is
-// quite, quite sure that it is alone. What they mumble says which is which. The turnips look on, and duck.
+// quite, quite sure that it is alone. What they mumble says which is which, and so does how they look. The turnips look on, and duck.
 
 export type Temper = 'yawner' | 'log' | 'light'
 export interface Door {
@@ -35,7 +36,7 @@ const KNOCKS = 3
 
 const MUMBLE: Record<Temper, string[]> = {
   yawner: ['\u201cMmf\u2026 so tired\u2026 any moment now\u2026 aaah\u2026\u201d', 'It smacks its lips. It was about to yawn, and will be again.', '\u201c\u2026not a DOOR, a tree\u2026 aaah\u2026\u201d'],
-  log: ['It is sleeping like a log. In fairness, it is one.', '\u201cZzz\u2026 five more winters\u2026 zzz\u2026\u201d Somebody ought to knock. Hard.', '\u201c\u2026come in\u2026\u201d it says, and does nothing at all.'],
+  log: ['It is sleeping like a log. In fairness, it is one.'],
   light: ['One eye was open just now. You are sure of it.', '\u201cWho is there? Stand still. I can hear you standing.\u201d', '\u201c\u2026if they would only keep quiet a moment, I might drop off\u2026\u201d'],
 }
 const NAME: Record<Temper, string> = { yawner: 'Yawning Door', log: 'Sleeping Door', light: 'Wary Door' }
@@ -55,7 +56,9 @@ function knock(sim: Sim, o: Door) {
     say(sim, o.site, o.temper === 'yawner' ? '\u201cMmMMf. Rude.\u201d It has clamped its mouth shut.' : '\u201cAHA. I KNEW there was somebody.\u201d')
   }
 }
-function wake(sim: Sim, o: Door, says: string) { o.up = true; say(sim, o.site, says); freeLink(sim.area, o.link); sim.happenAt('unbar', o.site) }
+/** What is to be read at one that has let go for good. */
+const AWAKE = ['It leans into your hand. It is open now, and stays open.']
+function wake(sim: Sim, o: Door, says: string) { o.up = true; o.site.lines = AWAKE; say(sim, o.site, says); freeLink(sim.area, o.link); sim.happenAt('unbar', o.site) }
 
 export const cellar: Kind = {
   name: 'cellar', land: Green, title: 'a root cellar, asleep', rumor: 'The doors down here are alive. One yawns wide enough to slip through, one has to be knocked awake, and one opens only when you stand quite still.',
@@ -73,7 +76,9 @@ export const cellar: Kind = {
       const temper = d.rooms[link.to].role === 'side' && i === doors.indexOf(sides[0]) ? 'light' : tempers[i % 5]
       const site = put(area, NAME[temper], link.x, link.y, { piece: 'door', reach: 2.1, tall: 2.5, lines: MUMBLE[temper] }, false)
       const o: Door = { link, site, temper, gape: 0, t: r() * 2, cross: 0, knocks: 0, struck: -9, calm: 0, up: false }
-      site.prompt = () => (o.up ? 'Pat the door' : 'Listen at the door')
+      site.prompt = () => (o.up ? 'Pat the door' : temper === 'log' ? 'Knock on the door' : 'Listen at the door')
+      // The button that reads and opens things strikes as well, so what only a blow is any use on is struck by it, and isn't only listened to.
+      if (temper === 'log') site.act = sim => { if (o.up) { lookAt(sim, site); return } knock(sim, o); swing(sim, Math.atan2(link.y - sim.player.y, link.x - sim.player.x)) }
       if (link.ns) { site.ex = link.x; site.ey = link.y + 1.4 } else { site.ex = link.x + (d.rooms[link.from].x < link.x ? -1.4 : 1.4); site.ey = link.y }
       shutLink(area, link)
       t.doors.push(o)
@@ -113,5 +118,5 @@ export const cellar: Kind = {
   },
   struck(d, sim, touched) { for (const o of of(d).doors) if (o.link.tiles.some((_, i) => touched(o.link.x + (o.link.ns ? i - 1 : 0), o.link.y + (o.link.ns ? 0 : i - 1)))) knock(sim, o) },
   save: d => of(d).doors.map(o => o.up),
-  load(d, area, saved) { of(d).doors.forEach((o, i) => { if ((saved as boolean[])[i]) { o.up = true; o.gape = 1; freeLink(area, o.link) } }) },
+  load(d, area, saved) { of(d).doors.forEach((o, i) => { if ((saved as boolean[])[i]) { o.up = true; o.gape = 1; o.site.lines = AWAKE; freeLink(area, o.link) } }) },
 }

@@ -8,11 +8,13 @@ import type { Stage, Style } from './frame.ts'
 // The green root cellar: packed earth held up by roots, jam jars of fireflies on shelves, and in the doorways great stumps with
 // faces, fast asleep. All along the floor turnips are bedded down for the winter, and duck when they are looked at.
 
-const EARTH = hex('#6d5140'), BARK = hex('#8a6344'), MOSS = hex('#5f8f4a'), GLOW = hex('#c8ff7a'), PALE = hex('#e8c896'), INK = hex('#1c1216'), PURPLE = hex('#a8518e'), LEAF = hex('#6cb84f')
+const EARTH = hex('#6d5140'), BARK = hex('#8a6344'), MOSS = hex('#5f8f4a'), GLOW = hex('#c8ff7a'), PALE = hex('#e8c896'), INK = hex('#1c1216'), BRASS = hex('#f0b83c'), PURPLE = hex('#a8518e'), LEAF = hex('#6cb84f')
 
+/** The wood each kind is of, by which one knows it from afar: a yawner is a pale birch, a log dark, and one that sleeps lightly red. */
+const WOOD: Record<Door['temper'], RGB> = { yawner: hex('#d8ceb4'), log: hex('#6a4a38'), light: hex('#b0563c') }
 /** The face in a door: what never moves of it, its lower jaw, and its eyelids. It looks south, and is three tiles wide. */
 function sleeper(o: Door): { back: Model; jaw: Model; lids: Model } {
-  const back = new Model(), jaw = new Model(), lids = new Model(), r = rng(o.link.id + 7), c = lit(BARK, 0.92 + r() * 0.2), low = lit(c, 0.6)
+  const back = new Model(), jaw = new Model(), lids = new Model(), r = rng(o.link.id + 7), c = lit(WOOD[o.temper], 0.95 + r() * 0.1), low = lit(c, 0.6)
   // A mouth to walk in at, with the bark thick around it.
   for (const s of [-1, 1]) { back.box(s * 1.32 - 0.24, 0, -0.34, 0.48, 2.0, 0.68, c); back.soft(s * 1.4, 0.18, 0.1, 0.42, 0.3, 0.5, lit(c, 0.85), r); back.tube([s * 1.35, 0.2, 0.2], [s * 1.85, 0, 0.62], 0.16, 0.05, 6, lit(c, 0.9)) }
   back.box(-1.56, 1.34, -0.4, 3.12, 1.0, 0.8, lit(c, 1.04)); back.soft(0, 2.32, 0, 1.5, 0.3, 0.42, lit(c, 1.1), r); back.box(-1.1, 1.24, -0.3, 2.2, 0.14, 0.6, low)
@@ -23,6 +25,10 @@ function sleeper(o: Door): { back: Model; jaw: Model; lids: Model } {
   // Moss for hair, a nose that was a branch, and mushrooms where an ear would be.
   for (let i = 0; i < 11; i++) back.soft(-1.3 + i * 0.26, 2.5 + Math.sin(i * 2.2) * 0.07, 0.1 + r() * 0.2, 0.24, 0.17, 0.24, lit(MOSS, 0.8 + r() * 0.5), r)
   back.tube([0, 1.8, 0.38], [0.08, 1.58, 0.98], 0.23, 0.19, 7, lit(c, 1.3)); back.soft(0.08, 1.57, 1.0, 0.24, 0.2, 0.17, lit(hex('#c8785a'), 1.05), r)
+  // One that has to be knocked up has a knocker through its nose. A birch has its black marks, and one that listens has ears for it.
+  if (o.temper === 'log') { for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, b = ((i + 1) / 14) * Math.PI * 2; back.tube([0.08 + Math.sin(a) * 0.36, 1.2 - Math.cos(a) * 0.36, 1.12], [0.08 + Math.sin(b) * 0.36, 1.2 - Math.cos(b) * 0.36, 1.12], 0.075, 0.075, 7, BRASS) } back.soft(0.08, 0.83, 1.16, 0.15, 0.15, 0.13, lit(BRASS, 1.1), r) }
+  if (o.temper === 'yawner') { for (let i = 0; i < 9; i++) { const x = -1.35 + r() * 2.7, y = 1.48 + r() * 0.75; back.box(x, y, 0.4, 0.2 + r() * 0.2, 0.05, 0.06, INK) } for (let i = 0; i < 9; i++) jaw.box(-0.95 + r() * 1.6, 0.1 + r() * 0.75, 0.31, 0.2 + r() * 0.16, 0.05, 0.05, INK) }
+  if (o.temper === 'light') for (const s of [-1, 1]) { back.tube([s * 1.4, 2.0, 0.1], [s * 2.05, 2.75, 0.2], 0.3, 0.05, 7, lit(c, 1.1)); back.tube([s * 1.46, 2.06, 0.26], [s * 1.95, 2.62, 0.3], 0.16, 0.03, 6, hex('#f0a890')) }
   for (const [x, y, k] of [[1.5, 1.6, 1], [1.62, 1.3, 0.7]]) { back.tube([x, y - 0.14, 0.3], [x + 0.06, y, 0.42], 0.05, 0.05, 5, PALE); back.soft(x + 0.08, y + 0.03, 0.44, 0.17 * k, 0.09 * k, 0.17 * k, hex('#d8584a'), r) }
   for (const s of [-1, 1]) { back.soft(s * 0.74, 1.88, 0.42, 0.4, 0.31, 0.14, INK, r); back.soft(s * 0.74, 1.87, 0.5, 0.33, 0.25, 0.12, hex('#f8f4dc'), r); back.soft(s * 0.7, 1.83, 0.62, 0.13, 0.14, 0.05, INK, r); back.tube([s * 0.34, 2.12 + (s > 0 ? 0.1 : 0), 0.5], [s * 1.18, 2.2, 0.44], 0.1, 0.07, 6, lit(MOSS, 1.15)) }
   for (const s of [-1, 1]) { lids.soft(s * 0.74, 0, 0.47, 0.42, 0.33, 0.2, lit(c, 1.5), r); lids.box(s * 0.74 - 0.36, -0.13, 0.62, 0.72, 0.055, 0.05, INK); for (const u of [-0.25, -0.08, 0.09, 0.26]) lids.box(s * 0.74 + u - 0.02, -0.24, 0.6, 0.045, 0.12, 0.05, INK) }
