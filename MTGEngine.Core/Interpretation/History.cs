@@ -16,6 +16,8 @@ public static class History
     static GameObject AsItWas(GameState state, ObjectId id) =>
         state.Object(id) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(id) ?? state.Object(id);
 
+    static bool IsFaceDown(Qualifier qualifier) => qualifier is { Quality: "FaceDown", Negated: false };
+
     /// <summary>Whether what died was a creature as it did: a token, or a land or vehicle that was one then, and not a creature card that wasn't.</summary>
     static bool DiedACreature(GameState state, ObjectId id) =>
         state.LastKnownTraitsOf(id)?.IsCreature ?? ((state.LastKnownOf(id) ?? state.Object(id)) is { } was && Characteristics.Of(state, was with { Zone = Zone.Battlefield }).IsCreature);
@@ -413,6 +415,12 @@ public static class History
                         // ("If a land you controlled was put into a graveyard from the battlefield": what it names, creature or not.)
                         && (DiedACreature(state, x.Object) || objectEvent.Subject is ObjectSelector { Filter.Kinds: [{ Value: "Land" or "Artifact" or "Enchantment" or "Permanent" }] }) && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? AsItWas(state, x.Object).Owner))),
+                    // "If a face-down creature entered the battlefield under your control this turn" (Tunnel Tipster): face down as it
+                    // entered, whatever it has been turned since.
+                    "Entered" or "EntersTheBattlefield" when objectEvent.Subject is ObjectSelector { Filter: { Qualifiers: { } faces } hidden } && faces.Any(IsFaceDown) =>
+                        events.OfType<ZoneMoved>().Count(x => x is { To: Zone.Battlefield, FaceDown: true } && AsItWas(state, x.Object) is { } was
+                            && Filters.Matches(state, hidden with { Zone = null, Qualifiers = [.. faces.Where(q => !IsFaceDown(q))] }, was with { Zone = Zone.Battlefield, FaceDown = true }, you, ctx.Source)
+                            && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.Controller))),
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
                         // "Whenever a land enters, if that player had another land enter this turn" (Tunnel Ignus): another than the one that just did.
                         && !(objectEvent.Subject is ObjectSelector { Other: true } && ctx.TriggerSubject?.Object == x.Object)

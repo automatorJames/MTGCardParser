@@ -5789,7 +5789,7 @@ public sealed partial class Game
         var entersTransformed = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield
             && obj.Card.Keywords.Contains("Daybound") && State.DayNight == "Night" && !obj.Transformed && obj.Card.Back is not null;
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed,
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && (_enteringFaceDown == id || obj is { FaceDown: true, Zone: Zone.Stack or Zone.Library }), EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed,
             KeepsCounters: zone is not (Zone.Hand or Zone.Library or Zone.Battlefield) && obj.Counters is { Count: > 0 }
                 && (obj.Zone == Zone.Battlefield ? Characteristics.AbilitiesOf(State, obj) : obj.Card.Abilities).Any(x => x is StaticAbility { Effect: KeepsCounters }),
             EffectOf: _resolvingItem >= 0 && !_playingLand ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
