@@ -585,6 +585,10 @@ public sealed partial class Lowerer
     Event PhaseEventOf(object value, LoweringContext ctx) =>
         PhaseRefOf(value, ctx) is { } phase ? new PhaseEvent(phase) : (Event)Opaque(typeof(Event), ctx.TextOf(value), value?.GetType().Name);
 
+    /// <summary>"At the beginning of each of your main phases" (Frontier Siege): the second as well as the first, which "your main phase" alone is.</summary>
+    static Event EveryMainPhase(Event when, string said) =>
+        when is PhaseEvent { At.Phase: "MainPhase" } main && said?.Contains("main phases", StringComparison.OrdinalIgnoreCase) == true ? main with { At = main.At with { Phase = "EachMainPhase" } } : when;
+
     /// <summary>
     /// A step said to be a player's own, "their next upkeep", "that player's next end step", waits for that player's; "the next end step"
     /// is anyone's. "Return it to the battlefield under its owner's control at the beginning of their next upkeep": the player just named
