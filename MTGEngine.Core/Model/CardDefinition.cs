@@ -37,6 +37,7 @@ public sealed record CardDefinition(
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
             .Select(TargetForEachPlayer)
+            .Select(TargetForEachOf)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -742,6 +743,19 @@ public sealed record CardDefinition(
             }
         return list;
     }
+
+    /// <summary>
+    /// "For each isolation counter on it, exile up to one target nonland permanent an opponent controls" (Quarantine Field): up to as many
+    /// targets as there are counters, chosen as the ability is put on the stack.
+    /// </summary>
+    static Ability TargetForEachOf(Ability ability) =>
+        ability is null ? null : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            static bool Named(IrNode x) => x is ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent };
+            return node is ForEachOf { Effect: { } each, Count: CountOf { Of: ObjectSelector { Filter.Kinds: not [{ Value: nameof(ObjectKind.Player) }] } } times }
+                && MTGRulesIR.Lowering.NodeWalker.Nodes(each).Where(Named).ToList() is [ObjectSelector { UpTo: true, Count: null }]
+                    ? MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(each, x => Named(x) ? (ObjectSelector)x with { Count = times } : x) : node;
+        });
 
     /// <summary>
     /// "For each player, put a contested counter on target land that player controls" (Turf War, Nils, Battle at the Helvault): a target of
