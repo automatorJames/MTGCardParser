@@ -35,7 +35,7 @@ export const smithies = WORK.map(({ name, tall, lines }, n) => furnished({
     room.blocked[2 * room.w + 9] = SOLID
   },
   people(sim, room) {
-    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, r = rng(9100 + id * 17), one = townsfolk(r, (region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) === 1)
+    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, r = rng(9100 + id * 17), one = townsfolk(r, (region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) % 100 === 1)
     if (!one) return []
     const who = Object.assign(actor(sim, 'villager', region, `${one.name.split(' ')[0]} the Smith`, null, 5.05, 2.65), { variant: one.variant, size: one.size })
     who.facing = who.stays = Math.PI / 2

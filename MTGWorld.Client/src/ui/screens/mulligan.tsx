@@ -31,8 +31,8 @@ const faceOf = (foe: string) => [...KEEPS, ...PASSES, ...LODGERS, ...ROBBERS_CAS
 function Front({ lead, game, name, n }: { lead: Piece; game: Game; name: string; n: number }) {
   const known = lead.foe && faceOf(lead.foe), look = known && (beastOf(known) || lookArt(known)?.dressed) ? known : null
   const of = useMemo(() => {
-    if (look) { const p = beastOf(look) ? paintBeast(look, 'front', 0) : paintCharacter(look as Look, 4, 'front', 0), k = p.h > 60 ? 3 : p.h > 44 ? 4 : 5; return engraved(p, k) }
-    return engraved(paintCharacter('hero', game.sim.color, 'quarter', 1, false, false, game.sim.player.variant), 8, 24)
+    if (look) { const p = beastOf(look) ? paintBeast(look, 'front', 0) : paintCharacter(look as Look, 4, 'front', 0), k = !beastOf(look) || p.h > 60 ? 3 : p.h > 44 ? 4 : 5; return engraved(p, k) }
+    return engraved(paintCharacter('hero', game.sim.color, 'quarter', 1, false, false, game.sim.player.variant), 4, 24)
   }, [look, game])
   return <figure><Sprite of={of} k={1} label={look ? lead.foe! : name} /><figcaption><b>{look ? lead.foe : name}</b>, {CAPTIONS[n % CAPTIONS.length]}</figcaption></figure>
 }

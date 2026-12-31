@@ -1,6 +1,6 @@
 import { bearded } from '../../art/characters.ts'
 import type { Area, Site } from '../area.ts'
-import { type Person, townsfolk, tradeOf } from '../people.ts'
+import { MEN, type Person, townsfolk, tradeOf } from '../people.ts'
 import { type Rng, rng } from '../rng.ts'
 import { LAYOUTS } from '../shops/layouts.ts'
 import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
@@ -47,7 +47,6 @@ export interface Tie {
   years: number
 }
 
-const MEN = new Set('Bram Dorin Garrick Hale Joss Marten Perrin Tobias Corin Finnian Kai Marlow Teague Wade Ansgar Drusk Ivo Lorn Osric Yorick Brannoc Farrow Hask Jarl Orrin Torvald Cedric Eamon Gwill Linden Nolan Rowan Oakley Arden Carrow Hob Innes Lachlan Ronan Abel Calder Esker Lorne Nadir Quill Sandor Zeph Axel Bolton Clement Ferris Gimble Knurl Lathe Otto Piston Rivet Cobb Emmet Flange Hollis Kelvin Lumen Pascal Sterling Nickel Oswin Pomfrey'.split(' '))
 
 const soul = (town: Site, spot: Spot, nth: number, one: { name: string; variant?: number; size?: number }, trade?: string, look = 'villager'): Soul => {
   const variant = one.variant ?? 0, first = one.name.split(' ')[0], man = MEN.has(first), plain = look === 'villager', beard = plain && bearded(town.region, variant)
@@ -72,7 +71,7 @@ function inn(t: Site): Soul[] {
 const house = (t: Site, spot: Spot, salt: number, as: string, count: number) =>
   grown(rng(3300 + t.id * 19 + salt * 101), t.region + 3 + (t.id % 5)).slice(0, count).map((o, i) => (i ? soul(t, spot, i, o) : soul(t, spot, 0, called(o, as), as)))
 function smithy(t: Site): Soul[] {
-  const one = townsfolk(rng(9100 + t.id * 17), (t.region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) === 1)
+  const one = townsfolk(rng(9100 + t.id * 17), (t.region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) % 100 === 1)
   return one ? [soul(t, 'smithy', 0, called(one, 'Smith'), 'Smith')] : []
 }
 /** Whoever keeps the shop, whoever helps, and those at the tables and looking about: they come from all over, so that none is out in the street as well. */

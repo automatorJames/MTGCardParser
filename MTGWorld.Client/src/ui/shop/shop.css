@@ -37,7 +37,7 @@
 .store .keeper blockquote { position: relative; flex: 1; width: auto; margin: 0 0 14px 4px; padding: 12px 15px; background: var(--paper); color: var(--ink); font-size: 17px; line-height: 1.35; text-align: left; box-shadow: 0 0 0 3px #1d1426; animation: store-says .18s ease-out; }
 .store .keeper blockquote b { display: block; font-size: 14px; opacity: .72; font-weight: 700; color: inherit; }
 @keyframes store-says { from { opacity: 0; translate: -5px 0; } }
-.store .portrait { flex: none; overflow: hidden; height: 100px; margin-left: -10px; filter: drop-shadow(0 0 0 #000); }
+.store .portrait { flex: none; overflow: hidden; height: 135px; margin-left: -10px; filter: drop-shadow(0 0 0 #000); }
 .store .portrait.whole { height: auto; }
 .store .portrait canvas { display: block; image-rendering: pixelated; }
 .store .after { margin: -6px 0 0; font-size: 15px; color: #e8dcc4; }
@@ -84,7 +84,7 @@
 .store .bidders { display: flex; justify-content: center; gap: 18px; }
 .store .bidders figure { position: relative; margin: 0; width: 86px; text-align: center; opacity: .75; }
 .store .bidders figure.high { opacity: 1; }
-.store .bidders .portrait { height: 62px; margin: 0; display: flex; justify-content: center; }
+.store .bidders .portrait { height: 84px; margin: 0; display: flex; justify-content: center; }
 .store .bidders figcaption { padding: 3px 0; background: #24406a; font-size: 14px; }
 .store .bidders .you figcaption { background: #6a4f2a; }
 .store .paddle { position: absolute; z-index: 1; right: -8px; top: 22px; min-width: 30px; padding: 6px 7px; border-radius: 40%; background: #d8cba8; color: #24406a; font: 400 21px/1 'Jersey 10', monospace; transition: translate .16s, scale .16s; }

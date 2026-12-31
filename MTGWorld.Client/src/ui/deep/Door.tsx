@@ -36,6 +36,8 @@ function Likeness({ look, land }: { look: Look; land: number }) {
       let p: Pixels
       if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n & 3); p.outline(); beast.spark?.(p, 'front', n & 3) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n & 7])
       const c = at.current!, from = p.canvas()
+      // A person's pixels are finer, and are kept whole.
+      c.style.height = beast ? '' : `${from.height * 3}px`
       c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0)
     })
   }, [look, land])

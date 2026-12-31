@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { paintBeast } from '../../art/bestiary.ts'
-import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../../art/characters.ts'
+import { FRAME, paintCharacter, SPRITE_H, SPRITE_W, type View } from '../../art/characters.ts'
 import type { Pixels } from '../../art/pixels.ts'
 import './small.css'
 
@@ -21,8 +21,8 @@ export function useClock(rate = 8): number {
 /** Which picture is of someone turned that way, an eighth of the way round at a time, from the east by way of the south. */
 const TURNED: [View, boolean][] = [['side', false], ['quarter', false], ['front', false], ['quarter', true], ['side', true], ['away', true], ['back', false], ['away', false]]
 
-/** The player before a mirror: they turn to the cursor, and walk on the spot. */
-export function Hero({ region, figure, k = 9 }: { region: number; figure: number; k?: number }) {
+/** The player before a mirror: they turn to the cursor, and walk on the spot. It takes the room of the body, and what they carry sticks out of it. */
+export function Hero({ region, figure, k = 5 }: { region: number; figure: number; k?: number }) {
   const at = useRef<HTMLDivElement>(null), [turn, setTurn] = useState(2), clock = useClock(8)
   useEffect(() => {
     const f = (e: PointerEvent) => {
@@ -39,7 +39,7 @@ export function Hero({ region, figure, k = 9 }: { region: number; figure: number
     const p = paintCharacter('hero', region, view, step, left, false, figure)
     return left ? p.mirror() : p
   }, [region, figure, view, left, step])
-  return <div className="hero" ref={at} style={{ width: SPRITE_W * k, height: SPRITE_H * k }}><Sprite of={of} k={k} label="You, in the mirror" /></div>
+  return <div className="hero" ref={at} style={{ position: 'relative', width: FRAME.w * k, height: FRAME.h * k }}><div style={{ position: 'absolute', left: -FRAME.x * k, bottom: (FRAME.y + FRAME.h - SPRITE_H) * k, width: SPRITE_W * k, height: SPRITE_H * k }}><Sprite of={of} k={k} label="You, in the mirror" /></div></div>
 }
 
 /** A creature as it goes about, by its look. */

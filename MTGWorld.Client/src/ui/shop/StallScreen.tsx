@@ -24,7 +24,7 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
   const [on, setOn] = useState(() => Math.max(0, store.lots.findIndex(l => l.won === null)))
   // What has been called out so far, while the rest is still being said.
   const [called, setCalled] = useState<{ who: number; bid: number } | null>(null), [calling, setCalling] = useState(false)
-  const alive = useRef(true), color = usePlayer()?.color ?? 4
+  const alive = useRef(true), { color = 4, figure = 0 } = usePlayer() ?? {}
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const lot = store.lots[on], card = lot && pool.byName.get(lot.name), names = [0, 1, 2, 3].map(i => at.folk[i] ?? ['Wells', 'Marrow', 'Pike', 'Ottoline'][i])
   if (!lot || !card) return <p className="trouble">The easels are empty today.</p>
@@ -56,8 +56,8 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
         ) : null })}
       </div>
       <div className="bidders">
-        {names.map((n, i) => <figure key={i} className={leader === i ? 'high' : ''}><span className="paddle">{leader === i ? bid : i + 1}</span><Portrait look="villager" region={(at.land + i * 2 + 1) % 9} variant={(at.shop * 5 + i * 7) % 40} k={3} /><figcaption>{n}</figcaption></figure>)}
-        <figure className={`you${leader === -1 ? ' high' : ''}`}><span className="paddle">{leader === -1 ? bid : 5}</span><Portrait look="hero" region={color} k={3} /><figcaption>You</figcaption></figure>
+        {names.map((n, i) => <figure key={i} className={leader === i ? 'high' : ''}><span className="paddle">{leader === i ? bid : i + 1}</span><Portrait look="villager" region={(at.land + i * 2 + 1) % 9} variant={(at.shop * 5 + i * 7) % 40} k={2} /><figcaption>{n}</figcaption></figure>)}
+        <figure className={`you${leader === -1 ? ' high' : ''}`}><span className="paddle">{leader === -1 ? bid : 5}</span><Portrait look="hero" region={color} variant={figure} k={2} /><figcaption>You</figcaption></figure>
       </div>
       <div className="calls">
         <p>{setName(pool, lot.set)}, mint{lot.foil ? ', foil' : ''}. Usually <Coins n={lot.worth} />. {over ? '' : leader === null ? 'No bids yet.' : <>The bid is at <Coins n={bid} />.</>}</p>

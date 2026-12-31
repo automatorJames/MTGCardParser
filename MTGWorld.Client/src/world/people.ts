@@ -48,12 +48,16 @@ const NAMES = [
 
 export interface Person {
   name: string
-  /** Settles how they look: the trade in thousands, and a number of their own. */
+  /** Settles how they look: the trade in thousands, a number of their own, and whether they are a man or a woman (sexOf). */
   variant: number
   size: number
 }
 
-export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1000)]
+export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1000) % 100]
+/** Those of the names that are men's. */
+export const MEN = new Set('Bram Dorin Garrick Hale Joss Marten Perrin Tobias Corin Finnian Kai Marlow Teague Wade Ansgar Drusk Ivo Lorn Osric Yorick Brannoc Farrow Hask Jarl Orrin Torvald Cedric Eamon Gwill Linden Nolan Rowan Oakley Arden Carrow Hob Innes Lachlan Ronan Abel Calder Esker Lorne Nadir Quill Sandor Zeph Axel Bolton Clement Ferris Gimble Knurl Lathe Otto Piston Rivet Cobb Emmet Flange Hollis Kelvin Lumen Pascal Sterling Nickel Oswin Pomfrey'.split(' '))
+/** Whether a number is a man's or a woman's, if it says: 100000 more is a man, and 200000 a woman. */
+export const sexOf = (variant: number): 'm' | 'f' | null => [null, 'm' as const, 'f' as const][Math.floor(variant / 100000)] ?? null
 
 /** The people of one town: no two of a name, and trades only repeated once every trade is there. */
 export function townsfolk(r: Rng, region: number, count: number): Person[] {
@@ -66,7 +70,7 @@ export function townsfolk(r: Rng, region: number, count: number): Person[] {
     const child = trade.build === 'child'
     people.push({
       name: child ? name : `${name} the ${trade.name === 'Watch' ? 'Watchful' : trade.name}`,
-      variant: t * 1000 + Math.floor(r() * 1000),
+      variant: t * 1000 + Math.floor(r() * 1000) + (MEN.has(name) ? 100000 : 200000),
       size: child ? 0.74 + r() * 0.08 : trade.build === 'old' ? 0.88 + r() * 0.06 : 0.92 + r() * 0.16,
     })
     // The dice are thrown on past what each once had to say, so that whoever comes next is who they have always been.

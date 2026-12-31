@@ -9,7 +9,7 @@
 .family .portrait canvas { display: block; image-rendering: pixelated; }
 .family .heirloom { gap: 14px; }
 .family .heirloom .doing { margin: 0; padding: 0; list-style: none; font-size: 20px; }
-.family .said-by { display: grid; grid-template-columns: 150px 1fr 150px; align-items: end; gap: 18px; width: min(980px, 100%); }
+.family .said-by { display: grid; grid-template-columns: 170px 1fr 170px; align-items: end; gap: 18px; width: min(980px, 100%); }
 .family .parent { grid-row: 1; filter: brightness(.45) saturate(.7); transition: filter .2s, translate .2s; }
 .family .parent.father { grid-column: 1; }
 .family .parent.mother { grid-column: 3; }

@@ -30,6 +30,7 @@ import { VISIONS } from './beasts/visions.ts'
 import { WEATHERLIGHT } from './beasts/weatherlight.ts'
 import type { Beast, BeastView } from './beasts/tools.ts'
 import { lookArt } from './looks/index.ts'
+import { FINE, FRAME, SPRITE_H, SPRITE_W } from './people/stance.ts'
 import { Pixels } from './pixels.ts'
 
 // The mobs that are cards: each drawn after its painting in the set it first came in, from the front, the side (facing
@@ -37,7 +38,7 @@ import { Pixels } from './pixels.ts'
 // file for each set in beasts/, and beasts/tools.ts has what they share.
 
 export type { Beast, BeastView }
-/** How many pixels tall a person's picture is (characters.ts). */
+/** How many of a creature's pixels tall a person is (characters.ts). */
 const PERSON = 27
 
 export const BEASTS = {
@@ -49,9 +50,11 @@ export const BEASTS = {
 
 export type BeastLook = keyof typeof BEASTS
 /** The size of a mob's picture, and how much of the world one of its pixels takes up, for one of size 1: a person's is 1. */
-export const frameOf = (look: string): { w: number; h: number; k: number } => { const b = beastOf(look); return b ? { w: b.w, h: b.h, k: PERSON / b.body } : { w: 20, h: PERSON, k: 1 } }
+export const frameOf = (look: string): { w: number; h: number; k: number } => { const b = beastOf(look); return b ? { w: b.w, h: b.h, k: PERSON / b.body } : { w: SPRITE_W, h: SPRITE_H, k: 1 / FINE } }
 /** How high over its feet the top of its picture comes, for one of size 1. */
-export const heightOf = (look: string): number => { const f = frameOf(look); return (f.h / 16) * 1.15 * f.k }
+export const heightOf = (look: string): number => { const b = beastOf(look); return ((b ? (b.h * PERSON) / b.body : PERSON) / 16) * 1.15 }
+/** How wide the picture is, in the same measure; without the room a person has for a staff or a wing. */
+export const widthOf = (look: string): number => { const b = beastOf(look); return (b ? (b.w * PERSON) / b.body : FRAME.w / FINE) / 16 }
 export const beastOf = (look: string): Beast | null => (BEASTS as Record<string, Beast>)[look] ?? lookArt(look)?.beast ?? null
 
 /** One picture of one of them, with its outline. */
