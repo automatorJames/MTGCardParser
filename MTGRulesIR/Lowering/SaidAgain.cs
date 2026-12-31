@@ -12,6 +12,7 @@ namespace MTGRulesIR.Lowering;
 /// <item>"If that permanent was a Liliana planeswalker, her controller loses 3 life" (Liliana's Defeat): the target's.</item>
 /// <item>"Its controller looks at …. They may play that card" (Gonti, Night Minister): that controller.</item>
 /// <item>"Then those players shuffle their libraries" (Void Stalker): the owners of what was put there.</item>
+/// <item>"Create three … tokens with "…." They gain haste until end of turn" (Burn Down the House): the tokens, and not the spell.</item>
 /// </list>
 /// </summary>
 public static class SaidAgain
@@ -22,6 +23,10 @@ public static class SaidAgain
         bool Says(string words) => text.Contains(words, StringComparison.OrdinalIgnoreCase);
         if (abilities is [SpellAbility { Effect: Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Target, Binding: { } victim } } destroyed }, SpellAbility { Effect: Conditional { If: IsKind { Object: Reference { Binding: null, Text: "that permanent" } } } asked } second])
             abilities = [new SpellAbility(new Sequence([destroyed, (Effect)SelfReferenceRepair.Rewrite(asked, x => x is Reference said ? said with { Binding = victim } : x)]))];
+        if (Says(".\" they gain "))
+            for (var i = 1; i < abilities.Count; i++)
+                if (abilities[i] is SpellAbility { Effect: Pump { Objects: Self } gain } && abilities[i - 1] is Mode { Effect: CreateTokens } or SpellAbility { Effect: CreateTokens })
+                    abilities = [.. abilities.Take(i), new SpellAbility(gain with { Objects = new Reference(null, "they") }), .. abilities.Skip(i + 1)];
         var (thenAttach, theyGain, they, those) = (Says("to the battlefield, then attach it to"), Says("and they gain"), Says("they may play"), Says("those players shuffle"));
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
