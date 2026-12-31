@@ -35,6 +35,11 @@ public sealed partial class Game
                 && Filters.Matches(state, filter, asSpell, source.Controller, source.Id, ctx: EffectContext.Snapshot(state, source.Controller, source.Id)))
                 foreach (var keyword in given)
                     yield return CostedFor(keyword, spell.Card);
+            // "Colorless spells you cast from your hand with mana value 7 or greater have 'cascade, cascade.'" (Zhulodok): the line, each keyword of it.
+            else if (effect is GrantAbility { Ability: KeywordLine line, Objects: ObjectSelector { Filter: { Kinds: { } having } those } } && having.Any(x => x.Value == "Spell")
+                && Filters.Matches(state, those, asSpell, source.Controller, source.Id, ctx: EffectContext.Snapshot(state, source.Controller, source.Id)))
+                foreach (var keyword in line.Keywords)
+                    yield return CostedFor(keyword, spell.Card);
         foreach (var grant in state.PlayRestrictionList)
             if (grant.Player == controller && (grant.Verb == NextSpellHas && IsNextSpellOf(state, grant, asSpell)
                 || grant.Verb == SpellsHave && grant.What is ObjectSelector { Filter: { } each } && Filters.Matches(state, each, asSpell, grant.Controller, grant.Source, ctx: EffectContext.Snapshot(state, grant.Controller, grant.Source))))
