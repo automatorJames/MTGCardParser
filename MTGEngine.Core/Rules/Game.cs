@@ -2435,7 +2435,8 @@ public sealed partial class Game
                         return false;
                     break;
                 case UntapSelf:
-                    if (!source.Tapped)
+                    // (Summoning sickness bars {Q} as it does {T}, 302.6.)
+                    if (!source.Tapped || traits.IsCreature && source.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
                         return false;
                     break;
                 case PayMana mana:
