@@ -30,7 +30,7 @@ test('in every card shop four sit down for a game, no two alike, by the names th
   const sim = fresh()
   for (const town of sim.world.sites.filter(s => s.kind === 'town').slice(0, 6)) {
     indoors(sim, town.id, 0)
-    const seats = sim.area.sites.filter(s => s.prompt?.startsWith('Ask '))
+    const seats = sim.area.sites.filter(s => typeof s.prompt === 'string' && s.prompt.startsWith('Ask '))
     assert.equal(seats.length, 4, town.name)
     sim.wants.length = 0
     for (const s of seats) s.act!(sim, s)
