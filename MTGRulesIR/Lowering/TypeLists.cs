@@ -8,6 +8,7 @@ namespace MTGRulesIR.Lowering;
 /// "Cleric, rogue, warrior, and wizard spells you cast cost {1} less" (The Destined Warrior), "each beast, camel, horse, elephant, and
 /// wolf creature you control" (Jandor): something of any one of the types. The words had been read as asking for all of them at once.
 /// And "an enchantment creature or legendary creature" (Regent's Authority), where the noun is said twice: a creature that is either.
+/// "A Saga or enchantment creature" (Satsuki, the Living Lore) is a Saga, creature or not, or an enchantment creature.
 /// </summary>
 public static class TypeLists
 {
@@ -15,6 +16,8 @@ public static class TypeLists
     static readonly Regex _list = new(@"\b(?<item>[a-z]+)(?:, (?<item>[a-z]+))+,? (?:and/or|and|or) (?<item>[a-z]+) (?:creature|artifact|permanent|spell|card)s?\b", RegexOptions.IgnoreCase);
     static readonly Regex _oneOf = new(@"\bthat's (?<item>[a-z]+)(?:, (?<item>[a-z]+))+,? or (?<item>[a-z]+)\b", RegexOptions.IgnoreCase);
     static readonly Regex _twice = new(@"\b(?<first>[a-z]+) (?<noun>creature|artifact|enchantment|land|permanent) or (?<second>[a-z]+) \k<noun>\b", RegexOptions.IgnoreCase);
+
+    static readonly Regex _subtypeFirst = new(@"\b(?<subtype>saga|aura|vehicle|equipment) or (?<type>enchantment|artifact) creature\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
@@ -25,7 +28,8 @@ public static class TypeLists
         var twice = _twice.Matches(said).ToList();
         // "A spell that's white, blue, black, or red" (Quirion Dryad): one of the colors will do.
         var oneOf = _oneOf.Matches(said).Select(x => x.Groups["item"].Captures.Select(c => c.Value).ToList()).ToList();
-        if (lists.Count == 0 && twice.Count == 0 && oneOf.Count == 0)
+        var subtypes = _subtypeFirst.Matches(said).ToList();
+        if (lists.Count == 0 && twice.Count == 0 && oneOf.Count == 0 && subtypes.Count == 0)
             return abilities;
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
         {
@@ -37,6 +41,8 @@ public static class TypeLists
                 filter = AnyOf(filter, list);
             foreach (var match in twice)
                 filter = Either(filter, match.Groups["first"].Value, match.Groups["second"].Value, match.Groups["noun"].Value);
+            foreach (var match in subtypes)
+                filter = SubtypeOr(filter, match.Groups["subtype"].Value, match.Groups["type"].Value);
             return filter;
         })).ToList();
     }
@@ -57,6 +63,21 @@ public static class TypeLists
             return filter;
         var rest = (filter.Qualifiers ?? []).Except(asked).ToList();
         return filter with { Qualifiers = rest.Count == 0 ? null : rest, With = [.. (filter.With ?? []).Where(x => !ReferenceEquals(x, choice)), new QualifierChoice(options)] };
+    }
+
+    /// <summary>"Saga or enchantment creature": a card of either kind, and in both cases of the type (a Saga is an enchantment).</summary>
+    static ObjectFilter SubtypeOr(ObjectFilter filter, string subtype, string type)
+    {
+        if (filter.Kinds is not [{ Value: "Creature" } creature]
+            || filter.With?.OfType<QualifierChoice>().FirstOrDefault(x => x is { Conjunction: Connective.Or, Options: [var one, var other] } && Is(one, subtype) && Is(other, type)) is not { } choice)
+            return filter;
+        var with = filter.With.Where(x => !ReferenceEquals(x, choice)).ToList();
+        return filter with
+        {
+            Kinds = [new Term(choice.Options[0].Quality, choice.Options[0].Vocabulary), creature],
+            Qualifiers = [.. filter.Qualifiers ?? [], choice.Options[1]],
+            With = with.Count == 0 ? null : with,
+        };
     }
 
     static ObjectFilter Either(ObjectFilter filter, string first, string second, string noun)
