@@ -5607,6 +5607,8 @@ public sealed partial class Game
                 if (trigger.Subject is { IsObject: true, Object: { } gone } && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Filter.Controller: { Relation: "Control", Negated: false } } }
                     && State.Object(gone) is not { Zone: Zone.Battlefield or Zone.Stack } and var nowAt && State.LastKnownOf(gone) is { } left && (nowAt is null || left.ZoneChangeCount == nowAt.ZoneChangeCount - 1))
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.SubjectController, [TargetRef.Of(left.Controller)]);
+                if (trigger.Group is { Count: > 0 } aimedAt && trigger.Ability.Trigger is SpellCastEvent)
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(Resolver.SpellsTargets, aimedAt);
                 // A delayed trigger set up for chosen or several objects ("return those cards at the beginning of the next end step", Oracle en-Vec) carries all of them (even 0 or 1).
                 if (trigger.Delayed is { Subjects: { } several })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);

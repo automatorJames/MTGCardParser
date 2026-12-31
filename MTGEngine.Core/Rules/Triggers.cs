@@ -22,7 +22,7 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
 }
 
 /// <summary>Matches the IR's trigger events against the game's events.</summary>
-public static class Triggers
+public static partial class Triggers
 {
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, object> _fromGraveyard = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _graveyardCards = new();
@@ -839,7 +839,7 @@ public static class Triggers
                 // "A spell with mana value equal to the number of doom counters on this enchantment, … deals that much damage" (Imminent
                 // Doom): the number as of now, which is the spell's, whatever is on the enchantment when the ability resolves.
                 var equals = filters.Any(filter => filter?.With?.Any(x => x is CharacteristicBound { Characteristics: ["ManaValue"], Comparison: Comparison.Equal, Value: CountOf }) == true);
-                return new Matched(true, TargetRef.Of(spellId), Amount: equals ? spell.ManaValue : null);
+                return new Matched(true, TargetRef.Of(spellId), Amount: equals ? spell.ManaValue : null, Group: AimedAt(filters, castItem, after, source));
             }
 
             // "Whenever you're dealt damage": "that many" is the damage.

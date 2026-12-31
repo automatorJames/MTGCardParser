@@ -173,7 +173,7 @@ public sealed record EffectContext(
 }
 
 /// <summary>Selectors as objects and players in the game now.</summary>
-public static class Resolver
+public static partial class Resolver
 {
     /// <summary>The binding of the creature an exploit trigger saw sacrificed ("the exploited creature").</summary>
     public const string Exploited = "#exploited";
@@ -1167,6 +1167,8 @@ public static class Resolver
                 return [done];
             reference = reference with { Text = "it" };
         }
+        if (SpellTargetNamed(reference, ctx) is { } targetedByIt)
+            return targetedByIt;
         // "Defending player exiles two permanents they control": in what a player does, that player.
         // ("Target player chooses three cards from their hand and puts them on top of their library": "them" after a choice of
         // cards is those cards.)
