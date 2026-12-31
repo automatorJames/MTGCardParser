@@ -2752,9 +2752,11 @@ public sealed partial class Game
                             Targeting aimed when targets is null => effect is not null && TargetSlots.Of([effect]).FirstOrDefault() is { } aimSlot
                                 && TargetSlots.Candidates(aimSlot, this, activator ?? source.Controller, source.Id).ToList() is { Count: > 0 } choices
                                 && choices.Count(x => x.IsObject && State.Object(x.Object.Value) is { } could
-                                    && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx)))
+                                    && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector { Quantifier: Quantifier.Attached } ? could.Id == holder.AttachedTo : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx)))
                                     >= (modification.Change == "Less" ? 1 : choices.Count),
                             Targeting { Target: Self } => targets.Any(x => x.IsObject && x.Object == holder.Id),
+                            // "Equip abilities you activate that target enchanted creature": the one the aura is on.
+                            Targeting { Target: ObjectSelector { Quantifier: Quantifier.Attached } } => targets.Any(x => x.IsObject && x.Object == holder.AttachedTo),
                             Targeting { Target: ObjectSelector at } => targets.Any(x => x.IsObject && State.Object(x.Object.Value) is { } hit && Filters.Matches(State, at.Filter, hit, holder.Controller, holder.Id, ctx: ctx)),
                             _ => false,
                         };

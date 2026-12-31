@@ -1634,6 +1634,8 @@ public sealed partial class Game
         bool Hits(Selector named, TargetRef target) => named switch
         {
             Self => target.IsObject && target.Object == holder.Id,
+            // "That target enchanted creature": the one the aura is on.
+            ObjectSelector { Quantifier: Quantifier.Attached } => target.IsObject && holder.AttachedTo == target.Object,
             ObjectSelector selector => target.IsObject && State.Object(target.Object.Value) is { } hit && Filters.Matches(State, selector.Filter, hit, holder.Controller, holder.Id, ctx: ctx),
             PlayerSelector player => target.IsPlayer && Resolver.Players(player, ctx).Contains(target.Player.Value),
             Union union => union.Members.Any(member => Hits(member, target)),
