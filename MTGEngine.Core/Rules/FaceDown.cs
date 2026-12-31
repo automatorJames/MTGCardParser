@@ -17,6 +17,10 @@ public sealed partial class Game
     static KeywordInstance FaceUpKeyword(CardDefinition card) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => _faceDownKeywords.Contains(CardDefinition.Normalize(x.Keyword)) && x.Cost is not null);
 
+    /// <summary>Whether the card has morph, megamorph or disguise and what it costs to cast it face down is there.</summary>
+    bool FaceDownPayable(GameObject obj, PlayerId player) =>
+        CanBeFaceDown(obj.Card) && ManaPayment.CanPay(State, player, FaceDownCost(obj, player, free: false), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true }));
+
     /// <summary>
     /// What a copy of <paramref name="original"/> copies (707.2): a face-down permanent's face-down values — a nameless 2/2 with
     /// no abilities — not the card hidden under them.
