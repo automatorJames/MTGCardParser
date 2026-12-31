@@ -68,7 +68,7 @@ public sealed partial class Lowerer
         });
 
         Rule<G.GainedOrLostBuff>((g, ctx) =>
-            new BuffGroup(g.PermanentVerb, LowerAll(g.Buff, ctx), g.Additional == true));
+            new BuffGroup(g.PermanentVerb, LowerAll(g.Buff, ctx), g.Additional == true, EitherOf: g.Buff.GetResolvedValue() is ManyOf<G.Buff> { Conjunction: Glyphotype.Conjunction.Or }));
 
         Rule<G.PowerToughnessMod>((g, ctx) =>
             new StatsMod(Signed(g.PowerSign, QuantityOf(g.PowerValue)), Signed(g.ToughnessSign, QuantityOf(g.ToughnessValue))));
@@ -330,7 +330,8 @@ public sealed partial class Lowerer
     }
 
     /// <summary>The buffs a verb gives, before they're folded into a <see cref="Pump"/>.</summary>
-    sealed record BuffGroup(G.PermanentVerb Verb, List<IrNode> Buffs, bool Additional) : IrNode;
+    /// <remarks><paramref name="EitherOf"/>: one of them, joined with "or".</remarks>
+    sealed record BuffGroup(G.PermanentVerb Verb, List<IrNode> Buffs, bool Additional, bool EitherOf = false) : IrNode;
 
     /// <summary>A token description with the count it was written with ("two 1/1 … tokens"), before the count moves to <see cref="CreateTokens"/>.</summary>
     sealed record TokenSpecWithCount(Token Token, Quantity Count) : IrNode;
@@ -338,6 +339,10 @@ public sealed partial class Lowerer
     /// <summary>A buff group as a pump - stats, keywords, base stats - followed by any buff that is an effect of its own (becoming a type, say), each given the group's duration where it has none.</summary>
     Effect PumpOf(BuffGroup group, Duration duration, Quantity perEach, LoweringContext ctx)
     {
+        // "Gets +1/-1 or -1/+1", "gets +x/+x or -x/-x": the one or the other, chosen as it's done.
+        if (group is { EitherOf: true, Buffs.Count: > 1 } && group.Buffs.All(x => x is StatsMod))
+            return new ChoiceOf([.. group.Buffs.Select(x => PumpOf(group with { Buffs = [x], EitherOf = false }, duration, perEach, ctx))]);
+
         Quantity power = null, toughness = null;
         StatsMod baseStats = null;
         List<KeywordInstance> keywords = [];
