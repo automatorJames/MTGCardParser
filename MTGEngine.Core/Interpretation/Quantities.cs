@@ -1617,7 +1617,11 @@ public static class Conditions
                     holders = [TargetRef.Of(ceased)];
                 if (holders.Count == 0)
                     return null;
-                var holds = holders.All(holder =>
+                // "As long as a creature has a -1/-1 counter on it" (Tenacious Hunter): any one of them.
+                var holds = counters.Holder is ObjectSelector { Quantifier: Quantifier.Any } ? holders.Any(HasThem) : holders.All(HasThem);
+                return holds != counters.Negated;
+
+                bool HasThem(TargetRef holder)
                 {
                     // "If it had a death counter on it": a permanent that has left is judged as it last was on the battlefield.
                     // (A token that died has ceased to exist, and is known only as it last was.)
@@ -1646,8 +1650,7 @@ public static class Conditions
                         Fixed fixedValue => amount >= fixedValue.Value,
                         _ => amount > 0,
                     };
-                });
-                return holds != counters.Negated;
+                }
             }
             // "Black is the most common color among all permanents or is tied for most common".
             case MostCommonColor common:
