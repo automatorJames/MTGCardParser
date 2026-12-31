@@ -98,6 +98,13 @@ public abstract class CardPlay
         }
     }
 
+    /// <summary>Resolves the top of the stack alone; what triggers waits on the stack.</summary>
+    protected static void ResolveTop(Game game)
+    {
+        typeof(Game).GetMethod("ResolveTop", Hidden).Invoke(game, null);
+        game.CheckStateAndTriggers();
+    }
+
     protected static void Mana(Game game, int each = 4, PlayerId? who = null)
     {
         foreach (var color in Colors.All)

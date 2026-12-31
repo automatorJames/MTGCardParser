@@ -24,13 +24,6 @@ public sealed class Parcel055Tests : CardPlay
 
     static void Turn(Game game, PlayerId whose) => game.Emit(new TurnBegan(game.State.Turn + 1, whose));
 
-    /// <summary>Resolves the top of the stack alone; what triggers waits on the stack.</summary>
-    static void ResolveTop(Game game)
-    {
-        typeof(Game).GetMethod("ResolveTop", Hidden).Invoke(game, null);
-        game.CheckStateAndTriggers();
-    }
-
     static ObjectId[] PutAll(Game game, string names, PlayerId who, Zone zone = Zone.Battlefield) =>
         names == "" ? [] : [.. names.Split('|').Select(x => Put(game, x, who, zone))];
 

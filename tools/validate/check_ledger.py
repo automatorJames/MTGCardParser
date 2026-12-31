@@ -11,7 +11,7 @@ number, parcel = sys.argv[1:3]
 source = (root / f"MTGEngine.CardTests/Parcels/Parcel{number}Tests.cs").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
 # A test is its attributes, its signature and its body, up to the next attribute at the same depth.
 tests = {}
-for block in re.split(r"\n\n(?=    \[(?:Fact|Theory))", source)[1:]:
+for block in re.split(r"\n\n(?=(?:    ///[^\n]*\n)*    \[(?:Fact|Theory))", source)[1:]:
     if m := re.search(r"public (?:async Task|void) (\w+)\(", block):
         tests[m[1]] = block
 cards, seen = [], set()
@@ -32,7 +32,7 @@ for i, row in enumerate((root / f"tools/validate/ledger/{number}.tsv").read_text
         if not named: faults.append(f"{card}: no test")
         for t in re.split(r"[ ,;]+", named) if named else []:
             if t not in tests: faults.append(f"{card}: no test {t}")
-            elif "Skip" in tests[t].split("public ")[0]: faults.append(f"{card}: {t} is skipped")
+            elif "Skip" in re.sub(r"///.*", "", tests[t].split("public ")[0]): faults.append(f"{card}: {t} is skipped")
         bodies = "".join(tests.get(t, "") for t in re.split(r"[ ,;]+", named))
         if not any(f'"{x}' in bodies for x in [card, *card.split(" // ")]): faults.append(f"{card}: its tests never name it")
     elif verdict in ("open", "skipped"):
