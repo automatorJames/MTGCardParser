@@ -227,6 +227,8 @@ public sealed record CardDefinition(
                     }
                     return [((GrantAbility)step).Ability is SpellAbility { Effect: var rule } ? new StaticAbility(rule) : ((GrantAbility)step).Ability];
                 }).ToList(),
+            // (And what a card states in a line of its own: "prevent all damage that would be dealt to this token", The Girl in the Fireplace.)
+            EffectLine stated => AsStatics(stated),
             _ => [x],
         };
         var abilities = (spec.Abilities ?? []).SelectMany(Own).ToImmutableList();
