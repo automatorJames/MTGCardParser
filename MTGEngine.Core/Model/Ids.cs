@@ -308,6 +308,12 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
 
     public ManaPool AddColorless(int amount = 1) => this with { Colorless = Colorless + amount };
 
+    /// <summary>This and the mana of <paramref name="other"/> (none for null).</summary>
+    public ManaPool With(ManaPool other) => other is null ? this : other.Colored.Aggregate(AddColorless(other.Colorless), (pool, x) => pool.Add(x.Key, x.Value));
+
+    /// <summary>What is left without the mana of <paramref name="other"/>, all of which is here.</summary>
+    public ManaPool Without(ManaPool other) => other.IsEmpty ? this : other.Colored.Aggregate(AddColorless(-other.Colorless), (pool, x) => pool.Add(x.Key, -x.Value));
+
     public int Of(Color color) => Colored.GetValueOrDefault(color);
 
     /// <summary>The pool after paying <paramref name="cost"/>, or null when it can't: colored first, then hybrid, then generic from whatever's left (colorless first).</summary>

@@ -75,7 +75,7 @@ public sealed class EngineRoundTwoHundredEightyEightTests
         Settle(game);
 
         Assert.Equal(3, game.State.Player(P1).Pool.Total);
-        Assert.Equal(game.State.Turn, game.State.Player(P1).ManaKeptUntilTurn);
+        Assert.Equal(game.State.Turn, Assert.Single(game.State.Player(P1).KeptManaList).UntilTurn);
     }
 
     // ---- 2. Sway of the Stars ----

@@ -3409,11 +3409,11 @@ public static class Interpreter
 
             // "Until end of turn, you don't lose this mana as steps and phases end."
             case ManaDoesntEmpty { Duration: UntilPhase { Phase.Phase: "EndOfCombatStep" } }:
-                game.Emit(new ManaKept(ctx.Controller, state.Turn, Combat: true));
+                game.KeepManaMade(ctx.Controller, combat: true);
                 return ctx;
 
             case ManaDoesntEmpty { Duration: null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } }:
-                game.Emit(new ManaKept(ctx.Controller, state.Turn));
+                game.KeepManaMade(ctx.Controller, combat: false);
                 return ctx;
 
             // "Each player gains control of all permanents they own": each player, of what "they" names for that player.

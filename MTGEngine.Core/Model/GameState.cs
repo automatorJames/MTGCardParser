@@ -299,8 +299,7 @@ public sealed record PlayerState(
     ImmutableList<ManaOrigin> Origins = null,
     int Speed = 0,
     int SpeedRaisedOnTurn = 0,
-    int? ManaKeptUntilTurn = null,
-    bool ManaKeptForCombat = false,
+    ImmutableList<KeptMana> KeptMana = null,
     int DungeonRoom = 0,
     int DungeonsCompleted = 0,
     string Dungeon = null,
@@ -322,6 +321,9 @@ public sealed record PlayerState(
 
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;
+
+    /// <summary>Mana of the pool that doesn't empty from it as steps and phases end (Game.LastingMana).</summary>
+    public ImmutableList<KeptMana> KeptManaList => KeptMana ?? ImmutableList<KeptMana>.Empty;
 
     /// <summary>Where the mana in the pool came from, as far as a source made it, oldest first.</summary>
     public ImmutableList<ManaOrigin> OriginList => Origins ?? ImmutableList<ManaOrigin>.Empty;

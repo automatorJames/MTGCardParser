@@ -353,7 +353,7 @@ public sealed class CoverageUnitSeventeenTests
         Put(game, Creature("Giant", 5, 5), P0);
         Attack(game, ozai);
         Assert.Equal(5, game.P0().Pool.Total);
-        Assert.True(game.P0().ManaKeptForCombat);
+        Assert.True(Assert.Single(game.P0().KeptManaList).Combat);
     }
 
     [Theory]

@@ -236,7 +236,7 @@ public sealed record PlayerControlEnded(PlayerId Player, string Period) : GameEv
 public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player, bool Colorless = false) : GameEvent;
 
 /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
-public sealed record ManaKept(PlayerId Player, int UntilTurn, bool Combat = false) : GameEvent;
+public sealed record ManaKept(PlayerId Player, int UntilTurn, bool Combat, ManaPool Mana, ImmutableList<RestrictedMana> Restricted) : GameEvent;
 
 /// <summary>A player ventured into the dungeon: into room <see cref="Room"/> of <see cref="Dungeon"/> (see Game.DungeonRoomName).</summary>
 public sealed record Ventured(PlayerId Player, int Room, string Dungeon = null) : GameEvent;
@@ -344,8 +344,6 @@ public static class Reducer
         int? Now(int? until) => until == at ? turn : until;
         foreach (var copy in state.All.Where(x => x.CopyUntilTurn == at || x.CopyLayers?.Any(layer => layer.UntilTurn == at) == true).ToList())
             state = state.WithObject(copy with { CopyUntilTurn = Now(copy.CopyUntilTurn), CopyLayers = copy.CopyLayers?.Select(layer => layer with { UntilTurn = Now(layer.UntilTurn) }).ToImmutableList() });
-        if (state.Players.Any(x => x.ManaKeptUntilTurn == at))
-            state = state with { Players = state.Players.Select(x => x.ManaKeptUntilTurn == at ? x with { ManaKeptUntilTurn = turn } : x).ToImmutableArray() };
         return state with
         {
             Temporary = state.Temporary.Any(x => x.UntilEndOfTurn == at) ? state.Temporary.Select(x => x with { UntilEndOfTurn = Now(x.UntilEndOfTurn) }).ToImmutableList() : state.Temporary,
@@ -415,8 +413,8 @@ public static class Reducer
 
             case StepBegan step:
                 // "Until end of combat, you don't lose this mana": over once combat is.
-                if (step.Step is Step.Main2 or Step.End && state.Players.Any(x => x.ManaKeptForCombat))
-                    state = state with { Players = state.Players.Select(x => x.ManaKeptForCombat ? x with { ManaKeptUntilTurn = null, ManaKeptForCombat = false } : x).ToImmutableArray() };
+                if (step.Step is Step.Main2 or Step.End && state.Players.Any(x => x.KeptManaList.Any(y => y.Combat)))
+                    state = state with { Players = state.Players.Select(x => x with { KeptMana = x.KeptMana?.RemoveAll(y => y.Combat) }).ToImmutableArray() };
                 return state with
                 {
                     Step = step.Step,
@@ -738,7 +736,7 @@ public static class Reducer
             }
 
             case ManaPaid paid:
-                return state.WithPlayer(state.Player(paid.Player) with { Pool = paid.Remaining, Restricted = paid.RestrictedLeft ?? state.Player(paid.Player).Restricted, Origins = paid.OriginsLeft ?? state.Player(paid.Player).Origins });
+                return state.WithPlayer(state.Player(paid.Player) with { Pool = paid.Remaining, KeptMana = Game.StillKept(state.Player(paid.Player).KeptMana, paid.Remaining), Restricted = paid.RestrictedLeft ?? state.Player(paid.Player).Restricted, Origins = paid.OriginsLeft ?? state.Player(paid.Player).Origins });
 
             case ManaRestricted restricted:
             {
@@ -751,15 +749,10 @@ public static class Reducer
             }
 
             case PoolEmptied emptied:
-                return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null, Origins = emptied.Keep is null ? null : state.Player(emptied.Player).Origins });
+                return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, KeptMana = emptied.Keep is null ? null : Game.StillKept(state.Player(emptied.Player).KeptMana, emptied.Keep), Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null, Origins = emptied.Keep is null ? null : state.Player(emptied.Player).Origins });
 
             case ManaKept kept:
-                return state.WithPlayer(state.Player(kept.Player) with
-                {
-                    ManaKeptUntilTurn = kept.UntilTurn,
-                    // (Mana kept for the turn already stays kept for it.)
-                    ManaKeptForCombat = kept.Combat && (state.Player(kept.Player).ManaKeptUntilTurn != kept.UntilTurn || state.Player(kept.Player).ManaKeptForCombat),
-                });
+                return state.WithPlayer(state.Player(kept.Player) with { KeptMana = state.Player(kept.Player).KeptManaList.RemoveAll(x => x.UntilTurn < kept.UntilTurn).Add(new KeptMana(kept.Mana, kept.Restricted, kept.UntilTurn, kept.Combat)) });
 
             case BecameMonarch crowned:
                 return state with { Monarch = crowned.Player };

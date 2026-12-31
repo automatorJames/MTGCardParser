@@ -1379,13 +1379,16 @@ public sealed partial class Game
 
     void EmptyPools()
     {
-        // "Until end of turn, you don't lose this mana as steps and phases end": the pool is kept for the turn (all of it, an approximation of "this mana").
-        // "Until end of combat, …": it empties as the end of combat step ends.
-        foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && (x.ManaKeptUntilTurn != State.Turn || x.ManaKeptForCombat && State.Step >= Step.EndCombat)))
+        foreach (var player in State.Players.Where(x => !x.Pool.IsEmpty || x.RestrictedList.Count > 0))
         {
             var had = player.Pool.Total + player.RestrictedList.Count;
+            // "Until end of turn, you don't lose this mana as steps and phases end": that isn't lost, nor does it become colorless; what else there is may be.
+            var lasting = LastingMana(player);
+            var rest = player.Pool.Without(lasting.Pool);
             // "You don't lose unspent red mana as steps and phases end", "… that mana becomes colorless instead".
-            if (UnspentKept(player) is not { } kept)
+            var unspent = UnspentKept(player with { Pool = rest, Restricted = player.RestrictedList.RemoveAll(lasting.Restricted.Contains) });
+            var kept = (Pool: lasting.Pool.With(unspent?.Pool), Restricted: lasting.Restricted.AddRange(unspent?.Restricted ?? []));
+            if (kept.Pool.IsEmpty && kept.Restricted.Count == 0)
                 Emit(new PoolEmptied(player.Id));
             else if (kept.Pool.Total != player.Pool.Total || kept.Restricted.Count != player.RestrictedList.Count
                      || Colors.All.Any(c => kept.Pool.Of(c) != player.Pool.Of(c)) || !kept.Restricted.SequenceEqual(player.RestrictedList))
@@ -1687,12 +1690,12 @@ public sealed partial class Game
             {
                 if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player))
                     actions.Add(new PlayLand(id));
-                continue;
-            }
-
                 // A land with morph or disguise (Zoetic Cavern, Branch of Vitu-Ghazi) is cast face down like any other card.
                 if (sorcerySpeed && FaceDownPayable(obj, player))
                     actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
+                continue;
+            }
+
             // Offering: any time an instant could be cast, by sacrificing a creature of the named type.
             actions.AddRange(OfferingActions(obj, player));
             var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null
