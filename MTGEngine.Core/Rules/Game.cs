@@ -6991,8 +6991,10 @@ public sealed partial class Game
             // and others' ("creatures your opponents control enter tapped").
             List<Effect> onEntry = [];
             var tapped = EntryReplacements(preview, controller, onEntry);
+            // A copy of an aura enters attached to something its creator chooses (303.4f), as an aura card put onto the battlefield does.
+            var (host, cursed) = preview.Card.IsAura ? ChooseEnteringHost(preview, controller) : (null, null);
             Emit(new ObjectCreated(preview with { Zone = Zone.Battlefield, Tapped = tapped, EnteredThisTurn = true }));
-            Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
+            Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped, Attached: host is not null || cursed is not null, AttachTo: host, AttachToPlayer: cursed));
             // A token that's a copy of a planeswalker enters with its loyalty, as the card does (306.5b).
             if (original.IsPlaneswalker && original.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", loyalty));
