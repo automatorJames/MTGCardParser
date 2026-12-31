@@ -715,7 +715,9 @@ public static class Interpreter
                     // declined, nothing was put, not what was put the time before (which repeated it forever).
                     // (Not where it's the card spoken of already: "you may return that card. If you don't, at the beginning of the next end
                     // step, return that card" (Gilraen), "you may put it onto the battlefield. If you don't, put it into your hand".)
-                    else if (optional.Effect is ChangeZone { Objects: not (ObjectSelector { Quantifier: Quantifier.Those } or Reference) })
+                    // ("You may destroy another target creature. If a creature is destroyed this way" (Noxious Gearhulk): declined, none was,
+                    // not the one targeted.)
+                    else if (optional.Effect is ChangeZone { Objects: not (ObjectSelector { Quantifier: Quantifier.Those } or Reference) } or MTGRulesIR.Model.Destroy { Objects: ObjectSelector { Quantifier: not Quantifier.Those } })
                         ctx = ctx with { Affected = [] };
                     // "If they don't, they lose 3 life": the one who declined.
                     // ("You may pay {3}{b}. If you don't, return that card" (Koya, Death from Above): declining it yourself, "that card"
