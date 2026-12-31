@@ -52,7 +52,9 @@ export class ShopInside implements Inside {
       const site = area.sites.find(s => s.id === siteId(n) && s.piece === piece), up = on[1] < shop.ground ? UP : 0
       // The scenes of any shop have moving parts of their own (art/stores/odds), and so has what a land's players have in the middle of their hall.
       const parts = piece.startsWith('odd ') ? oddParts(piece.slice(4), region, tone) : piece === 'hall ring' ? ringParts(region) : null
-      if (parts) { this.moving.push(...setUp(kit, parts, [x, up, y], site)); return }
+      if (parts) this.moving.push(...setUp(kit, parts, [x, up, y], site))
+      // Those of a scene have what keeps still among them; the middle of a land's contest has it as its model.
+      if (parts && piece !== 'hall ring') return
       const { at = [0, 0], model } = pieceArt(piece), g = new THREE.Group()
       g.position.set(x - at[0], up, y - at[1])
       if (turn) g.rotation.y = turn
