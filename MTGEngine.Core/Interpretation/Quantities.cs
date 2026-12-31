@@ -216,7 +216,8 @@ public static class Quantities
                 var events = ctx.State.ThisTurnEventList;
                 return actedOn.Action switch
                 {
-                    "Cast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && Fits(x.Item.Spell)),
+                    "Cast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && ctx.State.AsCast(x) is { } spell && !(acted.Other && spell.Id == ctx.Source)
+                        && Filters.Matches(ctx.State, rest, spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)),
                     "Drawn" => events.OfType<Drew>().Count(x => players.Contains(x.Player) && x.Card is not null),
                     "Discarded" or "CycledOrDiscarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Fits(x.Card)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Fits(x.Object)),
@@ -381,7 +382,7 @@ public static class Quantities
                 var casters = Resolver.Players(castBy.By, ctx).ToHashSet();
                 var others = castOnes.Filter with { Kinds = null, Zone = null, With = castPredicates.Where(x => x is not ActedOn).ToList() };
                 return ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller))
-                    .Select(x => (x.Item, Spell: x.Item.Spell is { } spell && !(castOnes.Other && spell == ctx.Source) ? ctx.State.Object(spell) : null))
+                    .Select(x => (x.Item, Spell: x.Item.Spell is { } spell && !(castOnes.Other && spell == ctx.Source) ? ctx.State.AsCast(x) : null))
                     .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Sum(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0));
             }
@@ -391,7 +392,7 @@ public static class Quantities
                 var casters = Resolver.Players(greatestBy.By, ctx).ToHashSet();
                 var others = greatestOnes.Filter with { Kinds = null, Zone = null, With = greatestPredicates.Where(x => x is not ActedOn).ToList() };
                 return ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller) && x.Item.Spell is not null)
-                    .Select(x => (x.Item, Spell: ctx.State.LastOnStackOf(x.Item.Spell.Value) ?? ctx.State.Object(x.Item.Spell.Value)))
+                    .Select(x => (x.Item, Spell: ctx.State.AsCast(x)))
                     .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Select(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0)).DefaultIfEmpty(0).Max();
             }
@@ -965,7 +966,7 @@ public static class Quantities
                     among is Union { Members: { } members } ? members.SelectMany(Counted)
                     : among is ObjectSelector { Filter.With: [ActedOn { Action: "Cast", Span: "ThisTurn" } cast] }
                         ? Resolver.Players(cast.By, ctx).ToHashSet() is var casters ? ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller) && x.Item.Spell is not null)
-                            .Select(x => ctx.State.LastOnStackOf(x.Item.Spell.Value) ?? ctx.State.Object(x.Item.Spell.Value)) : []
+                            .Select(ctx.State.AsCast) : []
                     : Resolver.Objects(among, ctx).Select(ctx.State.Object);
                 var objects = Counted(distinct.Among).Where(x => x is not null).ToList();
                 return distinct.Aspect switch

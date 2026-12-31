@@ -257,12 +257,14 @@ public static class History
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
                 bool ExcludesItself() => action.What is ObjectSelector { Other: true } || ctx.Source is not { } source || state.Object(source) is not { Zone: not Zone.Stack };
+                bool IsSpell(SpellCast x, bool ignoreOther = false) => action.What is Self ? x.Item.Spell == ctx.Source : action.What is not ObjectSelector selector
+                    || state.AsCast(x) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = Zone.Stack }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 // "If a player cast two or more spells last turn" (the werewolves' transforming back): one player's spells, not
                 // everyone's added up (Moonscarred Werewolf transformed with one spell cast by each player).
                 if (action.Action == "Cast" && action.Count is { } eachCast && players.Count > 1 && happened.Span != "ThisGame"
                     && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
                     return players.Any(p => Holds(events.OfType<SpellCast>().Count(x => x.Item.Controller == p && x.Item.Spell is { } spell
-                        && (spell != ctx.Source || !ExcludesItself()) && Is(spell, Zone.Stack)
+                        && (spell != ctx.Source || !ExcludesItself()) && IsSpell(x)
                         && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))), eachCast, ctx));
                 var count = action.Action switch
                 {
@@ -271,7 +273,7 @@ public static class History
                     // rather than ctx.Source's ObjectId so recasting the same physical card counts.
                     "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell
                         && (happened.Span == "ThisGame" && resolvingId >= 0 ? x.Item.Id != resolvingId : spell != ctx.Source || !ExcludesItself())
-                        && Is(spell, Zone.Stack, ignoreOther: happened.Span == "ThisGame" && resolvingId >= 0)
+                        && IsSpell(x, ignoreOther: happened.Span == "ThisGame" && resolvingId >= 0)
                         && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))),
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
                     // "If a player attacked you during their last turn": a creature declared attacking you (not a planeswalker of yours).

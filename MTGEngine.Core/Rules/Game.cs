@@ -1579,8 +1579,7 @@ public sealed partial class Game
         var given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && (ReferenceEquals(made, restriction) || made == restriction));
         if (given < 0)
             return false;
-        var cast = events.Skip(given + 1).OfType<SpellCast>().Count(x => x.Item.Controller == player && x.Item.Spell is { } spellId
-            && (State.Object(spellId) ?? State.LastKnownOf(spellId)) is { } spell
+        var cast = events.Skip(given + 1).OfType<SpellCast>().Count(x => x.Item.Controller == player && State.AsCast(x) is { } spell
             && Filters.Matches(State, filter with { Zone = null }, spell with { Zone = Zone.Stack, Controller = player }, restriction.Controller, restriction.Source));
         return cast >= next;
     }
@@ -1621,7 +1620,7 @@ public sealed partial class Game
             // ("More than one noncreature spell each turn": of those it names, each as it was on the stack.)
             if (restriction.MoreThan is { } most
                 && State.ThisTurnEventList.OfType<SpellCast>().Count(c => c.Item.Controller == player && (restriction.What is not ObjectSelector { Filter: { } counted }
-                    || c.Item.Spell is not { } castId || (State.Object(castId) is { Zone: Zone.Stack } there ? there : State.LastOnStackOf(castId) ?? State.Object(castId)) is not { } earlier
+                    || State.AsCast(c) is not { } earlier
                     || Filters.Matches(State, counted with { Zone = null }, earlier with { Zone = Zone.Stack, Controller = player }, restriction.Controller, restriction.Source, ctx: readFor))) < (Quantities.Evaluate(most, readFor) ?? 1))
                 continue;
             // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.

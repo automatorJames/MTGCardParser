@@ -134,7 +134,7 @@ public static class Filters
             var latest = casts.FindLastIndex(x => x.Item.Spell == obj.Id);
             // ("The first spell you cast from your graveyard each turn" (Sevinne): how each was cast, forgotten once it left the stack.)
             var before = casts.Take(latest < 0 ? casts.Count : latest)
-                .Count(x => (anyone || x.Item.Controller == obj.Controller) && x.Item.Spell is { } earlier && state.Object(earlier) is { } spell
+                .Count(x => (anyone || x.Item.Controller == obj.Controller) && state.AsCast(x) is { } spell
                     // Of a permanent that was a spell, every spell before it counts; of a spell, those the rest of the filter fits.
                     && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack, Controller = x.Item.Controller, CastWith = OptionsOf(state, x) ?? spell.CastWith }, you, source, null, withStatics, ctx)));
             return before + 1 == wanted != ordinal.Negated;
