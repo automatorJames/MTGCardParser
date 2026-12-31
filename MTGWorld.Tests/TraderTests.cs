@@ -158,7 +158,7 @@ public sealed class TraderTests(Cards cards, ITestOutputHelper output) : IDispos
     {
         var id = Begin();
         var near = 0;
-        foreach (var (nature, n) in Traders.Natures.SelectMany(x => Enumerable.Range(0, 5).Select(n => (x, n))))
+        foreach (var (nature, n) in Traders.Natures.SelectMany(x => Enumerable.Range(0, 9).Select(n => (x, n))))
         {
             var who = Who(nature.Key, from: 100 + n * 25);
             var (mind, x) = (_traders.Mind(7, who, 0), _traders.View(id, who, 1));
