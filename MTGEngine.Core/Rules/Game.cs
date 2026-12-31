@@ -3486,6 +3486,7 @@ public sealed partial class Game
                     var count = discard.Count is Special { Kind: "All" } ? discardable.Count : discard.Count is Variable ? x : (discard.Count as Fixed)?.Value ?? 1;
                     var hand = discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = discard.Count is Special { Kind: "All" } ? hand
+                        : discard.AtRandom ? hand.OrderBy(_ => Rng.Next()).Take(count).ToImmutableList()
                         : SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
                         : Decide(new ChooseTargets(player, "Discard", hand, count, count)).Targets?.Where(hand.Contains).Distinct().ToImmutableList() ?? hand.Take(count).ToImmutableList();
                     // (Likewise in full: too few named, the rest of the count from what's left.)
@@ -3496,6 +3497,8 @@ public sealed partial class Game
                         Discard(player, card.Object.Value);
                         paid.Add(card);
                     }
+                    if (discard.AtRandom && chosen.Count > 0)
+                        TakesAChance(player, "discard");
                     break;
                 }
                 // "Tap an untapped creature you control": chosen among the untapped ones (an effect's "tap a creature" may pick any).
