@@ -11,7 +11,11 @@ namespace MTGEngine.Core;
 public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null, int Position = -1, Effect Then = null, ObjectId? Holder = null);
 
 /// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
-public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false);
+public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false)
+{
+    /// <summary>What was chosen as it was set up, by the names <see cref="Instead"/> has for it.</summary>
+    public ImmutableDictionary<string, ImmutableList<TargetRef>> Held { get; init; }
+}
 
 public sealed partial class Game
 {
@@ -60,6 +64,8 @@ public sealed partial class Game
                 if (State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Costs: { } resolvingCosts, Source: { } cycledCard }
                     && resolvingCosts.Any(c => c is DiscardThis { Cycling: true }))
                     bindings["#cycled"] = [TargetRef.Of(cycledCard)];
+                foreach (var (name, chosenThen) in chosen.OneShot?.Held ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty)
+                    bindings[name] = chosenThen;
                 var ctx = new EffectContext(this, chosen.Controller, chosen.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, bindings,
                     Last: chosen.Controller == player ? null : [TargetRef.Of(player)], TriggerSubject: TargetRef.Of(player));
                 var before = Log.Count;
@@ -172,8 +178,10 @@ public sealed partial class Game
             if (ctx.X > 0 && !MTGRulesIR.Lowering.NodeWalker.Nodes(replacement.Instead).Any(n => n is LetVariable))
                 replacement = replacement with { Instead = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(replacement.Instead, n => n is Variable { Name: "X" or "x" } ? new Fixed(ctx.X) : n) };
             var players = Resolver.Players(drawer ?? new PlayerSelector(PlayerKind.You), ctx);
+            // "This enchantment deals 2 damage to any target instead" (Words of War): the target chosen now.
+            var instead = Held(replacement.Instead, ctx, out var held);
             foreach (var player in players.Count > 0 ? players : [ctx.Controller])
-                Emit(new DrawReplacementCreated(new DrawReplacement(player, replacement.Instead, ctx.Source, ctx.Controller, expires, Repeats: !replacement.NextTime)));
+                Emit(new DrawReplacementCreated(new DrawReplacement(player, instead, ctx.Source, ctx.Controller, expires, Repeats: !replacement.NextTime) { Held = held }));
             return true;
         }
 
