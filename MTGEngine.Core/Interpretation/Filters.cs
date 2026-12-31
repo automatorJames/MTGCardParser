@@ -1073,7 +1073,8 @@ public static class Filters
                     Self => target.Object == source,
                     ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, selector.Other ? source : null, ctx: ctx),
                     PlayerSelector { Kind: PlayerKind.You } => target.Player == you,
-                    PlayerSelector => target.IsPlayer,
+                    // "That targets an opponent" (Danitha): one of those, not just any player.
+                    PlayerSelector player => target.Player is { } aimedAt && Resolver.Players(state, player, you, source).Contains(aimedAt),
                     _ => false,
                 };
                 return each(target => Is(target, targeting.Target));
