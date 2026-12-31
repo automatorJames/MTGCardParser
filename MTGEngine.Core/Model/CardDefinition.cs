@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => SaidTogether(FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line)))))))))).Select(Unwrap))
             .Select(TargetForEachPlayer)
             .Select(TargetForEachOf)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
@@ -352,6 +352,16 @@ public sealed record CardDefinition(
                     return abilities.Take(keep);
                 }
         return keywordAt < 0 ? abilities : abilities.Where((ability, i) => i <= keywordAt || ability is not SpellAbility);
+    }
+
+    /// <summary>Notes what the static abilities are about that a line says together (Characteristics.SaidIn).</summary>
+    static List<Ability> SaidTogether(IEnumerable<Ability> line)
+    {
+        var abilities = line.ToList();
+        if (abilities.OfType<StaticAbility>().Skip(1).Any())
+            foreach (var selector in abilities.OfType<StaticAbility>().SelectMany(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x)).OfType<ObjectSelector>())
+                Characteristics.SaidIn.AddOrUpdate(selector, abilities);
+        return abilities;
     }
 
     /// <summary>

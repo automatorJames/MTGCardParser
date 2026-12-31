@@ -498,6 +498,8 @@ public sealed record Characteristics(
                 typeChanges.Add((effect.Timestamp, typeChanges.Count, change));
         foreach (var (_, _, change) in typeChanges.OrderBy(x => x.Stamp).ThenBy(x => x.Order))
             Change(change);
+        // Where a change of types that reached the object came from.
+        var typeChangers = statics.Where(x => TypeChangeOf(x.Effect, x.Source) is not null).ToList();
         // The dependent ones, each once, the first in timestamp order that reaches the object as it is by then: one that
         // a later one makes reach it ("forests are islands" after "islands are swamps"… made a forest) still applies.
         if (dependent.Count > 0)
@@ -506,6 +508,7 @@ public sealed record Characteristics(
             for (var at = pending.FindIndex(Reaches); at >= 0; at = pending.FindIndex(Reaches))
             {
                 Change(TypeChangeOf(pending[at].Effect, pending[at].Source));
+                typeChangers.Add(pending[at]);
                 pending.RemoveAt(at);
             }
             bool Reaches((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
@@ -517,11 +520,14 @@ public sealed record Characteristics(
             subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x) || _neverCreatures.Contains(x)).ToImmutableHashSet();
             loseCreatureTypes = true;
         }
-        // 613.6: what a later layer's static reaches is judged on the types the type-changing layer left: "creatures you control
-        // get +1/+1" pumps an enchantment Opalescence made a creature.
-        if (withStatics && obj.Zone == Zone.Battlefield && (!types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes)))
+        // 613.6: what a later layer's static reaches is judged on the types and colors the layers before it left: "creatures you
+        // control get +1/+1" pumps an enchantment Opalescence made a creature, Bad Moon what Darkest Hour made black, and
+        // "nonartifact creatures get -1/-1" spares a creature made an artifact (The Flesh Is Weak).
+        if (withStatics && obj.Zone == Zone.Battlefield && (!types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes) || !colors.SetEquals(card.Colors)))
         {
-            var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes } };
+            var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes, Colors = colors } };
+            statics.RemoveAll(x => x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(x.Effect, x.Source) is null
+                && !SaidWithATypeChange(x.Effect, x.Objects, x.Source, typeChangers) && !Applies(state, x.Objects, x.Source, retyped));
             foreach (var late in StaticEffects(state))
                 if (late.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(late.Effect, late.Source) is null
                     && !statics.Contains(late) && !dependent.Contains(late) && Applies(state, late.Objects, late.Source, retyped))
@@ -1089,6 +1095,25 @@ public sealed record Characteristics(
             Animate animate => TypeChange.OfAnimate(animate),
             _ => null,
         };
+
+    /// <summary>
+    /// Whether one ability says the effect and a change of types that reached the object: then all of it goes on applying to
+    /// what it began with (613.6, "each noncreature artifact loses all abilities and becomes an artifact creature"), also where
+    /// it is kept as several abilities of one line (Bludgeon Brawl). Where the ability can't be told, it's taken to be so.
+    /// </summary>
+    static bool SaidWithATypeChange(Effect effect, Selector objects, GameObject source, List<(Effect Effect, Selector Objects, GameObject Source)> typeChangers)
+    {
+        var changes = typeChangers.Where(x => x.Source.Id == source.Id).ToList();
+        if (changes.Count == 0)
+            return false;
+        var abilities = Game.PrintedAbilities(source).OfType<StaticAbility>().ToList();
+        StaticAbility Says(Effect said) => abilities.FirstOrDefault(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => ReferenceEquals(n, said)));
+        return Says(effect) is not { } own || changes.Any(x => Says(x.Effect) is not { } other || ReferenceEquals(own, other)
+            || SaidIn.TryGetValue(objects, out var line) && SaidIn.TryGetValue(x.Objects, out var its) && ReferenceEquals(line, its));
+    }
+
+    /// <summary>The printed line an object selector stands in, where a line is kept as several static abilities.</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Selector, object> SaidIn = new();
 
     /// <summary>Set while it is judged which objects a plain static speaks of, where nothing of any static is read.</summary>
     [ThreadStatic] static bool _readingPlain;
