@@ -5909,11 +5909,9 @@ public static class Interpreter
                         Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: control.Objects is Self ? source?.ZoneChangeCount ?? -1 : -1),
                         _ => null,
                     };
-                    // "Its controller's next untap step": in that player's next turn, which for the player whose turn it is comes after the others'.
-                    var untapsIn = (state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1)
-                        // "During its controller's next two untap steps".
-                        + ((doesnt.Steps ?? 1) - 1) * state.PlayersInGame.Count();
-                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
+                    // "Its controller's next untap step": until that step has come, in whichever turn it does (an extra turn of the other player's
+                    // may come first); the untap step ends it (Game.BeginStep).
+                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
                     game.Emit(new TemporaryEffectAdded(doesnt.Never == true ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
                 }
                 return ctx;
