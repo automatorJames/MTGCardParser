@@ -470,6 +470,14 @@ public static class Interpreter
                 return withX with { X = ctx.X };
             }
 
+            // "Each planeswalker you control becomes a 4/4 red Dragon creature and gains flying" (Sarkhan the Masterless): the same ones
+            // gain it, though they are no planeswalkers any more by then.
+            case Sequence { Steps: [Animate { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All, Binding: { } named } those, InAddition: false } becoming, Pump { Objects: ObjectSelector { Binding: var same } } gaining, ..] } together when same == named:
+            {
+                var pinned = new PinnedTargets(Resolver.Objects(those, ctx).Select(TargetRef.Of).ToImmutableList());
+                return Execute(together with { Steps = [becoming with { Objects = pinned }, gaining with { Objects = pinned }, .. together.Steps.Skip(2)] }, ctx);
+            }
+
             case Sequence sequence:
                 return ExecuteSteps(CarryBuffDuration(FoldBareSearch(sequence.Steps)), ctx);
 
