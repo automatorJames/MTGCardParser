@@ -225,6 +225,18 @@ public sealed partial class Game
         return true;
     }
 
+    static readonly TriggeredAbility _demonstrate = Demonstrates();
+
+    static TriggeredAbility Demonstrates()
+    {
+        var copies = new Optional(new Sequence([
+            new CopySpell(new Self(), new Fixed(1), NewTargets: true),
+            new CopySpell(new Self(), new Fixed(1), NewTargets: true, Controller: new PlayerSelector(PlayerKind.EachOpponent))]), _you);
+        // What the player is asked.
+        Interpreter.LineText.AddOrUpdate(copies, "You may copy this spell, and then your opponent copies it too");
+        return new TriggeredAbility(new NamedEvent("Demonstrate"), copies);
+    }
+
     /// <summary>The triggers a spell's casting keywords add as it's cast: a copy for casualty, cascade.</summary>
     internal static IEnumerable<PendingTrigger> CastKeywordTriggers(GameState state, GameObject spell, PlayerId controller)
     {
@@ -250,9 +262,7 @@ public sealed partial class Game
         // Demonstrate: "when you cast this spell, you may copy it. if you do, choose an opponent to also copy it. players may choose
         // new targets for their copies" — with one opponent, that opponent.
         if (spell.Card.Keywords.Contains("Demonstrate") || granted.Any(x => x.Keyword == "Demonstrate"))
-            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Demonstrate"), new Optional(new Sequence([
-                new CopySpell(new Self(), new Fixed(1), NewTargets: true),
-                new CopySpell(new Self(), new Fixed(1), NewTargets: true, Controller: new PlayerSelector(PlayerKind.EachOpponent))]), _you)), null, controller);
+            yield return new PendingTrigger(spell, _demonstrate, null, controller);
         for (var cascades = (spell.Card.Keywords.Contains("Cascade") ? 1 : 0) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
                 new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.ManaValue - 1))])), null, controller);

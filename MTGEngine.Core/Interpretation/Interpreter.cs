@@ -666,7 +666,9 @@ public static class Interpreter
                     // reads names only those everyone has seen (Azcanta, the Sunken Ruin: the three left unrevealed stay hidden).
                     var logged = asked;
                     // (A question that names its card type among many revealed doesn't list them all: Atraxa, Grand Unifier.)
-                    if (PerTypeAmong(optional) is null && ctx.Last is { Count: > 0 } looked
+                    // ("You may cast the exiled card" with the rest just put on the bottom, Creative Technique: that card, not the rest.)
+                    var toPlay = optional.Effect is PlayCard { Card: ObjectSelector { Quantifier: Quantifier.Those } or Reference } mayPlay ? Resolver.Objects(mayPlay.Card, ctx).Select(TargetRef.Of).ToImmutableList() : null;
+                    if (PerTypeAmong(optional) is null && (toPlay is { Count: > 0 } ? toPlay : ctx.Last) is { Count: > 0 } looked
                         && MTGRulesIR.Lowering.NodeWalker.Nodes(optional.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Reference)
                         && looked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
                             // (And a card just exiled: Chandra, Torch of Defiance's "exile the top card of your library. You may cast
