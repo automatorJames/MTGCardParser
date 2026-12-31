@@ -1115,7 +1115,9 @@ public static class Interpreter
                 // "When you exile a card this way, … that card's mana value": "that card" is the one the condition found.
                 if (done.If is WasAffectedThisWay { Object: ObjectSelector { Filter: var wanted } } thisWay)
                 {
-                    var pool = thisWay.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(RevealedThisWay) is { } revealedEarlier ? revealedEarlier : ctx.Affected ?? ctx.Last ?? [];
+                    var pool = thisWay.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(RevealedThisWay) is { } revealedEarlier ? revealedEarlier
+                        // "Discard a card, then draw two cards. When you discard a card this way, …" (Summon: Kujata): the discard, not the draw since.
+                        : ctx.Binds.GetValueOrDefault(ThisWayKey(thisWay.Action + "ThisWay")) ?? ctx.Affected ?? ctx.Last ?? [];
                     var matched = pool.Where(x => x.IsObject && state.Object(x.Object.Value) is { } card && Resolver.PoolMatches(wanted ?? new ObjectFilter(), card, ctx)).ToImmutableList();
                     if (matched.Count > 0)
                         ctx = ctx with { Last = matched, Affected = matched };
