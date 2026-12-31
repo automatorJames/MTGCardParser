@@ -212,7 +212,7 @@ public sealed class ValidatorStaticTests
     {
         var game = Start();
         var folk = Put(game, Cards.Named("Mold Folk"), P0);
-        var trinket = Put(game, Cards.Named("Icy Prison"), P0);
+        var trinket = Put(game, Cards.Named("Glorious Anthem"), P0);
         Mana(game, (Color.Black, 1));
         game.Emit(new PriorityGiven(P0));
         Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == folk);
