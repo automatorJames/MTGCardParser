@@ -543,9 +543,13 @@ public static class KeywordAbilities
             case "Ward" when keyword.Cost is { } cost:
             {
                 var thatSpell = new Reference(null, "that spell");
+                Effect asks = new UnlessPaid(new CounterSpell(thatSpell), new PayCost(cost, new PlayerSelector(PlayerKind.ControllerOf, thatSpell)));
+                // "Ward {x}, where x is the number of experience counters you have" (Minthara, Merciless Soul): x as the ward ability resolves, as echo's.
+                if (keyword.Amount is { } counted and not Fixed && cost is PayMana { Symbols: var wardSymbols } && wardSymbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase)))
+                    asks = new LetVariable(asks, "X", counted);
                 var ward = new TriggeredAbility(
                     new ObjectEvent(new Self(), ["BecomesTarget"], By: "SpellOrAbility", ByController: new Controlled(new PlayerSelector(PlayerKind.YourOpponents))),
-                    new UnlessPaid(new CounterSpell(thatSpell), new PayCost(cost, new PlayerSelector(PlayerKind.ControllerOf, thatSpell))));
+                    asks);
                 // Known as ward's by reference: a written "counter it unless its controller pays" lowers the same.
                 ExpandedFrom.AddOrUpdate(ward, "Ward");
                 yield return ward;
