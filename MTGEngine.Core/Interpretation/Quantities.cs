@@ -255,6 +255,16 @@ public static class Quantities
                     && !(dying.Other && x.Object == ctx.Source)
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
+            // "For each creature that attacked this turn" (Rowdy Research): each that did, those that have since left the battlefield too.
+            case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } fought } attacked }
+                when with.Any(x => x is Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, UnderControlOf: null, Events: ["Attacked"] }, Span: "ThisTurn" } }):
+            {
+                var rest = fought with { With = with.Where(x => x is not Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Attacked"] } } }).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().SelectMany(x => x.Attackers).Distinct().Count(id =>
+                    (ctx.State.Object(id) is { Zone: Zone.Battlefield } there ? there : ctx.State.LastKnownOf(id)) is { } was
+                    && !(attacked.Other && id == ctx.Source)
+                    && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             // "For each creature that left the battlefield under your control this turn" (Kutzil's Flanker): each time one left, as it
             // last was there, wherever it went.
             case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } goneFilter } }
