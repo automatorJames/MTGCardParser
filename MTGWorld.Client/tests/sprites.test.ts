@@ -61,13 +61,13 @@ test('nothing that is held crosses a face or touches an eye, in any look, view a
 test('no mark is right below an eye, where it would look like tears', () => {
   const bad: string[] = []
   for (const color of COLORS) for (const who of FIGURES) {
-    // What may be there is skin in any light, a blush, and hair that falls over it; and one pixel farther down the corner of a mouth. A mask is no tear: right below the eye it is wider than the eye.
+    // What may be there is skin in any light, a blush, and hair that falls over it; and one pixel farther down the corner of a mouth. A mask is no tear: right below the eye it is wider than the eye. Nor is the rim of a pair of glasses, which is one pixel high and doesn't run down, nor the shadow of a hollow eye or a dark mask.
     const c = heroOf(color, who), skin = flesh(c.skin), plain: RGB[] = [...skin, mix(skin[2], hex('#ee6a60'), 0.3), ...ramp(c.hair)], mouth: RGB[] = [mix(skin[0], hex('#7a1f2a'), 0.45), ...(c.lips ? ramp(c.lips) : [])]
     for (const view of ['front', 'quarter', 'side'] as View[]) for (let step = 0; step < 4; step++) {
       const p = watched('hero', color, view, step, false, false, who), eye = (x: number, y: number) => (p.seen![y * p.w + x] & 15) === PART.eye, seen = new Set<string>()
-      const is = (x: number, y: number, of: RGB[]) => of.some(c => c.every((n, i) => Math.abs(n - p.data[(y * p.w + x) * 4 + i]) <= 2)), mark = (x: number, y: number) => p.solid(x, y) && !eye(x, y) && !is(x, y, plain)
+      const is = (x: number, y: number, of: RGB[]) => of.some(c => c.every((n, i) => Math.abs(n - p.data[(y * p.w + x) * 4 + i]) <= 2)), dark = (x: number, y: number) => Math.max(...[0, 1, 2].map(i => p.data[(y * p.w + x) * 4 + i])) < 120, mark = (x: number, y: number) => p.solid(x, y) && !eye(x, y) && !is(x, y, plain) && !dark(x, y)
       const wide = (x: number, y: number) => { let a = x, b = x; while (mark(a - 1, y)) a--; while (mark(b + 1, y)) b++; return b - a + 1 }
-      for (let y = 0; y < p.h - 3; y++) for (let x = 0; x < p.w; x++) if (eye(x, y) && !eye(x, y + 1)) for (const v of [1, 2]) if (mark(x, y + v) && !(v === 2 && is(x, y + v, mouth)) && wide(x, y + 1) < 5) seen.add(`${x}, ${y + v}`)
+      for (let y = 0; y < p.h - 3; y++) for (let x = 0; x < p.w; x++) if (eye(x, y) && !eye(x, y + 1)) if (mark(x, y + 1) && mark(x, y + 2) && !is(x, y + 2, mouth) && wide(x, y + 1) < 5) seen.add(`${x}, ${y + 1}`)
       if (seen.size) bad.push(`${HEROES[color][who >> 1].name} ${who}, ${view}, step ${step}: ${[...seen].join('; ')}`)
     }
   }
