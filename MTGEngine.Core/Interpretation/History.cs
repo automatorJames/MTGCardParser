@@ -509,6 +509,8 @@ public static class History
                     "SaddlesAMount" => events.OfType<Crewed>().Count(x => x.Saddle && x.Vehicle == ctx.Source && about(x.Creature, Zone.Battlefield)),
                     _ => 0,
                 });
+                if (ctx.Game is { } counted)
+                    counted.LastHappenedCount = count;
                 return objectEvent.Subject is ObjectSelector { Count: { } wanted } ? Holds(count, wanted, ctx) : count > 0;
             }
 

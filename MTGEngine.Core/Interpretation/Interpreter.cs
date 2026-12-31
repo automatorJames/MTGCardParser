@@ -810,6 +810,8 @@ public static class Interpreter
                         Controls { Negated: false, Connective: null, Tense: null, Player: { } holder, Objects: ObjectSelector { Count: Bound } several } =>
                             Resolver.Objects(several with { Quantifier = Quantifier.All, Count = null }, ctx).Count(id => state.Object(id) is { Zone: Zone.Battlefield } there && Resolver.Players(holder, ctx).Contains(there.Controller)),
                         CompareCount { Comparison: Comparison.GreaterOrEqual, Threshold: Fixed } compared => Quantities.Evaluate(compared.Count, ctx) ?? 0,
+                        // "If one or more creatures died this turn, you gain that much life" (Feast of the Victorious Dead): how many did.
+                        Happened { Event: ObjectEvent } => game.LastHappenedCount ?? 0,
                         _ => 0,
                     } };
                 // "If you gained life this turn, distribute up to that many +1/+1 counters" (Lathiel, the Bounteous Dawn): the life gained.
