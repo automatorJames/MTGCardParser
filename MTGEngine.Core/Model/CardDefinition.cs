@@ -1482,10 +1482,14 @@ public sealed record CardDefinition(
             if (list[i] is not ReplacementAbility { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters"] }, Effect: ChooseOption { Options: { Count: > 1 } options } } })
                 continue;
             var modes = new List<Mode>();
-            while (i + 1 < list.Count && list[i + 1] is Mode mode && modes.Count < options.Count)
+            // (A mode's limit after it: "sultai — whenever …, draw a card. This ability triggers only once each turn", Hollowmurk Siege.)
+            var limits = new Dictionary<int, ActivationLimits>();
+            while (i + 1 < list.Count && (list[i + 1] is Mode && modes.Count < options.Count || list[i + 1] is ActivationLimits && modes.Count > 0))
             {
-                modes.Add(mode);
-                i++;
+                if (list[++i] is Mode mode)
+                    modes.Add(mode);
+                else
+                    limits[modes.Count - 1] = (ActivationLimits)list[i];
             }
             for (var m = 0; m < modes.Count; m++)
             {
@@ -1495,10 +1499,21 @@ public sealed record CardDefinition(
                     case Delayed { When: { } when, Effect: { } effect }:
                         yield return new TriggeredAbility(when, effect, chosen);
                         break;
-                    case var effect when Characteristics.IsContinuous(effect):
+                    // "Jeskai — at the beginning of your upkeep, create a … token. It gains lifelink and haste until end of turn" (Windcrag
+                    // Siege): the sentences after the trigger's first are its too.
+                    case Sequence { Steps: { Count: > 1 } steps } when steps[0] is Delayed { When: { } when, Effect: { } first }:
+                        yield return new TriggeredAbility(when, new Sequence([first, .. steps.Skip(1)]), chosen);
+                        break;
+                    // "Mardu — if a creature attacking causes a triggered ability … to trigger, …" (Windcrag Siege), "dragons — spells your
+                    // opponents cast that target you … cost {2} more to cast" (Monastery Siege): standing rules, asked where they matter.
+                    case var effect when effect is AdditionalTriggers or CostModification || Characteristics.IsContinuous(effect):
                         yield return new StaticAbility(effect, chosen);
                         break;
+                    default:
+                        continue;
                 }
+                if (limits.TryGetValue(m, out var limit))
+                    yield return limit;
             }
         }
     }
