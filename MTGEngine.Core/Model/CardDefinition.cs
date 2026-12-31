@@ -1338,6 +1338,9 @@ public sealed record CardDefinition(
             EffectLine { Effect: UnlessPaid { Effect: CombatRestriction } tax } => new StaticAbility(tax),
             // "During your turn, this creature gets +2/+0", "during turns other than yours, spells you cast cost {1} less": a static while it's that turn.
             EffectLine { Effect: Lasting { Effect: var timed, Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } } when Characteristics.IsContinuous(timed) || timed is CostModification => new StaticAbility(timed, new ItsPhase(phase)),
+            // "If a creature an opponent controls attacks, all creatures that opponent controls attack if able" (War's Toll): the player the condition names.
+            EffectLine { Effect: Conditional { If: Happened { Event: ObjectEvent { Subject: ObjectSelector { Filter.Controller.Player: PlayerSelector whose } } } attacked, Then: MustCombat must, Else: null } }
+                => new StaticAbility((Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(must, x => x is Reference { Binding: null, Text: "that opponent" or "that player" } ? whose : x), attacked),
             EffectLine { Effect: Conditional { If: var holds, Then: var then, Else: null } } when then is not null && Characteristics.IsContinuous(then) => new StaticAbility(then, holds),
             // "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead": a standing rule under its condition (Game.LifeLostToDamage).
             EffectLine { Effect: Conditional { If: var holds, Then: LifeTotalFloor floor, Else: null } } => new StaticAbility(floor, holds),
