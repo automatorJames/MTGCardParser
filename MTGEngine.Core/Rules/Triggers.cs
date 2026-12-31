@@ -822,7 +822,10 @@ public static class Triggers
                 // "Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it".
                 if (cast.While is { } meanwhile && Conditions.Evaluate(meanwhile, EffectContext.Snapshot(after, source.Controller, source.Id) with { Subject = TargetRef.Of(spellId) }) != true)
                     return null;
-                return new Matched(true, TargetRef.Of(spellId));
+                // "A spell with mana value equal to the number of doom counters on this enchantment, … deals that much damage" (Imminent
+                // Doom): the number as of now, which is the spell's, whatever is on the enchantment when the ability resolves.
+                var equals = filters.Any(filter => filter?.With?.Any(x => x is CharacteristicBound { Characteristics: ["ManaValue"], Comparison: Comparison.Equal, Value: CountOf }) == true);
+                return new Matched(true, TargetRef.Of(spellId), Amount: equals ? spell.ManaValue : null);
             }
 
             // "Whenever you're dealt damage": "that many" is the damage.
