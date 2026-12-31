@@ -2477,6 +2477,14 @@ public sealed partial class Game
                         return false;
                     break;
                 }
+                // "{q}, untap two tapped blue creatures you control": untapping itself pays the {q}, so the two are others (Crackleburr).
+                case ActionCost { Action: MTGRulesIR.Model.Untap { Objects: ObjectSelector resting } } when costs.Any(c => c is UntapSelf):
+                {
+                    var wanted = resting.Quantifier == Quantifier.Count ? (resting.Count as Fixed)?.Value ?? 1 : 1;
+                    if (State.Battlefield.Count(o => o.Id != source.Id && o.Tapped && Filters.Matches(State, resting.Filter, o, player, source.Id, ctx: EffectContext.Snapshot(State, player, source.Id))) < wanted)
+                        return false;
+                    break;
+                }
                 case ActionCost { Action: var action }:
                     if (!ActionPayable(action, player, source.Id, 0, activating: true))
                         return false;
