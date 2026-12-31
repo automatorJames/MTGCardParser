@@ -1657,7 +1657,9 @@ public static class Interpreter
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
                 }
-                return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList(), LastAmount = affected.Count };
+                // "When {this} deals combat damage to a player, sacrifice it and create that many Treasure tokens" (RMS Titanic): the
+                // damage, as one permanent sacrificed is no number to speak of.
+                return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList(), LastAmount = sacrifice.Objects is Self && affected.Count > 0 && ctx.LastAmount > 0 ? ctx.LastAmount : affected.Count };
             }
 
             case Tap tap:
