@@ -619,7 +619,7 @@ public sealed partial class Game
         var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(obj, player, slots, mana, x, free) : null;
         if (slots is [{ Count: > 1 } many] && !options.Contains("FaceDown") && AffordableCount(obj, player, many, mana, x, free) is var payable && payable < many.Count)
             slots = [many with { Count = payable, Sized = many.Sized is Variable && x > payable ? null : many.Sized }];
-        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
+        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0 || XInAdditionalCost(card), allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
         if (targets is null)
             return;
