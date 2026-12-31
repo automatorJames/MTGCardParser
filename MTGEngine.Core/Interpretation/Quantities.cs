@@ -1436,11 +1436,16 @@ public static class Conditions
                 // "If it's a land card" about what was revealed, when nothing was, or "if the top card of target player's graveyard is a creature card" with none there: it isn't.
                 if (objects.Count == 0)
                     return kind.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached or Quantifier.Count } or ObjectSelector { Filter.Zone: not null } or Reference ? kind.Negated : null;
+                // "Whenever this permanent is dealt damage, if it's a creature, …" (Phyrexian Totem): as it last was, where that damage destroyed it.
+                var left = kind.Object is Self && objects is [{ Zone: not (Zone.Battlefield or Zone.Stack) } gone] && state.LastKnownOf(gone.Id) is not null;
+                if (left)
+                    objects = [state.LastKnownOf(objects[0].Id) with { Zone = Zone.Battlefield }];
                 var holds = objects.All(obj =>
                 {
                     // "Reveal target face-down permanent. If it's a creature card, …" (Hauntwoods Shrieker): the card it is, not the
                     // 2/2 it's shown as (a manifested Go for the Throat was turned face up).
-                    var traits = obj is { FaceDown: true, Zone: Zone.Battlefield } && kind.Kinds.Any(k => k.Vocabulary == "CardType")
+                    var traits = left && state.LastKnownTraitsOf(obj.Id) is { } lastTraits ? lastTraits
+                        : obj is { FaceDown: true, Zone: Zone.Battlefield } && kind.Kinds.Any(k => k.Vocabulary == "CardType")
                         ? Characteristics.Of(state, obj with { FaceDown = false }) : Characteristics.Of(state, obj);
                     // "If that card has the chosen name" of a card in a hand or library: what else is asked is asked of a card (or of a spell on the stack).
                     // ("If that permanent was a Liliana planeswalker" of one destroyed, Liliana's Defeat: the kind is asked beside it.)
