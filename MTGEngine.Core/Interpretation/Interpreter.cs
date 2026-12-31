@@ -4386,6 +4386,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "You may cast Zombie spells from your graveyard this turn" (Liliana, Untouched by Death): also those put there later in the
+            // turn, so a rule held for the turn and not a permission for the cards there now (Game.StaticPermitted).
+            case PlayCard { From: "Graveyard", Free: false, Duration: ThisTurn, Card: ObjectSelector { Quantifier: Quantifier.All, Filter: { Kinds: [{ Value: nameof(ObjectKind.Spell) }] } } spells, ByPaying: null, Extra: null, If: null } fromGraveyard
+                when ctx.Source is { } permitting:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(permitting, 0, 0, [], state.Turn, WhileController: ctx.Controller, Standing: true, Abilities:
+                    [new StaticAbility(new MayPlayFrom(new PlayerSelector(PlayerKind.You), [new Playable("Cast", spells)], new ZoneRef(nameof(Zone.Graveyard), new PlayerSelector(PlayerKind.You))))])));
+                return ctx;
+
             case PlayCard play:
                 return Play(play, null, ctx);
 
