@@ -159,10 +159,11 @@ public sealed partial class Lowerer
             new HasExtreme(g.Characteristic.ToString(), g.Extreme.ToString(), g.Among is null ? null : LowerAs<Selector>(g.Among, ctx)));
         Rule<G.AmongGroup>((g, ctx) => new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, controller: g.Scope)));
         Rule<G.AttachedToHost>((g, ctx) => new Related(Relation.AttachedTo, LowerAs<Selector>(g.Host, ctx)));
+        // "Remove X ki counters: for each counter removed, …" (Blademane Baku): this way, where that isn't said too.
         Rule<G.CountersRemovedThisWay>((g, ctx) =>
             new ObjectSelector(Quantifier.All, new ObjectFilter(
                 Kinds: [Kind("counter")],
-                Qualifiers: [.. g.CounterType is { } kind ? [Q(PatternOf(kind), "CounterKind")] : Array.Empty<Qualifier>(), .. g.ThisWay ? [Q(AffectedThisWay.RemovedThisWay)] : Array.Empty<Qualifier>()])));
+                Qualifiers: [.. g.CounterType is { } kind ? [Q(PatternOf(kind), "CounterKind")] : Array.Empty<Qualifier>(), Q(AffectedThisWay.RemovedThisWay)])));
         Rule<G.OneOfTwoPiles>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(ObjectKind.Pile)]), Count: new Fixed(1)));
         // "Target permanent or suspended card" (Timebender), "each permanent and each suspended card" (Dust of Moments): the
         // suspended cards in exile too, as one target or one choice with the permanent.
