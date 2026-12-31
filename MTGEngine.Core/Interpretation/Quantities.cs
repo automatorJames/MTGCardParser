@@ -963,6 +963,10 @@ public static class Quantities
                     return 0;
                 return extreme.Which == "Least" ? values.Min() : values.Max();
             }
+            // "Whenever you cast a creature spell, … where x is the number of colors of mana spent to cast it" (Wildgrowth Archaic): on the spell cast.
+            case DistinctCount { Aspect: "Color" or "Colors", Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } }
+                when ctx.TriggerSubject is { Object: { } cast } && cast != ctx.Source && (ctx.State.Object(cast) is { Zone: Zone.Stack } onStack ? onStack : ctx.State.LastOnStackOf(cast)) is { } castSpell:
+                return castSpell.SpentToCast is { } spentOnIt ? Colors.All.Count(c => spentOnIt.Of(c) > 0) : 0;
             // Converge: "the number of colors of mana spent to cast this spell".
             case DistinctCount { Aspect: "Color" or "Colors", Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } }:
                 return Evaluate(new ColorsSpentToCast(), ctx);
