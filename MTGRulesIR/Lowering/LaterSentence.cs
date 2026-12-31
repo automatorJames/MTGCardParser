@@ -11,7 +11,8 @@ namespace MTGRulesIR.Lowering;
 /// the token at the beginning of the next end step" (Sandstorm Crasher); "return it to the battlefield under your control … at the
 /// beginning of the next end step. That creature is a black Zombie" (Grave Betrayal), said of the card once it has returned; "you may
 /// remove those counters" (Primal Amulet), which are the card's and not yours; "put that card onto the battlefield tapped and
-/// attacking" (Fireflux Squad); "an opponent exiles a nonland card from among them" (Allure of the Unknown), who chooses it and may cast it.
+/// attacking" (Fireflux Squad); "an opponent exiles a nonland card from among them" (Allure of the Unknown), who chooses it and may cast it;
+/// "this creature escapes with two +1/+1 counters on it. When it enters this way, …" (Pharika's Spawn), when it enters having escaped.
 /// </summary>
 public static class LaterSentence
 {
@@ -27,7 +28,10 @@ public static class LaterSentence
             return abilities;
         abilities = [.. abilities];
         for (var i = own - 1; i > 0; i--)
-            if (Joined(abilities[i - 1], abilities[i], text) is { } joined)
+            if (abilities[i - 1] is ReplacementAbility { Effect: EntersBattlefield { Objects: Self, States: { } states } } && states.Contains("Escapes")
+                && abilities[i] is TriggeredAbility { If: null, Trigger: ConditionEvent { Condition: WasAffectedThisWay { Object: Self, Action: "Enters" } } } entered)
+                abilities[i] = entered with { Trigger = new ObjectEvent(new Self(), ["EntersTheBattlefield"]), If = new WasCastWith(new Self(), "Escaped") };
+            else if (Joined(abilities[i - 1], abilities[i], text) is { } joined)
             {
                 abilities[i - 1] = joined;
                 abilities.RemoveAt(i);
