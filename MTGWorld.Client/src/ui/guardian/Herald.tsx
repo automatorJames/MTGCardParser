@@ -15,6 +15,7 @@ interface Banner { n: number; name: string; cards: string[]; word: string }
 let banner: Banner | null = null
 const heard = new Set<() => void>()
 const put = (b: Banner | null) => { banner = b; for (const f of heard) f() }
+export const bannerUp = (): boolean => banner !== null
 /** How long the banner is up. */
 const UP = 6000
 

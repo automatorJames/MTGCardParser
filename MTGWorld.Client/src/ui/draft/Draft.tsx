@@ -79,7 +79,7 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
           const { prize } = view
           void hall.leave().then(() => (prize?.packs ? open('packs') : onClose()), () => {})
         })} />
-        : <Hall view={view} busy={busy} onPlay={play} onChange={() => setRebuilding(true)} onChoose={() => setChoosing(true)} onHome={home} onPacks={() => { const v = view; void act(async () => (v.phase === 'over' ? hall.leave() : v), () => open('packs')) }} />}
+        : <Hall view={view} busy={busy} choose={view.keep && `Choose your ${view.keep.count} cards`} onPlay={play} onChange={() => setRebuilding(true)} onChoose={() => setChoosing(true)} onHome={home} onPacks={() => { const v = view; void act(async () => (v.phase === 'over' ? hall.leave() : v), () => open('packs')) }} />}
       <Huge />
       <Large at={look} width={view?.phase === 'picking' ? Math.max(190, Math.min(350, innerWidth * 0.16, innerHeight * 0.25)) : undefined} />
     </div>

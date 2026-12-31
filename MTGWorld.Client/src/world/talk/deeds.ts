@@ -3,7 +3,7 @@ import { ROBBERS_CAST } from '../robbers/cast.ts'
 
 // What the player has done, as far as people hear of it.
 
-export type DeedKind = 'won' | 'lost' | 'guardian' | 'lodger' | 'set' | 'dungeon' | 'castle' | 'saved' | 'failed' | 'courier' | 'robber' | 'robbed' | 'carried' | 'fell' | 'sneezed' | 'sung' | 'found' | 'draftWon' | 'draftLost' | 'sold' | 'bought' | 'bounty'
+export type DeedKind = 'won' | 'lost' | 'guardian' | 'lodger' | 'set' | 'dungeon' | 'castle' | 'saved' | 'failed' | 'courier' | 'robber' | 'robbed' | 'carried' | 'fell' | 'sneezed' | 'sung' | 'found' | 'draftWon' | 'draftLost' | 'cupWon' | 'cupLost' | 'sold' | 'bought' | 'bounty'
 
 export interface Deed {
   id: string
@@ -40,6 +40,7 @@ export function deedsOf(news: readonly News[], day: number | null, where: (place
       return /^guardian\//.test(text(d.place) ?? '') ? [] : of(d.won ? 'won' : 'lost', { foe: theFoe(foe), card })
     }
     if (n.kind === 'found' && card) { const place = text(d.place) && where(d.place as string); return place ? of('found', { card, place }) : [] }
+    if (n.kind === 'cup') { const town = townOf(number(d.town)); return of(d.place === 1 ? 'cupWon' : 'cupLost', { deck: text(d.deck), town: town?.name }, town?.id) }
     if (n.kind === 'draft') { const town = townOf(number(d.town)); return of(number(d.won) > 0 && !number(d.lost) ? 'draftWon' : 'draftLost', { set: n.set ?? undefined, town: town?.name }, town?.id) }
     if ((n.kind === 'sold' || n.kind === 'bought') && card) { const town = townOf(number(d.shop)), coins = number(d.coins); return town && coins >= (n.kind === 'sold' ? 40 : 60) ? of(n.kind, { card, n: coins, town: town.name }, town.id) : [] }
     if (n.kind === 'bounty') { const name = text(d.name), town = text(d.townName); return name && town ? of('bounty', { bounty: name.replace(/[“”]/g, '’'), town }) : [] }

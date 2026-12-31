@@ -32,7 +32,7 @@ public sealed class CupModule : IWorldModule, IDisposable
     {
         // The same for every player, and for good, so that the page asks once for each set that comes out.
         world.MapGet("/formats/{released:int}", (int released) => _formats.View(released));
-        world.MapGet("/formats/{released:int}/change", (int released) => _formats.Change(released) is { } change ? Results.Ok(change) : Results.NoContent());
+        world.MapGet("/formats/{released:int}/change", (int released, int? since) => _formats.Change(released, since) is { } change ? Results.Ok(change) : Results.NoContent());
         var player = world.MapGroup("/players/{id:int}");
         player.MapGet("/precons", (int id, int town, int day, int grade) => _precons.Shelf(id, town, day, grade));
         player.MapPost("/precons", (int id, PreconDeal body) => _precons.Buy(id, body));

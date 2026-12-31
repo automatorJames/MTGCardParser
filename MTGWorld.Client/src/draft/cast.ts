@@ -59,5 +59,23 @@ const WHO: Record<string, Drafter> = {
     hello: 'You\u2019ll want to remember this. I won last year.', won: 'That\u2019s two years, then.', lost: 'I still won last year.' },
 }
 
-export const drafter = (name: string): Drafter => WHO[name] ?? WHO['Old Tobbin']
+/** What anybody says who isn't known for anything. */
+const PLAIN: [hello: string, won: string, lost: string][] = [
+  ['I closed up early for this. Good luck.', 'Well! Wait till they hear at home.', 'Good game. I had two lands in hand the whole time.'],
+  ['I\u2019ve played this deck since spring. Cut?', 'It finally came together.', 'It did that in spring, too.'],
+  ['Nice sleeves. High roll starts?', 'You had me worried there.', 'I should have kept the other hand.'],
+  ['I only came for the biscuits. Somehow I\u2019m playing.', 'Oh! Is that it? Did I win?', 'Back to the biscuits, then.'],
+  ['My sideboard is mostly notes to myself. Ready?', 'Note to self: do that again.', 'Note to self.'],
+  ['We\u2019re neighbors, nearly. No mercy, though.', 'No hard feelings. The whole street saw it.', 'You\u2019ll be the talk of the street.'],
+]
+/** People of a town who play in its tournament: the page knows them, and says so before they are shown. */
+const LOCALS = new Map<string, Drafter>()
+export function introduce(people: readonly { name: string; region: number; variant: number }[]) {
+  people.filter(x => !WHO[x.name]).forEach(({ name, region, variant }, i) => {
+    const [hello, won, lost] = PLAIN[i % PLAIN.length]
+    LOCALS.set(name, { region, variant, glad: [], sad: [], hello, won, lost })
+  })
+}
+
+export const drafter = (name: string): Drafter => WHO[name] ?? LOCALS.get(name) ?? WHO['Old Tobbin']
 export const drafters = Object.keys(WHO)

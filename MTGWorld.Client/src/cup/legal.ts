@@ -61,3 +61,10 @@ export function judge(f: Format, main: readonly Entry[], side: readonly Entry[],
   if (beside > SIDE) troubles.push(`${beside} in the sideboard; ${SIDE} at most`)
   return { legal: !troubles.length, troubles, cards: blame }
 }
+
+/** What a change of the rules does to a player: the cards that may not be played any more, those of which there may be only one now, and the decks that were legal and aren't. still: how many decks were legal and are. */
+export function struck<D extends { id: number; name: string; main: readonly Entry[]; sideboard: readonly Entry[] }>(was: Format, is: Format, has: readonly string[], decks: readonly D[], fit?: (name: string) => number) {
+  const out = has.filter(n => stands(was, n).most && !stands(is, n).most), one = has.filter(n => stands(was, n).most > 1 && stands(is, n).most === 1)
+  const were = decks.filter(d => judge(was, d.main, d.sideboard, fit).legal).map(d => ({ id: d.id, name: d.name, ...judge(is, d.main, d.sideboard, fit) })), lost = were.filter(d => !d.legal)
+  return { out, one, decks: lost, still: were.length - lost.length }
+}

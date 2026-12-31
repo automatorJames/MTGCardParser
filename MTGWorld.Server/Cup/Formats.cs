@@ -119,18 +119,19 @@ public sealed class Formats(Calendar calendar, CardPool pool)
         return new(n, At(n).Name, At(n).Word, Sets(n), [.. Cards(n).Where(x => x.Value.Most is not 0).Select(x => x.Key).Order(StringComparer.Ordinal)], Those("banned"), Those("restricted"), Those("legend"), Those("out"));
     });
 
-    /// <summary>Sets that were allowed before the latest came out and aren't now, and cards newly banned or restricted.</summary>
-    public FormatChange Change(int released)
+    /// <summary>What is otherwise than it was while another set was the latest: the one before, if it isn't said.</summary>
+    public FormatChange Change(int released, int? since = null)
     {
-        if (released < 1)
+        var then = since ?? released - 1;
+        if (then < 0 || then >= released)
             return null;
-        var (now, before) = (View(released), View(released - 1));
+        var (now, before) = (View(released), View(then));
         var left = before.Sets.Where(x => now.Sets.All(s => s.Code != x.Code)).ToList();
         IReadOnlyList<string> New(IReadOnlyList<string> a, IReadOnlyList<string> b) => [.. a.Except(b)];
         return new([.. now.Sets.Where(x => before.Sets.All(s => s.Code != x.Code))], left, New(now.Banned, before.Banned), New(now.Restricted, before.Restricted),
-            [.. before.Legal.Except(now.Legal).Except(now.Banned)], [.. now.Legal.Except(before.Legal).Where(x => calendar.IsOut(x, released - 1))]);
+            [.. before.Legal.Except(now.Legal).Except(now.Banned)], [.. now.Legal.Except(before.Legal).Where(x => calendar.IsOut(x, then))]);
     }
 }
 
-/// <summary>What the latest set has changed: which sets came and left, which cards were banned and restricted, which can't be played any more as their sets have left, and which older ones can again.</summary>
+/// <summary>What has changed: which sets came and left, which cards were banned and restricted, which can't be played any more as their sets have left, and which older ones can again.</summary>
 public sealed record FormatChange(IReadOnlyList<AllowedSet> Came, IReadOnlyList<AllowedSet> Left, IReadOnlyList<string> Banned, IReadOnlyList<string> Restricted, IReadOnlyList<string> Gone, IReadOnlyList<string> Back);

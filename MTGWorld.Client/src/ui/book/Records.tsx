@@ -15,7 +15,7 @@ import { Volume } from './Volume.tsx'
 
 const COLORS: [number, string][] = [[0, 'White'], [1, 'Blue'], [2, 'Black'], [3, 'Red'], [4, 'Green'], [8, 'Colorless']]
 /** The ways a card comes to one, in a word or two, the more of them the higher up. */
-const WAYS: Record<string, string> = { pack: 'Out of packs', bought: 'Bought', won: 'Won in duels', found: 'Found', swapped: 'Swapped for', gift: 'Presents', prize: 'Prizes', bounty: 'For bounties', loose: 'Loose, by the three', kept: 'Kept from drafts', drafted: 'Drafted', counter: 'Over my own counter', forged: 'Made by candlelight', pressed: 'Pressed flat', starter: 'There from the start' }
+const WAYS: Record<string, string> = { pack: 'Out of packs', bought: 'Bought', won: 'Won in duels', found: 'Found', swapped: 'Swapped for', gift: 'Presents', prize: 'Prizes', bounty: 'For bounties', loose: 'Loose, by the three', kept: 'Kept from drafts', cup: 'First prizes', drafted: 'Drafted', counter: 'Over my own counter', forged: 'Made by candlelight', pressed: 'Pressed flat', starter: 'There from the start' }
 /** What one's feet have to say for themselves, by how many tiles they have gone. */
 const FEET: [number, string][] = [[500, 'Barely out of the door.'], [1760 * 2, 'Your boots are nicely worn in.'], [1760 * 10, 'Your boots have asked for a raise.'], [1760 * 26, 'That’s a very long walk. You’ve earned a sandwich.'], [Infinity, 'A marathon, and nobody gave you a banana.']]
 
@@ -24,7 +24,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
   const width = usePocket(), s = useMemo(() => summary(guide.duels), [guide]), { count: legs } = travelsOf(game.sim), most = (of: (e: Entry) => number) => entries.reduce<Entry | null>((a, e) => (of(e) > (a ? of(a) : 0) ? e : a), null), best = s.best && entries.find(e => e.creature.name === s.best!.creature)
   const times = (kind: string) => guide.counts.find(c => c.kind === kind)?.times ?? 0, came = guide.coins.reduce((n, c) => n + c.came, 0), went = guide.coins.reduce((n, c) => n + c.went, 0)
   const [at, setAt] = useState(0)
-  const places = guide.drafts.map(d => d.place).filter(Boolean), decided = s.won + s.lost
+  const placed = (all: { place: number }[] = []) => { const places = all.map(d => d.place).filter(Boolean); return places.length ? `${all.length}, the best ${ordinal(Math.min(...places))}` : all.length }, decided = s.won + s.lost
   const rows = (all: [ReactNode, ReactNode][]) => <dl className="lines">{all.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
   const pages = (e: Entry) => Math.ceil(entries.length / 40) + e.no - 1, known = most(e => (e.met > 1 ? e.met : 0)), sore = most(e => e.lost)
   const one = (e: Entry | null, what: string, how: string) => e && <button className="proudest" onClick={() => onCreature(pages(e))}><Beast look={e.creature.look} room={[70, 70]} most={2} met /><span><small>{what}</small><b>{e.creature.name}</b><span className="hand">{how}</span></span></button>
@@ -76,7 +76,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
       {rows([['Gone on foot', distance(legs.far)], ['Of that, through water', distance(legs.waded)], ['Jumps', legs.jumps.toLocaleString('en-US')], ['Jumps in a row, at the most', legs.row], ['Holes fallen down', legs.falls], ['Things run into', legs.oofs], ['Ambushes parried', legs.parries], ['Towns seen', legs.towns.length]])}
       <p className="hand">{FEET.find(([most]) => legs.far < most)![1]}</p>
       <h3>In the purse and out of it</h3>
-      {rows([['Coins that came', <Coins key="a" n={came} />], ['Coins that went', <Coins key="b" n={went} />], ['Bounties', times('bounty')], ['Drafts', places.length ? `${guide.drafts.length}, the best ${ordinal(Math.min(...places))}` : guide.drafts.length]])}
+      {rows([['Coins that came', <Coins key="a" n={came} />], ['Coins that went', <Coins key="b" n={went} />], ['Bounties', times('bounty')], ['Drafts', placed(guide.drafts)], ['Tournaments', placed(guide.cups)]])}
     </div>
   )
   return <><div className="tools"><span className="hand">Kept since {new Date(guide.began).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.</span></div><div className="tome-body alone" style={sized(width)}><Volume pages={4} at={at} onGo={setAt} page={n => [cards, where, left, right][n]} /></div></>

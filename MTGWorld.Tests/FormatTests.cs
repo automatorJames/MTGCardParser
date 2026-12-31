@@ -98,6 +98,10 @@ public class FormatTests(Cards cards)
         Assert.Contains("Erhnam Djinn", _formats.Change(At("homelands")).Back);
         Assert.Contains("Fourth Edition", _formats.Change(At("weatherlight")).Left.Select(x => x.Name));
         Assert.Null(_formats.Change(0));
+        // Several sets at once, as when one skips ahead: all that changed on the way.
+        var both = _formats.Change(At("legacy"), At("exodus"));
+        Assert.Superset(saga.Left.Select(x => x.Code).ToHashSet(), both.Left.Select(x => x.Code).ToHashSet());
+        Assert.Superset(legacy.Banned.ToHashSet(), both.Banned.ToHashSet());
         // A deck of Tempest is good until Tempest leaves, one with a core card that is dropped only until then, and one of the last sets for good.
         Assert.Equal("masques", _formats.Until(["Mogg Fanatic", "Mountain"], At("tempest")).Key);
         Assert.Equal("weatherlight", _formats.Until(["Lightning Bolt"], At("iceage")).Key);

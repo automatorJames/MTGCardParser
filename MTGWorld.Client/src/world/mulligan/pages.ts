@@ -5,7 +5,7 @@
  *   {player}  the player's name
  *   {town}    the town whose stand the paper is on
  * In a story, besides those, what BLANKS says its happening has:
- *   {foe}     whom it was with: a creature or a guardian by its name, without an article; in a draft, the townsfolk's name of
+ *   {foe}     whom it was with: a creature or a guardian by its name, without an article; in a draft or a tournament, the townsfolk's name of
  *             whoever they met last; in a robbery, the robber
  *   {card}    the card it was about: the one won, lost, found, bought or sold; in a draft, the player's first pick
  *   {turns}   how many turns the duel took
@@ -16,12 +16,13 @@
  *   {title}   a guardian's title
  *   {place}   where, with its article if it has one, as in the middle of a sentence: "the Upper Pass", "the Sunken Vault"
  *   {set}     the name of a set
+ *   {deck}    what the player calls the deck they played in a tournament
  *   {bounty}  a bounty's title, without quotation marks or a period
  *   {loss}    what a robber took: "40 coins", or a card's name
  *   {winner}  the color that took a patch of land, as "Green"
  *   {loser}   the color that lost it
  */
-export type Blank = 'player' | 'town' | 'foe' | 'card' | 'turns' | 'life' | 'count' | 'price' | 'worth' | 'title' | 'place' | 'set' | 'bounty' | 'loss' | 'winner' | 'loser'
+export type Blank = 'player' | 'town' | 'foe' | 'card' | 'turns' | 'life' | 'count' | 'price' | 'worth' | 'title' | 'place' | 'set' | 'deck' | 'bounty' | 'loss' | 'winner' | 'loser'
 
 /** What each happening has to tell, besides {player} and {town}. */
 export const BLANKS = {
@@ -40,6 +41,8 @@ export const BLANKS = {
   idle: [],
   draftWon: ['foe', 'card', 'set'],
   draftLost: ['foe', 'card', 'set'],
+  cupWon: ['foe', 'deck'],
+  cupLost: ['foe', 'deck'],
   bounty: ['bounty', 'price'],
   robbery: ['foe', 'loss'],
   robberCaught: ['foe'],
@@ -137,6 +140,16 @@ export const STORIES: Story[] = [
   { when: 'draftLost', headline: '{foe} Ends {player}’s Draft', body: 'All that {player} needed was a land, and there were three turns to find it in. The land has since been found. It was next.' },
   { when: 'draftLost', headline: 'Everyone a Winner but Seven', body: 'The {set} draft had one winner, and it wasn’t {player}. The seven have started a club. It meets on Thursdays, and so far it has been mostly about mana.' },
   { when: 'draftLost', headline: '“It Was the Packs,” Says Drafter', body: 'We took {player}’s {set} packs to an expert. He put on his glasses, laid out every card, and was a long time over it. “No,” he said.' },
+
+  { when: 'cupWon', headline: 'Deck Wins Tournament', body: 'A deck called {deck} has won three matches in one afternoon. {player} was holding it at the time, and is thought to have helped.' },
+  { when: 'cupWon', headline: '{foe} “Had It on the Board”', body: 'So we were told after the final, which {player} won. We went to see the board. It was a very good board. It was one turn short.' },
+  { when: 'cupWon', headline: 'Champion Asked for Deck List', body: '{player} won with {deck}, and wrote the list down for us. It has been printed on page nine. This paper has eight pages, and we apologize.' },
+  { when: 'cupWon', headline: 'Trophy Too Large for Door', body: 'The tournament went to {player}, and the trophy went back to the shop. The winner was given something flat and shiny instead, which fits through most doors.' },
+
+  { when: 'cupLost', headline: '{deck} “Better Than It Looked”', body: '{player} explained to us how close it was, match by match and then turn by turn. We missed the last coach home. It was close.' },
+  { when: 'cupLost', headline: '{foe} Shakes Hand, Wins', body: 'It was a firm handshake, and {player} thinks it was meant to be. The judges have looked into it. They found it firm.' },
+  { when: 'cupLost', headline: 'Sideboard Card Found in Pocket', body: 'It would have won the match. {player} came upon it while looking for a pencil to write down the score.' },
+  { when: 'cupLost', headline: 'Eight Enter, One Wins', body: '{player} wasn’t the one. Our reporter went on to do the sum for a tournament of sixteen, and says it gets worse.' },
 
   { when: 'bounty', headline: 'Gap Seen on Notice Board', body: '“{bounty}” is done, and {player} has the {price} coins. Where the notice hung there’s now a pale square, which people stop to read. It’s thought to be about cheese.' },
   { when: 'bounty', headline: 'Job Done; Town Unsure What Job', body: '{player} came to be paid for “{bounty}.” The clerk nodded the whole way through, handed over {price} coins, and has since asked us what it was about.' },

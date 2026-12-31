@@ -166,6 +166,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
     else if (d.kind === 'sung') add_('sung', stir(d, 72))
     else if (d.kind === 'found') add_('found', stir(d, 62))
     else if (d.kind === 'draftWon' || d.kind === 'draftLost') { if (d.town !== home.id) add_(d.kind, stir(d, 72)) }
+    else if (d.kind === 'cupWon' || d.kind === 'cupLost') { if (d.town !== home.id) add_(d.kind, stir(d, 74)) }
     else if (d.kind === 'sold' || d.kind === 'bought') { const s = d.town === undefined ? undefined : townOf(d.town), keeper = s && soulsIn(world, s.id, 'store')[0]?.name.split(',')[0]; if (s && !own(s)) add_(d.kind, stir(d, 58), { ...d.b, keeper }) }
     else if (d.kind === 'bounty') { if (d.b.town !== home.name) add_('bounty', stir(d, 60)) }
   }

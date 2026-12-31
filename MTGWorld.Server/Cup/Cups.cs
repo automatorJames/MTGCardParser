@@ -173,7 +173,7 @@ public sealed class Cups
                     if (place == 1)
                         cup.Foils = [.. CupPrizes.Draw(new Random(cup.Seed), _formats, _market, cup.Released, cup.Fee)];
                     var (won, lost) = cup.Standings().Where(x => x.Seat == 0).Select(x => (x.Won, x.Lost)).Single();
-                    w.Deed(player, "cup", set.Key, 1, new { town = cup.Town, place, won, lost, deck = cup.Table[0].Deck, format = Formats.At(cup.Released).Name });
+                    w.Deed(player, "cup", set.Key, 1, new { town = cup.TownId, place, won, lost, deck = cup.Table[0].Deck, foe = cup.Rounds[^1].Where(x => x.Has(0)).Select(x => cup.Called(x.Other(0))).FirstOrDefault(), format = Formats.At(cup.Released).Name });
                 }
                 also?.Invoke(w, cup);
                 CupStore.Update(w, row, cup, close);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import type { Pool } from '@duel/decks/pool'
 import { useWindow } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
@@ -10,8 +10,25 @@ import { Face, type Look, OneCard, type Tile, useTiles } from './parts.tsx'
 const ROUNDS = ['Round one', 'Round two', 'Round three'], th = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
 const nameOf = (seat: number, name: string) => (seat === 0 ? null : name)
 
+/** What the hall is told of a draft, or of any other tournament of eight. */
+export type HallView = Pick<DraftView, 'name' | 'town' | 'set' | 'games' | 'rounds' | 'standings' | 'foe' | 'match' | 'canPlay' | 'othersPlaying' | 'place' | 'prize'>
+interface HallProps {
+  view: HallView; busy: boolean
+  /** The set the packs are of, where the name on the board isn't that. */
+  packs?: string
+  /** What there is still to choose before one goes, in the words of its button. */
+  choose?: string | null
+  /** What each plays, as far as that is known. */
+  plays?: (seat: number) => string | null
+  onPlay: () => void
+  /** Whether one may change the deck between matches. */
+  onChange?: () => void
+  onChoose: () => void; onPacks: () => void; onHome: () => void
+  children?: ReactNode
+}
+
 /** The tournament: the board with who plays whom, and whoever sits across next; and when it is over, the prizes. */
-export function Hall({ view, busy, onPlay, onChange, onChoose, onPacks, onHome }: { view: DraftView; busy: boolean; onPlay: () => void; onChange: () => void; onChoose: () => void; onPacks: () => void; onHome: () => void }) {
+export function Hall({ view, busy, packs, choose, plays, onPlay, onChange, onChoose, onPacks, onHome, children }: HallProps) {
   const mine = view.rounds.at(-1)?.tables.find(t => t.a === 0 || t.b === 0), foe = view.foe ? drafter(view.foe) : null, done = view.place !== null
   const won = mine?.winner === 0, before = view.rounds.length > 1 ? view.rounds.at(-2)!.tables.find(t => t.a === 0 || t.b === 0) : undefined
   return (
@@ -29,10 +46,10 @@ export function Hall({ view, busy, onPlay, onChange, onChoose, onPacks, onHome }
       <section className="standings" aria-label="Standings">
         <h3>Standings</h3>
         <ol>{view.standings.map(s => (
-          <li key={s.seat} className={s.you ? 'you' : ''}><span>{s.best === s.worst ? th(s.best) : `${s.best}\u2013${s.worst}`}</span><Face name={nameOf(s.seat, s.name)} scale={2} bust /><b>{s.name}</b><i>{s.won}–{s.lost}</i></li>
+          <li key={s.seat} className={s.you ? 'you' : ''}><span>{s.best === s.worst ? th(s.best) : `${s.best}\u2013${s.worst}`}</span><Face name={nameOf(s.seat, s.name)} scale={2} bust /><b>{s.name}{plays?.(s.seat) ? <small>{plays(s.seat)}</small> : null}</b><i>{s.won}–{s.lost}</i></li>
         ))}</ol>
       </section>
-      {done ? <Prizes view={view} onChoose={onChoose} onPacks={onPacks} onHome={onHome} /> : (
+      {done ? <Prizes view={view} packs={packs} choose={choose} onChoose={onChoose} onPacks={onPacks} onHome={onHome} /> : (
         <section className="desk" aria-label="Your match">
           {foe ? <Face name={view.foe} scale={7} /> : null}
           <div className="talks">
@@ -41,7 +58,8 @@ export function Hall({ view, busy, onPlay, onChange, onChoose, onPacks, onHome }
                 {before && before.winner !== null ? <p className="quiet">{before.winner === 0 ? 'You won the last one. ' : 'You lost the last one. '}{mine?.for}.</p> : <p className="quiet">{mine?.for}. {view.games === 3 ? 'Best of three' : 'A single game'}, twenty life, no ante.</p>}
                 <h3>{view.foe}</h3>
                 <blockquote>{view.match ? 'Still your turn, I think. I\u2019ve kept your place.' : foe?.hello}</blockquote>
-                <div className="buttons"><button className="go" autoFocus disabled={busy} onClick={onPlay}>{view.match ? 'Go on with the match' : 'Sit down and play'}</button>{view.match ? null : <button disabled={busy} onClick={onChange}>Change the deck</button>}</div>
+                <div className="buttons"><button className="go" autoFocus disabled={busy} onClick={onPlay}>{view.match ? 'Go on with the match' : 'Sit down and play'}</button>{view.match || !onChange ? null : <button disabled={busy} onClick={onChange}>Change the deck</button>}</div>
+                {children}
               </>
             ) : (
               <>
@@ -63,7 +81,7 @@ function Pairing({ t, now }: { t: PairingView; now: boolean }) {
 }
 
 /** One's place, and what is handed over for it. */
-function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose: () => void; onPacks: () => void; onHome: () => void }) {
+function Prizes({ view, packs, choose, onChoose, onPacks, onHome }: Pick<HallProps, 'view' | 'packs' | 'choose' | 'onChoose' | 'onPacks' | 'onHome'>) {
   const p = view.prize!, best = view.standings.filter(s => s.best === s.worst && s.best <= 3)
   return (
     <section className={`desk prize-giving place-${p.place}`} aria-label="Prizes">
@@ -71,13 +89,13 @@ function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose
       <div className="talks">
         <h3>{p.words}</h3>
         <div className="handed">
-          {Array.from({ length: p.packs }, (_, i) => <span key={i} style={{ animationDelay: `${0.25 + i * 0.22}ms`.replace('ms', 's') }}><PackPicture set={view.set} name={view.name} scale={1} /></span>)}
+          {Array.from({ length: p.packs }, (_, i) => <span key={i} style={{ animationDelay: `${0.25 + i * 0.22}ms`.replace('ms', 's') }}><PackPicture set={view.set} name={packs ?? view.name} scale={1} /></span>)}
           {p.coins ? <span className="purse" style={{ animationDelay: `${0.25 + p.packs * 0.22}s` }}><Coins n={p.coins} /></span> : null}
         </div>
         {view.othersPlaying ? <p className="quiet">The others are still playing for the places above and below.</p> : null}
         <div className="buttons">
-          {view.keep ? <button className="go" autoFocus onClick={onChoose}>Choose your {view.keep.count} cards</button> : p.packs ? <button className="go" onClick={onPacks}>Open {p.packs === 1 ? 'the pack' : 'the packs'}</button> : null}
-          {view.keep ? null : <button className={p.packs ? '' : 'go'} onClick={onHome}>Shake hands and go</button>}
+          {choose ? <button className="go" autoFocus onClick={onChoose}>{choose}</button> : p.packs ? <button className="go" onClick={onPacks}>Open {p.packs === 1 ? 'the pack' : 'the packs'}</button> : null}
+          {choose ? null : <button className={p.packs ? '' : 'go'} onClick={onHome}>Shake hands and go</button>}
         </div>
       </div>
     </section>

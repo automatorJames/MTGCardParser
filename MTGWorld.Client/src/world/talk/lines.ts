@@ -225,6 +225,15 @@ export const LINES = {
   draftLost: [
     'You played in the {set} draft in {town}, I hear. It didn’t go your way, but there’ll be another.',
   ],
+  cupWon: [
+    'You won the tournament in {town}! Three matches against people who practice, and with a deck of your own.',
+    'They say nobody at the tournament in {town} could beat your {deck}. I’d like to see it played some day.',
+    ...by('Card Trader,Shopkeeper', 'Since you won in {town}, everybody asks me whether I have the cards for your {deck}.'),
+  ],
+  cupLost: [
+    'I heard that you played in the tournament in {town}. Those people practice every evening. I wouldn’t dare.',
+    'Next time you play in {town}, try to bring a sideboard. That’s what my neighbor says, and my neighbor has won one of those.',
+  ],
   sold: [
     '{keeper} in {town} told everybody about the {card} that you sold there. You got {n} coins for it, didn’t you?',
     'I saw a {card} for sale in {town}. {keeper} says it used to be yours.',

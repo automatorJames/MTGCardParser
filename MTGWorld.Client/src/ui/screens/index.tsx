@@ -7,6 +7,7 @@ import { map } from './map.tsx'
 import { letter } from './letter.tsx'
 import { hallGame } from './hallgame.tsx'
 import type { Player } from '../../cards/world.ts'
+import { cupTable, precons, rules, tourney } from './cup.tsx'
 import { draft, draftTable } from './draft.tsx'
 import { packRack, packs } from './packs.tsx'
 import { prize } from '../guardian/Prize.tsx'
@@ -40,6 +41,10 @@ const SCREENS: Screen[] = [
   map,
   draft,
   draftTable,
+  tourney,
+  cupTable,
+  precons,
+  rules,
   packs,
   packRack,
   morning,
@@ -78,7 +83,7 @@ const SCREENS: Screen[] = [
 ]
 
 /** Those one sits over for a while and thinks, which have the quiet music. Under any other, which is only looked at, the music goes on. */
-const QUIET = new Set(['book', 'decks', 'draft', 'drafttable', 'packs', 'packrack', 'shop', 'stall', 'collector', 'trader', 'swag', 'bench', 'rack', 'equipment', 'outfitter', 'mulligan', 'owndeed', 'ownshop', 'nightmarket', 'keptshelf', 'pick', 'prize'])
+const QUIET = new Set(['book', 'decks', 'draft', 'drafttable', 'tourney', 'cuptable', 'precons', 'packs', 'packrack', 'shop', 'stall', 'collector', 'trader', 'swag', 'bench', 'rack', 'equipment', 'outfitter', 'mulligan', 'owndeed', 'ownshop', 'nightmarket', 'keptshelf', 'pick', 'prize'])
 export const isQuiet = (s: Screen): boolean => QUIET.has(s.name)
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

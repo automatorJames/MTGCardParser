@@ -82,6 +82,7 @@ function events({ news, since, falls, newTown, where }: Facts): Event[] {
     } else if (n.kind === 'release') add('newSet', 8 - late, { set: n.set ?? undefined }, `set/${n.subject}`)
     else if (n.kind === 'found') add('chest', 4 - late + (n.price > 200 ? 2 : 0), { card: n.card ?? undefined, place: where(text(d.place) ?? '') ?? undefined }, `chest/${n.at}`)
     else if (n.kind === 'draft') add((number(d.won) ?? 0) > (number(d.lost) ?? 0) && !number(d.lost) ? 'draftWon' : 'draftLost', 8 - late, { set: n.set ?? undefined, foe: text(d.foe), card: text(d.card) }, `draft/${n.at}`)
+    else if (n.kind === 'cup') add(d.place === 1 ? 'cupWon' : 'cupLost', 8 - late, { foe: text(d.foe), deck: text(d.deck) }, `cup/${n.at}`)
     else if (n.kind === 'bought') add('bought', 2 - late + (n.price > 200 ? 3 : 0), { card: n.card ?? undefined, price: coins }, `bought/${n.at}`)
     else if (n.kind === 'sold') add('sold', 2.2 - late + (n.price > 200 ? 3 : 0), { card: n.card ?? undefined, price: coins, worth: price }, `sold/${n.at}`)
     // This says in so many words what the paper asks for.

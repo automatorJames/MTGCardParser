@@ -9,6 +9,7 @@ import { wild } from './wild.tsx'
 import { Tracker } from '../bounties/Tracker.tsx'
 import { ownShopKeeper } from './ownshop.tsx'
 import { tidings } from './tidings.tsx'
+import { ruleWatch } from './rulewatch.tsx'
 import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
 import { passerWidget } from './passer.tsx'
@@ -36,6 +37,7 @@ export const WIDGETS: Widget[] = [
   { name: 'bounties', component: Tracker },
   tidings,
   herald,
+  ruleWatch,
   { name: 'hearts', component: hearts },
   { name: 'evening', component: evening },
   hearsay,

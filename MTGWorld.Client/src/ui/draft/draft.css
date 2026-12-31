@@ -133,13 +133,13 @@
 .draft .standings ol { list-style: none; margin: 8px 0 0; padding: 0; }
 .draft .standings li { display: flex; align-items: center; gap: 9px; border-bottom: 1px dashed #c9ad74; height: 43px; overflow: hidden; font-size: 16px; }
 .draft .standings li.you { background: #ffdf8f; }
-.draft .standings li > span:first-child { flex: none; width: 36px; white-space: nowrap; color: #7d2a1e; } .draft .standings li b { flex: 1; font-weight: 400; white-space: nowrap; } .draft .standings li i { font-style: normal; white-space: nowrap; }
+.draft .standings li > span:first-child { flex: none; width: 36px; white-space: nowrap; color: #7d2a1e; } .draft .standings li b { flex: 1; font-weight: 400; white-space: nowrap; } .draft .standings li b small { display: block; margin-top: -3px; font-size: 13px; color: #6b585c; overflow: hidden; text-overflow: ellipsis; } .draft .standings li b:has(small) { min-width: 0; line-height: 1.2; } .draft .standings li i { font-style: normal; white-space: nowrap; }
 .draft .desk { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: center; gap: 34px; margin: 0 -30px; padding: 0 30px; position: relative; }
 .draft .desk > .face-of { margin-bottom: 34px; }
 .draft .desk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background: linear-gradient(#a06c44 0 8px, #6b432a 8px 14px, #7d5033 14px); box-shadow: 0 -6px 14px #0006; }
 .draft .desk .talks { position: relative; z-index: 1; align-self: center; max-width: 620px; background: #1d1628ee; border: 1px solid #55465f; border-radius: 6px; padding: 14px 24px 18px; margin-bottom: 12px; }
 .draft .talks p { margin: 0 0 4px; } .draft .talks blockquote { margin: 8px 0 14px; font-size: 20px; line-height: 1.35; background: #fff6dc; color: #2a1f33; padding: 9px 15px; box-shadow: 0 0 0 3px #1d1426; }
-.draft .talks .buttons { display: flex; gap: 12px; margin-top: 10px; align-items: center; }
+.draft .talks .beside { margin: 11px 0 0; } .draft .talks .buttons { display: flex; gap: 12px; margin-top: 10px; align-items: center; }
 @keyframes draft-waits { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
 .draft .waiting i { animation: draft-waits 1.2s infinite both; font-style: normal; } .draft .waiting i:nth-child(2) { animation-delay: .2s } .draft .waiting i:nth-child(3) { animation-delay: .4s }
 .draft .prize-giving .steps { margin-bottom: 72px; display: flex; align-items: flex-end; }
@@ -168,6 +168,7 @@
   .draft .board { padding-block: 5px 6px; } .draft .board h3 { font-size: 20px; }
   .draft .pairing { height: 79px; padding-top: 13px; margin-bottom: 6px; } .draft .pairing .side { height: 31px; }
   .draft .standings { padding-block: 8px; } .draft .standings li { height: 36px; }
-  .draft .desk .talks { margin-bottom: 6px; padding-block: 8px 10px; } .draft .talks blockquote { margin: 5px 0 8px; font-size: 18px; }
+  .draft .desk .talks { margin-bottom: 6px; padding-block: 8px 10px; } .draft .prize-giving .talks { max-width: 720px; } .draft .prize-giving .talks h3 { font-size: 21px; }
+  .draft .handed { margin: 7px 0; } .draft .handed .pack-picture { width: 58px !important; height: 91px !important; } .draft .talks blockquote { margin: 5px 0 8px; font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .draft *, .draft *::before { animation: none !important; transition: none !important; } }

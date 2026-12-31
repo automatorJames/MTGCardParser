@@ -47,7 +47,7 @@ public sealed record DraftRow(string Set, int Place);
 /// <summary>What a collector is proud of: by which ways cards came, and how many; how many of them shone; the packs opened; the drafts sat down to, played out or not; and the cards that went over a counter.</summary>
 public sealed record Hoard(IReadOnlyList<CountOf> Came, int Foils, int Packs, int Drafts, int Sold);
 
-public sealed record GuideView(DateTime Began, IReadOnlyList<DuelRow> Duels, IReadOnlyList<SeenDeck> Decks, IReadOnlyList<Purse> Coins, IReadOnlyList<CountOf> Counts, IReadOnlyList<DraftRow> Drafts, Hoard Hoard);
+public sealed record GuideView(DateTime Began, IReadOnlyList<DuelRow> Duels, IReadOnlyList<SeenDeck> Decks, IReadOnlyList<Purse> Coins, IReadOnlyList<CountOf> Counts, IReadOnlyList<DraftRow> Drafts, IReadOnlyList<DraftRow> Cups, Hoard Hoard);
 
 /// <summary>The player's book: the album with its prizes, what is known of the creatures' decks, and what the records are made from.</summary>
 public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calendar, CardPool pool, Market market, MatchRegistry matches) : IWorldModule
@@ -161,13 +161,15 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
         var released = w.Released(player);
         // One that has learned is known by both its decks: what was seen of the old one was seen.
         int Kinds(Rival x) => x.Deck.Concat(Rivals.At(x.Name, released).Deck).DistinctBy(c => c.Name).Count();
+        // How the drafts and the tournaments of the shops went.
+        IReadOnlyList<DraftRow> Places(string kind) => w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = @kind order by DeedId", new { player, kind });
         return new GuideView(
             DateTime.SpecifyKind(w.Scalar<DateTime>("select Created from WorldPlayer where PlayerId = @player", new { player }), DateTimeKind.Utc),
             [.. duels.Select(x => x with { At = DateTime.SpecifyKind(x.At, DateTimeKind.Utc) })],
             [.. seen.Select(x => (Rival: Rivals.Of(x.Key), Cards: x)).Where(x => x.Rival is not null).Select(x => new SeenDeck(x.Rival.Name, Rivals.At(x.Rival.Name, released).DeckName, Kinds(x.Rival), [.. x.Cards.Select(c => new SeenCard(c.Card, c.Count))]))],
             w.Query<Purse>("select Kind, sum(iif(Coins > 0, Coins, 0)) Came, -sum(iif(Coins < 0, Coins, 0)) Went from WorldTrade where PlayerId = @player and Coins <> 0 and Kind <> 'granted' group by Kind", new { player }),
             w.Query<CountOf>("select Kind, count(*) Times from WorldDeed where PlayerId = @player group by Kind", new { player }),
-            w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = 'draft' order by DeedId", new { player }),
+            Places("draft"), Places("cup"),
             new(w.Query<CountOf>("select isnull(json_value(Detail, '$.how'), 'found') Kind, count(*) Times from WorldDeed where PlayerId = @player and Kind = 'card' group by isnull(json_value(Detail, '$.how'), 'found')", new { player }),
                 w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'card' and json_value(Detail, '$.foil') = 'true'", new { player }),
                 w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'opened'", new { player }),
