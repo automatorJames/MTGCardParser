@@ -2022,7 +2022,8 @@ public static class Interpreter
                 // "Create twelve of those tokens instead": the tokens the card described earlier.
                 if (create.Token is ThoseTokens && ctx.Source is { } describing && state.Object(describing) is { } describer)
                     create = create with { Token = describer.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CreateTokens>().Select(x => x.Token).FirstOrDefault(x => x is TokenSpec or TokenCopy) ?? create.Token };
-                var count = (Quantities.Evaluate(create.Count, ctx) ?? 1) * (create.PerEach is null ? 1 : Quantities.Evaluate(create.PerEach, ctx) ?? 1);
+                int HowMany(EffectContext of) => (Quantities.Evaluate(create.Count, of) ?? 1) * (create.PerEach is null ? 1 : Quantities.Evaluate(create.PerEach, of) ?? 1);
+                var count = HowMany(ctx);
                 // "Its controller creates a 3/3 green beast creature token", "target opponent creates …": whoever the effect names, else its controller.
                 var creators = create.Player is null ? [ctx.Controller] : Resolver.Players(create.Player, ctx);
                 if (create.Token is TokenCopy copy)
@@ -2104,9 +2105,13 @@ public static class Interpreter
                 // "A 1/1 token that's blocking that creature": the attacker it enters blocking, still attacking (and blocked from then on).
                 var blockingWhom = spec.Blocking is null ? [] : Resolver.ForEffect(spec.Blocking, ctx).Where(x => game.State.Object(x) is { Zone: Zone.Battlefield, Attacking: true }).ToList();
                 List<TargetRef> made = [];
-                foreach (var creator in creators)
+                // "Each player creates a 1/1 token for each untapped forest they control" (Waiting in the Weeds): each player's own number.
+                var ownNumber = create.Player is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.EachOtherPlayer or PlayerKind.Players }
+                    && (MentionsThatPlayer(create.PerEach) || MentionsThatPlayer(create.Count));
+                var counts = creators.Select(creator => ownNumber ? HowMany(ctx with { Last = [TargetRef.Of(creator)], TriggerSubject = TargetRef.Of(creator), Acting = creator }) : count).ToList();
+                foreach (var (creator, number) in creators.Zip(counts).ToList())
                 foreach (var host in hosts)
-                    for (var i = 0; i < count; i++)
+                    for (var i = 0; i < number; i++)
                     {
                         var token = game.CreateToken(spec, creator);
                         CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
