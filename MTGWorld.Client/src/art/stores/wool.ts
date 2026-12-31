@@ -3,7 +3,7 @@ import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
 import type { Manner } from './house.ts'
-import { card, CREAM, disc, FRAMES, game, GOLD, INK, IRON, row, sign, some, tiles, type V3 } from './kit.ts'
+import { boards, card, CREAM, disc, FRAMES, game, GOLD, INK, IRON, row, sides, sign, some, tiles, type V3 } from './kit.ts'
 
 // The store of the heath: a round-shouldered stone house where it is always just about to storm, full of wool. Everything in it has been knitted a cover, the cards among them.
 
@@ -14,32 +14,110 @@ export const wools = (seed: number) => WOOLS[seed % WOOLS.length]
 
 /** A ball of it, with the thread wound every way, about the origin. */
 export function yarn(m: Model, x: number, y: number, z: number, k: number, c: RGB, turns = 9) {
-  m.soft(x, y, z, k * 0.96, k * 0.96, k * 0.96, lit(c, 0.86), () => 0.5)
+  const small = k < 0.5
+  m.soft(x, y, z, k * 0.96, k * 0.96, k * 0.96, lit(c, 0.86), () => 0.5, 0, undefined, 14, small ? 1 : 2)
   const r = rng(Math.round(k * 100) + turns)
   for (let j = 0; j < turns; j++) {
-    const a = r() * 3.14, b = r() * 3.14, u: V3 = [Math.cos(a), Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b)], w: V3 = [-Math.sin(a), Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b)], n = 16, at = (i: number): V3 => { const t = (i / n) * 6.283, c = Math.cos(t) * k, s = Math.sin(t) * k; return [x + u[0] * c + w[0] * s, y + u[1] * c + w[1] * s, z + u[2] * c + w[2] * s] }
+    const a = r() * 3.14, b = r() * 3.14, u: V3 = [Math.cos(a), Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b)], w: V3 = [-Math.sin(a), Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b)], n = small ? 9 : 16, at = (i: number): V3 => { const t = (i / n) * 6.283, c = Math.cos(t) * k, s = Math.sin(t) * k; return [x + u[0] * c + w[0] * s, y + u[1] * c + w[1] * s, z + u[2] * c + w[2] * s] }
     for (let i = 0; i < n; i++) m.tube(at(i), at(i + 1), k * 0.075, k * 0.075, 4, lit(c, 0.98 + (j % 3) * 0.09))
   }
+}
+
+/** What is knitted into the band along the top of a wall, a stitch to a letter: # in the one wool and o in the other. */
+const KNITTED = {
+  sheep: ['.#####....', '#######oo.', '#######ooo', '#######o..', '.#####....', '.o...o....', '.o...o....'],
+  card: ['#####', '#ooo#', '#ooo#', '#####', '#...#', '#...#', '#####'],
+  heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...', '.......'],
+  pine: ['...#...', '..###..', '.#####.', '..###..', '.#####.', '#######', '...o...'],
+  bolt: ['..###', '.###.', '.##..', '#####', '..##.', '.##..', '.#...'],
+}
+type Knit = keyof typeof KNITTED
+/** One of them on a wall that faces south, by its lower left corner. */
+function stitched(m: Model, of: Knit, x: number, y: number, z: number, k: number, a: RGB, b: RGB) {
+  const rows = KNITTED[of]
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') { let n = 1; while (row[i + n] === row[i]) n++; const Y = y + (rows.length - 1 - j) * k; m.quad([x + i * k, Y, z], [x + (i + n) * k, Y, z], [x + (i + n) * k, Y + k, z], [x + i * k, Y + k, z], row[i] === '#' ? a : b); i += n - 1 } })
+}
+
+/** How a room is done up: its floor and its wall, what is knitted into its band, its rug, and where in the wall behind its windows are. */
+interface Look { floor: 'stone' | 'wood' | 'check' | 'straw'; wall: 'brick' | 'paper' | 'planks' | 'white'; band: Knit[]; rug?: ['rounds' | 'card' | 'stripes' | 'patches', number, number, number, number]; panes: number[]; tint?: RGB }
+const LOOKS: Record<string, Look> = {
+  fold: { floor: 'stone', wall: 'brick', band: ['sheep', 'heart'], rug: ['rounds', 6.4, 6.8, 4.5, 2.7], panes: [11.5] },
+  winders: { floor: 'wood', wall: 'brick', band: ['card', 'pine'], rug: ['card', 6.95, 7.3, 2.6, 3.7], panes: [4.85, 12.4] },
+  hearth: { floor: 'wood', wall: 'paper', band: ['heart', 'card'], rug: ['patches', 4, 7.6, 5.6, 3.8], panes: [] },
+  drying: { floor: 'stone', wall: 'planks', band: ['pine', 'sheep'], rug: ['stripes', 4, 7.6, 5.6, 3.6], panes: [] },
+  tearoom: { floor: 'check', wall: 'paper', band: ['heart', 'sheep'], panes: [2.1], tint: hex('#cfe0d0') },
+  fort: { floor: 'wood', wall: 'paper', band: ['bolt', 'sheep'], rug: ['rounds', 4, 5.2, 2.7, 1.5], panes: [2.6, 6.2], tint: hex('#d8cce8') },
+  barn: { floor: 'straw', wall: 'planks', band: ['sheep'], panes: [2.4, 6.1] },
+  dyeworks: { floor: 'stone', wall: 'white', band: ['card'], panes: [6.6] },
+  spinnery: { floor: 'wood', wall: 'white', band: ['pine', 'heart'], rug: ['stripes', 4, 5.3, 5.2, 1.7], panes: [2.4] },
+  quilts: { floor: 'wood', wall: 'paper', band: ['card', 'heart'], rug: ['rounds', 7.2, 4.6, 3.9, 1.9], panes: [], tint: hex('#ecd8c8') },
+  bedroom: { floor: 'wood', wall: 'paper', band: ['sheep'], rug: ['patches', 8.2, 4.4, 4.4, 2.6], panes: [], tint: hex('#c8d0e8') },
+  mill: { floor: 'wood', wall: 'white', band: ['bolt', 'card'], rug: ['rounds', 7, 4.9, 3.2, 1.75], panes: [] },
+  kites: { floor: 'wood', wall: 'white', band: ['bolt', 'pine'], rug: ['rounds', 7.4, 4.5, 2.9, 1.7], panes: [9.2] },
+}
+const lookOf = (name: string): Look => LOOKS[name] ?? LOOKS.fold
+/** Where the round windows of a room are, in tiles of its own: with nothing over it there is one more beside the tournament's sign; and in a long one at its far end. */
+export const panes = (name: string, w: number, open: boolean): number[] => [...lookOf(name).panes, ...(open && (name === 'hearth' || name === 'drying') ? [3.75] : []), ...(w === 23 ? [18.5] : [])]
+export const PANE = 1.6
+
+function rug(m: Model, [kind, x, z, w, d]: NonNullable<Look['rug']>, a: RGB, b: RGB, seed: number) {
+  const r = rng(seed + 77), quad = (x0: number, z0: number, x1: number, z1: number, y: number, c: RGB) => m.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c)
+  const fringe = () => { for (let i = 0; i <= w * 6; i++) for (const s of [-1, 1]) m.box(x - w / 2 + i / 6 - 0.02, 0, s > 0 ? z + d / 2 : z - d / 2 - 0.12, 0.035, 0.014, 0.12, CREAM) }
+  if (kind === 'rounds') { // Made by somebody who didn’t know when to stop.
+    for (let i = 0; i < 7; i++) disc(m, x, 0.006 + i * 0.004, z, w * (1 - i * 0.137), [a, b, lit(a, 0.8), CREAM, a, b, lit(a, 0.8)][i], undefined, 40, d * (1 - i * 0.137))
+    for (let i = 0; i < 44; i++) { const t = (i / 44) * 6.283; m.box(x + Math.cos(t) * w * 1.012 - 0.025, 0, z + Math.sin(t) * d * 1.012 - 0.025, 0.05, 0.02, 0.05, b) }
+  } else if (kind === 'card') { // A card, as large as a bed, face up.
+    const X = x - w / 2, Z = z - d / 2, part = (u0: number, v0: number, u1: number, v1: number, y: number, c: RGB) => quad(X + u0 * w, Z + v0 * d, X + u1 * w, Z + v1 * d, y, c)
+    part(0, 0, 1, 1, 0.008, INK); part(0.05, 0.035, 0.95, 0.965, 0.012, a); part(0.1, 0.06, 0.9, 0.13, 0.016, CREAM); part(0.1, 0.15, 0.9, 0.55, 0.016, hex('#8fb8d8')); part(0.1, 0.42, 0.9, 0.55, 0.02, hex('#7d9a58')); part(0.1, 0.57, 0.9, 0.63, 0.016, CREAM); part(0.1, 0.65, 0.9, 0.92, 0.016, mix(CREAM, b, 0.25))
+    disc(m, x + w * 0.24, 0.022, Z + d * 0.23, w * 0.075, GOLD, undefined, 14, w * 0.075); for (const [u, v, k] of [[0, 0.38, 0.13], [-0.09, 0.4, 0.1], [0.09, 0.4, 0.1], [0.02, 0.34, 0.09]]) disc(m, x + u * w, 0.026 + k * 0.01, Z + v * d, k * w, FLEECE, undefined, 14, k * w * 0.8); disc(m, x + 0.17 * w, 0.03, Z + 0.36 * d, 0.06 * w, FACE, undefined, 11, 0.06 * w)
+    for (let i = 0; i < 3; i++) part(0.15, 0.69 + i * 0.07, 0.8 - i * 0.16, 0.715 + i * 0.07, 0.022, lit(INK, 1.6)); for (let i = 0; i < 3; i++) disc(m, x + w * (0.34 - i * 0.075), 0.022, Z + d * 0.095, w * 0.032, FRAMES[[4, 1, 3][i]], undefined, 9, w * 0.032); fringe()
+  } else if (kind === 'stripes') { const n = Math.round(w / 0.28); for (let i = 0; i < n; i++) quad(x - w / 2 + (i * w) / n, z - d / 2, x - w / 2 + ((i + 1) * w) / n, z + d / 2, 0.01, [a, b, a, CREAM, lit(a, 0.8), CREAM][i % 6]); fringe() }
+  else { const nx = Math.round(w / 0.7), nz = Math.round(d / 0.7), all = WOOLS.flat(); quad(x - w / 2 - 0.08, z - d / 2 - 0.08, x + w / 2 + 0.08, z + d / 2 + 0.08, 0.006, a); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const u = x - w / 2 + (i * w) / nx, v = z - d / 2 + (j * d) / nz, c = mix(some(r, all), CREAM, 0.2); quad(u, v, u + w / nx - 0.03, v + d / nz - 0.03, 0.012, c); quad(u + 0.17, v + 0.17, u + w / nx - 0.2, v + d / nz - 0.2, 0.016, lit(some(r, all), 1.05)) } }
 }
 
 export const woolManner = (seed: number): Manner => {
   const [a, b] = wools(seed)
   return {
     wall: mix(STONE, CREAM, 0.22), cap: DARK, stone: STONE, lamp: hex('#ffd9a0'), mat: [a, b], step: lit(DARK, 1.5), runner: a, skin: 'brick', top: 2.6, low: 0.5, ground: { seed: 5, skin: 'brick' },
-    floor(m, { w, h, counter }) {
-      const mid = w / 2, deep = counter ? 6.6 : h / 2 + 0.6, k = counter ? 1 : 0.62
-      tiles(m, w, h, 0.9, (_, __, r) => lit(mix(STONE, hex('#8a7a80'), r() * 0.6), 0.82 + r() * 0.16), 0.035)
-      // One rug, made by somebody who didn’t know when to stop.
-      for (let i = 0; i < 7; i++) disc(m, mid, 0.006 + i * 0.004, deep, (4.4 - i * 0.6) * k, [a, b, lit(a, 0.8), CREAM, a, b, lit(a, 0.8)][i], undefined, 40, (2.95 - i * 0.4) * k)
-      for (let i = 0; i < 40; i++) { const t = (i / 40) * 6.283; m.box(mid + Math.cos(t) * 4.45 * k - 0.025, 0, deep + Math.sin(t) * 2.99 * k - 0.025, 0.05, 0.02, 0.05, b) }
+    floor(m, { w, h, name, door = 11 }) {
+      const { floor, rug: lies } = lookOf(name), r = rng(seed + w * 3 + h)
+      if (floor === 'wood') boards(m, w, h, hex('#9a7258'), seed + h)
+      else if (floor === 'check') tiles(m, w, h, 0.62, (i, j, r) => lit((i + j) % 2 ? mix(b, CREAM, 0.72) : mix(a, hex('#8a7a80'), 0.25), 0.92 + r() * 0.1))
+      else tiles(m, w, h, 0.9, (_, __, r) => lit(mix(STONE, hex(floor === 'straw' ? '#a08a68' : '#8a7a80'), r() * 0.6 + (floor === 'straw' ? 0.35 : 0)), 0.82 + r() * 0.16), 0.035)
+      if (floor === 'straw') for (let i = 0; i < w * h * 1.6; i++) { const x = 1.1 + r() * (w - 2.4), z = 1.2 + r() * (h - 2.3), t = r() * 6.28; m.tri([x, 0.006, z], [x + Math.cos(t) * 0.26, 0.012, z + Math.sin(t) * 0.26], [x + Math.cos(t + 0.25) * 0.2, 0.012, z + Math.sin(t + 0.25) * 0.2], lit(STRAW, 0.85 + r() * 0.4)); m.tri([x + Math.cos(t) * 0.26, 0.012, z + Math.sin(t) * 0.26], [x, 0.006, z], [x + Math.cos(t + 0.25) * 0.2, 0.012, z + Math.sin(t + 0.25) * 0.2], lit(STRAW, 0.85 + r() * 0.4)) }
+      if (lies) rug(m, lies, a, b, seed)
+      if (name === 'dyeworks') for (let i = 0; i < 34; i++) { const x = 1.4 + r() * (w - 2.8), z = 2.6 + r() * (h - 4), k = 0.05 + r() * r() * 0.3, c = [CREAM, ...FRAMES.slice(1, 5)][i % 5]; disc(m, x, 0.004 + i * 0.0004, z, k, c, undefined, 10, k * (0.7 + r() * 0.3)); for (let j = 0; j < 2; j++) disc(m, x + (r() - 0.5) * k * 4, 0.004 + i * 0.0004, z + (r() - 0.5) * k * 4, k * 0.22, c, undefined, 6, k * 0.2) }
+      // Where the thread has got to, from the ball to the door and out of it.
+      if (name === 'winders') { let p: V3 = [3.7, 0.03, 3.6]; for (let i = 1; i <= 46; i++) { const u = i / 46, t = u * 20, q: V3 = [3.7 + u * (door - 3.2) + Math.sin(t) * 0.42 * (1 - u * u), 0.03, 3.6 + (1 - Math.cos(u * 1.57)) * 1.4 + u * 4.9 + Math.cos(t) * 0.36]; m.tube(p, q, 0.035, 0.035, 4, lit(a, 1.12)); p = q } }
+      if (w === 23) rug(m, ['patches', 18.5, 4.6, 4.9, 2.8], a, b, seed + 1)
     },
-    back(m, { w, top }) {
-      const r = rng(seed + 31 + w)
-      m.box(0, 0, 0.66, w, top, 0.34, mix(STONE, CREAM, 0.3), 'brick'); m.box(1, 0, 1, w - 2, 0.42, 0.06, DARK)
+    sides(m, w, h, top) {
+      sides(m, w, h, top, mix(STONE, CREAM, 0.22), DARK, { skin: 'brick', low: 0.5 })
+      // Quilts on the walls to either side, against the draft: each of so many squares, with its loops over a rod.
+      const r = rng(seed + 5 + w), all = WOOLS.flat()
+      for (const s of [-1, 1]) for (const z0 of h > 10 ? [1.7, 4.1] : [1.9]) {
+        const x = s < 0 ? 1 : w - 1, o = -s, n = 6, k = 0.27, face = (za: number, zb: number, ya: number, yb: number, off: number, c: RGB) => { const X = x + o * off; if (s < 0) m.quad([X, ya, zb], [X, ya, za], [X, yb, za], [X, yb, zb], c); else m.quad([X, ya, za], [X, ya, zb], [X, yb, zb], [X, yb, za], c) }
+        const high = top - 0.42; m.tube([x + o * 0.06, high + 0.06, z0 - 0.1], [x + o * 0.06, high + 0.06, z0 + n * k + 0.1], 0.03, 0.03, 6, WOOD); face(z0 - 0.05, z0 + n * k + 0.05, high - 5 * k - 0.05, high + 0.02, 0.02, a)
+        for (let j = 0; j < 5; j++) for (let i = 0; i < n; i++) { const z = z0 + i * k, y = high - (j + 1) * k, c = (i + j) % 2 ? mix(b, CREAM, 0.3) : some(r, all); face(z, z + k - 0.02, y, y + k - 0.02, 0.026, c); face(z + 0.08, z + k - 0.1, y + 0.08, y + k - 0.1, 0.03, lit((i + j) % 2 ? some(r, all) : CREAM, 1)) }
+      }
+    },
+    back(m, { w, top, name, open }) {
+      const r = rng(seed + 31 + w), { wall, band, tint = mix(b, CREAM, 0.6) } = lookOf(name)
+      m.box(0, 0, 0.66, w, top, 0.33, mix(STONE, CREAM, 0.3), 'brick'); m.quad([0, 0, 1], [w, 0, 1], [w, top, 1], [0, top, 1], wall === 'white' ? hex('#e4dce0') : mix(STONE, CREAM, 0.3), 'brick')
+      if (wall === 'paper') {
+        // Boards below, and over them paper with one small thing on it again and again.
+        for (let x = 1; x < w - 1.01; x += 0.25) m.box(x, 0, 1, 0.24, 0.86, 0.025, lit(WOOD, 0.9 + r() * 0.2)); m.box(1, 0.86, 1, w - 2, 0.06, 0.06, DARK); m.quad([1, 0.92, 1.004], [w - 1, 0.92, 1.004], [w - 1, top, 1.004], [1, top, 1.004], tint)
+        for (let j = 0; j < 3; j++) for (let x = 1.2 + (j % 2) * 0.3; x < w - 1.3; x += 0.6) stitched(m, band[band.length - 1], x, 1.05 + j * 0.36, 1.007, 0.02, lit(tint, 0.86), lit(tint, 0.78))
+      } else if (wall === 'planks') for (let x = 1; x < w - 1.01; x += 0.33) m.box(x, 0, 1, 0.315, top, 0.02, lit(WOOD, 0.78 + r() * 0.3))
+      else if (name === 'dyeworks') for (let i = 0; i < 26; i++) { const x = 1.2 + r() * (w - 3), y = 0.3 + r() * 1.7, c = FRAMES[1 + (i % 4)], k = 0.03 + r() * 0.08; disc(m, x, y, 1.004 + i * 0.0002, k, c, undefined, 8); if (i % 3 === 0) m.quad([x - 0.012, y - 0.15 - r() * 0.3, 1.0045], [x + 0.012, y - 0.15, 1.0045], [x + 0.012, y, 1.0045], [x - 0.012, y, 1.0045], c) }
+      if (wall !== 'paper') m.box(1, 0, 1, w - 2, 0.3, 0.045, DARK)
       // Round windows, and what the weather is doing in them.
-      for (const [i, x] of [1.9, w - 1.9].entries()) { disc(m, x, 1.62, 1.02, 0.56, DARK, undefined, 20); disc(m, x, 1.62, 1.03, 0.47, hex('#8a78b8'), 'glow', 20); for (let j = 0; j < 3; j++) m.box(x - 0.36 + j * 0.2, 1.72 + (j % 2) * 0.1, 1.04, 0.36, 0.1, 0.005, hex('#5f5488')); m.quad([x - 0.4, 1.36, 1.042], [x + 0.4, 1.36, 1.042], [x + 0.3, 1.5, 1.042], [x - 0.3, 1.46, 1.042], hex('#b0609c')); m.box(x - 0.02, 1.15, 1.045, 0.04, 0.94, 0.02, DARK); m.box(x - 0.47, 1.6, 1.045, 0.94, 0.04, 0.02, DARK); void i }
-      // Beams, straw that comes in under them, and a line with the day's knitting.
-      m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, DARK); for (let x = 0.8; x < w - 0.8; x += 0.16) { const l = 0.12 + r() * 0.2; m.tri([x, top + 0.02, 1.12], [x + 0.17, top + 0.02, 1.12], [x + 0.08, top - l, 1.1], lit(STRAW, 0.8 + r() * 0.35)) } for (let x = 1.4; x < w; x += 2.05) m.box(x, 0.4, 1, 0.14, top - 0.4, 0.09, DARK)
+      for (const x of panes(name, w, open)) { disc(m, x, PANE, 1.022, 0.56, DARK, undefined, 20); disc(m, x, PANE, 1.03, 0.47, hex('#8a78b8'), 'glow', 20); for (let j = 0; j < 3; j++) m.box(x - 0.36 + j * 0.2, PANE + 0.1 + (j % 2) * 0.1, 1.034, 0.36, 0.1, 0.005, hex('#5f5488')); m.quad([x - 0.4, PANE - 0.26, 1.042], [x + 0.4, PANE - 0.26, 1.042], [x + 0.3, PANE - 0.12, 1.042], [x - 0.3, PANE - 0.16, 1.042], hex('#b0609c')); m.box(x - 0.02, PANE - 0.47, 1.045, 0.04, 0.94, 0.02, DARK); m.box(x - 0.47, PANE - 0.02, 1.045, 0.94, 0.04, 0.02, DARK) }
+      // The band, that somebody has knitted right round the house: the same two or three things, in the two wools that there was most of.
+      const k = 0.042, y = top - 0.49, z = wall === 'planks' ? 1.024 : 1.008; m.quad([1, y, z], [w - 1, y, z], [w - 1, y + k * 11, z], [1, y + k * 11, z], lit(a, 0.86)); for (const v of [0, 10]) for (let x = 1; x < w - 1.02; x += k * 2) m.quad([x, y + v * k, z + 0.002], [x + k, y + v * k, z + 0.002], [x + k, y + v * k + k, z + 0.002], [x, y + v * k + k, z + 0.002], b)
+      for (let x = 1.12, n = 0; ; n++) { const one = band[n % band.length], wide = KNITTED[one][0].length * k; if (x + wide > w - 1.05) break; stitched(m, one, x, y + k * 2, z + 0.0025, k, one === 'sheep' || one === 'card' ? FLEECE : b, one === 'card' ? WOOLS[(seed + n) % WOOLS.length][0] : one === 'sheep' ? INK : WOOD); x += wide + 0.13 }
+      // Beams, and straw that comes in under them.
+      m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, DARK); for (let x = 0.8; x < w - 0.8; x += 0.16) { const l = 0.06 + r() * 0.1; m.tri([x, top + 0.02, 1.12], [x + 0.17, top + 0.02, 1.12], [x + 0.08, top - l, 1.1], lit(STRAW, 0.8 + r() * 0.35)) }
     },
   }
 }

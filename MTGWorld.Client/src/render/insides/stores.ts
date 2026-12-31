@@ -11,7 +11,7 @@ import { card, FRAMES } from '../../art/stores/kit.ts'
 import { armModel, binsModel, carModel, cogModel, cogManner, heldModel, RAIL, WHEELS } from '../../art/stores/cog.ts'
 import { camelModel, digManner, grain, jawModel } from '../../art/stores/dig.ts'
 import { vendManner } from '../../art/stores/vend.ts'
-import { fleeceModel, kiteModel, wools, woolManner, yarn } from '../../art/stores/wool.ts'
+import { fleeceModel, kiteModel, PANE, panes, wools, woolManner, yarn } from '../../art/stores/wool.ts'
 import { hash2 } from '../../world/rng.ts'
 import { planName } from '../../world/shops/stores.ts'
 import { ShopInside, type ShopFittings, watching } from './shop.ts'
@@ -139,18 +139,23 @@ const vend = shops(8, { light: [214, 236, 255], sky: [156, 172, 206], bright: 0.
   },
 })
 
-/** Kites that pull at their strings under the roof, and Duchess, who breathes; or the ball, that turns. */
+/** Kites that pull at their strings under the roof, for those who fly them; Duchess, who breathes, or the ball, that turns; and far off, now and then, a storm in the windows. */
 const wool = shops(5, { light: [255, 226, 214], sky: [176, 152, 206], bright: 0.72, fog: [40, 28, 50], mote: [255, 232, 240], moteFall: 0.08, motes: 0.7 }, {
   manner: woolManner,
   more(kit, rooms) {
-    const { area, shop, room, Z, w } = rooms, kites = [0, 1, 2, 3].map(i => loose(kit, kiteModel(i, shop.tone), 0, 0, 0)), sheep = area.sites.find(s => s.piece === 'wool sheep'), ball = area.sites.find(s => s.piece === 'wool ball'), loom = area.sites.find(s => s.piece === 'wool loom')!
+    const { area, shop } = rooms, find = (piece: string) => area.sites.find(s => s.piece === piece), sheep = find('wool sheep'), ball = find('wool ball'), loom = find('wool loom')
+    const flown = shop.rooms.filter(r => r.name === 'winders' || r.name === 'kites').flatMap(r => Array.from({ length: r.name === 'kites' ? 4 : 2 }, (_, i) => ({ r, i, k: loose(kit, kiteModel(i + (r.level > 1 ? 1 : 0), shop.tone), 0, 0, 0) })))
     const m = new Model(); if (ball) yarn(m, 0, 0, 0, 1.28, wools(shop.tone)[0], 34)
-    const big = sheep ? loose(kit, fleeceModel(), sheep.x, 0, sheep.y, sheep) : loose(kit, m, ball!.x, 1.22, ball!.y, ball)
-    const s = new Model(); s.tube([-0.14, 0, 0], [0.14, 0, 0], 0.045, 0.045, 6, hex('#f0c040')); const shuttle = loose(kit, s, loom.x, 1.72, loom.y + 0.04)
+    const big = sheep ? loose(kit, fleeceModel(), sheep.x, 0, sheep.y, sheep) : ball && loose(kit, m, ball.x, 1.22, ball.y, ball)
+    const s = new Model(); s.tube([-0.14, 0, 0], [0.14, 0, 0], 0.045, 0.045, 6, hex('#f0c040')); const shuttle = loom && loose(kit, s, loom.x, 1.72, loom.y + 0.04)
+    // One pane of light for all windows: it is the same sky.
+    const flash = kit.keep(new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0, depthWrite: false })), round = kit.keep(new THREE.CircleGeometry(0.47, 20))
+    for (const r of shop.rooms) for (const x of panes(r.name, r.w, r.level > 1 || shop.ground === 0)) { const o = new THREE.Mesh(round, flash); o.position.set(shop.mirrored ? r.x + r.w - x : r.x + x, (r.level > 1 ? UP : 0) + PANE, r.y + 1.068); kit.group.add(o) }
     return (_, clock) => {
-      kites.forEach((k, i) => { k.position.set(room.x + 1.8 + (i * (w - 3.6)) / 3 + Math.sin(clock * 0.7 + i * 2) * 0.22, 2.5 + Math.sin(clock * 1.1 + i * 1.7) * 0.1, Z(2.0 + (i % 2) * 0.35)); k.rotation.set(-0.35 + Math.sin(clock * 0.9 + i) * 0.15, 0, Math.sin(clock * 1.3 + i * 2.1) * 0.32) })
-      if (sheep) { const u = (clock * 0.24) % 1, up = u < 0.4 ? Math.sin((u / 0.4) * (Math.PI / 2)) : Math.cos(((u - 0.4) / 0.6) * (Math.PI / 2)); big.scale.set(1 + up * 0.018, 1 + up * 0.065, 1 + up * 0.018) } else big.rotation.y = clock * 0.16
-      const t = (clock * 0.55) % 2; shuttle.position.x = loom.x - 0.72 + Math.min(1, Math.max(0, (t < 1 ? t : 2 - t) * 1.4 - 0.2)) * 1.44
+      flown.forEach(({ r, i, k }) => { const up = r.level > 1, n = up ? 4 : 2, u = up ? 1.7 + (i * (Math.min(r.w, 15) - 3.4)) / (n - 1) : 4.9 + i * 7.6; k.position.set((shop.mirrored ? r.x + r.w - u : r.x + u) + Math.sin(clock * 0.7 + i * 2) * 0.2, (up ? UP + 2.55 : 2.1) + Math.sin(clock * 1.1 + i * 1.7) * 0.1, r.y + (up ? 1.7 : 1.5) + (i % 2) * 0.3); k.rotation.set(-0.35 + Math.sin(clock * 0.9 + i) * 0.15, 0, Math.sin(clock * 1.3 + i * 2.1) * 0.32) })
+      if (sheep && big) { const u = (clock * 0.24) % 1, up = u < 0.4 ? Math.sin((u / 0.4) * (Math.PI / 2)) : Math.cos(((u - 0.4) / 0.6) * (Math.PI / 2)); big.scale.set(1 + up * 0.018, 1 + up * 0.065, 1 + up * 0.018) } else if (big) big.rotation.y = clock * 0.16
+      if (shuttle) { const t = (clock * 0.55) % 2; shuttle.position.x = loom.x - 0.72 + Math.min(1, Math.max(0, (t < 1 ? t : 2 - t) * 1.4 - 0.2)) * 1.44 }
+      const t = clock % 9.7; flash.opacity = t < 0.9 ? Math.max(0, Math.sin(t * 7) * 0.55 * (1 - t / 0.9)) : 0
     }
   },
 })
