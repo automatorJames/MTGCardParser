@@ -374,7 +374,7 @@ public static class KeywordAbilities
                 yield return new ActivatedAbility([cost], new ModalEffect("One", [
                     new Mode(new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [creature], Controller: new Controlled(You)), Other: true))),
                     new Mode(new Attach(new Self(), null)),
-                ]));
+                ], Texts: ["Attach to target creature you control", "Unattach from a creature"]));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 yield return new StaticAbility(new BecomesAspect(new Self(), [creature], Negated: true), new Did(new Remains(new Self(), "Attached")));
                 break;
