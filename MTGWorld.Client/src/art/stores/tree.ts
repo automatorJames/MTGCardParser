@@ -14,8 +14,8 @@ export const leaves = (seed: number) => LEAF[seed % LEAF.length]
 /** Whether the trunk comes up through the middle, with a wing of floor on either side. */
 export const winged = (w: number): boolean => w === 17
 
-/** Leaves in a heap. */
-const tufts = (m: Model, seed: number) => { const r = rng(seed + 61), [leaf, bright] = leaves(seed); return { r, tuft: (x: number, y: number, z: number, k: number, c = r() < 0.4 ? bright : leaf) => m.soft(x, y, z, k * (0.9 + r() * 0.3), k * (0.6 + r() * 0.25), k * (0.8 + r() * 0.25), lit(c, 0.82 + r() * 0.3), r, 0.12) } }
+/** Leaves in a heap, of few faces, as there are a thousand of them. */
+const tufts = (m: Model, seed: number) => { const r = rng(seed + 61), [leaf, bright] = leaves(seed); return { r, tuft: (x: number, y: number, z: number, k: number, c = r() < 0.4 ? bright : leaf) => m.soft(x, y, z, k * (0.9 + r() * 0.3), k * (0.6 + r() * 0.25), k * (0.8 + r() * 0.25), lit(c, 0.82 + r() * 0.3), r, 0.12, undefined, 14, 1) } }
 const post = (m: Model, x: number, z: number) => { m.tube([x, -0.2, z], [x, 0.62, z], 0.06, 0.05, 6, BARK); m.soft(x, 0.65, z, 0.07, 0.05, 0.07, MOSS, () => 0.5) }
 export const treeManner = (seed: number): Manner => {
   const [leaf, bright, light] = leaves(seed)

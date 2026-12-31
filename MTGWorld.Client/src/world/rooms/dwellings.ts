@@ -157,8 +157,8 @@ export const dwellingBehind = (sim: Sim, door: Site): number => (sim.town ? dwel
 export const ownerOf = (sim: Sim, town: Site, door: Site): string => DWELLINGS[dwellingIn(sim, town, door) % DWELLINGS.length].who
 function dwellingIn(sim: Sim, town: Site, door: Site): number {
   const { region, id } = town, nth = sim.world.sites.filter(s => s.kind === 'town' && s.region === region).findIndex(s => s.id === id)
-  // The house at the second door was something else once: it has whoever is neither of the other two of its town.
-  return region * 4 + nth * 2 + (door.id === 2 ? 13 : door.id)
+  // The house at the second door was something else once: it has whoever is neither of the other two of its town, by counting back from those whom the first towns leave out.
+  return region * 4 + (door.id === 2 ? 20 - nth : nth * 2 + door.id)
 }
 /** The two of a town come one after the other, and so are never the same one of its people. */
 export const cottages: Furnished[] = DWELLINGS.map(({ who, size, stand: [x, y], says, furniture, lamps }, n) => home(cottageName(n), size, furniture, lamps, [{ x, y, facing: Math.PI / 2, as: who, lines: says }], undefined, { seed: 5150, skip: n % 3, title: `${who}\u2019s Cottage` }))

@@ -54,7 +54,7 @@ function parlor(_: Town, up: boolean): Room {
 const THIRD = [
   (): Room => ({ // The ossuary: whatever nobody came back for in time.
     name: 'ossuary', look: 'crypt', size: [9, 10], furniture: [coffin(1.75, 4.1, [1, 3, 1, 4], [2.8, 4.2])], about: [{ x: 4.4, y: 2.9 }],
-    nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(3, 5, 3, 1, 'museum'), nook(1, 7, 4, 1, 'odd', 'museum', 'pet')], lamps: [lamp(2.6, 2.6, 1.8, 7, VIOLET, 6), lamp(4.6, 5.6, 1.7, 7, GREEN, 6)],
+    nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(3, 5, 3, 1, 'museum'), nook(1, 7, 4, 1, 'odd', 'museum', 'pet')], lamps: [lamp(2.6, 2.6, 1.8, 9, VIOLET, 6), lamp(4.6, 5.6, 1.8, 10, GREEN, 7), lamp(3, 8, 1.6, 5, TALLOW, 5)],
   }),
   (): Room => ({ // The widow's sitting room, with somebody else's furniture.
     name: 'sitting', look: 'parlor', size: [9, 10], furniture: [], about: [{ x: 6.4, y: 3.2 }, { x: 5.6, y: 7.4 }],
@@ -62,7 +62,7 @@ const THIRD = [
   }),
   (): Room => ({ // Under the arches the children have been left as well. Nobody has the tag.
     name: 'arches', look: 'crypt', size: [9, 10], furniture: [], about: [{ x: 6.6, y: 2.8 }, { x: 5.8, y: 8 }],
-    nooks: [nook(1, 1, 3, 1, 'wares', 'wall'), nook(5, 1, 2, 1, 'wares', 'pet'), nook(1, 3, 5, 4, 'game'), nook(1, 7, 4, 1, 'odd', 'pet')], lamps: [lamp(3.4, 4.4, 1.9, 9, TALLOW, 7), lamp(5.4, 7.2, 1.7, 5, GREEN, 6)],
+    nooks: [nook(1, 1, 3, 1, 'wares', 'wall'), nook(5, 1, 2, 1, 'wares', 'pet'), nook(1, 3, 5, 4, 'game'), nook(1, 7, 4, 1, 'odd', 'pet')], lamps: [lamp(3.4, 4.2, 2, 13, TALLOW, 8), lamp(5.4, 7.2, 1.8, 7, GREEN, 6), lamp(6, 2.2, 1.8, 5, VIOLET, 5)],
   }),
 ]
 
@@ -82,7 +82,7 @@ const attic = (t: Town, wide: 15 | 23): Room => ({
 /** The strongroom, for what even Moulder locks up. */
 const strongroom = (): Room => ({
   name: 'strongroom', look: 'crypt', size: [9, 8], furniture: [coffin(5.75, 3.6, [5, 3, 5, 3], [4.6, 3.7])], about: [{ x: 3.4, y: 3 }],
-  nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(1, 4, 3, 1, 'museum', 'odd')], lamps: [lamp(3, 2.8, 1.8, 7, GREEN, 6), lamp(5.8, 4, 1.6, 6, VIOLET, 5)],
+  nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(1, 4, 3, 1, 'museum', 'odd')], lamps: [lamp(3, 2.8, 1.8, 10, GREEN, 7), lamp(5.8, 4, 1.6, 7, VIOLET, 5)],
 })
 
 export const black: Land = (t: Town): House => {

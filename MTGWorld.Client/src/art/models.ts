@@ -94,8 +94,8 @@ export class Model {
    * A smooth body: an egg or a cushion as it is, and with some wear given, a boulder of broad faces with worn edges. The
    * keener, the narrower the edge between one face and the next.
    */
-  soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB, keen = 14) {
-    const { at: g, same, places } = ball(worn > 0.15 ? 3 : 2), n = g.length
+  soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB, keen = 14, fine = worn > 0.15 ? 3 : 2) {
+    const { at: g, same, places } = ball(fine), n = g.length
     // A keen one is cut on every side, so that no part of it is left a ball.
     const cuts = keen > 14 ? Array.from({ length: 13 }, (_, i) => {
       const up = 1 - ((i + 0.5) / 13) * 2, a = i * 2.4 + r() * 0.7, w = Math.sqrt(1 - up * up)

@@ -147,7 +147,7 @@ export function houseModel(shop: Shop, s: Manner): Model {
     at(r.x, base, r.y, o => {
       s.floor(o, upper ? { ...art, h: r.h + 0.68 } : art)
       const wall = new Model(); s.back(wall, art)
-      for (const { piece, on } of shop.furniture) if (HUNG.has(piece.slice(4)) && on[1] === r.y + 1 && on[0] > r.x && on[2] < r.x + r.w - 1) { const a = local(on[shop.mirrored ? 2 : 0]); hollow(wall, [a - 0.05, 0.86, 1.012], [a + on[2] - on[0] + 1.05, art.top - 0.12, 2]) }
+      for (const { piece, on } of shop.furniture) if ((HUNG.has(piece.slice(4)) || piece === 'store tourney') && on[1] === r.y + 1 && on[0] > r.x && on[2] < r.x + r.w - 1) { const a = local(on[shop.mirrored ? 2 : 0]); hollow(wall, [a - 0.05, 0.86, 1.012], [a + on[2] - on[0] + 1.05, art.top - 0.12, 2]) }
       join(o, wall, 0, 0, 0)
       if (shop.mirrored) flip(o, r.w)
       if (stairs && !upper && stairs.x0 > r.x && stairs.x0 < r.x + r.w) hollow(o, [stairs.x0 - r.x, 0.03, -1], [stairs.x1 + 1 - r.x, 9, 2.4])
