@@ -7,6 +7,7 @@ export const STIRS: Record<string, readonly [string, string]> = {
   own: ['A new creature of {set} beaten', 'Creatures of {set} beaten for the first time'],
   cards: ['Another tenth of {set} collected', '{set}, tenth by tenth'],
   draft: ['A draft of {set} won', 'Drafts of {set} won'],
+  cup: ['A constructed tournament won', 'Constructed tournaments won'],
   guardian: ['A guardian beaten', 'Guardians beaten'],
   castle: ['A castle taken', 'Castles taken'],
   dungeon: ['A dungeon cleared', 'Dungeons cleared'],

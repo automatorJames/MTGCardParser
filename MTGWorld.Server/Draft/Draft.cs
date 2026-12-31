@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using MTGDuel.Server.Decks;
 
@@ -17,41 +16,18 @@ public sealed class DraftSeat
 }
 
 /// <summary>
-/// Two seats playing each other in a round, for a place no worse than <see cref="Best"/> among <see cref="Of"/>. <see cref="How"/>
-/// says how it was settled: "played", "judged" (by the look of the decks), "coin" or "left".
-/// </summary>
-public sealed class DraftTable
-{
-    public int A { get; set; }
-    public int B { get; set; }
-    public int Best { get; set; }
-    public int Of { get; set; }
-    public int[] Wins { get; set; } = [0, 0];
-    public int? Winner { get; set; }
-    public string How { get; set; }
-
-    public bool Has(int seat) => A == seat || B == seat;
-    public int Other(int seat) => A == seat ? B : A;
-    [JsonIgnore] public int? Loser => Winner is { } w ? Other(w) : null;
-}
-
-/// <summary>
 /// A draft for eight and the tournament after it, as it stands. It is whole between any two picks: saved as json, and
 /// gone on with from there, by the same chance as if it had never been put away.
 ///
 /// The phases: "picking"; "building", while the player makes a deck; "playing", three rounds in which everyone plays, the
 /// winners for the places above and the losers for those below; and "over".
 /// </summary>
-public sealed class Draft
+public sealed class Draft : Bracket
 {
-    public const int Seats = 8;
+    public Draft() => Phase = "picking";
 
     public string Town { get; set; }
     public string Set { get; set; }
-    public int Seed { get; set; }
-    /// <summary>Games to a match: one, or the best of three.</summary>
-    public int Games { get; set; }
-    public string Phase { get; set; } = "picking";
     /// <summary>Which of the three packs, and which pick of it, both from 0.</summary>
     public int Round { get; set; }
     public int Pick { get; set; }
@@ -59,9 +35,6 @@ public sealed class Draft
     public List<IReadOnlyList<PackCard>> Hands { get; set; } = [];
     /// <summary>The packs still to be opened: by round, then seat.</summary>
     public List<List<IReadOnlyList<PackCard>>> Sealed { get; set; } = [];
-    public List<List<DraftTable>> Rounds { get; set; } = [];
-    /// <summary>The player's place, once it is settled: 1 to 8.</summary>
-    public int? Place { get; set; }
     /// <summary>What it cost to sit down, and whether the prize for the place has been handed over.</summary>
     public int Fee { get; set; }
     public bool Paid { get; set; }
@@ -74,17 +47,8 @@ public sealed class Draft
     public List<int> Aside { get; set; } = [];
     /// <summary>Whether the cards of a draft that was paid for have been handed over. Null is a draft from before they were kept back until the first match.</summary>
     public bool? Given { get; set; }
-    /// <summary>Whether the player has played out a match here, well or badly. Whoever goes home before that has left the others an empty chair.</summary>
-    [JsonIgnore] public bool Played => Rounds.Count > 0 && Rounds[0].Exists(x => x.Has(0) && x.Winner is not null);
     /// <summary>What of the pool the player may keep who goes now: all of it, or before their first match what they took out of the first pack.</summary>
     [JsonIgnore] public IReadOnlyList<PackCard> Earned => Played ? Table[0].Pool : [.. Table[0].Pool.Take(Mix.Cards)];
-    /// <summary>The match the player is playing now, on the duel server's matches.</summary>
-    public string Match { get; set; }
-    /// <summary>The round that match is of. One that is over stays until the player gets up from it, and the next round may have been called by then.</summary>
-    public int MatchRound { get; set; }
-    /// <summary>Whether that match is still to be decided.</summary>
-    [JsonIgnore] public bool Playing => Match is not null && MatchRound == Rounds.Count && Mine is { Winner: null };
-
     public static Draft Begin(Mix mix, string town, int games, int seed, Market market)
     {
         var chance = new Random(seed);
@@ -140,11 +104,6 @@ public sealed class Draft
             who.Deck = [.. Drafters.Build([.. who.Pool.Select(x => x.Name)], ratings)];
     }
 
-    /// <summary>Like a hash of all of them, and the same on every run.</summary>
-    static int HashOf(params int[] parts) => parts.Aggregate(17, (h, x) => unchecked((h * 31 + x) * 16777619 ^ (h >> 13)));
-
-    public int SeedOf(int round, int table, int game) => HashOf(Seed, 1000 + round, table, game);
-
     /// <summary>What is wrong with a deck made of the player's pool and basic lands, in words; or null.</summary>
     public string Refuses(IReadOnlyList<DeckEntry> deck)
     {
@@ -176,67 +135,15 @@ public sealed class Draft
         Table[0].Deck = [.. deck.Where(x => x.Count > 0).GroupBy(x => x.Name).Select(x => new DeckEntry(x.Key, x.Sum(c => c.Count)))];
         if (Rounds.Count > 0)
             return;
-        Phase = "playing";
-        Rounds.Add([.. Enumerable.Range(0, 4).Select(x => new DraftTable { A = x, B = x + 4, Best = 1, Of = 8 })]);
+        Call();
     }
 
-    /// <summary>The round being played, or null.</summary>
-    [JsonIgnore] public List<DraftTable> Now => Phase == "playing" ? Rounds[^1] : null;
+    protected override string NameOf(int seat) => Table[seat].Name;
 
-    /// <summary>The table the player is at in this round.</summary>
-    [JsonIgnore] public DraftTable Mine => Now?.Single(x => x.Has(0));
-
-    public void Settle(DraftTable table, int winner, int won, int lost, string how)
+    public override void Leave()
     {
-        if (table.Winner is not null)
-            return;
-        (table.Winner, table.How) = (winner, how);
-        table.Wins = winner == table.A ? [won, lost] : [lost, won];
-        if (table.Has(0) && Rounds.Count == Mix.Rounds)
-            Place = winner == 0 ? table.Best : table.Best + 1;
-        if (Now is not { } round || round.Any(x => x.Winner is null))
-            return;
-        if (Rounds.Count == Mix.Rounds)
-        {
-            Phase = "over";
-            return;
-        }
-        // Neighbors play on: the winners for the better half of the places they were playing for, the losers for the other.
-        Rounds.Add([.. round.Chunk(2).SelectMany(x => new DraftTable[]
-        {
-            new() { A = x[0].Winner.Value, B = x[1].Winner.Value, Best = x[0].Best, Of = x[0].Of / 2 },
-            new() { A = x[0].Loser.Value, B = x[1].Loser.Value, Best = x[0].Best + x[0].Of / 2, Of = x[0].Of / 2 },
-        }).OrderBy(x => x.Best)]);
-    }
-
-    /// <summary>The player goes home: during the tournament with the worst place they could still have had, and before their first match with none.</summary>
-    public void Leave()
-    {
-        if (Phase == "playing" && Played)
-            Place ??= Standings().Single(x => x.Seat == 0).Worst;
-        Phase = "over";
+        base.Leave();
         (Hands, Sealed) = ([], []);
-    }
-
-    /// <summary>Everyone, the best placed first: by the places still open to them, and then the games they have won.</summary>
-    public IReadOnlyList<(int Seat, int Won, int Lost, int Best, int Worst)> Standings()
-    {
-        var rows = Enumerable.Range(0, Seats).Select(seat =>
-        {
-            var (best, worst, won, lost) = (1, Seats, 0, 0);
-            foreach (var x in Rounds.SelectMany(r => r).Where(x => x.Has(seat)))
-            {
-                (best, worst) = (x.Best, x.Best + x.Of - 1);
-                if (x.Winner is not { } winner)
-                    continue;
-                if (winner == seat)
-                    (won, worst) = (won + 1, x.Best + x.Of / 2 - 1);
-                else
-                    (lost, best) = (lost + 1, x.Best + x.Of / 2);
-            }
-            return (Seat: seat, Won: won, Lost: lost, Best: best, Worst: worst);
-        });
-        return [.. rows.OrderBy(x => x.Best + x.Worst).ThenByDescending(x => x.Won - x.Lost).ThenBy(x => x.Seat)];
     }
 
     /// <summary>How many cards one keeps of a pool that was lent.</summary>
@@ -270,9 +177,7 @@ public sealed class Draft
 
     public static int Worth(PackCard card, Market market) => market.Worth(card.Name, 0, card.Foil);
 
-    static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-    public string Save() => JsonSerializer.Serialize(this, Options);
-    public static Draft Load(string text) => JsonSerializer.Deserialize<Draft>(text, Options);
+    public static Draft Load(string text) => Load<Draft>(text);
 }
 
 /// <summary>

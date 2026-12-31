@@ -41,14 +41,17 @@ public sealed class Tables
     }
 
     /// <summary>Goes on with a match, or begins one if there is none or it is no longer to be found. Returns its id.</summary>
-    public string Sit(string match, IReadOnlyList<DeckEntry> deck, IReadOnlyList<DeckEntry> side, DraftSeat foe, int games)
+    public string Sit(string match, IReadOnlyList<DeckEntry> deck, IReadOnlyList<DeckEntry> side, DraftSeat foe, int games) => Sit(match, deck, side, foe.Name, foe.Who.Skill, foe.Deck, [], games);
+
+    /// <param name="skill">How well the other plays, as with a mob (<see cref="Duels.Player"/>).</param>
+    public string Sit(string match, IReadOnlyList<DeckEntry> deck, IReadOnlyList<DeckEntry> side, string foe, int skill, IReadOnlyList<DeckEntry> theirs, IReadOnlyList<DeckEntry> beside, int games)
     {
         if (match is not null && Find(match) is not null)
             return match;
         try
         {
             return _matches.Create(new MatchSetup(
-                [new SeatSetup(You, true, null, null, Text(deck, side)), new SeatSetup(foe.Name, false, Duels.Player(foe.Who.Skill), null, Text(foe.Deck, []))], BestOf: games, PartOf: Aids.Game)).Id;
+                [new SeatSetup(You, true, null, null, Text(deck, side)), new SeatSetup(foe, false, Duels.Player(skill), null, Text(theirs, beside))], BestOf: games, PartOf: Aids.Game)).Id;
         }
         catch (HubException ex)
         {

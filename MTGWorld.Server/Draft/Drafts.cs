@@ -14,15 +14,13 @@ public sealed class Drafts
     readonly Calendar _calendar;
     readonly Market _market;
     readonly Ratings _ratings;
-    readonly QuickGames _games;
+    readonly OtherTables _others;
     readonly Tables _tables;
     readonly ConcurrentDictionary<int, Lock> _locks = new();
-    // The tables somebody is playing at, or waiting for a thread to: draft, round and place in it.
-    readonly ConcurrentDictionary<(int Draft, int Round, int Table), bool> _playing = new();
 
     public Drafts(DraftStore store, WorldStore world, Calendar calendar, Market market, Ratings ratings, QuickGames games, Tables tables)
     {
-        (_store, _world, _calendar, _market, _ratings, _games, _tables) = (store, world, calendar, market, ratings, games, tables);
+        (_store, _world, _calendar, _market, _ratings, _others, _tables) = (store, world, calendar, market, ratings, new(games), tables);
         _tables.Over += MatchOver;
     }
 
@@ -253,7 +251,7 @@ public sealed class Drafts
         var ((there, result), playing) = (_tables.Leave(match), draft.Playing);
         draft.Match = null;
         if (playing && there)
-            Settle(draft, result ?? (false, draft.Games / 2 + 1, 0, "left"));
+            draft.Settle(result ?? (false, draft.Games / 2 + 1, 0, "left"));
     });
 
     /// <summary>Of a draft with lent cards, those the player takes home; the shop has the others back.</summary>
@@ -278,12 +276,6 @@ public sealed class Drafts
 
     // ---- The tables -------------------------------------------------------------------------------------------
 
-    static void Settle(Draft draft, (bool Won, int For, int Against, string How) result)
-    {
-        var mine = draft.Mine;
-        draft.Settle(mine, result.Won ? 0 : mine.Other(0), result.For, result.Against, result.How);
-    }
-
     /// <summary>A match of the duel server's has been decided, on its own thread. The screen may still be looking at it, so it stays until they get up.</summary>
     void MatchOver(string match, (bool Won, int For, int Against, string How) result)
     {
@@ -292,68 +284,31 @@ public sealed class Drafts
         Change(player, (_, draft) =>
         {
             if (draft.Match == match && draft.Playing)
-                Settle(draft, result);
+                draft.Settle(result);
         });
     }
 
     /// <summary>Has the tables of this round played that nobody is at yet.</summary>
-    void PlayOthers(int id, int player, Draft draft)
+    void PlayOthers(int id, int player, Draft draft) => _others.Play(id, draft, seat => draft.Table[seat].Deck, (round, at, winner, result) => Change(player, (row, now) =>
     {
-        if (draft.Now is not { } round)
-            return;
-        var number = draft.Rounds.Count - 1;
-        for (var n = 0; n < round.Count; n++)
-        {
-            var (at, table) = (n, round[n]);
-            var key = (id, number, at);
-            if (table.Has(0) || table.Winner is not null || !_playing.TryAdd(key, true))
-                continue;
-            var (a, b) = (draft.Table[table.A].Deck, draft.Table[table.B].Deck);
-            _games.Post(() =>
-            {
-                try
-                {
-                    var (winner, won, lost, how) = _games.Play(a, b, draft.Games, game => draft.SeedOf(number, at, game));
-                    Change(player, (row, now) =>
-                    {
-                        if (row.DraftId == id && now.Rounds.Count == number + 1 && now.Phase == "playing")
-                            now.Settle(now.Rounds[number][at], winner == 0 ? table.A : table.B, won, lost, how);
-                    });
-                }
-                catch (RefusedException)
-                {
-                    // The draft was left, or its player forgotten, meanwhile.
-                }
-                finally
-                {
-                    _playing.TryRemove(key, out _);
-                }
-            });
-        }
-    }
+        if (row.DraftId == id && now.Rounds.Count == round + 1 && now.Phase == "playing")
+            now.Settle(now.Rounds[round][at], winner, result.Won, result.Lost, result.How);
+    }));
 
     // ---- What is shown ----------------------------------------------------------------------------------------
 
     DraftView View(int id, int player, Draft draft)
     {
         var mix = Mix.Of(_calendar.Set(draft.Set), _calendar);
-        string Name(int seat) => seat == 0 ? "You" : draft.Table[seat].Name;
         var mine = draft.Mine;
         return new DraftView(id, draft.Phase, draft.Town, draft.Set, mix.Set.Name, draft.Games, mix.Names,
             draft.Round + 1, draft.Pick + 1, draft.Left,
             draft.Phase == "picking" ? [.. draft.Hands[0].OrderByDescending(x => x.Rarity)] : [], draft.Table[0].Pool,
-            [.. draft.Table.Select((x, i) => new DrafterView(i, Name(i), i == 0, i == 0 ? null : x.Who.Habit, x.Pool.Count, x.Mood))],
+            [.. draft.Table.Select((x, i) => new DrafterView(i, draft.Called(i), i == 0, i == 0 ? null : x.Who.Habit, x.Pool.Count, x.Mood))],
             draft.Table[0].Deck,
-            [.. draft.Rounds.Select((x, i) => new RoundView(i + 1, [.. x.Select(t => new PairingView(t.A, t.B, Name(t.A), Name(t.B), t.Wins[0], t.Wins[1], t.Winner, t.How, Stake(t)))]))],
-            draft.Rounds.Count == 0 ? [] : [.. draft.Standings().Select(x => new StandingView(x.Seat, Name(x.Seat), x.Seat == 0, x.Won, x.Lost, x.Best, x.Worst))],
-            mine is null ? null : Name(mine.Other(0)), draft.Playing ? draft.Match : null, mine is { Winner: null }, mine is { Winner: not null },
+            draft.RoundViews(), draft.StandingViews(),
+            mine is null ? null : draft.Called(mine.Other(0)), draft.Playing ? draft.Match : null, mine is { Winner: null }, mine is { Winner: not null },
             draft.Place, draft.Place is { } place ? draft.PrizeFor(place) : null, Coins(player),
             draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null, draft.Aside);
     }
-
-    static string Stake(DraftTable x) => (x.Best, x.Of) switch
-    {
-        (_, 8) => "First round", (1, 4) => "Semifinal", (5, 4) => "For fifth to eighth", (1, 2) => "The final",
-        (3, 2) => "For third", (5, 2) => "For fifth", _ => "For not coming last",
-    };
 }

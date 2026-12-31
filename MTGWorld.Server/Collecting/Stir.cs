@@ -24,14 +24,14 @@ public sealed class Stir(Calendar calendar)
     public static readonly StirWay[] Ways =
     [
         new("own", 8, 40), new("cards", 6, 60), new("draft", 40, 40), new("guardian", 50, 100), new("castle", 12, 36), new("dungeon", 12, 36),
-        new("bounty", 5, 30), new("kind", 3, 24), new("page", 2, 20), new("whole", 30, 60), new("tournament", 20, 40),
+        new("bounty", 5, 30), new("kind", 3, 24), new("page", 2, 20), new("whole", 30, 60), new("tournament", 20, 40), new("cup", 40, 40),
     ];
 
     /// <summary>Under this it is written how much of a stir was over when the latest set came out.</summary>
     public const string Key = "stir";
 
     /// <summary>What can make a stir.</summary>
-    static readonly HashSet<string> Kinds = ["duel", "card", "draft", "guardian", "dungeon", "bounty", "prize"];
+    static readonly HashSet<string> Kinds = ["duel", "card", "draft", "cup", "guardian", "dungeon", "bounty", "prize"];
 
     sealed record Done(string Kind, string Subject, string Place, string Castle);
 
@@ -45,12 +45,12 @@ public sealed class Stir(Calendar calendar)
         void Add(string what, int n = 1) => times[what] = times.GetValueOrDefault(what) + n;
         foreach (var x in w.Query<Done>("""
             select Kind, Subject, json_value(Detail, '$.place') Place, json_value(Detail, '$.castle') Castle from WorldDeed
-            where PlayerId = @player and DeedId > @since and Kind in ('bounty', 'dungeon', 'draft', 'guardian', 'prize')
+            where PlayerId = @player and DeedId > @since and Kind in ('bounty', 'dungeon', 'draft', 'cup', 'guardian', 'prize')
             """, new { player, since }))
             switch (x.Kind)
             {
                 case "dungeon": Add(x.Castle == "true" ? "castle" : "dungeon"); break;
-                case "draft" when x.Place != "1": break;
+                case "draft" or "cup" when x.Place != "1": break;
                 case "draft": Add(calendar.IndexOf(x.Subject) == set.Index ? "draft" : "tournament"); break;
                 // A page of the latest set is counted by its cards; and a clean one is no news, as every page out of packs is.
                 case "prize" when x.Subject.StartsWith("set/") || x.Subject.EndsWith("/all"): Add("whole"); break;
