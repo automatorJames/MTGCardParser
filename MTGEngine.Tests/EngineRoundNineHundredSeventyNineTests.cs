@@ -144,11 +144,11 @@ public sealed class EngineRoundNineHundredSeventyNineTests
     {
         var game = Started();
         var pot = Put(game, Cards.Named("Pestilent Cauldron // Restorative Burst"), P0);
-        Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Text == "{T}: Deal 2 damage to any target");
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Text == "{T}: This artifact deals 2 damage to any target");
         Put(game, Cards.Named("Quicksmith Rebel"), P0);
         game.CheckStateAndTriggers();
         game.ResolveStack();
-        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Source == pot && a.Text == "{T}: Deal 2 damage to any target");
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Source == pot && a.Text == "{T}: This artifact deals 2 damage to any target");
     }
 
     [Theory]

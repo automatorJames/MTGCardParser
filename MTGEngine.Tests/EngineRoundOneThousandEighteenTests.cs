@@ -222,7 +222,7 @@ public sealed class EngineRoundOneThousandEighteenTests
         game.Emit(new Attached(rest, bear));
 
         var activate = Assert.Single(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Source == bear);
-        Assert.Contains("Gain 2 life", activate.Text);
+        Assert.Contains("You gain 2 life", activate.Text);
         Assert.DoesNotContain("GainLife", activate.Text);
     }
 
