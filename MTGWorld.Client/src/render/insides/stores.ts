@@ -10,7 +10,7 @@ import { BEAM } from '../../art/stores/odds/blue.ts'
 import { leaves, treeManner } from '../../art/stores/tree.ts'
 import { card, FRAMES } from '../../art/stores/kit.ts'
 import { armModel, binsModel, carModel, cogModel, cogManner, heldModel, RAIL, WHEELS } from '../../art/stores/cog.ts'
-import { camelModel, digManner, grain, jawModel } from '../../art/stores/dig.ts'
+import { camelModel, digManner, flyModel, grain, jawModel, ringModel, wingsModel } from '../../art/stores/dig.ts'
 import { vendManner } from '../../art/stores/vend.ts'
 import { fleeceModel, kiteModel, wools, woolManner, yarn } from '../../art/stores/wool.ts'
 import { hash2 } from '../../world/rng.ts'
@@ -170,13 +170,24 @@ const wool = shops(5, { light: [255, 226, 214], sky: [176, 152, 206], bright: 0.
   },
 })
 
-/** Hot light through the cloth, a little of the roof coming down, and somebody at the window who is always chewing. */
+/** Hot light through the cloth; and in the dig a little of the roof coming down, and somebody at the window who is always chewing. Where there is water instead, rings go over it, and a dragonfly. */
 const digging = shops(6, { light: [255, 242, 212], sky: [190, 214, 206], bright: 0.92, fog: [74, 58, 42], mote: [255, 236, 180], moteFall: 0.2, motes: 0.9 }, {
   manner: digManner,
   more(kit, rooms) {
-    const { area, X, Z, w } = rooms, at = area.sites.find(s => s.piece === 'dig window')!, camel = loose(kit, camelModel(), at.x, 1.05, at.y + 0.28, at), jaw = loose(kit, jawModel(), 0, 0, 0, at)
-    const falls = Array.from({ length: 9 }, (_, i) => loose(kit, grain(0.018 + (i % 3) * 0.008), 0, 0, 0)), heap = new Model(); heap.tube([0, 0, 0], [0, 0.26, 0], 0.42, 0.03, 12, hex('#e8d8b0')); loose(kit, heap, X(3.4), 0, Z(2.1))
+    const { area, X, Z, w } = rooms, at = area.sites.find(s => s.piece === 'dig window'), pool = area.sites.find(s => s.piece === 'dig pool')
     for (const [u, k] of [[3.4, 1], [w - 3.6, 0.8]]) { const x = X(u), z = Z(0); kit.group.add(kit.soft(shaft([[x - 0.5 * k, 2.9, z + 1.6], [x + 0.5 * k, 2.9, z + 1.6]], [[x + 0.1, 0.03, z + 6.8], [x + 1.6 * k, 0.03, z + 6.8]], '#fff0c0'), 0.17)) }
+    if (pool) {
+      const rings = [0, 1, 2].map(() => loose(kit, ringModel(), 0, 0, 0)), fly = loose(kit, flyModel(), 0, 0, 0), wings = loose(kit, wingsModel(), 0, 0, 0)
+      return (_, clock) => {
+        rings.forEach((g, i) => { const u = (clock * 0.32 + i / 3) % 1; g.position.set(pool.x + 0.35, 0.036 + i * 0.002, pool.y + 0.3); g.scale.set(0.2 + u * 0.72, 1, 0.12 + u * 0.44); g.visible = u < 0.9 })
+        // It hangs in the air, and is somewhere else at once.
+        const n = Math.floor(clock / 2.6), u = Math.min(1, ((clock / 2.6) % 1) * 5), k = u * u * (3 - 2 * u), spot = (i: number): [number, number] => [pool.x + (hash2(i, 4, 6) - 0.5) * 2.6, pool.y + 0.1 + hash2(i, 5, 6) * 0.9], [a, b] = [spot(n - 1), spot(n)], x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k
+        fly.position.set(x, 0.72 + Math.sin(clock * 2.1) * 0.06, z); fly.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); wings.position.copy(fly.position); wings.rotation.y = fly.rotation.y; wings.scale.set(1, Math.sin(clock * 47), 1)
+      }
+    }
+    if (!at) return
+    const camel = loose(kit, camelModel(), at.x, 1.05, at.y + 0.28, at), jaw = loose(kit, jawModel(), 0, 0, 0, at)
+    const falls = Array.from({ length: 9 }, (_, i) => loose(kit, grain(0.018 + (i % 3) * 0.008), 0, 0, 0)), heap = new Model(); heap.tube([0, 0, 0], [0, 0.26, 0], 0.42, 0.03, 12, hex('#e8d8b0')); loose(kit, heap, X(3.4), 0, Z(2.1))
     return (_, clock) => {
       camel.position.y = 1.05 + Math.sin(clock * 0.8) * 0.04; camel.rotation.y = Math.sin(clock * 0.31) * 0.4
       const chew = clock * 3.1; jaw.position.set(at.x + Math.cos(chew) * 0.045, camel.position.y - 0.03 - Math.max(0, Math.sin(chew)) * 0.07, at.y + 0.28); jaw.rotation.y = camel.rotation.y
