@@ -7,7 +7,7 @@ import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
-import { add, applyBatch, copies, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, withLandArt, type Batch, type Board, type Deck, type DeckEntry, type Pick } from './deck'
+import { add, applyBatch, copies, emptyDeck, hold, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, withLandArt, type Batch, type Board, type Deck, type DeckEntry, type Pick } from './deck'
 import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filters'
 import { usePool, type PoolCard } from './pool'
 import { PrintingPicker } from './PrintingPicker'
@@ -41,7 +41,11 @@ export interface BuilderGame {
   only?: { label: string; title?: string; passes: (name: string) => boolean }
   /** What else there is to know about a card, under it. */
   about?: (card: PoolCard) => ReactNode
+  /** A card of which one copy has to stay in this deck as it is now, and why; null for none. */
+  fixed?: (deck: Deck) => Fixed | null
 }
+/** The label is what it is marked with, in a word. */
+export interface Fixed { name: string; label: string; why: string }
 
 const SERVER: BuilderGame['decks'] = { list: () => listDecks(savedShowBotDecks()), get: getDeck, save: saveDeck, remove: deleteDeck }
 
@@ -127,6 +131,18 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId])
 
+  // In a game decks change elsewhere too: a draft with nothing in it to be saved, or of a deck that isn't what it was, gives way to the deck as it is now.
+  useEffect(() => {
+    if (!game || !deck.id || (deckId && deckId !== deck.id)) return
+    const { deck: mine, saved } = draft
+    kept.get(deck.id).then(({ deck: now }) => {
+      const going = !!saved && sameCards(saved, now) && !sameCards(mine, saved) && !(game.fixed?.(now) && !game.fixed(mine))
+      if (latest.current.deck !== mine || going) return
+      setDraft({ deck: now, saved: now }); setHistory([], [])
+    }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // The deck and filters as of the last change, ahead of the render: clicks faster than renders each see the one before.
   const latest = useRef<Snapshot>({ deck, filters })
   latest.current = { deck, filters }
@@ -140,16 +156,19 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   /** A change to the deck, undoable; a change that returns null is refused (with why, when given). */
   const edit = useCallback((change: (d: Deck) => Deck | null, refused?: string) => {
     const before = latest.current
-    const next = change(before.deck)
-    if (!next) {
+    const changed = change(before.deck)
+    if (!changed) {
       if (refused) flash(refused, true)
       return
     }
+    const held = game?.fixed?.(before.deck), next = held ? hold(before.deck, changed, held.name) : changed
+    if (held && next !== changed) flash(`${held.name}: ${held.why}`, true)
+    if (next === before.deck) return
     latest.current = { ...before, deck: next }
     typing.current = false
     remember(before)
     setDraft((d) => ({ ...d, deck: next }))
-  }, [flash, remember])
+  }, [flash, game, remember])
 
   /** A change to the search, filters or order, undoable like a deck edit; keystrokes in a row are one step. */
   const setFilters = useCallback((next: Filters) => {
@@ -162,12 +181,13 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
     setView((v) => ({ ...v, filters: next }))
   }, [remember])
 
-  const restore = useCallback((to: Snapshot) => {
+  const restore = useCallback((was: Snapshot) => {
+    const now = latest.current.deck, held = game?.fixed?.(now), to = held ? { ...was, deck: hold(now, was.deck, held.name) } : was
     latest.current = to
     typing.current = false
     setDraft((d) => ({ ...d, deck: to.deck }))
     setView((v) => ({ ...v, filters: to.filters }))
-  }, [])
+  }, [game])
 
   // Keeping to one's own cards, a deck can't take more of one than there are; otherwise it may be planned for.
   const mine = game && filters.mine ? game.owned : undefined
@@ -293,6 +313,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   const own = useMemo(() => (pool && game && filters.mine ? pool.cards.filter((c) => game.owned(c.name) > 0) : undefined), [pool, game, filters.mine])
   const problems = useMemo(() => (pool ? deckProblems(deck, pool, game?.owned) : []), [pool, deck, game])
   const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
+  const fixed = game?.fixed?.(deck) ?? undefined
   const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
   const resetKey = JSON.stringify(filters)
 
@@ -337,7 +358,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         </span>
         <button onClick={undoOnce} disabled={steps.undo === 0} title="Undo (Ctrl+Z): cards, filters and search">↶</button>
         <button onClick={redoOnce} disabled={steps.redo === 0} title="Redo (Ctrl+Y)">↷</button>
-        <button onClick={() => void removeDeck()} disabled={!deck.id}>Delete</button>
+        <button onClick={() => void removeDeck()} disabled={!deck.id || !!fixed} title={fixed ? `${fixed.name}: ${fixed.why}` : undefined}>Delete</button>
         {game?.tools?.(deck, dirty)}
         {game?.verdict?.(deck)}
         <span className="spacer" />
@@ -348,11 +369,11 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} owned={game?.owned} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
-          <DeckPiles deck={deck} pool={pool} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} />
+          <DeckPiles deck={deck} pool={pool} fixed={fixed} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} />
         </div>
         <div className="builder-right">
           <Preview shown={hover} pool={pool} about={game?.about} />
-          <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems} remark={game?.remark}
+          <DeckListPanel deck={deck} pool={pool} fixed={fixed} remark={game?.remark} lands={lands} problems={problems}
             onLands={() => edit((d) => {
               const plan = pool && planLands(d, pool)
               if (!plan || typeof plan === 'string') return null

@@ -273,6 +273,13 @@ public sealed class DungeonModule : IWorldModule
 
     public void With(Work w, Deed deed)
     {
+        // With the calendar put at another set, what nobody has been to the end of yet has a prize out of what is out now.
+        if (deed.Kind == "turned")
+        {
+            foreach (var row in w.Query<Row>("select [Key], Kind, Depth, Land, Prize, Beaten, Taken from WorldDungeon with (updlock) where PlayerId = @Player and Beaten is null and Taken is null", new { deed.Player }))
+                w.Execute("update WorldDungeon set Prize = @prize where PlayerId = @Player and [Key] = @Key", new { deed.Player, row.Key, prize = JsonSerializer.Serialize(Dungeons.Prize(Random.Shared, row.Door, w.Released(deed.Player), _market, _calendar), WorldStore.Json) });
+            return;
+        }
         if (deed.Kind == "duel" && Guardians.Named(deed.Subject) is { } guardian && Keeps.With(guardian.Key) is { } keep)
         {
             if (Running(w, deed.Player) is not { } there || there.Key != keep.Key)

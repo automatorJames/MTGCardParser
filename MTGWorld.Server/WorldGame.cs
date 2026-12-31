@@ -12,7 +12,7 @@ public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int C
 /// order. <see cref="Parts"/> is what the modules have to say, by their keys. <see cref="State"/> is what the client keeps here, by
 /// its keys, <see cref="Duel"/> the duel they were in the middle of when they left, and <see cref="Last"/> how the latest one that is over went, which
 /// they may not have been there to see: all three only as a game is opened.
-/// <see cref="Extras"/> are the cards that came with the deck, for a new game only. <see cref="Figure"/> is 0 for a man and 1 for a woman.
+/// <see cref="Extras"/> are the cards that came with the deck, for a new game only. <see cref="Figure"/> is what the player looks like: 0 for a man and 1 for a woman of their color's noble calling, 2 and 3 for those of its base one.
 /// </summary>
 public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, int Released, IReadOnlyList<Pile> Cards, IReadOnlyList<DeckView> Decks, Dictionary<string, object> Parts,
     IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null, int Figure = 0);
@@ -70,16 +70,19 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         var extras = market.Draw(_chance, Starters.Extras, 0, Starters.Dearest);
         NewCopy Some(string name) => new(name, "starter", Set: store.Printings.Any(_chance, name, 0), Wear: Condition.Worn(_chance, "starter"));
         var cards = deck.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)).Concat(extras).Where(x => !Starters.IsFree(x)).Select(Some).ToList();
-        return View(store.Begin(color, seed, 0, Starters.Names[color], deck, cards, who, figure == 1 ? 1 : 0)) with { Extras = extras, State = [] };
+        return View(store.Begin(color, seed, 0, Starters.Names[color], deck, cards, who, Look(figure))) with { Extras = extras, State = [] };
     }
 
-    /// <summary>Has the player look like the other of the two.</summary>
+    /// <summary>Has the player look like another of the four.</summary>
     public PlayerView Dress(int id, int figure)
     {
         Need(id);
-        store.Dress(id, figure == 1 ? 1 : 0);
+        store.Dress(id, Look(figure));
         return Now(id);
     }
+
+    /// <summary>One of the four, or the first for whatever else is asked for.</summary>
+    private static int Look(int figure) => figure is >= 0 and <= 3 ? figure : 0;
 
     /// <summary>Everything a player has, as they sit down to play.</summary>
     public PlayerView Open(int id)
@@ -147,6 +150,14 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         Need(id);
         if (store.Together(w => w.Release(id)) is null)
             throw new RefusedException("Every set there is is out.");
+        return View(Need(id));
+    }
+
+    /// <summary>Puts the calendar of a player's game at another set, forward or back, for whoever is trying things out.</summary>
+    public PlayerView Turn(int id, int set)
+    {
+        Need(id);
+        store.Together(w => w.Turn(id, set));
         return View(Need(id));
     }
 }

@@ -154,6 +154,8 @@ export function voices(): Voices {
       }
       if (released < 0) released = sim.released
       if (sim.released > released) { released = sim.released; const by = deeds.findLast(d => d.kind === 'guardian' && d.day === sim.day); done(sim, 'set', { set: SET_NAMES[released], guardian: by?.b.guardian }) }
+      // The calendar was put back (debug mode): nobody has heard of a set coming out.
+      else if (sim.released < released) { released = sim.released; deeds = deeds.filter(d => d.kind !== 'set') }
       // Somebody who stood at a gate for as long as they were given, and nobody came.
       if (threat && links.threat?.key !== threat.key && !sim.beaten.has(threat.key) && sim.day >= threat.due) done(sim, 'failed', { foe: theFoe(threat.name), town: sim.world.sites.find(s => s.kind === 'town' && s.id === threat!.town)?.name }, { town: threat.town })
       threat = links.threat

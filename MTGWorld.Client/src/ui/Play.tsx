@@ -4,6 +4,7 @@ import { Arrival } from '../cards/Arrival.tsx'
 import { aside, type Coming, queue } from '../cards/arriving.ts'
 import { Ante, type Foe, type Settled } from '../cards/Finds.tsx'
 import { tallies } from '../books/complete.ts'
+import { EditDeck } from '../cards/EditDeck.tsx'
 import { STILL } from '../cards/found.ts'
 import { useEscape } from '../cards/hooks.ts'
 import { Coins } from '../cards/PixelCard.tsx'
@@ -33,8 +34,8 @@ const BEFORE = 6
 
 /** The screen that is open, and what it was opened with. */
 interface Panel { screen: Screen; with?: unknown }
-/** A duel, from the laying down of the ante on. Without a foe it is one that was left, and is gone on with. */
-interface Dueling { duel: Duel; foe: Foe | null }
+/** A duel, from the laying down of the ante on. Without a foe they have sat down to it. deck says that the deck was changed at the ante: "open" while it still is being, and "behind" where the server hasn’t heard of it. */
+interface Dueling { duel: Duel; foe: Foe | null; deck?: 'open' | 'behind' | 'done' }
 
 /** The walk through the world, with whatever is over it. */
 export function Play({ color, figure, world: seed, onLeave }: { color: number; figure: number; world: number; onLeave: () => void }) {
@@ -47,7 +48,7 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
   const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Coming[]>([]), [settled, setSettled] = useState<Settled | null>(null)
-  const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
+  const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: duel.waiting ?? null } : null })
   /** What they are to play with, as soon as the server has said so: only it knows with how much life anyone sits down. */
   const [facing, setFacing] = useState<Duel | null>(null)
   const [silent, setSilent] = useState(false), leaving = useRef(false)
@@ -83,7 +84,7 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
         g.duel({ deck: w.deck, strength: w.strength, place: w.place, by: w.by })
         void table()
         setFacing(null)
-        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: duel.older ? null : w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: duel.older ? duel.waiting ?? null : w }), e => { g.onSay((e as Error).message); g.dueled(null) })
       }
       else if (current()) {
         // What was in a chest is told as it gets to the player; and if the server doesn't answer, it is in there still.
@@ -166,6 +167,17 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
     game.current?.dueled(null)
     setDueling(null)
   }
+  /** The deck was changed at the ante: the duel is with the deck as it is now. */
+  const refit = async () => {
+    const now = await world.refit(dueling!.duel.id)
+    setDueling(d => d && { ...d, deck: 'done', duel: { ...d.duel, ...now, older: d.duel.older } })
+    return now
+  }
+  const shutDeck = () => void refit().catch(e => { setDueling(d => d && { ...d, deck: 'behind' }); game.current?.onSay((e as Error).message) })
+  const begin = async () => {
+    const duel = dueling!.deck === 'behind' ? { ...dueling!.duel, ...await refit() } : dueling!.duel
+    setDueling({ duel, foe: null })
+  }
   // A duel skipped, by whoever is working on the game: it never was.
   useEffect(() => whenSkipped(now => {
     if (now) world.has(now)
@@ -205,10 +217,11 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
         {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>{hud.town}</button>}
       </div>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
-      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
+      {tuning && <SettingsPanel game={game.current} onClose={() => setTuning(false)} />}
       {/* A card that comes is seen to come: not under a screen that is open or while two meet, but after it. */}
       {shaded || hud?.encounter || !game.current ? null : finds[0] ? <Arrival key={finds[0].n} of={finds[0]} game={game.current} onGone={() => gone(finds[0].n)} /> : settled && <Arrival key={settled.n} of={{ n: settled.n, card: settled.card, coins: 0 }} foe={settled.foe} lost={!settled.won} game={game.current} onGone={unsettle} />}
-      {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} onPay={payOff} onRolled={now => setDueling(d => d && { ...d, duel: { ...d.duel, ...now } })} />}
+      {dueling?.foe && (dueling.deck === 'open' ? <EditDeck back="Back to the ante" staked={dueling.duel.fun ? undefined : dueling.duel.yours} onClose={shutDeck} />
+        : <Ante duel={dueling.duel} foe={dueling.foe} onBegin={begin} onDeck={dueling.duel.lands || dueling.deck ? () => setDueling(d => d && { ...d, deck: 'open' }) : undefined} onPay={payOff} onRolled={now => setDueling(d => d && { ...d, duel: { ...d.duel, ...now } })} />)}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {dueling && silent && <Silent onLeave={onLeave} />}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}

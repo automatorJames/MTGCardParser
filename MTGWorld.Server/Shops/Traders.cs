@@ -78,6 +78,13 @@ public sealed partial class Traders(WorldStore store, WorldGame game, Market mar
         one.MapPost("", (int id, int town, string spot, int nth, TradeOffer body) => Offer(id, $"{town}/{spot}/{nth}", body));
     }
 
+    /// <summary>With the calendar put at another set there are other cards in their binders, unless they have traded already that day.</summary>
+    public void With(Work w, Deed deed)
+    {
+        if (deed.Kind == "turned")
+            w.Execute("update WorldTrader set Day = -1 where PlayerId = @Player and Done = 0 and Refused = 0", new { deed.Player });
+    }
+
     static (int Town, string Spot, int Nth) Need(string who) => Id().Match(who ?? "") is { Success: true } x && (x.Groups[2].Value == "store" || int.Parse(x.Groups[3].Value) <= 4)
         ? (int.Parse(x.Groups[1].Value), x.Groups[2].Value, int.Parse(x.Groups[3].Value)) : throw new RefusedException("There is nobody there who wants to trade.");
 

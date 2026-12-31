@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { paintCharacter } from '../../art/characters.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { ASLEEP, world } from '../../cards/world.ts'
 import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
 import { SettingsPanel } from '../SettingsPanel.tsx'
+import { Looks } from '../small/Looks.tsx'
 import { MusicToggle } from '../Toggles.tsx'
 import type { TitleMusic } from '../../sound/title.ts'
 import { games as list, rename, type Saved } from './api.ts'
@@ -26,18 +26,10 @@ const PLAYS = [
   'Big creatures, and soon. The easiest to begin with.',
 ]
 
-const FIGURES = ['Man', 'Woman']
-/** Somebody in that color, as they are in the world. */
-function Figure({ color, figure }: { color: number; figure: number }) {
-  const at = useRef<HTMLCanvasElement>(null)
-  useEffect(() => { const c = at.current!, p = paintCharacter('hero', color, 'front', 0, false, false, figure); c.width = p.w; c.height = p.h; c.getContext('2d')!.putImageData(new ImageData(p.data, p.w, p.h), 0, 0) }, [color, figure])
-  return <canvas ref={at} aria-hidden="true" />
-}
-
 interface Props {
   color: number
   onColor: (color: number) => void
-  /** What the player is to look like: a man (0) or a woman (1). */
+  /** What the player is to look like, of the four of their color (art/heroes). */
   figure: number
   onFigure: (figure: number) => void
   /** A map asked for in the address, or null. */
@@ -89,9 +81,7 @@ export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen 
           {COLORS.map((c, i) => <button key={c} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => onColor(i)}>{c}</button>)}
         </div>
         <p className="plays">{PLAYS[color]}</p>
-        <div className="figures" role="radiogroup" aria-label="What you look like">
-          {FIGURES.map((f, i) => <button key={f} role="radio" aria-checked={i === figure} onClick={() => onFigure(i)}><Figure color={color} figure={i} />{f}</button>)}
-        </div>
+        <Looks color={color} figure={figure} onFigure={onFigure} />
         <label className="name">Your name
           <span><input value={name} maxLength={LONGEST} spellCheck={false} onChange={e => setOwn(e.target.value)} onFocus={e => e.target.select()} /><button title="Another name" aria-label="Another name" onClick={() => { setOwn(null); setHint(hint.map((h, i) => (i === color ? suggest(i, [h, ...(games ?? []).map(g => g.name)]) : h))) }}>↻</button></span>
         </label>

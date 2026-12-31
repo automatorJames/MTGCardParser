@@ -37,6 +37,7 @@ const ROOTS: Record<string, string[]> = {
   'ui/shop/yours.css': ['your-cards', 'counter-helps'],
   'ui/small/mulligan.css': ['news-sheet'],
   'ui/small/small.css': ['mirror', 'scarecrow', 'well', 'caught'],
+  'ui/small/looks.css': ['looks'],
   'ui/swag/swag.css': ['swag', 'bench', 'swag-stall', 'swag-pic', 'swag-won', 'grudge', 'temper', 'till-says'],
   'ui/widgets/tidings.css': ['veil', 'tidings', 'links'],
   'ui/wild/wild.css': ['torn-maps', 'dare', 'cats', 'stake-note', 'wild-dare'],

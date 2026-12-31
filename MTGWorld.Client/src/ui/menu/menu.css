@@ -15,11 +15,6 @@
 .menu .colors button:hover { border-color: var(--c); }
 .menu .plays { margin: -4px 0 0; min-height: 2.6em; font-size: 15px; line-height: 1.3; color: #d9cbb8; }
 .menu .colors button[aria-checked='true'] { background: var(--c); color: #17131f; border-color: var(--c); }
-.menu .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.menu .figures button { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px; font-size: 15px; background: #251d30; border: 1px solid #55465f; border-radius: 5px; color: #cfc3b4; }
-.menu .figures button:hover { border-color: #ffd98a; }
-.menu .figures button[aria-checked='true'] { border-color: #ffd98a; box-shadow: inset 0 0 0 1px #ffd98a; color: #f4ead2; }
-.menu .figures canvas { width: 40px; image-rendering: pixelated; }
 .menu footer .toggle { background: #251d30; border: 1px solid #55465f; border-radius: 5px; padding: 11px 18px; font-size: 17px; white-space: nowrap; }
 .menu input { font: inherit; font-size: 17px; min-width: 0; flex: 1; color: inherit; background: #17131f; border: 1px solid #55465f; border-radius: 4px; padding: 8px 10px; }
 .menu .settings input { flex: none; padding: 0; }

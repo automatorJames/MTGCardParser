@@ -28,7 +28,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
   useEffect(() => { if (!busy) setGoing(null) }, [busy])
   const take = (t: Tile) => { if (busy || going !== null) return; setGoing(t.at); onLook(null); noise('cardSlide'); onPick(t.name) }
 
-  const said = useSaying(view), folk = Math.min(264, Math.round(h * 0.19)), scale = Math.max(3, Math.min(6, Math.floor(folk / 43)))
+  const said = useSaying(view), folk = Math.min(264, Math.round(h * 0.19)), scale = folk < 220 ? 4 : 6
   const below = Math.round(h * 0.3), mid = h - 56 - folk - below - 40, n = pack.length
   // As large as they will go: in one row if that shows them larger, else in two.
   const fit = (rows: number) => Math.min(270, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)

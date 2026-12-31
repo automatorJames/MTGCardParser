@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useCards } from '../../cards/hooks.ts'
 import { PixelCard } from '../../cards/PixelCard.tsx'
-import { current } from '../../cards/world.ts'
+import { ask, current, keep, mine, type Player } from '../../cards/world.ts'
 import type { Game } from '../../game.ts'
 import { SET_NAMES } from '../../world/mobs.ts'
 import { NEWS } from '../../world/guardians/crier.ts'
@@ -25,6 +25,13 @@ function out(game: Game) {
   if (to <= sim.released) return
   sim.release(to)
   put({ n: Date.now(), name: news?.name ?? SET_NAMES[to], cards: news?.cards ?? [], word: NEWS[to][0] })
+}
+/** In debug mode the calendar is put at any set. The server is asked first, and the world is told before the rest of the page is. Forward there is one banner, for the last of them. */
+export async function turn(game: Game, set: number) {
+  const { sim } = game, p = await ask<Player>(mine('/released'), 'POST', { set }), on = p.released > sim.released, news = partOf(p)?.news
+  sim.putAt(p.released)
+  put(on ? { n: Date.now(), name: news?.name ?? SET_NAMES[p.released], cards: news?.cards ?? [], word: NEWS[p.released][0] } : null)
+  keep(p)
 }
 /** The two things a fall asks of the page (world/systems/guardians.ts). */
 export const proclaim: Ask = (_, { game }) => out(game)

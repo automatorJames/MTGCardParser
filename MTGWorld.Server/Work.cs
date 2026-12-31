@@ -123,6 +123,24 @@ public sealed class Work(WorldStore store, SqlConnection db, SqlTransaction one)
         return set;
     }
 
+    /// <summary>
+    /// Puts the calendar at another set, forward or back, for whoever is trying things out: nothing is given for it, and the way to the set after it begins
+    /// anew. What lies about by what was out until now is for each module to clear away (the deed "turned"). Cards the player has are theirs, whatever set they are of.
+    /// </summary>
+    public WorldSet Turn(int player, int to)
+    {
+        if (to < 0 || to >= store.Printings.Sets.Count)
+            throw new RefusedException("There is no such set.");
+        var (from, set) = (Released(player), store.Printings.Sets[to]);
+        if (from == to)
+            return set;
+        Put(player, WorldStore.ReleasedKey, JsonSerializer.Serialize(to));
+        Put(player, Stir.Key, "0");
+        Execute("delete WorldShop where PlayerId = @player", new { player });
+        Deed(player, "turned", set.Key, 1, new { from, set = to });
+        return set;
+    }
+
     /// <summary>What was kept under a key, as json, or null.</summary>
     public string State(int player, string key) => Scalar<string>("select Json from WorldState with (updlock, holdlock) where PlayerId = @player and [Key] = @key", new { player, key });
 

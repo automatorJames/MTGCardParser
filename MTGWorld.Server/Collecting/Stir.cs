@@ -35,7 +35,7 @@ public sealed class Stir(Calendar calendar)
 
     sealed record Done(string Kind, string Subject, string Place, string Castle);
 
-    static int Since(Work w, int player) => w.Scalar<int>("select isnull(max(DeedId), 0) from WorldDeed where PlayerId = @player and Kind = 'release'", new { player });
+    static int Since(Work w, int player) => w.Scalar<int>("select isnull(max(DeedId), 0) from WorldDeed where PlayerId = @player and Kind in ('release', 'turned')", new { player });
 
     /// <summary>How often each was done since the latest set came out.</summary>
     Dictionary<string, int> Times(Work w, int player, CardSet set)

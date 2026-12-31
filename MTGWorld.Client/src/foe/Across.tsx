@@ -31,7 +31,8 @@ function find(figure: Figure, field: HTMLElement, was: Seat | null, grow: boolea
     return [EDGE + 6 - inset, w * 0.12 - inset].flatMap((left, i) => [Math.max(EDGE, h * 0.5 - ph * 0.62), h - ph - 14, EDGE - 4].map((top, j) => ({ scale, left: Math.round(left), top: Math.round(top), at: i * 3 + j }))).filter(s => s.left + pw <= w)
   }
   if (was && !grow && free({ ...was })) return was
-  for (let scale = usual; scale >= 1; scale--) for (const s of seats(scale)) if (free(s)) return s
+  // A person's finer pixels stay whole at even sizes.
+  for (let scale = usual; scale >= 1; scale -= figure.fine) for (const s of seats(scale)) if (free(s)) return s
   return seats(Math.min(2, usual))[0] ?? { scale: 1, left: EDGE, top: EDGE, at: 0 }
 }
 

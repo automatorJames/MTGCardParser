@@ -48,7 +48,9 @@ export interface Duel { key?: string | null
   /** What the player can pay not to have to play it, if that can be done, and how often they have done so within a day. */
   payOff?: { price: number; times: number } | null
   /** How often each stake can be drawn anew, by what the player wears, and what of that is of use in this duel, by key (world/gear/goods.ts). */
-  rolls?: Rolls | null; gear?: string[] | null }
+  rolls?: Rolls | null; gear?: string[] | null
+  /** Whom it is with, for as long as the player hasn't sat down to it: until then the ante is on the screen, also after the page was loaded anew. */
+  waiting?: { deck: string; strength: number; life: number } | null }
 export interface Rolls { yours: number; theirs: number }
 /** What is staked now that one was drawn anew: the same as in the duel. */
 export type Rolled = Pick<Duel, 'yours' | 'theirs' | 'copy' | 'theirSet' | 'rolls'>
@@ -121,6 +123,8 @@ export const world = {
   payOff: async (duel: number) => keep(await ask<Player>(mine(`/duels/${duel}/payoff`), 'POST')),
   /** Has one of the two stakes drawn anew before the duel, theirs or the player's own. */
   reroll: (duel: number, theirs: boolean) => ask<Rolled>(mine(`/duels/${duel}/reroll`), 'POST', { theirs }),
+  /** The deck was changed at the ante: the match is made anew with it. Answers with the duel as it is now. */
+  refit: (duel: number) => ask<Duel>(mine(`/duels/${duel}/refit`), 'POST'),
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
   /** Buys or sells for the price of them all: that ware, or those copies. */

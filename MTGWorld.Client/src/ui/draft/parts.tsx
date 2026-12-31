@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, type ReactNode, useMemo } from 'react'
 import type { Pool, PoolCard } from '@duel/decks/pool'
-import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../../art/characters.ts'
+import { FINE, FRAME, paintCharacter, SPRITE_H, SPRITE_W, type View } from '../../art/characters.ts'
 import { PixelCard } from '../../cards/PixelCard.tsx'
 import { current } from '../../cards/world.ts'
 import type { PackCard } from '../../draft/api.ts'
@@ -13,13 +13,15 @@ export function faceOf(name: string | null, view: View = 'front', step = 0): str
   const d = name ? drafter(name) : null, key = `${name}/${view}/${step}/${d ? `${d.region}/${d.variant}` : `${current()?.color}/${current()?.figure}`}`
   let url = faces.get(key)
   if (!url) {
-    faces.set(key, (url = (d ? paintCharacter('villager', d.region, view, step, false, false, d.variant) : paintCharacter('hero', current()?.color ?? 4, view, step, false, false, current()?.figure)).outline().canvas().toDataURL()))
+    faces.set(key, (url = (d ? paintCharacter('villager', d.region, view, step, false, false, d.variant) : paintCharacter('hero', current()?.color ?? 4, view, step, false, false, current()?.figure)).canvas().toDataURL()))
   }
   return url
 }
 
+/** Somebody's picture, scale times as large as a creature's would be; what they carry and wear on their head may stick out of its room. */
 export function Face({ name, view, scale = 4, flip, step, bust }: { name: string | null; view?: View; scale?: number; flip?: boolean; step?: number; /** Head and shoulders only. */ bust?: boolean }) {
-  return <span className="face-of" style={{ width: SPRITE_W * scale, height: (bust ? 17 : SPRITE_H) * scale }}><img src={faceOf(name, view, step)} alt="" draggable={false} style={{ width: SPRITE_W * scale, height: SPRITE_H * scale, transform: flip ? 'scaleX(-1)' : undefined }} /></span>
+  const k = Math.max(1, Math.round(scale / FINE)), over = bust ? 6 : 0
+  return <span className="face-of" style={{ width: FRAME.w * k, height: (bust ? 34 : FRAME.h) * k, overflow: bust ? 'hidden' : 'visible' }}><img src={faceOf(name, view, step)} alt="" draggable={false} style={{ width: SPRITE_W * k, height: SPRITE_H * k, maxWidth: 'none', margin: `${(over - FRAME.y) * k}px 0 0 ${-FRAME.x * k}px`, transform: flip ? 'scaleX(-1)' : undefined }} /></span>
 }
 
 /** A card of a pack or of the pool, with what its pile goes by. */

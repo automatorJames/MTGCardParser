@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 
@@ -71,6 +72,49 @@ public sealed class ReleaseTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => cards.Game.Release(x.Id));
         Assert.Contains(cards.Game.Shop(x.Id, 3, 1).Cards, c => c.Set != "lea");
         Assert.Equal(29, cards.Game.Open(x.Id).Released);
+    }
+
+    [Fact]
+    public void The_calendar_can_be_put_at_any_set_forward_and_back_and_what_is_for_sale_follows()
+    {
+        var x = Begin();
+        var night = cards.Services.GetRequiredService<MarketModule>();
+        var boards = cards.Services.GetRequiredService<BountyModule>();
+        var stores = cards.Services.GetRequiredService<StoresModule>().Stores;
+        var before = x.Cards.Sum(c => c.Count);
+        void Follows(int released)
+        {
+            var now = cards.Game.Turn(x.Id, released);
+            Assert.Equal((released, before, x.Coins), (now.Released, now.Cards.Sum(c => c.Count), now.Coins));
+            Assert.Equal(released, cards.Game.Open(x.Id).Released);
+            Assert.All(cards.Game.Shop(x.Id, 3, 1).Cards, c => Assert.True(cards.Calendar.IsOut(c.Name, released), c.Name));
+            Assert.All(cards.Store.Together(w => w.Query<string>("select Prize from WorldDungeon where PlayerId = @Id and Beaten is null", new { x.Id })), p => Assert.True(Out(p, released), p));
+            stores.View(x.Id, 3, 1, 4, 1, []);
+            var glass = cards.Store.Together(w => w.Single<string>("select json_query(Json, '$.glass') from WorldTownStore where PlayerId = @Id", new { x.Id }));
+            Assert.True(glass is null || Out(glass, released), glass);
+            // The way to the next set begins anew.
+            var stir = cards.Store.Together(w => w.State(x.Id, Stir.Key));
+            Assert.Equal("0", stir);
+        }
+        Follows(20);
+        Follows(2);
+        Follows(0);
+        Follows(29);
+        // The same set again is nothing, and there is none beyond the last. It gives nothing, as a set that comes out does.
+        cards.Game.Turn(x.Id, 29);
+        Assert.Equal((4, 0), (cards.Ledger.Count(x.Id, "turned"), cards.Ledger.Count(x.Id, "release")));
+        Assert.Throws<RefusedException>(() => cards.Game.Turn(x.Id, 30));
+        Assert.Throws<RefusedException>(() => cards.Game.Turn(x.Id, -1));
+        cards.Game.Turn(x.Id, 4);
+        Assert.Equal(5, cards.Game.Release(x.Id).Released);
+
+        bool Out(string json, int released) => System.Text.Json.JsonDocument.Parse(json).RootElement is var p && Names(p).All(n => cards.Calendar.IsOut(n, released));
+        static IEnumerable<string> Names(System.Text.Json.JsonElement x) => x.ValueKind switch
+        {
+            System.Text.Json.JsonValueKind.Object => x.EnumerateObject().SelectMany(p => p.Name is "name" or "card" && p.Value.ValueKind == System.Text.Json.JsonValueKind.String ? [p.Value.GetString()] : Names(p.Value)),
+            System.Text.Json.JsonValueKind.Array => x.EnumerateArray().SelectMany(Names),
+            _ => [],
+        };
     }
 
     [Fact]

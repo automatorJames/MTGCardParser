@@ -217,6 +217,9 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
     /// <summary>A hunted creature beaten is a bounty done, whatever becomes of the page it was played on.</summary>
     public void With(Work w, Deed deed)
     {
+        // Every board is hung anew. What the player has taken stays theirs.
+        if (deed.Kind == "turned")
+            w.Execute("delete WorldBountyBoard where PlayerId = @Player", new { deed.Player });
         if (deed.Kind == "duel" && Hunted(deed.Get<string>("key")) is { } id && deed.Get<bool?>("won") == true)
             Ready(w, deed.Player, id);
     }

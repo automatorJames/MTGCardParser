@@ -35,7 +35,8 @@ public sealed class TraderTests(Cards cards, ITestOutputHelper output) : IDispos
         var cardsOut = cards.Market.Values.Where(x => x.Price > 0 && !x.Joke && !Starters.IsFree(x.Name) && cards.Calendar.IsOut(x.Name, 0) && mind.Taste.Likes(cards.Pool.Card(x.Name))).OrderByDescending(x => x.Price).ToList();
         for (var sum = 0; sum < counts;)
         {
-            var one = cardsOut.First(x => x.Price * Traders.Liked / 100 <= Math.Max(step, 6));
+            // (Some tastes have nothing as cheap as that: then it is the cheapest there is.)
+            var one = cardsOut.FirstOrDefault(x => x.Price * Traders.Liked / 100 <= Math.Max(step, 6)) ?? cardsOut[^1];
             sum += one.Price * Traders.Liked / 100;
             given.Add(Give(id, one.Name));
         }
@@ -157,7 +158,7 @@ public sealed class TraderTests(Cards cards, ITestOutputHelper output) : IDispos
     {
         var id = Begin();
         var near = 0;
-        foreach (var (nature, n) in Traders.Natures.SelectMany(x => Enumerable.Range(0, 5).Select(n => (x, n))))
+        foreach (var (nature, n) in Traders.Natures.SelectMany(x => Enumerable.Range(0, 9).Select(n => (x, n))))
         {
             var who = Who(nature.Key, from: 100 + n * 25);
             var (mind, x) = (_traders.Mind(7, who, 0), _traders.View(id, who, 1));
@@ -165,6 +166,9 @@ public sealed class TraderTests(Cards cards, ITestOutputHelper output) : IDispos
             var needs = Traders.Needs(want.Worth, mind.Share);
             var all = Lay(id, mind, needs * 2, Math.Max(8, needs * 2 / 3));
             var counts = Copies(id).Where(c => all.Contains(c.Id)).ToDictionary(c => c.Id, c => _traders.Counts(mind.Taste, c));
+            // What they have is so cheap that any one card would do.
+            if (all.All(c => counts[c] >= needs))
+                continue;
             var short_ = all.Where(c => counts[c] < needs).MaxBy(c => counts[c]);
             var a = _traders.Offer(id, who, new([want.Id], [short_], "Cy"));
             Assert.Equal(Traders.Weigh(counts[short_], needs), a.Said);

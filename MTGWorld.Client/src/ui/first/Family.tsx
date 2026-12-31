@@ -34,7 +34,7 @@ export function Family({ onClose, game: { sim } }: ScreenProps) {
     <div className="family" role="dialog" aria-label="At home">
       <Handed gives={word.gives} player={player} gear={starter?.key} />
       <div className="said-by">
-        {(['father', 'mother'] as const).map(who => <div key={who} className={`parent ${who}${word.who === who ? ' speaks' : ''}`}><Portrait look={who} region={sim.color} k={7} /></div>)}
+        {(['father', 'mother'] as const).map(who => <div key={who} className={`parent ${who}${word.who === who ? ' speaks' : ''}`}><Portrait look={who} region={sim.color} k={4} /></div>)}
         <blockquote key={at}><b>{word.who === 'father' ? 'Father' : 'Mother'}</b><span>{word.says}</span></blockquote>
       </div>
       <div className="row"><button className="skip" onClick={bed}>Skip this</button><button className="go" key={at} autoFocus onClick={next}>{last ? 'Go to bed' : word.gives ? 'Thank you!' : 'Go on'}</button></div>

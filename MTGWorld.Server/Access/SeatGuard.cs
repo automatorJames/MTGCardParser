@@ -35,6 +35,8 @@ public sealed class SeatGuard(WorldStore store, Accounts accounts) : IHubFilter
         // Whoever reads the reports is to know which are the owner's own words.
         if (call.HubMethodArguments is [_, _, BugReportInput report] && !who.IsOwner)
             call = new HubInvocationContext(call.Context, call.ServiceProvider, call.Hub, call.HubMethod, [call.HubMethodArguments[0], call.HubMethodArguments[1], report with { Description = Signed(who, report.Description) }]);
+        if (call.HubMethodName == nameof(DuelHub.JoinSeat))
+            store.Sit(match);
         return await next(call);
     }
 

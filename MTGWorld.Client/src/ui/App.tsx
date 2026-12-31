@@ -22,7 +22,7 @@ const saved = Number(params.get('color') ?? localStorage.getItem('overworld.colo
 export function App() {
   const [playing, setPlaying] = useState(params.has('play')), [seed, setSeed] = useState(asked ?? KNOWN)
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
-  const [figure, setFigure] = useState(localStorage.getItem('overworld.figure') === '1' ? 1 : 0)
+  const [figure, setFigure] = useState(() => Number(localStorage.getItem('overworld.figure')) & 3)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
   useEffect(() => localStorage.setItem('overworld.figure', String(figure)), [figure])
   useEffect(() => { const t = setTimeout(() => { void play() }, 300); return () => clearTimeout(t) }, [])

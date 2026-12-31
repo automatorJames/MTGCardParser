@@ -35,7 +35,7 @@ function Equipment({ onClose, game }: ScreenProps) {
       <header><h2>Equipment</h2><span className="quiet">You can wear two things at a time. In the Duelists’ Hall, against guardians and at drafts they don’t count.</span><span className="grow" /><button className="close" onClick={onClose}>Close</button></header>
       <div className="fitting">
         <section className="dressed">
-          <div className="stand"><Hero region={game.sim.color} figure={game.sim.player.variant} k={7} /></div>
+          <div className="stand"><Hero region={game.sim.color} figure={game.sim.player.variant} k={4} /></div>
           <div className="slots">
             {worn.map((k, i) => { const g = k ? gearOf(k) : undefined; return <button key={i} className={`slot${g ? ` t${g.tier}` : ''}`} aria-pressed={!!g && picked === k} disabled={!g} onClick={() => g && pick(g.key)} onDoubleClick={() => g && toggle(g.key)}>{g ? <><GearPicture of={g.key} k={3} /><b>{g.name}</b></> : <span>Empty</span>}</button> })}
           </div>

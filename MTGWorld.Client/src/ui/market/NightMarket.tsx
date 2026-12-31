@@ -49,7 +49,7 @@ function Stall({ title, cloth, look: who, name, hello, coins, sections, close, b
           ))}
         </div>
         <aside>
-          <div className="late-keeper">{beastOf(who) ? <Creature look={who} k={5} /> : <Portrait look={who} region={4} k={6} whole />}<Says name={name} says={says} /></div>
+          <div className="late-keeper">{beastOf(who) ? <Creature look={who} k={5} /> : <Portrait look={who} region={4} k={3} whole />}<Says name={name} says={says} /></div>
           {it ? <div className="late-one"><h3>{it.name}</h3>{it.about}<button className="go" disabled={busy || (!pays && it.price > coins)} onClick={() => void take()}>{!pays && it.price > coins ? 'You haven’t the coins' : <>{it.go} for <Coins n={it.price} /></>}</button></div> : null}
         </aside>
       </div>

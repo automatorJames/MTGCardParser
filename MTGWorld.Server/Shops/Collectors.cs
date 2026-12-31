@@ -72,6 +72,13 @@ public sealed class Collectors(WorldStore store, WorldGame game, Market market, 
         one.MapPost("", (int id, string who, SwapDeal body) => Swap(id, who, body));
     }
 
+    /// <summary>With the calendar put at another set they have other cards with them, unless they have swapped already that day.</summary>
+    public void With(Work w, Deed deed)
+    {
+        if (deed.Kind == "turned")
+            w.Execute("update WorldCollector set Day = -1 where PlayerId = @Player and Done = 0", new { deed.Player });
+    }
+
     /// <summary>How often the player has swapped with each they know, for the page to greet them by.</summary>
     public object View(int player) => store.Together(w => w.Query<(string Who, int Swaps)>("select Who, Swaps from WorldCollector where PlayerId = @player", new { player })) is { Count: > 0 } known ? known.ToDictionary(x => x.Who, x => x.Swaps) : null;
 

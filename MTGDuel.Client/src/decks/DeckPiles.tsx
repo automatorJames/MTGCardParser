@@ -11,6 +11,8 @@ interface DeckPilesProps {
   onRemove: (name: string, board: Board) => void
   onAddCopy: (card: PoolCard, board: Board) => void
   onMove: (name: string, from: Board) => void
+  /** The card of which one copy has to stay in the main deck, and why. */
+  fixed?: { name: string; label: string; why: string }
   /** Cards picked together with the lasso, acted on at once. */
   onBatch: (kind: Batch, picks: Pick[]) => void
   onHover: OnHover
@@ -36,7 +38,7 @@ const OVERLAP = 0.14
  * or right-click on a picked card, the bar's buttons, or Delete, act on them all. A click on empty space or Escape
  * lets them go.
  */
-export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBatch, onHover }: DeckPilesProps) {
+export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBatch, onHover, fixed }: DeckPilesProps) {
   const main = piles(deck.main, pool)
   const side = piles(deck.sideboard, pool)
   const box = useRef<HTMLDivElement>(null)
@@ -124,9 +126,9 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBa
           const before = all.slice(0, i).reduce((n, x) => n + x.count, 0)
           return Array.from({ length: count }, (_, k) => {
             const key = keyOf(board, card.name, k)
-            const isPicked = live.includes(key)
+            const isPicked = live.includes(key), isFixed = board === 'main' && k === 0 && card.name === fixed?.name
             return (
-              <div key={`${card.name}-${k}`} className={`pile-slot${isPicked ? ' picked' : ''}`} data-pick={key} style={{ top: (before + k) * Math.round(width * 1.3929 * OVERLAP) }}>
+              <div key={`${card.name}-${k}`} className={`pile-slot${isPicked ? ' picked' : ''}${isFixed ? ' fixed' : ''}`} data-pick={key} style={{ top: (before + k) * Math.round(width * 1.3929 * OVERLAP) }}>
                 <CardImage
                   card={card}
                   printing={printing}
@@ -135,6 +137,7 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBa
                   onClick={(e: MouseEvent) => (isPicked ? batch(e.shiftKey ? 'move' : 'remove') : e.shiftKey ? onMove(card.name, board) : onRemove(card.name, board))}
                   onContextMenu={(e: MouseEvent) => { e.preventDefault(); if (isPicked) batch('add'); else onAddCopy(card, board) }}
                 />
+                {isFixed ? <span className="fixed-tag" title={fixed!.why}>{fixed!.label}</span> : null}
               </div>
             )
           })

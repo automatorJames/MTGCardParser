@@ -325,7 +325,7 @@ export class Sound {
     if (sim.speech !== this.speech) {
       this.speech = sim.speech
       const s = this.speech
-      if (s && isActor(s.of)) mumble(this.from(0.8, (s.of.x - sim.player.x) / 9), s.text, 210 + ((s.of.variant * 73 + s.of.id * 31) % 260))
+      if (s && isActor(s.of)) mumble(this.from(0.8, (s.of.x - sim.player.x) / 9), s.text, 210 + (((s.of.variant % 100000) * 73 + s.of.id * 31) % 260))
       else if (s && 'piece' in s.of && s.of.piece === 'dragon' && den?.dragon.tame && s.text.startsWith('Mm')) mumble(this.from(1.4, 0), s.text, 105)
       else if (s && !isActor(s.of) && s.of.piece !== 'chest' && s.of.piece !== 'cat' && !(s.of.piece === 'dragon')) this.play('read')
     }

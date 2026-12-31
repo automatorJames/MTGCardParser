@@ -65,6 +65,13 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
         mine.MapPost("/soup", (int id, int night) => Eat(id));
     }
 
+    /// <summary>With the calendar put at another set the stalls are laid anew.</summary>
+    public void With(Work w, Deed deed)
+    {
+        if (deed.Kind == "turned")
+            w.Execute("delete WorldNightMarket where PlayerId = @Player", new { deed.Player });
+    }
+
     static int Share(int worth, int percent) => Math.Max(2, (worth * percent + 99) / 100);
 
     /// <summary>What a copy fetches that no store wants, or 0 for one that any would take: "too clean".</summary>
