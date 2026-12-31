@@ -1354,6 +1354,10 @@ public static class TargetSlots
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);
                         break;
+                    // "Earthbend 1, then earthbend 1" (Dai Li Agents): a target for each, which may be the same land.
+                    case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.NextEarthbendTarget, null):
+                        yield return new TargetSlot(KeywordActions.NextEarthbendTarget, null, false, 1);
+                        break;
                     // "Distribute three +1/+1 counters among one, two, or three target creatures": one slot for up to that many.
                     case DistributeCounters { Targeted: true, Among: ObjectSelector among } distribute when Fresh(among, among.Binding):
                         // Each target gets at least one counter (601.2d): "four +1/+1 counters among any number of target creatures"

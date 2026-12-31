@@ -74,6 +74,14 @@ public static class KeywordActions
     /// <summary>Earthbend's target, which the keyword names without a selector of its own: "target land you control".</summary>
     public static readonly ObjectSelector EarthbendTarget = new(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Land", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.You))));
 
+    /// <summary>The target of a second earthbend of the same spell or ability ("earthbend 3, then earthbend 3"): no card has a third.</summary>
+    public static readonly ObjectSelector NextEarthbendTarget = EarthbendTarget with { };
+
+    /// <summary>Once one earthbend is done (or its target was gone), the next one is about its own target.</summary>
+    static EffectContext PastEarthbend(EffectContext ctx) =>
+        !ctx.TargetsBySelector.TryGetValue(NextEarthbendTarget, out var next) ? ctx
+            : ctx with { TargetsBySelector = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance) { [EarthbendTarget] = next } };
+
     /// <summary>What an airbent card's owner may cast it for from exile.</summary>
     static readonly ManaCost _airbendCost = ManaCost.Parse("{2}");
 
@@ -330,13 +338,16 @@ public static class KeywordActions
                 {
                     if (!ctx.TargetsBySelector.TryGetValue(EarthbendTarget, out var lands) || lands.FirstOrDefault(x => x.IsObject) is not { IsObject: true } land
                         || ctx.State.Object(land.Object.Value) is not { Zone: Zone.Battlefield })
+                    {
+                        ctx = PastEarthbend(ctx);
                         break;
+                    }
                     var id = land.Object.Value;
                     Interpreter.Execute(new Animate(new Self(), new Fixed(0), new Fixed(0), Types: ["Creature"], Keywords: [new KeywordInstance("Haste")], InAddition: true), ctx with { Source = id });
                     game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], null, Abilities: [_earthbentReturn])));
                     if (amount > 0)
                         game.Emit(new CountersChanged(id, "+1/+1", amount));
-                    ctx = ctx with { Last = [land], Affected = [land] };
+                    ctx = PastEarthbend(ctx) with { Last = [land], Affected = [land] };
                     break;
                 }
                 // Behold: choose a matching permanent you control or reveal a matching card from your hand ("… and exile it").
