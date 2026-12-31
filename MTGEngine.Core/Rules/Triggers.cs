@@ -680,7 +680,9 @@ public static class Triggers
     static bool HappenedBeforeItCame(Event trigger, GameObject source, GameState after, GameState before)
     {
         var events = after.ThisTurnEventList;
-        var came = events.FindLastIndex(x => x is ZoneMoved moved && moved.Object == source.Id);
+        // (An ability a class or a leveler has only from some level on came with that level: Intermediate Chirography.)
+        var came = events.FindLastIndex(x => x is ZoneMoved moved && moved.Object == source.Id
+            || x is CountersChanged { Kind: "class-level" or "level", Delta: > 0 } level && level.Object == source.Id);
         return came > 0 && events.Take(came).Any(x => Match(trigger, x, source, after, before) is { Fires: true });
     }
 
