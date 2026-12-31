@@ -24,6 +24,8 @@ public sealed partial class Game
     public static CardDefinition CopiableCard(GameObject original) =>
         original.FaceDown && original.Zone is Zone.Battlefield or Zone.Stack
             ? original.Chosen(Cloaked) is not null ? CloakedCard(original.Card) : FaceDownCard(original.Card)
+            // (And of one cast as a prototype the prototype, 718.3c: the tokens of Skitterbeam Battalion.)
+            : original.WasCastWith("Prototyped") && original.Zone is Zone.Battlefield or Zone.Stack ? Characteristics.AsPrototype(original.Card)
             : original.Card;
 
     /// <summary>A face-down object's characteristics: a nameless, colorless 2/2 creature with no abilities (disguise keeps ward {2}).</summary>

@@ -240,6 +240,8 @@ public sealed record Characteristics(
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _cloaked = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _prototyped = new();
 
+    internal static CardDefinition AsPrototype(CardDefinition card) => _prototyped.GetValue(card, Prototyped);
+
     /// <summary>A card's prototype: "prototype {1}{w} — 2/2" as its mana cost, the colors of that cost, and that power and toughness.</summary>
     internal static CardDefinition Prototyped(CardDefinition card)
     {
@@ -366,7 +368,7 @@ public sealed record Characteristics(
             obj = obj with { Card = FaceDownAs(obj) };
         // Cast for its prototype cost, it has the prototype's mana cost, color, power and toughness.
         else if (obj.WasCastWith("Prototyped") && obj.Zone is Zone.Battlefield or Zone.Stack)
-            obj = obj with { Card = _prototyped.GetValue(obj.Card, Prototyped) };
+            obj = obj with { Card = AsPrototype(obj.Card) };
         // Cast for its impending cost, it isn't a creature while it has time counters.
         if (obj.WasCastWith("Impending") && obj.Zone == Zone.Battlefield && obj.CountersOf("time") > 0 && obj.Card.Types.Contains("Creature"))
             obj = obj with { Card = obj.Card with { Types = obj.Card.Types.Remove("Creature") } };

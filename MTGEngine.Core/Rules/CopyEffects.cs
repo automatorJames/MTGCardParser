@@ -127,7 +127,7 @@ public sealed partial class Game
                 // copy, as it was cast.
                 case SetStats { Which: "PowerAndToughness", Amount: CharacteristicOf { Of: Self } } own when copier is not null && It(own.Objects):
                 {
-                    var size = copier.WasCastWith("Prototyped") ? Characteristics.Prototyped(CopiableCard(copier)) : CopiableCard(copier);
+                    var size = CopiableCard(copier);
                     card = WithStats(card, new StatsMod(new Fixed(size.Power ?? 0), new Fixed(size.Toughness ?? 0)));
                     return;
                 }
