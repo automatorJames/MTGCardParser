@@ -2239,7 +2239,11 @@ public static class Interpreter
                 var exiledHere = !ctx.SelfStillPresent && ctx.Source is { } gone && pump.Keywords is { Count: > 0 } keptOn && keptOn.All(x => x.Keyword == "Suspend")
                     && game.State.Object(gone) is { Zone: Zone.Exile };
                 var objects = pump.Objects is null or Self && !ctx.SelfStillPresent && !exiledHere ? []
-                    : pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
+                    : pump.Objects is null ? (ctx.Source is { } s ? [s] : [])
+                    // "Whenever you cast a noncreature spell, create x … tokens …. They gain haste" (Ovika, Enigma Goliath; Orcus): those the
+                    // step before made or returned, and not the player whose thing the trigger is about.
+                    : pump.Objects is Reference { Binding: null, Text: "they" } && ctx.Last?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() is { Count: > 0 } justDone ? justDone
+                    : Resolver.Objects(pump.Objects, ctx);
                 // "Gains haste until end of turn" changes no stats (an absent quantity elsewhere means one).
                 var power = pump.Power is null ? 0 : Quantities.Evaluate(pump.Power, ctx) ?? 0;
                 var toughness = pump.Toughness is null ? 0 : Quantities.Evaluate(pump.Toughness, ctx) ?? 0;
