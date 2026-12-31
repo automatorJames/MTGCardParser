@@ -1131,6 +1131,10 @@ public static class Conditions
         return found;
     }
 
+    /// <summary>Whether a triggered ability of the source itself is what resolves now: what it asks of its source is known of it even once that has left.</summary>
+    static bool ResolvesFor(EffectContext ctx) =>
+        ctx.Game is { ResolvingItem: >= 0 } game && ctx.State.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered } item && item.Source is { } source && source == ctx.Source;
+
     public static bool? Evaluate(Condition condition, EffectContext ctx)
     {
         var state = ctx.State;
@@ -1188,9 +1192,14 @@ public static class Conditions
             }
             case WasCast wasCast:
             {
-                var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(state.Object).Where(x => x is not null).ToList();
+                // "When this creature enters, if you cast it" (Hypnox), it having left before that resolves: how it was cast is known of
+                // it as it last was (608.2h).
+                var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(x => HasLeft(x) ? state.LastKnownOf(x) ?? state.Object(x) : state.Object(x)).Where(x => x is not null).ToList();
+                if (objects.Count == 0 && ctx.Source is { } goneToken && wasCast.Spell is null or Self or Reference { Text: "it" } && HasLeft(goneToken) && state.LastKnownOf(goneToken) is { } tokenWas)
+                    objects = [tokenWas];
                 if (objects.Count == 0)
                     return wasCast.Negated;
+                bool HasLeft(ObjectId x) => x == ctx.Source && ResolvesFor(ctx) && state.Object(x) is not { Zone: Zone.Battlefield };
                 return objects.Any(x => CastSo(x, wasCast)
                     // "Whenever a creature enters, if you cast it" (Wild Pair): not one another player cast and controls.
                     && (wasCast.By is not PlayerSelector { Kind: PlayerKind.You } || wasCast.Spell is null or Self || x.Zone != Zone.Battlefield || x.Controller == ctx.Controller)) != wasCast.Negated;
