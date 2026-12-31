@@ -365,6 +365,8 @@ public static class Quantities
             // "You gain life equal to the life lost this way": what the step before did.
             // "Where x is the amount of mana that player paid this way": what "pay any amount of mana" paid.
             // "The amount of mana that player lost this way" (ManaDrained; fixed as a delayed trigger is set up).
+            case AmountThisWay { Kind: "DamageDealt" } when ctx.DamageOfTrigger is { } struck:
+                return struck;
             case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" or "CardsDrawn" or "ManaLost" }:
                 return ctx.LastAmount;
             // "The number of counters removed this way" (Sarulf, Realm Eater): what a cost or a step took from what does it.

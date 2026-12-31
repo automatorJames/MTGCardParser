@@ -32,6 +32,21 @@ public sealed record EffectContext(
     /// <summary>What a spell costs is being counted: <see cref="TriggerSubject"/> is that spell, though its card isn't on the stack yet.</summary>
     public bool Pricing { get; init; }
 
+    /// <summary>
+    /// "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell … with mana value less than or
+    /// equal to that damage" (Buster Sword): the damage that set the ability off, where the ability itself deals none that could be meant.
+    /// What the steps in between came to (the one card drawn) isn't it.
+    /// </summary>
+    public int? DamageOfTrigger { get; init; }
+
+    static int? DamageSaid(StackItem item)
+    {
+        if (item.Amount is not { } amount)
+            return null;
+        var said = item.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        return said.Any(x => x is AmountThisWay { Kind: "DamageDealt" }) && !said.Any(x => x is DealDamage or Fight) ? amount : null;
+    }
+
     public GameState State => Frozen ?? Game.State;
 
     /// <summary>
@@ -146,7 +161,7 @@ public sealed record EffectContext(
         var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
         var sourceLeft = item.Source is { } srcId && item.SourceZoneChanges >= 0 && game.State.Object(srcId)?.ZoneChangeCount != item.SourceZoneChanges;
         return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
-            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft, BlinkedSource = sourceLeft && game.State.Object(item.Source.Value) is { Zone: Zone.Battlefield } ? item.Source : null } with { SpentColors = item.SpentColors };
+            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { DamageOfTrigger = DamageSaid(item), Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft, BlinkedSource = sourceLeft && game.State.Object(item.Source.Value) is { Zone: Zone.Battlefield } ? item.Source : null } with { SpentColors = item.SpentColors };
     }
 }
 
