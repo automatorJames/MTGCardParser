@@ -1829,6 +1829,9 @@ public static class Interpreter
                 // isn't marked in its graveyard.
                 if (put.Objects is Self && Game.IsMarkerCounter(kind) && ctx.Source is { } marked && state.Object(marked) is not { Zone: Zone.Battlefield })
                     return ctx;
+                // "Sacrifice X creatures: … put X +1/+1 counters on Krav", Krav being one of them: on nothing.
+                if (put.Objects is Self && ctx.Source is { } spent && state.Object(spent) is { Zone: Zone.Graveyard } && ctx.Binds.GetValueOrDefault("#cost")?.Contains(TargetRef.Of(spent)) == true)
+                    return ctx;
                 // "Put an additional counter of that kind on that permanent": of the kind chosen before, if one was.
                 if (kind == OfTheChosenKind && (kind = CounterKindOf(kind, ctx)) is null)
                     return ctx;
