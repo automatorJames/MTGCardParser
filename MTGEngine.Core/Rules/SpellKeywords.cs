@@ -277,7 +277,8 @@ public sealed partial class Game
         var library = State.Player(player).Library;
         foreach (var card in State.Player(player).Graveyard.Select(State.Object).Where(x => x is not null).ToList())
         {
-            if (KeywordAmount(card.Card, "Dredge") is not { } count || library.Count < count)
+            // ("Land cards in your graveyard have dredge 2", The Necrobloom.)
+            if (KeywordAmount(WithGranted(card), "Dredge") is not { } count || library.Count < count)
                 continue;
             if (!Decide(new YesNo(player, $"Dredge {card.Card.Name}: mill {count} instead of drawing?")).Yes)
                 continue;
