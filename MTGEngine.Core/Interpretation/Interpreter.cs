@@ -1519,8 +1519,9 @@ public static class Interpreter
                 amount = Math.Max(0, amount.Value);
                 var lost = 0;
                 var losers = Resolver.Players(lose.Player, ctx);
-                // "Each player tied for fewest loses half their life": each one's own life read for them.
-                var theirs = losers.Count > 1 && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
+                // "Each player tied for fewest loses half their life": each one's own life read for them. ("Defending player loses 1 life
+                // for each card in their graveyard" (Guiltfeeder): theirs, and not that of the player whose creature attacks.)
+                var theirs = (losers.Count > 1 || lose.Player is PlayerSelector { Kind: PlayerKind.DefendingPlayer }) && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
                 foreach (var player in losers)
                 {
                     var before = game.State.Player(player).Life;
@@ -4587,8 +4588,9 @@ public static class Interpreter
             {
                 // "At the beginning of your upkeep, {this} deals x damage to target opponent, where x is … the number of cards in that
                 // player's hand" (Bulwark): the player it targets, not the one whose upkeep it is.
+                // ("It deals x damage to defending player, where x is the number of cards in their hand" (Unquenchable Fury): the defending player's.)
                 var aimedAt = MTGRulesIR.Lowering.NodeWalker.Nodes(let.Definition).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer })
-                    && MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetOpponent or PlayerKind.TargetPlayer) is { } aim
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetOpponent or PlayerKind.TargetPlayer or PlayerKind.DefendingPlayer) is { } aim
                     ? Resolver.Players(aim, ctx) : [];
                 var value = Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
                 if (value is null)
