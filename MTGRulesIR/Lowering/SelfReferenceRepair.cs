@@ -154,6 +154,12 @@ public static class SelfReferenceRepair
         ability is StaticAbility { Effect: SetStats { Objects: Self, Amount: CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], With: { } with } } } } }
         && with.Any(x => x is Related { Relation: Relation.On, To: Self });
 
+    /// <summary>The token with its size counted from the counters on what made it, where it was from those on itself.</summary>
+    public static TokenSpec SizedByItsMaker(TokenSpec spec) => spec with
+    {
+        Abilities = spec.Abilities?.Select(x => SizedByOwnCounters(x) ? (Ability)Rewrite(x, part => part is Related { Relation: Relation.On, To: Self } on ? on with { To = new Creator() } : part) : x).ToList(),
+    };
+
     static IrNode Fix(IrNode node) =>
         node switch
         {
@@ -165,8 +171,7 @@ public static class SelfReferenceRepair
             LeadIn => new OpaqueEffect("until or if", nameof(LeadIn)),
             // "It has "this token's power and toughness are each equal to the number of fade counters on {this}"": a new
             // token has no such counters; the card's name in its ability is the permanent that made it.
-            TokenSpec { Abilities: { } granted } spec when granted.Any(SizedByOwnCounters) =>
-                spec with { Abilities = granted.Select(x => SizedByOwnCounters(x) ? (Ability)Rewrite(x, part => part is Related { Relation: Relation.On, To: Self } on ? on with { To = new Creator() } : part) : x).ToList() },
+            TokenSpec { Abilities: { } granted } spec when granted.Any(SizedByOwnCounters) => SizedByItsMaker(spec),
             // "Whenever a creature becomes blocked by a creature with lesser power, destroy the blocking creature": the
             // one of the trigger's two creatures that has that part in the block.
             TriggeredAbility { Trigger: CombatEncounterEvent { Encounter: "Blocks" or "BecomesBlockedBy" } encounter, Effect: { } combat } triggered =>

@@ -177,6 +177,10 @@ public static class Quantities
                 if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
                     holders = [ceased];
                 int Count(GameObject x) => kind is null ? x.CountersInAll : x.CountersOf(kind);
+                // "This token's power and toughness are each equal to the number of slime counters on Gutter Grime": none once that has
+                // left the battlefield, and what comes back is another one.
+                if (on is Creator)
+                    return holders.Where(id => ctx.State.Object(ctx.Source.Value).Chosen("CreatedWith") == Interpreter.MakerNote(ctx.State, id, false)).Select(ctx.State.Object).Where(x => x.Zone == Zone.Battlefield).Sum(Count);
                 // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield. A card that has
                 // counters where it is now ("the number of voyage counters on it", exiled) was given them there: those.
                 return holders.Select(id => ctx.State.Object(id) is { } live && (live.Zone == Zone.Battlefield || Count(live) > 0) ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)

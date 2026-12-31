@@ -29,7 +29,8 @@ static class TokensOwn
                         keywords.AddRange(((Pump)step).Keywords);
             else
                 own.Add(ability);
-        return spec with { Keywords = keywords.Count == 0 ? null : keywords, Abilities = own.Count == 0 ? null : own };
+        // (Gutter Grime's Ooze is as large as the slime on Gutter Grime.)
+        return SelfReferenceRepair.SizedByItsMaker(spec with { Keywords = keywords.Count == 0 ? null : keywords, Abilities = own.Count == 0 ? null : own });
     }
 
     /// <summary>What the token's ability only grants the token itself, step by step; null when it is anything else.</summary>
