@@ -366,7 +366,7 @@ public sealed record CardDefinition(
     /// <summary>Notes what the static abilities are about that a line says together (Characteristics.SaidIn).</summary>
     static List<Ability> SaidTogether(IEnumerable<Ability> line)
     {
-        var abilities = line.ToList();
+        var abilities = StaticSubjects.Read(line.ToList()).ToList();
         if (abilities.OfType<StaticAbility>().Skip(1).Any())
             foreach (var selector in abilities.OfType<StaticAbility>().SelectMany(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x)).OfType<ObjectSelector>())
                 Characteristics.SaidIn.AddOrUpdate(selector, abilities);
