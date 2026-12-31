@@ -4589,8 +4589,9 @@ public static class Interpreter
                 var value = Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
                 if (value is null)
                     return Skipped(game, let, "variable definition", ctx);
-                // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven: 0 (107.1b), unless it sets a power or toughness.
-                if (value < 0 && let.Definition is Arithmetic { Operator: "Minus" } && !MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).Any(x => x is SetStats or Animate))
+                // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven, "+x/+x, where x is this creature's
+                // power" of a power below 0: 0 (107.1b), unless it sets a power or toughness.
+                if (value < 0 && !MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).Any(x => x is SetStats or Animate))
                     value = 0;
                 return Execute(let.Effect, ctx with { X = value.Value }) with { X = ctx.X };
             }
