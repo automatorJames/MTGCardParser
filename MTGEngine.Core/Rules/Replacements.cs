@@ -637,6 +637,10 @@ public sealed partial class Game
     /// <summary>The creatures state-based actions are destroying together, as they were (Game.CheckStateBasedActions).</summary>
     List<GameObject> _diesTogether;
 
+    /// <summary>"If {this} would be put into a graveyard from anywhere, … instead" (Legacy Weapon, Nexus of Fate): said by a card of itself.</summary>
+    public static bool OwnWayOutOfGraveyards(Replacement replacement) =>
+        ZoneReplacementOf(replacement) is { Subject: Self, Event: "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere", Optional: false };
+
     Redirection RedirectWith(GameObject obj, Zone zone, bool countered)
     {
         bool Fits(string name) => name switch
@@ -680,6 +684,12 @@ public sealed partial class Game
                 && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
                 return new Redirection(replacement.To, replacement.Position, replacement.Event == EntersFromExile, Then: replacement.Then,
                     Holder: replacement.Holder is { } holder ? State.Object(holder) ?? State.LastKnownOf(holder) : null);
+
+        // "If Legacy Weapon would be put into a graveyard from anywhere, … instead": from the hand, the library or the stack the card says so itself.
+        if (obj.Zone != Zone.Battlefield && zone == Zone.Graveyard)
+            foreach (var own in obj.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ReplacementAbility>())
+                if (own.Effect is Replacement said && OwnWayOutOfGraveyards(said) && ZoneReplacementOf(said) is { } itself)
+                    return new Redirection(itself.To, itself.Position, itself.Shuffle, itself.Then, obj);
 
         // (With those leaving with it, as they were: 704.3, the creatures state-based actions destroy die at once.)
         var holders = State.Battlefield.ToList();

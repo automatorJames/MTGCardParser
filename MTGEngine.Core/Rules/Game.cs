@@ -4761,7 +4761,8 @@ public sealed partial class Game
         }
         // (What would happen to it as it resolves doesn't.)
         _countering = spell;
-        try { MoveToZone(spell, State.Object(spell) is { } countered ? Redirect(countered, Zone.Graveyard, countered: true) : Zone.Graveyard); }
+        // (What only its being countered turns aside; what turns aside whatever goes to a graveyard, the move itself sees to, with the shuffle that goes with it.)
+        try { MoveToZone(spell, State.Object(spell) is { } countered && Redirect(countered, Zone.Graveyard, countered: false) == Zone.Graveyard ? Redirect(countered, Zone.Graveyard, countered: true) : Zone.Graveyard); }
         finally { _countering = null; }
     }
 

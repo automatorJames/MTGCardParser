@@ -41,7 +41,8 @@ public sealed record CardDefinition(
             .Select(TargetForEachPlayer)
             .Select(TargetForEachOf)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
-            .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
+            // (But for Nexus of Fate's own "if it would be put into a graveyard from anywhere", which holds wherever the card is.)
+            .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } && !Game.OwnWayOutOfGraveyards(replacement) ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
             .Select(x => spell && x is ReplacementAbility { Effect: EntersBattlefield { Duration: not null, Objects: ObjectSelector or Union } thisTurn } ? new SpellAbility(thisTurn) : x)
             .Select(x => spell ? SpellKeywordAction(x) : x)
