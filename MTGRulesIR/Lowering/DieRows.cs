@@ -44,7 +44,16 @@ public static partial class DieRows
         // Reminder text is told apart by its place on the line: a row that has some keeps its places unless only it is left.
         if (reminders.Count > 0 && kept.Count != abilities.Count - 1)
             return abilities;
-        return [new DieResultRow(low, high, steps is [var only] ? only : new Sequence(steps)), .. kept];
+        return [new DieResultRow(low, high, steps is [var only] ? only : new Sequence(ItAfterThatCreature(steps))), .. kept];
+    }
+
+    /// <summary>"Tap that creature. It doesn't untap during its controller's next untap step" (Scion of Stygia): that creature, chosen on the line
+    /// above, and not the one that has the ability.</summary>
+    static List<Effect> ItAfterThatCreature(List<Effect> steps)
+    {
+        var named = steps.FindIndex(x => NodeWalker.Nodes(x).Any(n => n is Reference { Binding: null, Text: "that creature" }));
+        return named < 0 ? steps : steps.Select((step, i) => i <= named || step is not DoesntUntap ? step
+            : (Effect)SelfReferenceRepair.Rewrite(step, node => node is Reference { Binding: null, Text: "it" or "its" } it ? it with { Text = "that creature" } : node)).ToList();
     }
 
     static Effect EffectOf(Ability ability) => ability switch

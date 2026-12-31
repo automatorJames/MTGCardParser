@@ -1114,6 +1114,25 @@ public static class Resolver
         : what.IsAbility ? ctx.State.Stack.FirstOrDefault(x => x.Id == what.Ability.Value)?.Controller
         : what.IsPlayer ? what.Player : null;
 
+    /// <summary>
+    /// In a trigger about the very permanent whose ability it is, "that creature" is another that the steps before chose or did something to:
+    /// "when this creature enters, choose target creature an opponent controls, then roll a d20 … tap that creature" (Scion of Stygia). None of
+    /// them where "up to one target noncreature artifact" was none and "that artifact becomes …" (Kenku Artificer); null where nothing was named.
+    /// </summary>
+    static ImmutableList<TargetRef> OtherThanItself(string text, ObjectId self, EffectContext ctx)
+    {
+        var noun = text.EndsWith("'s", StringComparison.Ordinal) ? text[..^2] : text;
+        if (noun is not ("that creature" or "that artifact" or "that enchantment" or "that land" or "that permanent"))
+            return null;
+        var kind = noun is "that permanent" ? null : char.ToUpperInvariant(noun[5]) + noun[6..];
+        bool Fits(TargetRef x) => x.IsObject && x.Object != self && ctx.State.Object(x.Object.Value) is { } what
+            && (kind is null || (what.Zone == Zone.Battlefield ? Characteristics.Of(ctx.State, what).Types : what.Card.Types).Contains(kind));
+        foreach (var named in new[] { ctx.Last, ctx.Chosen })
+            if (named?.Where(Fits).ToImmutableList() is { Count: > 0 } others)
+                return others;
+        return ctx.Last is { Count: 0 } || ctx.Chosen is { Count: 0 } ? [] : null;
+    }
+
     static ImmutableList<TargetRef> Referenced(Reference reference, EffectContext ctx)
     {
         // A granted ability's "{this}" for what grants it (CardDefinition.FromGranter): that object.
@@ -1204,6 +1223,8 @@ public static class Resolver
             && ctx.Last is [{ IsObject: true } exiledOne] && !exiledOne.Equals(about) && ctx.State.Object(exiledOne.Object.Value) is { Zone: Zone.Exile }
             && ctx.State.Object(about.Object.Value) is not { Zone: Zone.Exile })
             return [exiledOne];
+        if (ctx.TriggerSubject is { IsObject: true } own && own.Object == ctx.Source && reference is { Binding: null, Text: { } other } && OtherThanItself(other, own.Object.Value, ctx) is { } meant)
+            return meant;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "Whenever a player casts a spell, if it's not their turn, this creature deals 4 damage to them": one spell isn't "them".
