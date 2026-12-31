@@ -131,6 +131,13 @@ public sealed partial class Game
         if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
             || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
+        // "Mayhem (You may play this card from your graveyard if you discarded it this turn)" on a land (Oscorp Industries): played, not cast.
+        if (obj.Card.IsLand)
+        {
+            if (obj.Card.Keywords.Contains("Mayhem") && sorcerySpeed && State.Player(player).LandsPlayedThisTurn < LandPlays(player) && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id))
+                yield return new PlayLand(obj.Id);
+            yield break;
+        }
         // Its own escape, or one it's given there ("each nonland card in your graveyard has escape", Underworld Breach).
         if (KeywordCost(WithGranted(obj), "Escape") is { } escape && BesidesManaPayable(escape, player, obj.Id) && KeywordCastPayable(obj, player, escape))
             yield return new CastSpell(obj.Id, 0, Alternative: EscapeCast);
