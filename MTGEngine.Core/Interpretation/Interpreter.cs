@@ -3870,7 +3870,8 @@ public static class Interpreter
                 {
                     var id = new ObjectId(game.State.NextObjectId);
                     // A permission with a rider: the emblem holds the rider beside it (Game.StaticPermitted).
-                    ImmutableList<Ability> abilities = emblem.Ability is RiddenAbility ridden ? [CardDefinition.Unwrap(ridden.Ability), ridden] : [CardDefinition.Unwrap(emblem.Ability)];
+                    ImmutableList<Ability> abilities = emblem.Ability is RiddenAbility ridden ? [CardDefinition.Unwrap(ridden.Ability), ridden]  // (A rule under a condition as on a permanent: "if you control a creature, damage that would reduce your life total …", Serra the Benevolent.)
+                        : [.. CardDefinition.AsStatics(CardDefinition.Unwrap(emblem.Ability))];
                     // "That permanent or player": a reference the resolving spell bound, fixed now, as the emblem's ability resolves later.
                     abilities = abilities.Select(a => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a, x => x is Reference { Binding: { } binding } && ctx.Binds.TryGetValue(binding, out var bound) && bound.Count > 0
                         ? new PinnedTargets(bound) : x)).ToImmutableList();

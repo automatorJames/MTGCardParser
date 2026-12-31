@@ -338,7 +338,8 @@ public sealed partial class Game
         if (obj.Zone != Zone.Hand || obj.Card.IsLand)
             return default;
         var (free, flash) = (false, false);
-        foreach (var holder in State.Battlefield)
+        // (An emblem likewise: Tamiyo, Field Researcher's.)
+        foreach (var holder in State.Battlefield.Concat(State.Emblems))
             foreach (var ability in Characteristics.Of(State, holder) is { Facts.CastsFree: true } traits ? traits.Abilities : [])
             {
                 if (FreeCastPermission(ability) is not var (play, withFlash) || play.Card is not ObjectSelector { Filter: var spells })
