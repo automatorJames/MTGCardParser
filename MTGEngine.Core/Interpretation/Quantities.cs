@@ -1220,7 +1220,9 @@ public static class Conditions
                 // "When you reveal a creature card this way": what the reveal revealed, whatever the steps since did with the cards.
                 var targets = affected.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { } revealedEarlier ? revealedEarlier
                     // "Discard a card. If you do, draw a card. If a creature card was discarded this way, …": the discard, not the draw since.
-                    : affected.Action == "Discarded" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("DiscardedThisWay"), out var discardedEarlier) ? discardedEarlier
+                    // (And "mill a card. If a land card is milled this way, create a Treasure token. If a creature card is milled this way, …"
+                    // (Old Rutstein): the card milled, not the token made since.)
+                    : affected.Action is "Discarded" or "Milled" or "Exiled" or "Destroyed" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey(affected.Action + "ThisWay"), out var doneEarlier) ? doneEarlier
                     // "Sacrifice another creature: put a +1/+1 counter on this creature. If an outlaw was sacrificed this way, …":
                     // the sacrifice, not what the step since did; what the cost sacrificed, where no step sacrificed anything.
                     : affected.Action == "Sacrificed" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("SacrificedThisWay"), out var sacrificedEarlier) ? sacrificedEarlier
