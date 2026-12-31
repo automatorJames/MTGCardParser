@@ -12,6 +12,9 @@
   <ItemGroup>
     <!-- What equipment there is, which the client reads from the same file. -->
     <EmbeddedResource Include="Gear\gear.json" LogicalName="gear.json" />
+    <!-- The rules of the shops' tournaments, and the decks that are played in them and sold. -->
+    <EmbeddedResource Include="Cup\formats.json" LogicalName="formats.json" />
+    <EmbeddedResource Include="Cup\decks.json" LogicalName="decks.json" Condition="Exists('Cup\decks.json')" />
   </ItemGroup>
 
   <ItemGroup>

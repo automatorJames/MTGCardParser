@@ -146,6 +146,7 @@ public static class WorldServices
         services.AddSingleton<Calendar>();
         services.AddSingleton<ICalendar>(x => x.GetRequiredService<Calendar>());
         services.AddSingleton<Printings>();
+        services.AddSingleton<Formats>();
         services.AddSingleton<Modules>();
         services.AddSingleton(x => new WorldStore(connectionString, x.GetRequiredService<Printings>(), x.GetRequiredService<Modules>()));
         // Only cards the engine can run are traded, or found.
