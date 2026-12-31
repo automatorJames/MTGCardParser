@@ -74,7 +74,7 @@ test('every one of them has pictures of itself, from three sides in four steps, 
     assert.ok(steps.size >= 2, `${look} ${view} does not move`)
     for (const s of steps) { assert.ok(!seen.has(s), `${look} ${view} looks like another`); seen.add(s) }
   }
-  assert.deepEqual(frameOf('knight'), { w: 20, h: 27, k: 1 })
+  assert.deepEqual(frameOf('knight'), { w: 56, h: 64, k: 0.5 })
 })
 
 test('what a blow has to touch is what is seen of a mob', () => {

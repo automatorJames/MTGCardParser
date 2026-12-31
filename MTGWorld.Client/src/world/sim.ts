@@ -162,7 +162,7 @@ export class Sim {
   readonly random = rng(99)
 
   /** Without from it is a new game, and with it one gone on with. */
-  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from, fours = [], figure = 0 }: { released?: number; /** What the player looks like (art/characters.ts, MAN and WOMAN). */ figure?: number; from?: Snapshot | null; /** Season.fours. */ fours?: readonly number[] } = {}) {
+  constructor(seed: number, color: number, world = makeOverworld(seed), { released = 0, from, fours = [], figure = 0 }: { released?: number; /** What the player looks like, one of four (art/heroes). */ figure?: number; from?: Snapshot | null; /** Season.fours. */ fours?: readonly number[] } = {}) {
     this.color = color
     this.world = world
     this.area = this.world

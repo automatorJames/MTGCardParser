@@ -1,5 +1,5 @@
 import { beastOf, type BeastView, paintBeast } from '../art/bestiary.ts'
-import { paintCharacter } from '../art/characters.ts'
+import { FINE, paintCharacter } from '../art/characters.ts'
 import { hex, Pixels } from '../art/pixels.ts'
 import type { Pose, Prop } from './act.ts'
 
@@ -48,7 +48,7 @@ const SIDE = 12, OVER = 15
 const pictures = new Map<string, HTMLCanvasElement>()
 function kept(key: string, make: () => HTMLCanvasElement) { let c = pictures.get(key); if (!c) { if (pictures.size > 220) pictures.clear(); pictures.set(key, (c = make())) } return c }
 const paint = ({ look, region, variant }: Face, view: Pose['view'], step: number): Pixels =>
-  beastOf(look) ? paintBeast(look, view as BeastView, step) : paintCharacter(look, region, view, step, false, false, variant).outline()
+  beastOf(look) ? paintBeast(look, view as BeastView, step) : paintCharacter(look, region, view, step, false, false, variant)
 const prop = (name: Prop, frame: number) => kept(`prop/${name}/${frame}`, () => {
   const rows = DRAWN[name][frame], p = new Pixels(Math.max(...rows.map(r => r.length)) + 2, rows.length + 2)
   rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') p.set(x + 1, y + 1, hex(INK[c])) }))
@@ -56,11 +56,12 @@ const prop = (name: Prop, frame: number) => kept(`prop/${name}/${frame}`, () => 
 })
 
 export class Figure {
-  /** How large it is, in its own pixels, with the room about it; and how tall and wide without. */
+  /** How large it is, in pixels of a creature, with the room about it; and how tall and wide without. A person's own pixels are finer, so many to one of those. */
   readonly w: number
   readonly h: number
   readonly tall: number
   readonly wide: number
+  readonly fine: number
   /** What it is painted on. */
   readonly canvas = document.createElement('canvas')
   private readonly face: Face
@@ -69,19 +70,21 @@ export class Figure {
   private last = ''
   constructor(face: Face) {
     this.face = face
+    const fine = this.fine = beastOf(face.look) ? 1 : FINE
     let l = Infinity, r = 0, top = Infinity, bottom = 0
     for (const view of ['front', 'side'] as const) for (const step of [0, 1, 2, 3]) {
       const p = paint(face, view, step)
       for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.solid(x, y)) { l = Math.min(l, x); r = Math.max(r, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1) }
     }
     this.box = { x: l, y: top, w: r - l, h: bottom - top }
-    this.wide = r - l; this.tall = bottom - top
-    this.w = this.canvas.width = this.wide + SIDE * 2; this.h = this.canvas.height = this.tall + OVER
+    this.wide = Math.ceil((r - l) / fine); this.tall = Math.ceil((bottom - top) / fine)
+    this.w = this.wide + SIDE * 2; this.h = this.tall + OVER
+    this.canvas.width = this.w * fine; this.canvas.height = this.h * fine
     // The head is what is highest of the middle third, from the front.
     const p = paint(face, 'front', 0), at: number[] = []
     let high = top
-    for (let y = top; y < bottom && at.length < 12; y++) { const row = Array.from({ length: p.w }, (_, x) => x).filter(x => Math.abs(x - p.w / 2) < p.w / 6 && p.solid(x, y)); if (row.length && !at.length) high = y; at.push(...row) }
-    this.head = { x: at.length ? at.reduce((a, b) => a + b) / at.length - l : this.wide / 2, y: high - top }
+    for (let y = top; y < bottom && at.length < 12 * fine; y++) { const row = Array.from({ length: p.w }, (_, x) => x).filter(x => Math.abs(x - p.w / 2) < p.w / 6 && p.solid(x, y)); if (row.length && !at.length) high = y; at.push(...row) }
+    this.head = { x: at.length ? at.reduce((a, b) => a + b) / at.length - l : (r - l) / 2, y: high - top }
   }
 
   /** Whether the shape reaches so far down on both sides that it fills its box; for a shadow. */
@@ -95,25 +98,27 @@ export class Figure {
     const { name, frame } = this.moment(pose), g = this.canvas.getContext('2d')!, key = JSON.stringify([pose.view, pose.step, pose.left, pose.dx, pose.up, pose.sink, pose.breath, pose.pale, name, frame, name && this.drift(name, pose.since), pose.gone])
     if (key === this.last) return
     this.last = key
-    g.clearRect(0, 0, this.w, this.h)
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height)
     if (pose.gone) return
-    const { box } = this, from = this.picture(pose), left = pose.left ? from.width - box.x - box.w : box.x, x = SIDE + pose.dx, floor = this.h, y = floor - box.h - pose.up
+    const { box, fine } = this, from = this.picture(pose), left = pose.left ? from.width - box.x - box.w : box.x, x = Math.floor((this.canvas.width - box.w) / 2) + pose.dx * fine, up = pose.up * fine, floor = this.canvas.height, y = floor - box.h - up
     // Its shadow, which stays on the ground.
     g.fillStyle = '#0006'
-    const sw = Math.round(box.w * 0.62) - Math.min(6, pose.up), sx = Math.round(SIDE + pose.dx + (box.w - sw) / 2)
-    g.fillRect(sx + 2, floor - 2, sw - 4, 2); g.fillRect(sx, floor - 1, sw, 1)
+    const sw = Math.round(box.w * 0.62) - Math.min(6 * fine, up), sx = Math.round(x + (box.w - sw) / 2)
+    g.fillRect(sx + 2 * fine, floor - 2 * fine, sw - 4 * fine, 2 * fine); g.fillRect(sx, floor - fine, sw, fine)
     // Three parts: down to the chest, down to the knees, and the feet, which stay where they are.
-    const chest = Math.round(box.h * 0.52), knees = Math.round(box.h * 0.84), { sink, breath } = pose, part = (a: number, b: number, down: number) => { if (b > a) g.drawImage(from, left, box.y + a, box.w, b - a, x, y + a + down, box.w, b - a) }
+    const chest = Math.round(box.h * 0.52), knees = Math.round(box.h * 0.84), sink = pose.sink * fine, breath = pose.breath * fine, part = (a: number, b: number, down: number) => { if (b > a) g.drawImage(from, left, box.y + a, box.w, b - a, x, y + a + down, box.w, b - a) }
     part(0, chest - breath, sink + breath)
     part(chest, knees - sink, sink)
     part(knees, box.h, 0)
-    if (pose.pale) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fffc'; g.fillRect(0, 0, this.w, this.h - 2); g.globalCompositeOperation = 'source-over' }
+    if (pose.pale) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fffc'; g.fillRect(0, 0, this.canvas.width, floor - 2 * fine); g.globalCompositeOperation = 'source-over' }
     if (!name) return
-    const c = prop(name, frame), hx = x + this.head.x, hy = y + this.head.y + sink + breath, [u, v] = this.drift(name, pose.since)
+    // It is as large beside a person as beside a creature.
+    const c = prop(name, frame), hx = (x + this.head.x) / fine, hy = (y + this.head.y + sink + breath) / fine, [u, v] = this.drift(name, pose.since)
     // Beside the head, or right over it for what hangs or sits there.
     const [px, py] = name === 'cloud' || name === 'stars' ? [hx - c.width / 2, hy - c.height + (name === 'stars' ? 3 : 1)] : name === 'crown' ? [hx - c.width / 2 + 0.5, hy - c.height + 2]
-      : name === 'flag' ? [Math.min(this.w - c.width, x + box.w - 5), hy + 2] : [hx + 6 + u, hy - 6 + v]
-    g.drawImage(c, Math.round(Math.max(0, Math.min(this.w - c.width, px))), Math.round(Math.max(0, py)))
+      : name === 'flag' ? [Math.min(this.w - c.width, (x + box.w) / fine - 5), hy + 2] : [hx + 6 + u, hy - 6 + v]
+    g.imageSmoothingEnabled = false
+    g.drawImage(c, Math.round(Math.max(0, Math.min(this.w - c.width, px)) * fine), Math.round(Math.max(0, py) * fine), c.width * fine, c.height * fine)
   }
 
   private moment({ prop: name, since }: Pose) {

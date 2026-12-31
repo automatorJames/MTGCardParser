@@ -58,14 +58,19 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void The_player_is_a_man_or_a_woman_and_may_change()
+    public void The_player_looks_like_one_of_four_and_may_change()
     {
         var x = Game.Begin(2, 7, null, 1);
         _begun.Add(x.Id);
         Assert.Equal(1, x.Figure);
         Assert.Equal(0, Begin().Figure);
-        Assert.Equal(0, Game.Dress(x.Id, 0).Figure);
-        Assert.Equal(0, Game.Open(x.Id).Figure);
+        foreach (var figure in new[] { 0, 1, 2, 3 })
+        {
+            Assert.Equal(figure, Game.Dress(x.Id, figure).Figure);
+            Assert.Equal(figure, Game.Open(x.Id).Figure);
+        }
+        Assert.Equal(0, Game.Dress(x.Id, 4).Figure);
+        Assert.Equal(0, Game.Dress(x.Id, -1).Figure);
     }
 
     [Fact]

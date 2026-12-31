@@ -17,7 +17,7 @@ function Asked({ with: w, onClose, open, game }: ScreenProps) {
   return (
     <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} will duel you`}>
       <h2>A duel in the hall</h2>
-      <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
+      <Portrait look={it.look} region={it.region} variant={it.variant} k={3} whole />
       <blockquote><b>{it.name}</b>“{r.asks}”</blockquote>
       <p>You and {it.name} each stake a card, drawn at random from your decks. The winner keeps both.{fared ? ` You have met this deck before: won ${fared[0]}, lost ${fared[1]}.` : ''}</p>
       {trades ? <p>{it.name} would like to trade cards as well.</p> : null}

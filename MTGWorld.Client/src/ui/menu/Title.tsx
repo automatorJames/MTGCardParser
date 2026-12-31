@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { frameOf, paintBeast } from '../../art/bestiary.ts'
-import { CLICK, CROUCH, paintCharacter, TUCK, type View } from '../../art/characters.ts'
+import { CLICK, CROUCH, FINE, paintCharacter, SPRITE_H, SPRITE_W, TUCK, type View } from '../../art/characters.ts'
 import type { Pixels, RGB } from '../../art/pixels.ts'
 
 // What is alive in the picture behind the menu (Menu.tsx, 1920 by 1080, with nobody in it): drawn on it by the page, someone in
@@ -8,7 +8,7 @@ import type { Pixels, RGB } from '../../art/pixels.ts'
 // nothing, as the world itself isn't running yet; but it knows every creature there is, so the menu doesn't wait for it.
 
 const WIDE = 1920, HIGH = 1080, FPS = 30
-/** How large a pixel of someone standing before the castle is, in the picture's own. */
+/** How large a pixel of a creature before the castle is, in the picture's own; those of a person are finer. */
 const W = 3.5, H = 3.65
 
 interface Scene {
@@ -89,7 +89,7 @@ export function Title({ color, figure }: { color: number; figure: number }) {
         const beat = now % 9, hop = since > 2 && beat < 0.55 ? Math.sin((beat / 0.55) * Math.PI) * 46 : 0, landed = since - 0.4
         const [dx, dy] = cursor ? [(cursor[0] - ox) / k - hx, (cursor[1] - oy) / k - (hy - 50)] : [0, 1], [view, left] = hop ? ['side' as View, dx < 0] : seen(dx, dy)
         const step = first > 0 ? TUCK : landed < 0.13 || (hop === 0 && beat > 0.55 && beat < 0.65 && since > 2) ? CROUCH : hop ? CLICK : 0
-        stand(cell(`${shown}/${who.current}/${view}/${step}/${left}`, light, () => paintCharacter('hero', shown, view, step, left, false, who.current)), hx, hy, 20 * W, 27 * H, first * first * 420 + hop, left)
+        stand(cell(`${shown}/${who.current}/${view}/${step}/${left}`, light, () => paintCharacter('hero', shown, view, step, left, false, who.current)), hx, hy + 4, (SPRITE_W / FINE) * W, (SPRITE_H / FINE) * H, first * first * 420 + hop, left)
       }
       const other = fall(0.3), length = s.to - s.from, gone = (now * s.pace) % (length * 2 + s.pace * 5), rest = s.pace * 2.5
       if (since > 0.3) {

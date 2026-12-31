@@ -43,7 +43,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
     <div className="sheet own-shop caller" role="dialog" aria-label={beast?.name ?? one.name}>
       <Huge />
       <div className="paper">
-        <div className="own-face">{beast ? <Creature look={beast.look} k={5} still={!!over} /> : <Portrait look="villager" region={c.seed % 5} variant={one.variant} k={6} whole />}<h2>{beast?.name ?? one.name}</h2></div>
+        <div className="own-face">{beast ? <Creature look={beast.look} k={5} still={!!over} /> : <Portrait look="villager" region={c.seed % 5} variant={one.variant} k={3} whole />}<h2>{beast?.name ?? one.name}</h2></div>
         <div className="deal">
           <Says says={says} />
           {card ? <div className="own-wanted"><PixelCard card={card} width={186} copy={{ id: c.copy || c.seed, wear: c.wear, grade, foil: c.foil }} offered={sells && !over ? c.set ?? true : undefined} /><Mark of={{ grade, foil: c.foil }} /></div> : null}

@@ -10,8 +10,8 @@ import { type Area, groundAt, Hurdle, type PropType, type Site, wetAt, tileAt } 
 import { hash2 } from '../world/rng.ts'
 import { realm } from '../world/systems/territories.ts'
 import { type Actor, GRAVITY, type Happening, type Interest, isActor, LEAP, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
-import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast } from '../art/bestiary.ts'
-import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
+import { type BeastLook, type BeastView, beastOf, frameOf, heightOf, paintBeast, widthOf } from '../art/bestiary.ts'
+import { ARM, CLICK, CROUCH, FINE, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
 import { REEL, SAT } from '../art/legs.ts'
 import { Smoothing } from './smoothing.ts'
 import type { Pose } from '../feet.ts'
@@ -531,7 +531,7 @@ export class Diorama {
         ghost: eight ? moonlit(new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] }), true)
           // A courier in the thick of a wood shows through it, or no one would see it struggle.
           : a.traits?.behavior === 'flee' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
-        ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p) : null,
+        ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p, beast ? 1 : FINE) : null,
       }
       this.sprites.set(key, m)
     }
@@ -726,7 +726,7 @@ export class Diorama {
         f.body.position.y += 0.12 * down
       }
     }
-    if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, frame.w, frame.h)
+    if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, frame.w, frame.h, beastOf(o.look) ? 1 : FINE)
     if (f.ghost && mat.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.rotation.copy(f.body.rotation); f.ghost.visible = hero ? o.mood !== 'fallen' : o.mood === 'squeeze' }
     f.blob.visible = hover > 0 || o.z > (hero && wetAt(this.area, o.x, o.y) ? SURFACE : 0.03)
     const wet = hero && wetAt(this.area, o.x, o.y)
@@ -741,7 +741,7 @@ export class Diorama {
     const off = (a: Actor) => Math.hypot(a.x - me.x, a.y - me.y), robbers = sim.system<Night>('night').robbers
     // One that lies in wait isn't given away.
     const foes = sim.actors.filter(a => off(a) < SIGHT.far && (robbers.some(r => r.a === a && r.doing !== 'lurk') || (a.traits && a.mood === 'chase'))).sort((a, b) => off(a) - off(b)).slice(0, CLEARINGS - 1)
-    const seen = (a: Actor): Seen => { const ground = groundAt(this.area, a.x, a.y) * STEP, tall = heightOf(a.look) * a.size, wide = (frameOf(a.look).w / PX) * frameOf(a.look).k * a.size; return { id: a.id, x: a.x, y: ground + Math.max(0, a.z) + tall / 2, z: a.y, wide: Math.min(wide, 2.6), tall: Math.min(tall, 3.2), ground } }
+    const seen = (a: Actor): Seen => { const ground = groundAt(this.area, a.x, a.y) * STEP, tall = heightOf(a.look) * a.size, wide = widthOf(a.look) * a.size; return { id: a.id, x: a.x, y: ground + Math.max(0, a.z) + tall / 2, z: a.y, wide: Math.min(wide, 2.6), tall: Math.min(tall, 3.2), ground } }
     return foes.length ? [...foes.map(seen), ...(off(foes[0]) < SIGHT.fight ? [seen(me)] : [])] : []
   }
 
@@ -765,12 +765,12 @@ export class Diorama {
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
 
   /** Puts a ring round a sprite of so many pixels, wherever its card stands. */
-  private encircle(m: THREE.Material, card: { position: THREE.Vector3; scale: THREE.Vector3; rotation: THREE.Euler }, w: number, h: number) {
+  private encircle(m: THREE.Material, card: { position: THREE.Vector3; scale: THREE.Vector3; rotation: THREE.Euler }, w: number, h: number, wide = 1) {
     this.ring.visible = true
     this.ring.material = m
-    this.ring.scale.set((card.scale.x * (w + 2)) / w, (card.scale.y * (h + 2)) / h, 1)
+    this.ring.scale.set((card.scale.x * (w + wide * 2)) / w, (card.scale.y * (h + wide * 2)) / h, 1)
     this.ring.position.copy(card.position)
-    this.ring.position.y -= card.scale.y / h
+    this.ring.position.y -= (card.scale.y * wide) / h
     this.ring.rotation.copy(card.rotation)
   }
 
@@ -1051,9 +1051,9 @@ export class Diorama {
     if (!on) return
     const of = 24, me = sim.player, t = Math.min(1, sim.sinceSwing / SLASH.open), way = sim.swungAt + sim.sweepWay * SLASH.half * (1 - 2 * (1 - t) ** 2)
     // A card stands up and the slash lies flat, so what is a circle on the ground is a little squat on the card.
-    const x = Math.cos(way), y = Math.sin(way) * 0.83, at = ((Math.round((Math.atan2(y, x) / (Math.PI * 2)) * of) % of) + of) % of, key = `${me.region}/${at}/${this.sooty}`
+    const x = Math.cos(way), y = Math.sin(way) * 0.83, at = ((Math.round((Math.atan2(y, x) / (Math.PI * 2)) * of) % of) + of) % of, key = `${me.region}/${me.variant}/${at}/${this.sooty}`
     let m = this.arms.get(key)
-    if (!m) this.arms.set(key, (m = moonlit(shining(new THREE.MeshLambertMaterial({ map: texture(paintArm(me.region, at, of).canvas()), alphaTest: 0.5, side: THREE.DoubleSide, color: this.sooty ? 0x5e5560 : 0xffffff }), 0, true))))
+    if (!m) this.arms.set(key, (m = moonlit(shining(new THREE.MeshLambertMaterial({ map: texture(paintArm(me.region, at, of, me.variant).canvas()), alphaTest: 0.5, side: THREE.DoubleSide, color: this.sooty ? 0x5e5560 : 0xffffff }), 0, true))))
     this.arm.material = m
     const { view, left } = TURN[Math.max(0, hero.dir)], [u, v] = shoulder(view, left), s = hero.body.scale
     this.arm.position.copy(hero.body.position)
@@ -1133,7 +1133,7 @@ export class Diorama {
 /** Frees what a plant doesn't share with others of its kind. */
 function uproot(m: THREE.Mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); if (m.userData.own) m.geometry.dispose() }
 
-const ringed = (p: Pixels) => new THREE.MeshBasicMaterial({ map: texture(p.ring([255, 232, 160]).canvas()), alphaTest: 0.5, fog: false })
+const ringed = (p: Pixels, wide = 1) => new THREE.MeshBasicMaterial({ map: texture(p.ring([255, 232, 160], wide).canvas()), alphaTest: 0.5, fog: false })
 
 function blobTexture(): THREE.Texture {
   const p = new Pixels(PX, PX)

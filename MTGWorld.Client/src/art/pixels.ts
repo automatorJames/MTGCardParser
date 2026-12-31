@@ -94,8 +94,9 @@ export class Pixels {
     return m
   }
 
-  /** A ring of one color just outside everything painted, on a canvas a pixel larger on every side. */
-  ring(c: RGB): Pixels {
+  /** A ring of one color just outside everything painted, on a canvas a pixel larger on every side; or two pixels wide, on one so much larger. */
+  ring(c: RGB, wide = 1): Pixels {
+    if (wide > 1) { const one = this.ring(c), two = one.ring(c); for (let y = 0; y < one.h; y++) for (let x = 0; x < one.w; x++) if (one.solid(x, y)) two.set(x + 1, y + 1, c); return two }
     const m = new Pixels(this.w + 2, this.h + 2)
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++)
