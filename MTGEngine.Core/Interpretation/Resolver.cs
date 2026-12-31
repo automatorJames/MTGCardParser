@@ -1192,6 +1192,15 @@ public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, in
 
 public static class TargetSlots
 {
+    /// <summary>Whether a target is said to be another than those before it: "another target creature", "two other target creatures", "target creature other than …".</summary>
+    public static bool SaysOther(IrNode selector) => selector switch
+    {
+        ObjectSelector named => named.Other || named.Filter?.Qualifiers?.Any(x => x is { Vocabulary: "CountSuffix", Quality: "Other" }) == true
+            || named.Filter?.With?.Any(x => x is Related { Relation: Relation.OtherThan }) == true,
+        Union either => either.Members.Any(SaysOther),
+        _ => false,
+    };
+
     /// <summary>
     /// Every target selector among the effects, in walk order; players and objects alike. A selector bound to a
     /// name another one already has is the same target again ("target creature gets +1/+1 and gains flying"), not

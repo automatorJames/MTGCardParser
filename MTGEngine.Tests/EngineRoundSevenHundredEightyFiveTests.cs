@@ -135,7 +135,7 @@ public sealed class EngineRoundSevenHundredEightyFiveTests
         var thopter = Put(game, Cards.Named("Ornithopter"), 1);
         var anthem = Put(game, Cards.Named("Glorious Anthem"), 1);
         var forest = Put(game, Cards.Basic("Forest"), 1);
-        aim.Wanted = [TargetRef.Of(thopter), TargetRef.Of(bear), TargetRef.Of(anthem), TargetRef.Of(forest)];
+        aim.Wanted = [TargetRef.Of(bear), TargetRef.Of(thopter), TargetRef.Of(anthem), TargetRef.Of(forest)];
         Lands(game, "Mountain", "Mountain", "Forest", "Forest");
         var decimate = Put(game, Cards.Named("Decimate"), 0, Zone.Hand);
         Settle(game);

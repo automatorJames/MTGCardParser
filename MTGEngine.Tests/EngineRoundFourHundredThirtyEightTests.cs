@@ -100,7 +100,6 @@ public sealed class EngineRoundFourHundredThirtyEightTests
         var you = new Splicer(splice);
         var game = Started(you, new Splicer(false));
         var knight = Put(game, Creature("Knight", "{W}", 2, 2), 0);
-        // (A spell's object targets are kept distinct here, so the spliced effect targets another creature.)
         Put(game, Creature("Bear", "{1}{G}", 2, 2), 1);
         you.Target = knight;
         Put(game, Cards.Basic("Plains"), 0);
@@ -133,7 +132,8 @@ public sealed class EngineRoundFourHundredThirtyEightTests
         var (game, _, knight) = CastArcane(splice: true, "Hundred-Talon Strike");
 
         Assert.True(game.State.Object(knight).Tapped);
-        Assert.Equal(3, Stats(game, knight).Power);
-        Assert.Equal(3, Stats(game, game.State.Battlefield.First(x => x.Card.Name == "Bear").Id).Power);
+        // The spliced text has a target of its own, which may be the same creature.
+        Assert.Equal(4, Stats(game, knight).Power);
+        Assert.Equal(2, Stats(game, game.State.Battlefield.First(x => x.Card.Name == "Bear").Id).Power);
     }
 }

@@ -3752,17 +3752,17 @@ public sealed partial class Game
 
     ImmutableList<TargetRef> ChooseTargetsAsked(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, TargetRef? about, int amount, bool xChosen, PlayerId? judgedBy, Func<TargetRef, bool> allowed, bool flagbearers, bool cancelable, ImmutableDictionary<string, ImmutableList<TargetRef>> bound)
     {
+        List<TargetRef> targets = [];
         // Only the player whose spell or ability it is may back out (not an opponent choosing its targets for them).
         DecisionResponse Ask(ChooseTargets asked)
         {
             var mayCancel = cancelable && asked.Player == player;
-            var response = Decide(asked with { Cancelable = mayCancel, TriggerAmount = amount });
+            var response = Decide(asked with { Cancelable = mayCancel, TriggerAmount = amount, Already = targets.Count > 0 ? [.. targets] : null });
             if (mayCancel && response.Cancel)
                 throw new TargetingCancelled();
             return response;
         }
         var judge = judgedBy ?? player;
-        List<TargetRef> targets = [];
         List<int> counts = [];
         _lastTargetCounts = [];
         var chosenSoFar = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
@@ -3801,10 +3801,10 @@ public sealed partial class Game
                 }
                 slot = slot with { Count = slot.Count - taking.Count };
             }
-            // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can unless the spell says "any other target" (Arc Trail).
+            // The same one may be chosen for each "target" a spell says (601.2c: Magma Opus damages a creature and taps it), but not for "another target", "any other target" (Arc Trail).
             var mode = ModeOf(each);
             var taken = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") == mode).SelectMany(c => c.Value).ToHashSet();
-            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => (!TargetSlots.SaysOther(slot.Selector) || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // "Each mode must target a different player": not one another mode has, nor the only one a mode after it could have.
             if (slot.Selector is PlayerSelector && mode.StartsWith("#m" + Modal.DifferentPlayersMark, StringComparison.Ordinal))
             {

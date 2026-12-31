@@ -758,7 +758,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             var otherwise = score;
             score = x => x.Object is { } id && openers.Contains(id) && TargetIntent.TakesOut(state, targets, state.Object(id)) ? 100 + otherwise(x) : otherwise(x);
         }
-        var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
+        var ranked = targets.Candidates.Select(x => (Target: x, Score: Again(targets, x, score(x)))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // "With different powers": the best of those alike.
         if (targets.Unlike is { } unlike)
             ranked = Filters.DistinctBy(ranked, unlike, state, x => state.Object(x.Target.Object.Value) ?? state.LastKnownOf(x.Target.Object.Value)).ToList();
@@ -777,8 +777,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     public static List<(TargetRef Target, double Score)> Rank(GameState state, ChooseTargets targets, bool cardWards = true)
     {
         var score = Scorer(state, targets, true, true, false, cardWards);
-        return targets.Candidates.Select(x => (x, score(x))).OrderByDescending(x => x.Item2).ToList();
+        return targets.Candidates.Select(x => (x, Again(targets, x, score(x)))).OrderByDescending(x => x.Item2).ToList();
     }
+
+    /// <summary>A target the same spell already has comes after every other one worth choosing.</summary>
+    static double Again(ChooseTargets targets, TargetRef target, double score) => score > 0.001 && targets.Already?.Contains(target) == true ? 0.001 : score;
 
     /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
     static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false, bool cardWards = true, bool wiseLands = false, bool wiseCosts = false)

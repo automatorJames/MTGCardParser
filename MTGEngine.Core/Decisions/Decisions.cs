@@ -37,6 +37,9 @@ public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList
     /// offered, and of two alike only the one picked first counts (Game.Decide). Null: any may go together.
     /// </summary>
     public ObjectFilter Unlike { get; init; }
+
+    /// <summary>The targets chosen before for the other "target"s of the same spell or ability; they may be chosen again unless it says "another". Null for none.</summary>
+    public ImmutableList<TargetRef> Already { get; init; }
 }
 
 /// <summary>A cost being paid by choosing objects: what happens to them, the spell or the ability's source, and its targets.</summary>
