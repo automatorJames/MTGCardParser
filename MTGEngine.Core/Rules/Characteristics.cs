@@ -49,7 +49,7 @@ public sealed record Characteristics(
     public static string BlockAllowance(string count) =>
         count is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : AdditionalBlocks(count) is var more and > 1 ? $"BlockAdditional{more}" : "BlockAdditional";
 
-    /// <summary>How many creatures beyond the first this one may block: the most any "can block an additional …" on it allows.</summary>
+    /// <summary>How many creatures beyond the first this one may block: every "can block an additional …" on it together.</summary>
     public int ExtraBlocks => Restrictions.Contains("BlockAdditional") || Restrictions.Any(x => x.StartsWith("BlockAdditional", StringComparison.Ordinal))
         ? Restrictions.Where(x => x.StartsWith("BlockAdditional", StringComparison.Ordinal)).Max(x => int.TryParse(x["BlockAdditional".Length..], out var more) ? more : 1)
         : 0;
@@ -634,6 +634,16 @@ public sealed record Characteristics(
                 abilities.AddRange(Game.GrantedAbilities(keyword));
             }
 
+        // "Can block an additional creature" is cumulative: two of them let it block three (Brave the Sands' rulings).
+        var extraBlocks = 0;
+        bool AddsBlocks(string allowance)
+        {
+            if (!allowance.StartsWith("BlockAdditional", StringComparison.Ordinal))
+                return false;
+            extraBlocks += int.TryParse(allowance["BlockAdditional".Length..], out var more) ? more : 1;
+            return true;
+        }
+
         foreach (var effect in temporary)
         {
             power += effect.Power;
@@ -641,7 +651,8 @@ public sealed record Characteristics(
             if (changes is not null && (effect.Power, effect.Toughness) != (0, 0))
                 changes.Add(new(effect.From, effect.Power, effect.Toughness, true));
             foreach (var restriction in effect.Restrictions ?? [])
-                restrictions.Add(restriction);
+                if (!AddsBlocks(restriction))
+                    restrictions.Add(restriction);
             rules.AddRange(effect.CombatRules ?? []);
         }
 
@@ -895,7 +906,8 @@ public sealed record Characteristics(
                     break;
                 // "Can block an additional creature each combat", "can block any number of creatures".
                 case CanBlock { Count: { } howMany }:
-                    restrictions.Add(BlockAllowance(howMany));
+                    if (BlockAllowance(howMany) is var allowed && !AddsBlocks(allowed))
+                        restrictions.Add(allowed);
                     break;
                 // "Can block an additional creature each combat for each equipment attached to this creature."
                 case ForEachOf { Effect: CanBlock { Count: "AnAdditionalCreature" }, Count: var perEach }:
@@ -903,8 +915,7 @@ public sealed record Characteristics(
                     _judgingCondition++;
                     try { extra = Quantities.Evaluate(perEach, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = obj.Id == source.Id ? null : TargetRef.Of(obj.Id) }) ?? 0; }
                     finally { _judgingCondition--; }
-                    if (extra > 0)
-                        restrictions.Add(extra > 1 ? $"BlockAdditional{extra}" : "BlockAdditional");
+                    extraBlocks += Math.Max(0, extra);
                     break;
                 case CantBeActivated cantActivate:
                     // "Its activated abilities with {t} in their costs can't be activated": only those.
@@ -947,6 +958,8 @@ public sealed record Characteristics(
                     break;
             }
 
+        if (extraBlocks > 0)
+            restrictions.Add(extraBlocks > 1 ? $"BlockAdditional{extraBlocks}" : "BlockAdditional");
         if (loseCreatureTypes)
             keywords.Remove("Changeling");
         if (takesEveryCreatureType)
