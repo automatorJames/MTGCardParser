@@ -4,9 +4,9 @@ import { Mark } from './Copies.tsx'
 import { type Laid, laid, PixelCard } from './PixelCard.tsx'
 import type { Copy } from './world.ts'
 
-/** The card at a place on a screen: under the pointer itself, or under what lies over it, as its mark, its price or its shine. */
+/** The card at a place on a screen: under the pointer itself, or under what lies over it, as its mark, its price or its grip in a pile. */
 function cardAt(target: Element | null): Laid | undefined {
-  const card = target?.closest('.pixel-card') ?? target?.closest('.ware, .shown, .own-wanted, .pane')?.querySelector('.pixel-card')
+  const card = target?.closest('.pixel-card') ?? target?.closest('.ware, .shown, .own-wanted, .pane, .deck-card')?.querySelector('.pixel-card')
   return card ? laid.get(card) : undefined
 }
 

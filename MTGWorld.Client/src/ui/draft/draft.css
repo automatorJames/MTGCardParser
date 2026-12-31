@@ -96,6 +96,9 @@
 .draft .pile-head b { color: #ffd98a; font-weight: 400; }
 .draft .pile .one { position: absolute; left: 0; box-shadow: 0 -1px 4px #0007; }
 .draft .pile .one:hover { z-index: 1; }
+/* It is pointed at by its head alone (PileGrip), so that the one in front doesn't keep the pointer from the next. */
+.draft .pile .one, .draft .pile .one * { pointer-events: none; }
+.draft .pile .one .pile-grip { position: absolute; z-index: 2; left: 0; right: 0; top: 0; pointer-events: auto; }
 .draft .pile .one:hover .pixel-card { filter: brightness(1.1); }
 
 /* The deck. */

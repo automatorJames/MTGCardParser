@@ -32,6 +32,12 @@ const LASSO_START = 5
 const OVERLAP = 0.14
 
 /**
+ * Where a card in a pile can be pointed at: its name bar, or all of it if none lies over it (without high). The card pointed
+ * at comes to the front, and the rest of it lets the pointer through, so that on the way down each name bar brings up its own.
+ */
+export const PileGrip = ({ high }: { high?: number }) => <span className="pile-grip" style={{ height: high ?? '100%' }} />
+
+/**
  * The deck laid out as MTGO does: a pile per mana value (lands last), every copy drawn, the sideboard beside it.
  * Click takes a copy out, shift-click moves it to the other board, right-click adds another. Dragging a rectangle
  * (from anywhere, cards included) picks every copy it touches, shift adding to what's picked; then a click, shift-click
@@ -118,17 +124,18 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBa
     e.stopPropagation()
     e.preventDefault()
   }
+  const tall = Math.round(width * 1.3929), step = Math.round(tall * OVERLAP)
   const draw = (board: Board, groups: Pile[]) => groups.map((pile) => (
     <div className="pile" key={`${board}-${pile.label}`}>
       <div className="pile-label">{pile.label === 'Lands' ? 'Lands' : `${pile.label} mana`} <span className="hint">({pile.count})</span></div>
-      <div className="pile-cards" style={{ height: Math.round(width * 1.3929) + Math.max(0, pile.count - 1) * Math.round(width * 1.3929 * OVERLAP), width }}>
+      <div className="pile-cards" style={{ height: tall + Math.max(0, pile.count - 1) * step, width }}>
         {pile.cards.flatMap(({ card, count, printing }, i, all) => {
           const before = all.slice(0, i).reduce((n, x) => n + x.count, 0)
           return Array.from({ length: count }, (_, k) => {
             const key = keyOf(board, card.name, k)
             const isPicked = live.includes(key), isFixed = board === 'main' && k === 0 && card.name === fixed?.name
             return (
-              <div key={`${card.name}-${k}`} className={`pile-slot${isPicked ? ' picked' : ''}${isFixed ? ' fixed' : ''}`} data-pick={key} style={{ top: (before + k) * Math.round(width * 1.3929 * OVERLAP) }}>
+              <div key={`${card.name}-${k}`} className={`pile-slot${isPicked ? ' picked' : ''}${isFixed ? ' fixed' : ''}`} data-pick={key} style={{ top: (before + k) * step }}>
                 <CardImage
                   card={card}
                   printing={printing}
@@ -136,7 +143,7 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBa
                   onHover={onHover}
                   onClick={(e: MouseEvent) => (isPicked ? batch(e.shiftKey ? 'move' : 'remove') : e.shiftKey ? onMove(card.name, board) : onRemove(card.name, board))}
                   onContextMenu={(e: MouseEvent) => { e.preventDefault(); if (isPicked) batch('add'); else onAddCopy(card, board) }}
-                />
+                ><PileGrip high={before + k < pile.count - 1 ? step : undefined} /></CardImage>
                 {isFixed ? <span className="fixed-tag" title={fixed!.why}>{fixed!.label}</span> : null}
               </div>
             )

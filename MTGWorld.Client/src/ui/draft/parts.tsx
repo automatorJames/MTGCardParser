@@ -6,6 +6,7 @@ import { current } from '../../cards/world.ts'
 import type { PackCard } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import type { Laid } from '../../draft/piles.ts'
+import { PileGrip } from '@duel/decks/DeckPiles'
 
 const faces = new Map<string, string>()
 /** Someone at the table, as they are painted in the world; without a name, the player. */
@@ -58,7 +59,7 @@ export function Piles({ piles, width, high, across, gap = 10, onClick, onLook, m
       {columns.map(p => (
         <div key={p.key} className="pile" style={{ width, height: high }}>
           {heads ? <span className="pile-head">{p.of ? heads(p.of.key, p.of.cards) : null}</span> : null}
-          {p.cards.map((t, i) => <OneCard key={t.at} tile={t} width={width} onClick={onClick} onLook={onLook} className={mark?.(t)} style={{ top: head + i * step }} />)}
+          {p.cards.map((t, i) => <OneCard key={t.at} tile={t} width={width} onClick={onClick} onLook={onLook} className={mark?.(t)} style={{ top: head + i * step }}><PileGrip high={i < p.cards.length - 1 ? step : undefined} /></OneCard>)}
         </div>
       ))}
     </div>

@@ -81,6 +81,12 @@ button.small { font-size: 12px; padding: 1px 8px; }
 .pile-cards { position: relative; }
 .pile-slot { position: absolute; left: 0; }
 .pile-slot:hover { z-index: 5; }
+/* A card is pointed at by its grip alone (PileGrip), also while it lies in front of the others. */
+.pile-slot, .pile-slot > .deck-card, .pile-slot > .deck-card * { pointer-events: none; }
+.pile-slot > .deck-card > .pile-grip { position: absolute; z-index: 1; left: 0; right: 0; top: 0; pointer-events: auto; }
+/* The grip goes into the corners, or one would fall between two cards there. */
+.pile-slot > .deck-card { overflow: visible; }
+.pile-slot > .deck-card > img { border-radius: inherit; }
 .piles { position: relative; user-select: none; }
 .pile-slot.picked > * { outline: 3px solid #e0b040; outline-offset: -2px; border-radius: 6px; }
 .lasso { position: absolute; z-index: 20; border: 1px dashed #e0b040; background: #e0b04022; pointer-events: none; }
