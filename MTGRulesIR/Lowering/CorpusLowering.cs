@@ -495,7 +495,7 @@ public sealed class CorpusLowering
         // "If X is 2 or less, it enters tapped", "otherwise, it enters with three …", "exile the tokens at …" (AlsoAsItEnters).
         abilities = AlsoAsItEnters.Restore(abilities, merge: fromReminders.Count == 0);
         // "Put a creature card … onto the battlefield. That creature gains haste", "sacrifice another creature" (WhichOneIsMeant).
-        abilities = WhichOneIsMeant.Restore(abilities, line.SourceText.FormattedText);
+        abilities = SelfReferenceRepair.OrAToken(WhichOneIsMeant.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
         // "During your turn, you may play cards from your graveyard": a permission that stands (StandingPermissions).
         abilities = StandingPermissions.Restore(abilities, split: fromReminders.Count == 0);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell

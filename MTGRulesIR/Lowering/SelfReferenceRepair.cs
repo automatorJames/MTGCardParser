@@ -630,6 +630,19 @@ public static class SelfReferenceRepair
         static IrNode OfItsOwn(IrNode node) => node is PlayerDoes { Player: Reference, Effect: AddMana adding } ? adding : node;
     }
 
+    static readonly System.Text.RegularExpressions.Regex _orAToken = new(@"\bsacrifice another \w+ or an? (?<token>\w+) token\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>"Sacrifice another creature or a Blood token" (Anje, Maid of Dishonor): a token, which another Blood artifact isn't.</summary>
+    public static List<Ability> OrAToken(List<Ability> abilities, string text)
+    {
+        if (text is null || _orAToken.Match(text) is not { Success: true } said)
+            return abilities;
+        return abilities.Select(ability => (Ability)Rewrite(ability, node => node is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Other: true, Filter: { Kinds: [var one, var token] } filter } objects } sacrifice
+            && token.Value.Equals(said.Groups["token"].Value, StringComparison.OrdinalIgnoreCase)
+            ? sacrifice with { Objects = new Union([objects with { Filter = filter with { Kinds = [one] }, Binding = null }, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Token), nameof(ObjectKind))], Qualifiers: [new Qualifier(token.Value, Vocabulary: "CreatureType")]))], Connective.Or) }
+            : node)).ToList();
+    }
+
     /// <summary>"Target player adds three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): theirs, and a target, which makes it no mana ability.</summary>
     public static List<Ability> TargetPlayerAdds(List<Ability> abilities, string text)
     {
