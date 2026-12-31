@@ -200,11 +200,12 @@ const digging = shops(6, { light: [255, 242, 212], sky: [190, 214, 206], bright:
 const works = shops(7, { light: [255, 226, 184], sky: [160, 168, 160], bright: 0.68, fog: [32, 28, 24], mote: [255, 216, 160], moteFall: -0.25, motes: 0.5 }, {
   manner: cogManner,
   more(kit, rooms) {
-    const { area, shop, room, Z, w } = rooms, wheels = WHEELS.map(([x, y, k, n], i) => loose(kit, cogModel(k, n, i % 2 ? hex('#b8703a') : hex('#d8a34a')), room.x + 1 + x * (w - 2), y, Z(1.14 + (i % 2) * 0.03))), train = [0, 1, 2, 3, 4].map(n => loose(kit, carModel(n, shop.tone), 0, RAIL.y + 0.035, Z(RAIL.z)))
-    const at = area.sites.find(s => s.piece === 'cog sorter')!, bins = loose(kit, binsModel(), at.x, 0.38, at.y, at), arm = loose(kit, armModel(), at.x, 0.46, at.y, at), held = FRAMES.map((_, i) => loose(kit, heldModel(i), 0, 0, 0)), long = w + 3
+    const { area, shop, room, Z, w } = rooms, at = area.sites.find(s => s.piece === 'cog sorter'), wheels = (at ? [] : WHEELS).map(([x, y, k, n], i) => loose(kit, cogModel(k, n, i % 2 ? hex('#b8703a') : hex('#d8a34a')), room.x + 1 + (shop.mirrored ? 1 - x : x) * (w - 2), y, Z(1.14 + (i % 2) * 0.03))), train = [0, 1, 2, 3, 4].map(n => loose(kit, carModel(n, shop.tone), 0, RAIL.y + 0.035, Z(RAIL.z)))
+    const bins = at && loose(kit, binsModel(), at.x, 0.38, at.y, at), arm = at && loose(kit, armModel(), at.x, 0.46, at.y, at), held = at ? FRAMES.map((_, i) => loose(kit, heldModel(i), 0, 0, 0)) : [], long = w + 3
     return (_, clock) => {
       wheels.forEach((w, i) => { w.rotation.z = (clock * 0.5 * (i % 2 ? -1 : 1) * 0.62) / WHEELS[i][2] })
       train.forEach((c, i) => { const x = (clock * 0.95) % (long + 5) - i * 0.62; c.position.x = room.x + 0.4 + x; c.visible = x > 0.75 && x < w - 1.55; c.position.y = RAIL.y + 0.035 + Math.abs(Math.sin(clock * 9 + i)) * 0.012 })
+      if (!at || !bins || !arm) return
       // It takes one from the hopper at the back, and has the right box come round to it by the time it has turned to the front.
       const every = 2.4, n = Math.floor(clock / every), u = (clock % every) / every, turn = (a: number) => a * a * (3 - 2 * a), box = (n * 5) % 6, was = ((n - 1) * 5 + 600) % 6, angle = (i: number) => Math.PI / 2 - (i / 6) * Math.PI * 2, from = angle(was), by = (((angle(box) - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI
       bins.rotation.y = -(from + by * turn(Math.min(1, u * 1.6)))
