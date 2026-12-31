@@ -1180,6 +1180,12 @@ public static class Interpreter
                             bindings[binding] = [TargetRef.Of(dealer)];
                         if (damage.Source is Reference { Binding: { } referenced })
                             bindings[referenced] = [TargetRef.Of(dealer)];
+                        // "Target creature you control and up to one other target legendary creature you control each deal damage equal to
+                        // their power": "their" is the one dealing, whichever part named it, and though the other part has none.
+                        if (damage.Source is Union { Members: { } dealers })
+                            foreach (var part in dealers.OfType<ObjectSelector>())
+                                if (part.Binding is { } partName)
+                                    bindings[partName] = [TargetRef.Of(dealer)];
                         // "Each of those creatures deals damage equal to its toughness to the other": "its" is the one dealing,
                         // whichever of them the word was bound to.
                         if (sources.Count > 1)
