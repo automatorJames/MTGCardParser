@@ -471,7 +471,11 @@ public static class Resolver
             case ObjectSelector pooled when PoolOf(pooled, ctx) is { } pool:
             {
                 // A sacrificed token is gone; it's judged as it last was.
-                GameObject Known(ObjectId id) => state.Object(id) ?? state.LastKnownOf(id);
+                // "The number of artifacts they controlled that were put into a graveyard this way": whose each was as it left, though it is in its owner's
+                // graveyard now (Builder's Bane at a stolen one).
+                var asItLeft = pooled.Filter.Controller is not null
+                    && pooled.Filter.Qualifiers?.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "DestroyedThisWay" or "PutIntoAGraveyardThisWay" or "SacrificedThisWay" or "ReturnedThisWay", Negated: false }) == true;
+                GameObject Known(ObjectId id) => asItLeft && state.Object(id) is not { Zone: Zone.Battlefield } && state.LastKnownOf(id) is { } left ? left : state.Object(id) ?? state.LastKnownOf(id);
                 // (A counted pick of them is offered those alike too; Choose keeps them apart.)
                 var matching = Filters.DistinctBy(pool.Where(id => Known(id) is { } obj && PoolMatches(pooled.Filter, obj, ctx)),
                     pooled.Quantifier is Quantifier.Count or Quantifier.Any && ctx.Game is not null ? Filters.AlikeToo(pooled.Filter) : pooled.Filter, state, Known).ToImmutableList();
