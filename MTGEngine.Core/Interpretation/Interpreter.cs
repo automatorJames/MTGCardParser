@@ -797,6 +797,13 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "If it's a Bison card, you may put it onto the battlefield. If it's a creature card, you may reveal it and put it into your
+            // hand" (Bison Whistle): the card that has been put onto the battlefield isn't there to be revealed any more.
+            case Conditional { If: IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those } looked }, Then: Optional { Effect: Sequence { Steps: [Reveal { What: ObjectSelector { Quantifier: Quantifier.Those } }, ChangeZone { To.Zone: "Hand" }] } } }
+                when Resolver.Objects(looked, ctx) is { Count: > 0 } gone && gone.All(x => state.Object(x) is { Zone: Zone.Battlefield }):
+                game.LastConditionHeld = true;
+                return ctx;
+
             case Conditional conditional:
             {
                 game.LastHappenedCount = null;
