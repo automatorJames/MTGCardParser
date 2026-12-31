@@ -2761,7 +2761,9 @@ public sealed partial class Game
                             // "That target this creature": known once targets are chosen, when the cost is judged again. Before that a reduction
                             // counts where some target there is would earn it, and an increase where every one would (Kopala: "{r}: this
                             // creature gets +1/+0" targets nothing, and was held back for want of {2} more).
-                            Targeting aimed when targets is null => effect is not null && TargetSlots.Of([effect]).FirstOrDefault() is { } aimSlot
+                            // (Reconfigure attaches or unattaches: the first of them has the target.)
+                            Targeting aimed when targets is null => effect is not null
+                                && (effect is ModalEffect { Modes: { } either } && modification.Change == "Less" ? either.SelectMany(m => TargetSlots.Of([m.Effect])) : TargetSlots.Of([effect])).FirstOrDefault() is { } aimSlot
                                 && TargetSlots.Candidates(aimSlot, this, activator ?? source.Controller, source.Id).ToList() is { Count: > 0 } choices
                                 && choices.Count(x => x.IsObject && State.Object(x.Object.Value) is { } could
                                     && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector { Quantifier: Quantifier.Attached } ? could.Id == holder.AttachedTo : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx)))
