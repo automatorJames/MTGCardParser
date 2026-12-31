@@ -1773,12 +1773,12 @@ public static class Interpreter
             {
                 var count = Quantities.Evaluate(put.Counters.Count, ctx) ?? 1;
                 var kind = put.Counters.Kind;
-                if (kind is null && put.Counters.Count is null or Special { Kind: "All" } && (ctx.TriggerSubject is { IsObject: true } ? ctx.TriggerSubject.Value.Object : ctx.Source) is { } had)
+                if ((kind is null && put.Counters.Count is null || put.Counters.Count is Special { Kind: "All" }) && (ctx.TriggerSubject is { IsObject: true } ? ctx.TriggerSubject.Value.Object : ctx.Source) is { } had)
                 {
-                    // "Put its counters on target creature", "put those counters on {this}": each kind the creature that left (the
+                    // "Put its counters on target creature", "put those counters on {this}": each kind (or, of "its +1/+1 counters", the one) the creature that left (the
                     // trigger's subject, else the source) has, or had as it left, by last known information.
                     var holder = state.Object(had) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(had) ?? state.Object(had);
-                    var counters = holder?.CounterMap.Where(x => !Game.IsMarkerCounter(x.Key) && x.Value > 0).ToList() ?? [];
+                    var counters = holder?.CounterMap.Where(x => !Game.IsMarkerCounter(x.Key) && x.Value > 0 && (kind is null || x.Key == kind)).ToList() ?? [];
                     var receivers = put.Objects is null ? [] : Resolver.ForEffect(put.Objects, ctx);
                     foreach (var id in receivers)
                         foreach (var (each, have) in counters)
