@@ -1311,6 +1311,14 @@ public static class TargetSlots
                 if (both is { Conjunction: Connective.AndOr, Members: [ObjectSelector { Quantifier: Quantifier.Target, UpTo: true, Count: Variable or Fixed { Value: > 1 } } start, ObjectSelector { Quantifier: Quantifier.Target, UpTo: true } rest] }
                     && Equals(start.Count, rest.Count) && start.Filter?.Zone?.Zone != rest.Filter?.Zone?.Zone)
                     shares.TryAdd(rest, start);
+        // "Return target Aura or Equipment card … to the battlefield attached to a creature you control" (One Last Job): what is attached is
+        // the card returned, one target and not two.
+        foreach (var root in roots)
+            foreach (var moved in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<ChangeZone>())
+                if (moved.Objects is ObjectSelector { Quantifier: Quantifier.Target })
+                    foreach (var attach in moved.With?.OfType<Attach>() ?? [])
+                        if (attach.Attachment is ObjectSelector { Quantifier: Quantifier.Target } same && !ReferenceEquals(same, moved.Objects))
+                            seen.Add(same);
         foreach (var root in roots)
             // An ability the effect grants or a token has ("gains '{t}: this creature fights another target creature'") chooses its targets when it's used.
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability && !later.Contains(x)))
