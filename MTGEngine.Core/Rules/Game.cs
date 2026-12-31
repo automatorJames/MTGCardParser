@@ -1511,12 +1511,25 @@ public sealed partial class Game
             && (x.What is not ObjectSelector { Filter: var filter }
                 || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)
                 || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
+        // "This spell has flash as long as you control a desert" (Colossal Rattlewurm).
+        || card.Card.Abilities.Any(a => FlashWhile(a) is { } having
+            && Conditions.Evaluate(having, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true)
         // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
         || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
             && (condition is WouldTarget would ? TargetsAvailable(SpellSlots(Aimed(card.Card, would)), player, card.Id)
                 : Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true
                 // "If it's cast using teamwork": where it could be (PlanTeamwork then sees that it is).
                 || condition is WasCastWith { How: "Teamwork" } && TeamworkOpen(card.Card, player)));
+
+    /// <summary>The condition under which a card's own words give it flash, on a permanent card or on a sorcery (whose words are read as the spell's).</summary>
+    static Condition FlashWhile(Ability ability) =>
+        ability switch
+        {
+            StaticAbility { Effect: Pump { Objects: Self, Remove: false } given, While: { } condition } => (given, condition),
+            StaticAbility { Effect: Pump { Objects: Self, Remove: false, Duration: While { Condition: { } condition } } given } => (given, condition),
+            SpellAbility { Effect: Pump { Objects: Self, Remove: false, Duration: While { Condition: { } condition } } given } => (given, condition),
+            _ => default((Pump Given, Condition Condition)?),
+        } is var (pump, when) && pump.Keywords?.Any(x => x.Keyword == "Flash") == true ? when : null;
 
     /// <summary>The mark on a spell that is exiled as it resolves, with the permanent whose id is its value.</summary>
     public const string ExiledAsItResolves = "ExiledAsItResolves";
