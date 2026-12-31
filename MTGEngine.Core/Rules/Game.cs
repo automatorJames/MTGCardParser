@@ -4927,6 +4927,15 @@ public sealed partial class Game
             if (AnnihilateCounters())
                 changed = true;
 
+            // The game ended as an effect had a player win or lose it (104.1): what would have the other lose too comes too late
+            // ("draw seven cards. Then if your library has no cards in it, you win the game").
+            if (State.PlayersInGame.Count() == 1)
+            {
+                if (!State.Over)
+                    Emit(new GameEnded(State.PlayersInGame.Single(), "last player standing"));
+                return;
+            }
+
             foreach (var player in State.Players.Where(x => !x.Lost))
             {
                 // (704.5b asks about draws since the last check: one that didn't lost the game, a Lich's Mirror or a Platinum Angel there, is past.)
