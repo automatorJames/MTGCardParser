@@ -1588,7 +1588,7 @@ public sealed partial class Game
                     };
                     if (selectors.Count == 0)
                         continue;
-                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: TargetRef.Of(spell.Id));
+                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: TargetRef.Of(spell.Id)) { Pricing = true };
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true)
                         continue;
                     if (!selectors.Any(selector => SpellFits(selector, source, ctx)))

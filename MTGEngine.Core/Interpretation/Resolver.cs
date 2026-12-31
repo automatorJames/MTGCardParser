@@ -26,6 +26,9 @@ public sealed record EffectContext(
     /// </summary>
     public ImmutableList<TargetRef> AmongLeft { get; init; }
 
+    /// <summary>What a spell costs is being counted: <see cref="TriggerSubject"/> is that spell, though its card isn't on the stack yet.</summary>
+    public bool Pricing { get; init; }
+
     public GameState State => Frozen ?? Game.State;
 
     /// <summary>
@@ -513,7 +516,7 @@ public static class Resolver
                     && those.Filter is null or { Kinds: null, Qualifiers: null, With: null, Zone: null } && ctx.TriggerSubject is { IsObject: true } setOff && state.Object(setOff.Object.Value) is not null)
                     return [setOff.Object.Value];
                 // "You may reveal the top card of your library. If you do, counter that spell if …": with something else acted on since, the spell that set the trigger off.
-                if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is { Zone: Zone.Stack })
+                if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && (ctx.Pricing || state.Object(cast.Object.Value) is { Zone: Zone.Stack }))
                     matched = [cast.Object.Value];
                 // "Counter target spell unless its controller pays {1}. If you control a creature with flying, counter that spell
                 // unless its controller pays {4} instead" (Lofty Denial): the first sentence replaced, nothing was acted on, so
