@@ -2321,7 +2321,22 @@ public sealed partial class Game
             chosen.Remove(slot.Selector);
             return slot.UpTo && (branch || candidates.Count == 0) && Fits(index + 1);
         }
-        return Fits(0);
+        return Fits(0) && (!slots.Skip(1).Any(s => !s.UpTo && TargetSlots.SaysOther(s.Selector)) || reads.Contains(true) || ApartEnough(slots, player, source, x));
+    }
+
+    /// <summary>
+    /// Whether there are enough different objects or players for a first target and each "another target" after it (601.2c: Incremental
+    /// Growth needs three creatures). One said only on a condition ("if it was kicked, another target creature …") isn't counted.
+    /// </summary>
+    bool ApartEnough(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x)
+    {
+        var onCondition = source is { } id && State.Object(id) is { } from
+            ? from.Card.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).Where(n => n is Conditional or Instead).SelectMany(n => MTGRulesIR.Lowering.NodeWalker.Nodes(n)).ToHashSet(ReferenceEqualityComparer.Instance) : [];
+        var apart = slots.Where((s, at) => !s.UpTo && s.Sized is null && s.Selector is ObjectSelector && !onCondition.Contains(s.Selector) && (at == 0 || TargetSlots.SaysOther(s.Selector))).ToList();
+        var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
+        // (A player stands in the matching under a number no object has.)
+        return Assignable(apart.SelectMany(s => Enumerable.Repeat((IReadOnlyList<ObjectId>)TargetSlots.Candidates(s, this, player, source, x, chosen).Select(c => c.IsObject ? c.Object.Value : new ObjectId(-1 - c.Player.Value.Value)).ToList(),
+            s.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var several } } ? several : 1)).ToList(), new HashSet<ObjectId>());
     }
 
     /// <summary>
