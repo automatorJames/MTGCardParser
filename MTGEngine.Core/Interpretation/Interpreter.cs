@@ -1520,8 +1520,9 @@ public static class Interpreter
                 var lost = 0;
                 var losers = Resolver.Players(lose.Player, ctx);
                 // "Each player tied for fewest loses half their life": each one's own life read for them. ("Defending player loses 1 life
-                // for each card in their graveyard" (Guiltfeeder): theirs, and not that of the player whose creature attacks.)
-                var theirs = (losers.Count > 1 || lose.Player is PlayerSelector { Kind: PlayerKind.DefendingPlayer }) && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
+                // for each card in their graveyard" (Guiltfeeder): theirs, and not that of the player whose creature attacks. "Target opponent
+                // loses life equal to the amount of life they lost this turn" (Astarion): the target's, and not that of the player whose end step it is.)
+                var theirs = (losers.Count > 1 || lose.Player is PlayerSelector { Kind: PlayerKind.DefendingPlayer or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }) && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
                 foreach (var player in losers)
                 {
                     var before = game.State.Player(player).Life;
