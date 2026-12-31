@@ -1028,6 +1028,12 @@ public static class ManaPayment
                 var made = StaticMana(option);
                 if (made.Colors is null)
                     continue;
+                // "Treasures you control have '{t}, sacrifice this artifact: add two mana of any one color'" (Alchemist's Talent, Goldspan
+                // Dragon) beside a Treasure's own: sacrificed for the more.
+                if (spent is Sacrifice { Objects: null or Self } && made.Mixed.IsDefault && traits.Abilities.Skip(index + 1).Any(x =>
+                        x is ActivatedAbility { Costs: [TapSelf, ActionCost { Action: Sacrifice { Objects: null or Self } }], Effect: AddMana { Options: [var given] } }
+                        && StaticMana(given) is { Colors: { } more, Mixed.IsDefault: true, Amount: var most } && most > made.Amount && made.Colors.All(more.Contains)))
+                    continue;
                 if (fodder is { } kept)
                     reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.Colors], made.Amount, obj.Card.Supertypes.Contains("Snow"),
