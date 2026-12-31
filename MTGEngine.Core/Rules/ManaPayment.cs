@@ -12,7 +12,11 @@ public static class ManaPayment
     /// What a payment is for: a spell, an ability of a permanent, or a special action (<see cref="Foretell"/>,
     /// <see cref="TurnFaceUp"/> with the permanent as <c>Activating</c>, <see cref="UnlockDoor"/>).
     /// </summary>
-    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null, bool TapsItself = false, ImmutableHashSet<ObjectId> Held = null, ObjectSelector From = null);
+    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null, bool TapsItself = false, ImmutableHashSet<ObjectId> Held = null, ObjectSelector From = null)
+    {
+        /// <summary>The X a spell is cast for, for "as an additional cost to cast this spell, waterbend {X}": as many may be tapped to help.</summary>
+        public int X { get; init; }
+    }
 
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
     public const string CumulativeUpkeep = "CumulativeUpkeep";
@@ -814,14 +818,14 @@ public static class ManaPayment
 
     /// <summary>
     /// How much of what is paid for is a waterbend cost, which tapped artifacts and creatures help pay: all of an ability's mana,
-    /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says ({x}, and "you may waterbend", aren't told
-    /// apart from the rest of the spell's cost, so they're paid in mana).
+    /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says, or the X it is cast for ("you may waterbend"
+    /// isn't told apart from the rest of the spell's cost, so it's paid in mana).
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
-        return purpose?.Spell is { } spell ? CardFacts.Of(spell.Card).Waterbent : 0;
+        return purpose?.Spell is { } spell && CardFacts.Of(spell.Card) is var facts ? facts.Waterbent + facts.WaterbentX * purpose.X : 0;
     }
 
     static IEnumerable<PayMana> Bent(Cost cost) => cost switch
@@ -832,6 +836,8 @@ public static class ManaPayment
     };
 
     internal static int WaterbentBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic);
+
+    internal static int WaterbentXBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).X);
 
     /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>
     static int TapPainOf(Characteristics traits) =>
