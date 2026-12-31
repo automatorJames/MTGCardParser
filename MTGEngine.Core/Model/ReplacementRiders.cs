@@ -48,6 +48,17 @@ public static class ReplacementRiders
                 list[i] = new RiddenAbility(allows, entryRider);
                 continue;
             }
+            // "Until end of turn, you may … cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn,
+            // exile that card instead" (Magus of the Will): what the ability sets up for the turn, not a rule of the permanent (which is gone).
+            if (current[i - 1] is ActivatedAbility setting && current[i] is ReplacementAbility { Effect: Replacement forTheTurn } && Game.ZoneReplacementOf(forTheTurn) is not null
+                && line.Text?.Contains("from anywhere this turn", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                list ??= current.ToList();
+                list[i - 1] = setting with { Effect = new Sequence([.. setting.Effect is Sequence { Steps: var before } ? before : [setting.Effect], forTheTurn]) };
+                list.RemoveAt(i);
+                i--;
+                continue;
+            }
             var folded = Destination(current[i]) is { } instead ? Countering(current[i - 1], instead.Spell, instead.To)
                 : Rider(current[i]) is { } rider ? WithRider(current[i - 1], rider)
                 : current[i] is ReplacementAbility { Effect: Replacement said } && SpellRiderOf(said) is { } spellRider ? Riding(current[i - 1], spellRider)
