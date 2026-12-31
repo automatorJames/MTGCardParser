@@ -156,10 +156,10 @@ const far = (t: Town): Pick<Room, 'furniture' | 'lamps'> & Required<Pick<Room, '
 
 /** The large room, fifteen wide or twenty-three. The doorway from the smaller one is in its western wall, and its last row is left free for the stairs. */
 const LARGE: ((o: Lot, small: string) => Room)[] = [
-  ({ t }) => ({ // Under the long window, two beasts over a table.
+  ({ t }, small) => ({ // Under the long window, two beasts over a table.
     name: 'arena', look: 'deck', size: [15, 8],
     furniture: [put('arena', 5, 3), put('retired', 1, 1), slot('cabinet', [11.4, 1.6], [11.4, 2.7]), put('fortune', 13, 1)],
-    seats: pair(7.5, 4.5, 1.5), about: [{ x: 10.7, y: 5.2 }, { x: 4.4, y: 3.2 }], nooks: [nook(2, 4, 2, 2, 'cozy', 'museum'), nook(11, 4, 3, 2, 'museum', 'odd', ...(childish(t) ? [] : ['cozy' as const]))],
+    seats: pair(7.5, 4.5, 1.5), about: [small && childish(t) ? { x: 9.5, y: 6.2 } : { x: 10.7, y: 5.2 }, { x: 4.4, y: 3.2 }], nooks: [nook(2, 4, 2, 2, 'cozy', 'museum'), small && childish(t) ? nook(10, 3, 4, 3, 'game') : nook(11, 4, 3, 2, 'museum', 'odd', ...(childish(t) ? [] : ['cozy' as const]))],
     lamps: [lamp(6.4, 5.6, 2.3, 7, 0xa8f0f4, 6), lamp(8.8, 5.6, 2.3, 6, 0xffc0e0, 6), lamp(7.5, 3.4, 2.4, 6, COLD, 6), lamp(2.6, 3, 2.2, 7, COLD, 6), lamp(12, 3, 2.2, 7, VIOLET, 6)],
   }),
   ({ game, rival }, small) => ({ // A ball, a wurm, and nobody going home.
@@ -168,12 +168,12 @@ const LARGE: ((o: Lot, small: string) => Room)[] = [
     seats: pair(3.5, 5, 1.4), about: [{ x: 9.6, y: 4.6 }, { x: 5.4, y: 3 }], nooks: [small === 'prizes' && !rival ? nook(12, 1, 2, 1, 'wares', 'wall') : nook(11, 4, 3, 2, 'cozy', 'odd', ...(small === 'prizes' ? ['museum' as const] : []))],
     lamps: [lamp(7.5, 4.6, 2.4, 11, 0xfff0d0, 8), lamp(2.8, 3, 2.1, 8, PINK, 6), lamp(11.8, 3, 2.3, 8, COLD, 6.5), lamp(3.5, 5.6, 2.2, 5, COLD, 5)],
   }),
-  ({ t, rival }) => { // What has been setting the prices all along.
+  ({ t, rival }, small) => { // What has been setting the prices all along.
     const wait = chairs(6, 4)
     return {
       name: 'mind', look: 'works', size: [15, 8],
       furniture: [put('mind', 4, 1), slot('cabinet', [2.4, 1.6], [2.4, 2.7]), t.luck(43) < 0.5 ? put('photo', 12, 1) : put('capsules', 12, 1), ...(rival ? [wait.row] : [put('rival', 6, 4)])],
-      seats: rival ? wait.seats : [at(6.26, 5, E)], about: [{ x: 10.2, y: 4.2 }, { x: 4.8, y: 3.6 }], nooks: [nook(2, 4, 2, 2, 'cozy'), nook(11, 4, 3, 2, 'museum', 'odd', 'cozy')],
+      seats: rival ? wait.seats : [at(6.26, 5, E)], about: [small && childish(t) ? { x: 9.5, y: 6.2 } : { x: 10.2, y: 4.2 }, { x: 4.8, y: 3.6 }], nooks: [nook(2, 4, 2, 2, 'cozy'), small && childish(t) ? nook(10, 3, 4, 3, 'game') : nook(11, 4, 3, 2, 'museum', 'odd', 'cozy')],
       lamps: [lamp(7.5, 3, 2.2, 11, 0x9af0f0, 8), lamp(2.6, 3, 2.2, 7, 0xffd8a0, 6), lamp(12.2, 3, 2.2, 7, 0xffc890, 6), lamp(7.5, 5.4, 2.2, 6, COLD, 6)],
     }
   },

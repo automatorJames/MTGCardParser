@@ -79,14 +79,14 @@ const attic = (t: Town, wide: 15 | 23): Room => ({
   nooks: [nook(11, 1, 3, 1, 'wares', 'museum'), nook(5, 1, 2, 1, 'wares', 'wall'), nook(10, 3, 3, 1, 'museum', 'odd'), ...(wide === 23 ? [nook(15, 1, 3, 1, 'museum', 'wares'), nook(19, 1, 3, 1, 'museum', 'wares'), nook(16, 3, 5, 3, 'game', 'cozy')] : [])],
   lamps: [lamp(7.5, 4.2, 1.5, 10, 0x9fd8ff, 7), lamp(3, 3, 1.8, 6, TALLOW, 6), lamp(12, 2.8, 1.8, 7, VIOLET, 6), ...(wide === 23 ? [lamp(18.5, 3.6, 1.9, 8, TALLOW, 7)] : [])],
 })
-/** The strongroom, for what even Moulder locks up. */
-const strongroom = (): Room => ({
-  name: 'strongroom', look: 'crypt', size: [9, 8], furniture: [coffin(5.75, 3.6, [5, 3, 5, 3], [4.6, 3.7])], about: [{ x: 3.4, y: 3 }],
-  nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(1, 4, 3, 1, 'museum', 'odd')], lamps: [lamp(3, 2.8, 1.8, 10, GREEN, 7), lamp(5.8, 4, 1.6, 7, VIOLET, 5)],
+/** The strongroom, for what even Moulder locks up. The children can open it. */
+const strongroom = (loud: boolean): Room => ({
+  name: 'strongroom', look: 'crypt', size: [9, 8], furniture: [loud ? coffin(6.75, 3.6, [6, 3, 6, 3], [5.6, 3.7]) : coffin(5.75, 3.6, [5, 3, 5, 3], [4.6, 3.7])], about: [loud ? { x: 5.5, y: 5.4 } : { x: 3.4, y: 3 }],
+  nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), loud ? nook(1, 3, 4, 3, 'game') : nook(1, 4, 3, 1, 'museum', 'odd')], lamps: [lamp(3, 2.8, 1.8, 10, GREEN, 7), lamp(5.8, 4, 1.6, 7, VIOLET, 5)],
 })
 
 export const black: Land = (t: Town): House => {
   const up = t.splendor > 1, long = t.luck(13) < 0.5
   if (!up) return { ground: t.splendor ? [(childish(t) && t.luck(14) < 0.5 ? THIRD[2] : t.among(12, THIRD))(), vault(t, false), parlor(t, false)] : [vault(t, false), parlor(t, false)] }
-  return { ground: [vault(t, true), parlor(t, true)], upper: t.splendor === 3 ? [strongroom(), attic(t, 15)] : [attic(t, long ? 23 : 15)], over: t.splendor === 3 || long ? 0 : 8, stairs: 20 }
+  return { ground: [vault(t, true), parlor(t, true)], upper: t.splendor === 3 ? [strongroom(childish(t)), attic(t, 15)] : [attic(t, long ? 23 : 15)], over: t.splendor === 3 || long ? 0 : 8, stairs: 20 }
 }

@@ -76,15 +76,15 @@ const champions = (wide: 15 | 23): Room => ({
   nooks: [nook(11, 1, 3, 1, 'museum'), nook(2, 3, 3, 3, 'cozy', 'museum'), nook(10, 3, 3, 2, 'museum', 'cozy'), ...(wide === 23 ? [nook(15, 1, 3, 1, 'museum', 'wares'), nook(19, 1, 3, 1, 'museum', 'wares'), nook(16, 3, 5, 3, 'game', 'odd')] : [])],
   lamps: [lamp(7.5, 4.4, 2.8, 14, 0xfff0c8, 9), lamp(3, 2.8, 2.4, 7, LIGHT), lamp(12, 2.8, 2.4, 7, LIGHT), ...(wide === 23 ? [lamp(18.5, 3.6, 2.4, 9, LIGHT, 8)] : [])],
 })
-/** Beside it in the grandest halls, what the guild has kept. */
-const treasury = (): Room => ({
+/** Beside it in the grandest halls, what the guild has kept; and the children, where there are any, who have been told not to touch it. */
+const treasury = (loud: boolean): Room => ({
   name: 'treasury', look: 'quiet', size: [9, 8], furniture: [{ piece: 'guild bracket', at: [5.5, 1.2], on: [4, 1, 6, 1], use: look('The First Bracket', [5.5, 2.4], 1.6, 2.6, ['The bracket of the first tournament ever held here. Two people came, and one was the judge.', 'The winner\u2019s name has been polished so often that it\u2019s gone.']) }],
-  nooks: [nook(1, 1, 2, 1, 'museum', 'wares'), nook(2, 3, 3, 1, 'museum'), nook(6, 3, 1, 1, 'museum', 'pet'), nook(2, 5, 3, 1, 'museum', 'odd')], about: [{ x: 5.6, y: 3.4 }], lamps: [lamp(3, 2.8, 2.3, 8, LIGHT, 7), lamp(5.4, 4.6, 2.3, 6, 0xfff0c8, 6)],
+  nooks: [nook(1, 1, 2, 1, 'museum', 'wares'), ...(loud ? [nook(1, 3, 4, 3, 'game')] : [nook(2, 3, 3, 1, 'museum'), nook(2, 5, 3, 1, 'museum', 'odd')]), nook(6, 3, 1, 1, 'museum', 'pet')], about: [{ x: 5.6, y: 3.4 }], lamps: [lamp(3, 2.8, 2.3, 8, LIGHT, 7), lamp(5.4, 4.6, 2.3, 6, 0xfff0c8, 6)],
 })
 
 export const white: Land = (t: Town): House => {
   const up = t.splendor > 1
   if (!up) return { ground: t.splendor ? [(childish(t) && t.luck(14) < 0.5 ? THIRD[2] : t.among(12, THIRD))(), hall(t, false), tables(t, false)] : [hall(t, false), tables(t, false)] }
   // The stairs go up along the eastern wall of the players' hall.
-  return { ground: [hall(t, true), tables(t, true)], upper: t.splendor === 3 ? [treasury(), champions(15)] : [champions(t.luck(13) < 0.5 ? 23 : 15)], over: t.splendor === 3 || t.luck(13) < 0.5 ? 0 : 8, stairs: 20 }
+  return { ground: [hall(t, true), tables(t, true)], upper: t.splendor === 3 ? [treasury(childish(t)), champions(15)] : [champions(t.luck(13) < 0.5 ? 23 : 15)], over: t.splendor === 3 || t.luck(13) < 0.5 ? 0 : 8, stairs: 20 }
 }
