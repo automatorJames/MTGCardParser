@@ -2284,6 +2284,10 @@ public sealed partial class Game
                         return choice.Options.Any(o => ActionPayable(o, player, source, x));
                     case Sequence sequence:
                         return sequence.Steps.All(s => ActionPayable(s, player, source, x));
+                    // "Sacrifice three artifact tokens with different names" (Transmutation Font): two Foods count once.
+                    case Sacrifice { Objects: ObjectSelector { Filter: { With: { } unlike } differing } objects } when unlike.Any(x => x is Distinct):
+                        return Filters.DistinctBy(State.Battlefield.Where(o => o.Controller == player && Filters.Matches(State, Filters.AlikeToo(differing), o, player, source, objects.Other ? source : null, ctx: ctx) && !CantSacrificeAsCost(player, o)),
+                            differing, State, o => o).Count() >= Wanted(objects);
                     case Sacrifice { Objects: ObjectSelector objects }:
                         return Matching(objects, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o)) >= Wanted(objects);
                     // "Sacrifice a creature and a swamp", "sacrifice this creature and a creature named spitting drake": a permanent of the payer's for each part, none for two.
