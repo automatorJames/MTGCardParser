@@ -747,6 +747,7 @@ public static class Interpreter
                     var wasAgreed = game.FreeCastAgreed;
                     game.FreeCastAgreed = agreed || wasAgreed;
                     var wasCasting = game.CastingNow;
+                    var acted = (ctx.Last, ctx.Affected);
                     var wasAnyMana = game.CastingNowAnyMana;
                     game.CastingNow = CastsNow(optional);
                     game.CastingNowAnyMana = game.CastingNow && optional.Effect is Sequence;
@@ -754,6 +755,10 @@ public static class Interpreter
                     {
                         // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
                         ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
+                        // "Put it onto the battlefield tapped, then shuffle. You may behold an elf. If you do, untap that land" (Elven Passage):
+                        // nothing was done to what was beheld, and "that land" is still the land.
+                        if (optional.Effect is KeywordAction { Actions: [{ Keyword: "Behold" }] } && acted.Last is { Count: > 0 })
+                            ctx = ctx with { Last = acted.Last, Affected = acted.Affected };
                     }
                     finally
                     {
@@ -7506,6 +7511,8 @@ public static class Interpreter
         // there was and counted as done.
         KeywordAction { Actions: [{ Keyword: "Forage" }] } => ctx.State.Player(chooser).ZoneList(Zone.Graveyard).Count < 3
             && !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).Subtypes.Contains("Food")),
+        // "You may behold a dragon" (Sarkhan, Dragon Ascendant) with none on the battlefield or in the hand: answering yes had counted as done.
+        KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector beheld } => KeywordActions.Beholdable(beheld, ctx with { Controller = chooser }).Count == 0,
         KeywordAction { Actions: [{ Keyword: "Blight" }] } => !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).IsCreature),
         KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var total } }] } when new CollectEvidence(total) is var evidence =>
             Game.EvidenceCards(evidence, chooser, ctx.Source, ctx).Sum(x => Game.EvidenceValue(evidence, x)) < total,
