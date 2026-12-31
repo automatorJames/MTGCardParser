@@ -614,7 +614,6 @@ public sealed partial class Lowerer
             _ => new OpaqueDuration(node.ToString(), node.GetType().Name),
         };
 
-    /// <summary>"Has flying, annihilator 1, and '…'": an ability in quotes and the keywords beside it, given to <paramref name="whose"/>.</summary>
     /// <summary>
     /// What stands in quotation marks, whose sentences are not said of the clause around it: in "those creatures gain "whenever this creature deals
     /// combat damage to a player, draw a card"" (Open into Wonder) it's you who draw, not those creatures. (Where the clause is about
@@ -629,6 +628,7 @@ public sealed partial class Lowerer
         finally { ctx.Subject = around; }
     }
 
+    /// <summary>"Has flying, annihilator 1, and '…'": an ability in quotes and the keywords beside it, given to <paramref name="whose"/>.</summary>
     Effect GrantedWith(Selector whose, Ability ability, G.KeywordsAlongside alongside, LoweringContext ctx)
     {
         List<IrNode> rest = [];
