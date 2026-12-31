@@ -108,7 +108,7 @@ export const treeManner = (seed: number): Manner => {
           for (let k = 0; k < ys.length; k++) { const a = ys[k], b = ys[k + 1], y0 = a, y1 = b ?? rim(i), y2 = b ?? rim(i + 1); m.quad([x(i), y0, z(i, y0)], [x(i + 1), y0, z(i + 1, y0)], [x(i + 1), y2, z(i + 1, y2)], [x(i), y1, z(i, y1)], lit(mix(HEART, BARK, 0.55 + 0.2 * Math.sin(i * 2.3)), 0.84 + ((i * 7) % 5) * 0.045 - (k ? 0 : 0.1))) }
           m.quad([x(i), rim(i), z(i, 2.6)], [x(i + 1), rim(i + 1), z(i + 1, 2.6)], [x(i + 1), rim(i + 1), 0.35], [x(i), rim(i), 0.35], lit(HEART, 0.98)); m.quad([x(i + 1), 0, 0.35], [x(i), 0, 0.35], [x(i), rim(i), 0.35], [x(i + 1), rim(i + 1), 0.35], BARK)
         }
-        const many = Math.max(2, Math.round(w / 4)); for (let i = 0; i < many; i++) hole(m, ((i + 0.5) * w) / many + (r() - 0.5) * 0.5, 1.62 + (i % 2) * 0.3, 0.93, 0.27 + (i % 3) * 0.08, r, leaf)
+        const many = Math.max(2, Math.round(w / 4)); for (let i = 0; i < many; i++) hole(m, ((i + 0.5) * w) / many + (r() - 0.5) * 0.5, 2.06 + (i % 2) * 0.1, 0.95, 0.24 + (i % 3) * 0.05, r, leaf)
         for (let i = 0; i < w; i++) { const u = 0.8 + r() * (w - 1.6), y = 0.4 + r() * 1.9; m.soft(u, y, 1, 0.17, 0.045, 0.13, some(r, [hex('#e8a05a'), hex('#d8c8a0'), hex('#c86a4a')]), r, 0, undefined, 14, 1) }
         for (let i = 0; i < w * 1.3; i++) bush(m, r, [MOSS, bright], 0.7 + r() * (w - 1.4), 0.04, 0.95, 0.16, 7, 0.14, 0.75, 0)
         fairy(m, 0.9, w - 0.9, top - 0.05, 1.06, light)
@@ -177,7 +177,7 @@ export const treeManner = (seed: number): Manner => {
       const r = rng(seed + 70), far: [RGB, RGB] = [mix(lit(leaf, 0.76), hex('#1f3a24'), 0.18), mix(lit(mix(leaf, bright, 0.45), 0.76), hex('#1f3a24'), 0.18)]
       m.box(0.5, -0.3, 0.6, w - 1, 0.24, h - 1.3, DEEP)
       for (let x = 1.2; x < w - 1; x += 2.6) m.tube([x, -0.25, h - 0.9], [w / 2 + (x - w / 2) * 0.6, -2.4, h - 3.4], 0.1, 0.18, 6, BARK)
-      for (let i = 0; i < w * 4.4; i++) { const x = -1.5 + r() * (w + 3), z = -1 + r() * (h + 3); if ((x < 0.2 || x > w - 0.2 || z > h - 0.4) && !(Math.abs(x - mid) < 1.1 && z > h - 2)) bush(m, r, far, x, -1.6 + r() * 0.5 - (z > h - 1 ? 0.35 : 0), z, 0.8 + r() * 0.5, 40, 0.54, 0.75, 0) }
+      for (let i = 0; i < w * 4.1; i++) { const x = -1.5 + r() * (w + 3), z = -1 + r() * (h + 3); if ((x < 0.2 || x > w - 0.2 || z > h - 0.4) && !(Math.abs(x - mid) < 1.1 && z > h - 2)) bush(m, r, far, x, -1.6 + r() * 0.5 - (z > h - 1 ? 0.35 : 0), z, 0.8 + r() * 0.5, 40, 0.54, 0.75, 0) }
       const z = h - 0.85
       for (const [a, b] of [[1, mid - 0.62], [mid + 0.62, w - 1]]) { const n = Math.max(1, Math.round((b - a) / 1.3)); for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; post(m, x, z); if (i < n) for (const y of [0.52, 0.28]) m.tube([x, y, z], [x + (b - a) / n, y, z], 0.02, 0.02, 4, ROPE); if (i < n && i % 2 === seed % 2) toadstool(m, x + 0.5, -0.02, z + 0.1, 0.42, i % 4 < 2 ? RED : hex('#e8b04a'), 1, 0) } }
       for (const s of [-1, 1]) { lantern(m, mid + s * 0.62, 0.86, z, 1.0, DEEP, light); m.tube([mid + s * 0.36, 0.32, h - 0.72], [mid + s * 0.4, -2.2, h + 0.5], 0.045, 0.045, 5, BARK) }
@@ -204,7 +204,7 @@ function trunk(m: Model, k: number, tall: number, seed: number, door: boolean) {
     for (const [a, y] of [[1.02, 1.62], [2.12, 1.5]]) { const b = k * 0.98, x = Math.cos(a) * b, w = Math.sin(a) * b * 0.86 + 0.06; disc(m, x, y, w, 0.21, light, 'glow', 12); m.box(x - 0.015, y - 0.2, w + 0.005, 0.03, 0.4, 0.012, DEEP); m.box(x - 0.2, y - 0.015, w + 0.005, 0.4, 0.03, 0.012, DEEP); for (let i = 0; i < 10; i++) { const p = (j: number): V3 => [x + Math.cos((j / 10) * 6.283) * 0.23, y + Math.sin((j / 10) * 6.283) * 0.23, w]; m.tube(p(i), p(i + 1), 0.035, 0.035, 5, HEART) } }
     toadstool(m, -0.62, 0, z - 0.02, 0.8); toadstool(m, -0.82, 0, z - 0.2, 0.5, hex('#e8b04a')); m.box(0.42, 0, z - 0.05, 0.2, 0.08, 0.12, hex('#8a3a42')); m.box(0.66, 0, z - 0.1, 0.2, 0.08, 0.12, hex('#8a3a42'))
   }
-  for (let i = 0; i < 9; i++) { const a = Math.PI * (0.1 + r() * 0.8), y = 0.5 + r() * 1.8; if (door && Math.abs(Math.cos(a)) < 0.3 && y < 1.5) continue; m.soft(Math.cos(a) * k * 1.0, y, Math.sin(a) * k * 0.88, 0.22, 0.05, 0.15, some(r, [hex('#e8a05a'), hex('#d8c8a0'), hex('#c86a4a')]), r, 0, undefined, 14, 1) }
+  for (let i = 0; i < 9; i++) { const a = Math.PI * (0.1 + r() * 0.8), y = 0.5 + r() * 1.8; if (Math.abs(Math.cos(a)) < 0.36) continue; m.soft(Math.cos(a) * k * 1.0, y, Math.sin(a) * k * 0.88, 0.22, 0.05, 0.15, some(r, [hex('#e8a05a'), hex('#d8c8a0'), hex('#c86a4a')]), r, 0, undefined, 14, 1) }
   const y = door ? 2.08 : tall * 0.62, z = k * (door ? 0.9 : 0.93); m.box(-0.32, y, z - 0.1, 0.64, 0.32, 0.12, DEEP); m.box(-0.29, y + 0.03, z + 0.02, 0.58, 0.26, 0.01, lit(DEEP, 0.75)); const word = 'SWAP'; letters(m, word, -long(word, 0.034) / 2, y + 0.075, z + 0.035, 0.034, light, 'glow')
   for (const s of [-1, 1]) { m.tube([s * k * 0.6, tall - 0.5, 0.1], [s * k * 1.9, tall + 0.4, 0.3], 0.2, 0.07, 7, BARK); for (let i = 0; i < 5; i++) bush(m, r, own, s * k * (0.7 + i * 0.28 + r() * 0.1), tall + 0.12 + r() * 0.35, r() * 0.5, 0.42, 26, 0.28, 0.75, 0) }
   for (let i = 0; i < 4; i++) bush(m, r, own, (i - 1.5) * k * 0.42, tall + 0.2 + r() * 0.2, 0.2 + r() * 0.3, 0.46, 26, 0.28, 0.75, 0)
