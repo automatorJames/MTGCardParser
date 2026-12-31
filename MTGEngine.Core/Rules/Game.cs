@@ -3221,7 +3221,7 @@ public sealed partial class Game
     {
         var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: x);
         if (sacrifice.Objects is ObjectSelector selector)
-            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, selector.Filter, x, player, source, selector.Other ? source : null, ctx: ctx) && !CantSacrificeAsCost(player, x));
+            return State.Battlefield.Where(x => x.Controller == player && HeldBy(source, selector, x) && Filters.Matches(State, selector.Filter, x, player, source, selector.Other ? source : null, ctx: ctx) && !CantSacrificeAsCost(player, x));
         return [];
     }
 
@@ -3558,7 +3558,7 @@ public sealed partial class Game
                     var tapCtx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
                     var count = tapping.Quantifier == Quantifier.Count ? Quantities.Evaluate(tapping.Count, tapCtx) ?? 1 : 1;
                     var untapped = Resolver.Candidates(tapping.Filter, tapCtx)
-                        .Where(o => o.Zone == Zone.Battlefield && !o.Tapped && Filters.Matches(State, tapping.Filter, o, player, source, tapping.Other ? source : null, ctx: tapCtx))
+                        .Where(o => o.Zone == Zone.Battlefield && !o.Tapped && HeldBy(source, tapping, o) && Filters.Matches(State, tapping.Filter, o, player, source, tapping.Other ? source : null, ctx: tapCtx))
                         .Select(o => TargetRef.Of(o.Id)).ToImmutableList();
                     var chosen = tapping.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } alike
                         ? ChooseSharing(player, untapped.Select(x => x.Object.Value).ToList(), count, alike.Aspect, "Tap").Select(TargetRef.Of).ToImmutableList()

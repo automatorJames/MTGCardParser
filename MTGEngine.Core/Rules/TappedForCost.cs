@@ -8,6 +8,9 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>"Tap enchanted creature:", "sacrifice enchanted creature:": the one the source is attached to, not another that fits the filter.</summary>
+    bool HeldBy(ObjectId? source, ObjectSelector selector, GameObject candidate) =>
+        selector.Quantifier != Quantifier.Attached || source is { } id && State.Object(id)?.AttachedTo == candidate.Id;
     /// <summary>The permanents and the number of them a cost taps besides the spell itself, or null when it's a cost of another kind (an X or any number of them among those).</summary>
     (ImmutableList<ObjectId> From, int Count)? TappedBy(Effect action, GameObject spell, PlayerId player, int x)
     {
