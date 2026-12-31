@@ -2,6 +2,7 @@ import { type CSSProperties, memo } from 'react'
 import { Card } from '@duel/duel/components/Card'
 import '@duel/duel/components/card.css'
 import type { PoolCard } from '@duel/decks/pool'
+import { Law } from '../cup/Law.tsx'
 import { type Seen, Worn } from './copies/Worn.tsx'
 import { type Offered, Owned } from './Owned.tsx'
 
@@ -25,7 +26,7 @@ export const laid = new WeakMap<Element, Laid>()
 /** A card as it is in one's hand in a duel, but with its art as pixels; and, if one says which copy, with all that copy has been through. One that is
  * offered, and isn't the player's yet, says so (offered: the set it is from, or true), and then it shows how many they have of it. */
 export const PixelCard = memo(function PixelCard({ card, width, copy, offered, but, had }: { card: PoolCard; width: number; copy?: Seen } & Partial<Offered>) {
-  return <div className="pixel-card" ref={at => { if (at) laid.set(at, { card, copy, offered }) }} style={fit(card)}><Card cardName={card.name} width={width} picture={card.art ? `/assets/${pixels(card.art)}` : undefined} over={copy || offered ? <>{copy ? <Worn of={copy} name={card.name} /> : null}{offered ? <Owned name={card.name} offered={offered} but={but} had={had} /> : null}</> : undefined} /></div>
+  return <div className="pixel-card" ref={at => { if (at) laid.set(at, { card, copy, offered }) }} style={fit(card)}><Card cardName={card.name} width={width} picture={card.art ? `/assets/${pixels(card.art)}` : undefined} over={<>{copy ? <Worn of={copy} name={card.name} /> : null}{offered ? <Owned name={card.name} offered={offered} but={but} had={had} /> : null}<Law name={card.name} /></>} /></div>
 })
 
 export { Coins } from './Coins.tsx'

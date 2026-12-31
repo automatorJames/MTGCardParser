@@ -32,6 +32,13 @@ export interface BuilderGame {
   }
   /** What else there is to do with the deck, beside its name. */
   tools?: (deck: Deck, dirty: boolean) => ReactNode
+  /** Which decks there are to open, in place of the plain list of their names. */
+  picker?: (decks: { id: string; name: string }[], open: Deck, onOpen: (id: string) => void) => ReactNode
+  /** What the game has to say of the deck as it stands, after its name; and of a card in it, on its line in the list. */
+  verdict?: (deck: Deck) => ReactNode
+  remark?: (name: string, deck: Deck) => ReactNode
+  /** One more thing to keep the collection to, by which cards pass it. */
+  only?: { label: string; title?: string; passes: (name: string) => boolean }
   /** What else there is to know about a card, under it. */
   about?: (card: PoolCard) => ReactNode
 }
@@ -279,7 +286,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
     return () => window.removeEventListener('keydown', onKey)
   }, [save, undoOnce, redoOnce])
 
-  const shown = useMemo(() => (pool ? applyFilters(pool, filters, game && ((name) => game.owned(name) > 0)) : []), [pool, filters, game])
+  const shown = useMemo(() => (pool ? applyFilters(pool, filters, game && ((name) => game.owned(name) > 0), game?.only?.passes) : []), [pool, filters, game])
   // With sets chosen, each card shows its newest printing among them: a deck built from one set looks like that set.
   const printingOf = useCallback((card: PoolCard) => (filters.sets.length > 0 ? printingFor(printings?.get(card.name), filters.sets) : undefined), [filters.sets, printings])
   // What there is to filter by among the player's own cards, and how many those are.
@@ -316,12 +323,12 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         <input className="deck-name" value={deck.name} onChange={(e) => setDraft((d) => ({ ...d, deck: { ...d.deck, name: e.target.value } }))} aria-label="Deck name" />
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● unsaved' : 'saved'}</span>
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
-        <select value={deck.id ?? ''} onChange={(e) => void openDeck(e.target.value)} title="Open a saved deck">
+        {game?.picker ? game.picker(decks, deck, (id) => void openDeck(id)) : <select value={deck.id ?? ''} onChange={(e) => void openDeck(e.target.value)} title="Open a saved deck">
           <option value="">Open a deck</option>
           {/* The decks the setup screen lists (the bot playtests' too only when it shows them), and the one open. */}
           {deck.id && !decks.some((d) => d.id === deck.id) ? <option value={deck.id}>{deck.name}</option> : null}
           {decks.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ' ⚠' : ''}</option>)}
-        </select>
+        </select>}
         <button onClick={() => void newDeck()}>New</button>
         <button onClick={() => setImporting(true)} title="Add cards from a pasted list">Import</button>
         {/* The tooltip sits on a wrapper: a disabled button doesn't get the pointer in every browser. */}
@@ -332,11 +339,12 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         <button onClick={redoOnce} disabled={steps.redo === 0} title="Redo (Ctrl+Y)">↷</button>
         <button onClick={() => void removeDeck()} disabled={!deck.id}>Delete</button>
         {game?.tools?.(deck, dirty)}
+        {game?.verdict?.(deck)}
         <span className="spacer" />
         <label className="zoom" title="Card size">🔍 <input type="range" min={90} max={260} value={view.tile} onChange={(e) => setView((v) => ({ ...v, tile: Number(e.target.value) }))} /></label>
       </div>
       <div className="builder-body">
-        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} owns={!!game} own={own} ownSets={game?.sets} />
+        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} owns={!!game} own={own} ownSets={game?.sets} only={game?.only} />
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} owned={game?.owned} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
@@ -344,7 +352,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         </div>
         <div className="builder-right">
           <Preview shown={hover} pool={pool} about={game?.about} />
-          <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems}
+          <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems} remark={game?.remark}
             onLands={() => edit((d) => {
               const plan = pool && planLands(d, pool)
               if (!plan || typeof plan === 'string') return null

@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 const SRC = new URL('../src/', import.meta.url)
 /** The sheets that are for everybody, on purpose. What is really used in common goes in one of these. */
-const SHARED = new Set(['index.css', 'cards/cards.css', 'cards/copies.css', 'cards/copies/worn.css'])
+const SHARED = new Set(['index.css', 'cards/cards.css', 'cards/copies.css', 'cards/copies/worn.css', 'cup/law.css'])
 /** The outermost classes of each other sheet's screens. A new sheet needs its line here. */
 const ROOTS: Record<string, string[]> = {
   'cards/arrival.css': ['arrival'],

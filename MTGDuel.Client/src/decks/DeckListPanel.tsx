@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ManaCost } from '../duel/components/Symbols'
 import { GROUP_LABELS, GROUPS, copies, curve, groupOf, total, unknownCard, type Board, type Deck, type LandPlan } from './deck'
 import type { Pool, PoolCard } from './pool'
@@ -11,6 +12,8 @@ interface DeckListPanelProps {
   lands: LandPlan | string
   /** What keeps the deck from being played outside debug mode. */
   problems: string[]
+  /** What a game has to say of a card in the deck, after its name. */
+  remark?: (name: string, deck: Deck) => ReactNode
   onLands: () => void
   onAdd: (card: PoolCard, board: Board) => void
   onRemove: (name: string, board: Board) => void
@@ -29,7 +32,7 @@ function landsHint(plan: LandPlan | string) {
 }
 
 /** The deck as a list: grouped by type with counts (over-limit cards in red), a mana curve, and basic lands to suit it. */
-export function DeckListPanel({ deck, pool, lands, problems, onLands, onAdd, onRemove, onMove, onHover, onPickArt }: DeckListPanelProps) {
+export function DeckListPanel({ deck, pool, lands, problems, remark, onLands, onAdd, onRemove, onMove, onHover, onPickArt }: DeckListPanelProps) {
   const bins = curve(deck, pool)
   const tallest = Math.max(1, ...bins)
   const board = (which: Board) => {
@@ -44,7 +47,7 @@ export function DeckListPanel({ deck, pool, lands, problems, onLands, onAdd, onR
           return (
             <div key={x.name} className={`list-line ${over ? 'over' : ''}`} onMouseEnter={() => onHover(card ?? unknownCard(x.name), x.printing ?? null)} onMouseLeave={() => onHover(null)}>
               <span className="list-count">{x.count}</span>
-              <span className="list-name" title={x.printing ? `Shown as ${printingLabel(x.printing)}` : undefined}>{x.name}</span>
+              <span className="list-name" title={x.printing ? `Shown as ${printingLabel(x.printing)}` : undefined}>{x.name}{remark?.(x.name, deck)}</span>
               <ManaCost cost={card?.manaCost} />
               <span className="list-buttons">
                 {onPickArt ? <button title={x.printing ? `Art: ${printingLabel(x.printing)}. Choose another` : 'Choose its art'} disabled={!card} onClick={() => onPickArt(x.name)}>Art</button> : null}

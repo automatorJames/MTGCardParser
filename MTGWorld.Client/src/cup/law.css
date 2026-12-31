@@ -1,0 +1,31 @@
+/* Whether a card or a deck may be played in a tournament (Law.tsx): the same signs everywhere. */
+.cup-mark { width: 1em; height: 1em; vertical-align: -.12em; fill: #ffd98a; }
+.cup-mark.not { fill: #a99fb0; }
+.cup-mark .slash { fill: #f0a08c; }
+.law { position: absolute; z-index: 2; right: 9cqw; top: calc(84cqw - 24px); display: flex; box-sizing: border-box; min-width: 19px; height: 20px; align-items: center; justify-content: center; padding: 3px; background: #17131fd9; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
+.law .cup-mark { width: 13px; height: 13px; vertical-align: 0; }
+.law.one { color: #ffd98a; }
+.shown .law { top: calc(84cqw - 28px); height: 24px; min-width: 24px; font-size: 19px; }
+.shown .law .cup-mark { width: 17px; height: 17px; }
+/* At a draft nobody asks, nor before a duel. */
+.draft .law, .ante .law, .opening .law { display: none; }
+.law-words { white-space: normal; }
+.law-line { display: inline-block; margin-left: 5px; color: #f0a08c; font-size: 13px; cursor: help; }
+.law-line b { display: inline-block; min-width: 14px; line-height: 14px; text-align: center; font-size: 12px; box-shadow: 0 0 0 1px currentColor; border-radius: 2px; }
+
+/* The decks in the deck builder, each with whether it may be played in a tournament. */
+.deck-shelf { position: relative; }
+.deck-shelf > button { display: flex; align-items: center; gap: 7px; }
+.deck-shelf > div { position: absolute; z-index: 30; top: calc(100% + 5px); left: 0; width: 460px; max-height: min(70vh, 560px); overflow-y: auto; background: #1d1628; border: 1px solid #ffd98a; border-radius: 5px; box-shadow: 0 12px 34px #000b; padding: 5px; }
+.deck-shelf > div > p { margin: 6px 8px; font-size: 13px; color: #b3a7ad; }
+.deck-shelf > div > button { display: grid; grid-template-columns: 24px 1fr auto; gap: 1px 8px; align-items: center; width: 100%; text-align: left; border-color: #0000; background: none; padding: 6px 8px; }
+.deck-shelf > div > button:hover, .deck-shelf > div > button[aria-current=true] { background: #2a2137; }
+.deck-shelf > div > button > .cup-mark { width: 20px; height: 20px; grid-row: span 2; }
+.deck-shelf > div > button b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-shelf > div > button i { font-style: normal; color: #ffd98a; }
+.deck-shelf > div > button small { grid-column: 2 / 4; font-size: 13px; color: #b3a7ad; }
+.deck-shelf > div > button small.is-legal { color: #ffd98a; }
+.duel-ui .builder-top .deck-name { width: 210px; }
+.deck-verdict { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid #453850; border-radius: 12px; font-size: 13px; color: #b3a7ad; cursor: help; }
+.deck-verdict.is-legal { border-color: #ffd98a88; color: #ffd98a; }
+.deck-verdict .cup-mark { width: 15px; height: 15px; }

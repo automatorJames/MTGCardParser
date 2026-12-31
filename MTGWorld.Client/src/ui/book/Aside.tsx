@@ -6,6 +6,7 @@ import type { Mine } from '../../cards/hooks.ts'
 import { wished } from '../../cards/lacks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { RARITY, usePlayer, type Value } from '../../cards/world.ts'
+import { LawWords } from '../../cup/Law.tsx'
 import { press as pressed, wish } from './api.ts'
 import { Gem } from './Cards.tsx'
 import { stamped } from './rustle.ts'
@@ -38,6 +39,7 @@ function Held({ slot, all, pool, values, carriers, shown, press, day }: Omit<Asi
       <div className="shown"><PixelCard card={card} width={284} copy={copy} /><Mark of={copy} /></div>
       <Chooser copies={copies} chosen={copy?.id} onChoose={choose} />
       {copy ? <Story of={copy} pool={pool} /> : <p>{all.some(c => c.name === slot.name) ? '' : 'You don\u2019t have this card.'}</p>}
+      <p><LawWords name={slot.name} /></p>
       {inDecks.length ? <p>In {inDecks.map(d => d.name).join(', ')}</p> : null}
       {copy ? null : seen}
       {press && set && plain >= press ? <div className="wish"><button disabled={busy} onClick={() => doing(async () => { choose(await pressed(slot.name, set.code)); stamped() })}>Press {COUNT[press] ?? press} of them flat</button><p className="hand">Your {COUNT[press] ?? press} spare copies become a single one, and that one is a foil.</p></div> : null}

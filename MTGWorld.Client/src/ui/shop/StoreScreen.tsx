@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LawWords } from '../../cup/Law.tsx'
 import { Chooser, Mark, setName } from '../../cards/Copies.tsx'
 import { useCards, useCtrl, useEscape, useMine, useWindow } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
@@ -155,7 +156,7 @@ export function StoreScreen({ with: at, onClose, sim, noise }: { with: AtStore; 
             ) : ware ? (
               <>
                 <div className="shown small"><PixelCard card={ware.card} width={large} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
-                <p className="quiet of-card">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
+                <p className="quiet of-card">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.<br /><LawWords name={ware.name} /></p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void buy(ware)}>Buy for <Coins n={ware.price} /></button>
                 {land === 0 && ware.count >= 4 ? <button disabled={busy || ware.price * 3 > coins} onClick={() => void buy(ware, true)}>All four for <Coins n={ware.price * 3} /></button> : null}
               </>

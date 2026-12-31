@@ -15,6 +15,8 @@ interface FilterPanelProps {
   own?: PoolCard[]
   /** The sets their copies are from. */
   ownSets?: string[]
+  /** One more thing to keep to (BuilderGame.only). */
+  only?: { label: string; title?: string }
 }
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value])
@@ -36,7 +38,7 @@ const SORTS: { key: SortKey; label: string }[] = [
 ]
 
 /** Search and filters for the collection: name (as you type), colors, types, rarity, mana value, set; and the order. */
-export function FilterPanel({ pool, filters, onChange, shown, owns, own, ownSets }: FilterPanelProps) {
+export function FilterPanel({ pool, filters, onChange, shown, owns, own, ownSets, only }: FilterPanelProps) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const search = useRef<HTMLInputElement>(null)
   const kinds = useMemo(() => own && new Set(own.flatMap((c) => [...c.types, c.rarity])), [own])
@@ -55,10 +57,11 @@ export function FilterPanel({ pool, filters, onChange, shown, owns, own, ownSets
         onKeyDown={(e) => { if (e.key === 'Escape') set({ text: '' }) }}
       />
       <div className="filter-count">{shown.toLocaleString()} of {(own ?? pool.cards).length.toLocaleString()} cards
-        {isFiltered(filters) ? <button className="link" onClick={() => { onChange({ ...NO_FILTERS, sort: filters.sort, mine: filters.mine }); search.current?.focus() }}>Clear</button> : null}
+        {isFiltered(filters) ? <button className="link" onClick={() => { onChange({ ...NO_FILTERS, sort: filters.sort, mine: filters.mine, only: filters.only }); search.current?.focus() }}>Clear</button> : null}
       </div>
 
       {owns ? <label className="only-mine"><input type="checkbox" checked={!!filters.mine} onChange={(e) => set({ mine: e.target.checked })} /> Only my cards</label> : null}
+      {only ? <label className="only-mine" title={only.title}><input type="checkbox" checked={!!filters.only} onChange={(e) => set({ only: e.target.checked })} /> {only.label}</label> : null}
 
       <section>
         <h3>Color</h3>

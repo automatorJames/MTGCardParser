@@ -23,8 +23,8 @@ public sealed record DeckCheck(bool Legal, IReadOnlyList<string> Troubles, IRead
 /// <summary>A set that is allowed, as it is shown: one of the game's by its key, or a core set, which the game hasn't, by its name alone.</summary>
 public sealed record AllowedSet(string Code, string Name, string Key);
 
-/// <summary>What the page has to know of a period to mark any card and any deck by itself. The lists have only cards that could be played otherwise.</summary>
-public sealed record FormatView(int Released, string Name, string Word, IReadOnlyList<AllowedSet> Sets, IReadOnlyList<string> Legal, IReadOnlyList<string> Banned, IReadOnlyList<string> Restricted, IReadOnlyList<string> Legends);
+/// <summary>What the page has to know of a period to mark any card and any deck by itself. The lists have only cards that could be played otherwise; those in Past are out, but none of their sets is allowed any longer.</summary>
+public sealed record FormatView(int Released, string Name, string Word, IReadOnlyList<AllowedSet> Sets, IReadOnlyList<string> Legal, IReadOnlyList<string> Banned, IReadOnlyList<string> Restricted, IReadOnlyList<string> Legends, IReadOnlyList<string> Past);
 
 /// <summary>
 /// Which cards and decks are allowed in the shops' tournaments, by which set is the latest that is out. A card is if any printing of its name
@@ -116,7 +116,7 @@ public sealed class Formats(Calendar calendar, CardPool pool)
     public FormatView View(int released) => _views.GetOrAdd(Math.Clamp(released, 0, Periods.Count - 1), n =>
     {
         IReadOnlyList<string> Those(string why) => [.. Cards(n).Where(x => x.Value.Why == why).Select(x => x.Key).Order(StringComparer.Ordinal)];
-        return new(n, At(n).Name, At(n).Word, Sets(n), [.. Cards(n).Where(x => x.Value.Most is not 0).Select(x => x.Key).Order(StringComparer.Ordinal)], Those("banned"), Those("restricted"), Those("legend"));
+        return new(n, At(n).Name, At(n).Word, Sets(n), [.. Cards(n).Where(x => x.Value.Most is not 0).Select(x => x.Key).Order(StringComparer.Ordinal)], Those("banned"), Those("restricted"), Those("legend"), Those("out"));
     });
 
     /// <summary>Sets that were allowed before the latest came out and aren't now, and cards newly banned or restricted.</summary>

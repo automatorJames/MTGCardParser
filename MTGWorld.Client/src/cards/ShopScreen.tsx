@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Stall } from '../ui/swag/Stall.tsx'
 import type { Sim, Want } from '../world/sim.ts'
 import { paying } from '../sound/noises/trade.ts'
+import { LawWords } from '../cup/Law.tsx'
 import { Chooser, Mark, setName } from './Copies.tsx'
 import { useCards, useCtrl, useEscape, useMine, useWindow } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
@@ -104,7 +105,7 @@ export function ShopScreen({ with: at, onClose, sim, noise }: { with: Trade; onC
             {ware ? (
               <>
                 <div className="shown small"><PixelCard card={ware.card} width={large} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
-                <p className="quiet of-card">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
+                <p className="quiet of-card">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.<br /><LawWords name={ware.name} /></p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void deal('buy', { name: ware.name, price: ware.price, ware: ware.id, where: at.name })}>Buy for <Coins n={ware.price} /></button>
               </>
             ) : held && one ? (
