@@ -121,4 +121,39 @@ public sealed class MendTests : CardPlay
         Assert.Equal("Graveyard,Graveyard", Zones(game, shock, bolt));
         Assert.Equal((false, false, true), (Tapped(game, mine), Tapped(game, ring), Tapped(game, other)));
     }
+
+    /// <summary>X is as much as can be paid, also beyond 30, where the search for it had stopped.</summary>
+    [Theory]
+    [InlineData(29)]
+    [InlineData(30)]
+    [InlineData(31)]
+    [InlineData(47)]
+    [InlineData(60)]
+    [InlineData(130)]
+    public void X_is_as_large_as_the_mana_allows(int x)
+    {
+        var game = Start(new Do("P1"));
+        game.Emit(new LifeChanged(P1, 200, "setup"));
+        var card = Put(game, "Blaze", P0, Zone.Hand);
+        Pool(game, "{R}{" + x + "}");
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().Single(c => c.Card == card), P0);
+        Settle(game);
+        Assert.Equal(220 - x, Life(game, P1));
+    }
+
+    /// <summary>What costs the mana value of the exiled card can't be used while there's none, and looking whether it can takes no time.</summary>
+    [Fact]
+    public void A_cost_that_cant_be_paid_is_seen_at_once()
+    {
+        var game = Start();
+        var portal = Put(game, "Prototype Portal");
+        Mana(game);
+        game.Emit(new PriorityGiven(P0));
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Source == portal);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 20; i++)
+            _ = game.LegalActions(P0).ToList();
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 20_000_000);
+    }
 }

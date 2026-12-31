@@ -1181,6 +1181,9 @@ public static class ManaPayment
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)
             return cost.WaysToPay().Select(way => PlanFor(state, player, way, convoke, purpose, fromSources, whether)).FirstOrDefault(x => x is not null);
+        // (Before its symbols are listed one by one, a million of them.)
+        if (cost.Generic >= Unpayable)
+            return null;
         // 2 life for a Phyrexian symbol: only with life to spare, and not under "players can't pay life".
         if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
             return null;
@@ -1749,12 +1752,30 @@ public static class ManaPayment
     /// <summary>Whether the cost of what <paramref name="purpose"/> is for is better paid from untapped sources than from the pool: an ability that works on the pool ("double the amount of each type of unspent mana you have").</summary>
     public static bool PaysFromSources(Purpose purpose) => purpose?.Ability is DoubleMana;
 
+    /// <summary>More mana than anyone has: such a cost stands for one that can't be paid (a card without a mana cost, an X that is the mana value of no card).</summary>
+    const int Unpayable = 1000000;
+
+    /// <summary>The largest X looked for: far more than a game makes, but an end where mana has none.</summary>
+    const int LargestX = 1000;
+
     /// <summary>The largest X for which <paramref name="cost"/> is payable.</summary>
     public static int MaxX(GameState state, PlayerId player, ManaCost cost, Purpose purpose = null, bool convoke = false)
     {
         var x = 0;
         while (x < 30 && CanPay(state, player, cost.WithX(x + 1), convoke, purpose))
             x++;
-        return x;
+        if (x < 30 || cost.X == 0)
+            return x;
+        // Beyond that not one by one: twice as much each time, then halving between what can be paid and what can't.
+        var (can, cant) = (x, 2 * x);
+        while (cant <= LargestX && CanPay(state, player, cost.WithX(cant), convoke, purpose))
+            (can, cant) = (cant, 2 * cant);
+        cant = Math.Min(cant, LargestX + 1);
+        while (cant - can > 1)
+            if ((can + cant) / 2 is var middle && CanPay(state, player, cost.WithX(middle), convoke, purpose))
+                can = middle;
+            else
+                cant = middle;
+        return can;
     }
 }
