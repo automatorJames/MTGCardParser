@@ -1,3 +1,4 @@
+import { RACK, TABLE } from './world/towns/yard.ts'
 import { type Area, Barrier, Ground, type Site, tileAt } from './world/area.ts'
 import { COLOR_ACCENT, MOODS, SAND } from './art/palette.ts'
 import { hex, lit, mix, type RGB } from './art/pixels.ts'
@@ -92,8 +93,8 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
 }
 
 /** Which things in a town are marked on its map, and in what color: the doors one looks for most stand out. */
-const DOOR = '#d9cbb4', DOORS: Record<string, string> = { 'Card Shop': '#ffc94a', 'The Inn': '#ff8f6b', 'Duelists\u2019 Hall': '#7db4ff' }
-const inTown = (t: Site): string | null => t.kind === 'door' || t.kind === 'shopfront' ? DOORS[t.name] ?? DOOR : t.name === 'Notice Board' ? '#ffffff' : t.kind === 'toy' ? '#e2a6ff' : null
+const DOOR = '#d9cbb4', DOORS: Record<string, string> = { 'Card Shop': '#fff3cf', 'The Inn': '#ff8f6b' }
+const inTown = (t: Site): string | null => t.kind === 'door' || t.kind === 'shopfront' ? DOORS[t.name] ?? DOOR : t.name === 'Notice Board' ? '#ffffff' : t.kind === 'toy' && t.piece !== TABLE && t.piece !== RACK ? '#e2a6ff' : null
 
 /** What there is at a spot of the small map, in a word: whatever is marked there, or else a place the player has seen. */
 export function wordAt(sim: Sim, size: number, span: number, u: number, v: number): string {
@@ -120,9 +121,10 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, span: number) {
     g.imageSmoothingEnabled = s < 1
   }
   g.drawImage(fog ? known(a, fog) : base(a), -ox * s, -oy * s, a.w * s, a.h * s)
+  // The card shop is the one in gold.
   if (a.kind === 'town') for (const h of a.houses) {
     g.fillStyle = '#1d1426'; g.fillRect((h.x - ox) * s - 1.5, (h.y - oy) * s - 1.5, h.w * s + 3, h.d * s + 3)
-    g.fillStyle = '#a8763c'; g.fillRect((h.x - ox) * s, (h.y - oy) * s, h.w * s, h.d * s)
+    g.fillStyle = h.splendor === undefined ? '#a8763c' : '#f2c14e'; g.fillRect((h.x - ox) * s, (h.y - oy) * s, h.w * s, h.d * s)
   }
   // What is marked on it is drawn smaller the more there is of it to see.
   const shrink = Math.max(0.5, Math.min(1, Math.sqrt((s * SPAN.usual) / size)))

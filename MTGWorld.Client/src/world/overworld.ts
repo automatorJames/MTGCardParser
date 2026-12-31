@@ -6,6 +6,7 @@ import { painted, repaint } from './map/paint.ts'
 import { signs } from './map/signs.ts'
 import { patches, territories } from './map/territory.ts'
 import { findTiles } from './path.ts'
+import { standsOf } from './towns/plans.ts'
 import { fbm, hash2, rng } from './rng.ts'
 
 const N = 640
@@ -229,6 +230,8 @@ function shape(seed: number): Area {
 
   // The towns of a land are counted, as no two of them are laid out about the same thing (town.ts).
   for (const s of sites) if (s.kind === 'town') s.which = sites.filter(o => o.kind === 'town' && o.region === s.region && o.id < s.id).length
+  // Where the card shop of each stands goes by that of its neighbors, so that no two are alike.
+  for (const land of new Set(sites.map(s => s.region))) { const towns = sites.filter(o => o.kind === 'town' && o.region === land); standsOf(towns).forEach((stand, n) => { towns[n].stand = stand }) }
 
   for (let k = 0; k < w * h; k++) if (wet[k]) level[k] = 0
   smooth()

@@ -11,6 +11,7 @@ import { atGate, gateOf } from '../robbers/gates.ts'
 import type { Night } from '../systems/night.ts'
 import { splendorOf } from '../shop.ts'
 import { makeTown, trodden } from '../town.ts'
+import { TABLE } from '../towns/yard.ts'
 
 /** After dark whoever comes is met at the gate (robbers/gates.ts). */
 const afterDark = (sim: Sim) => sim.area === sim.world && !sim.system<Night>('night').over
@@ -22,8 +23,8 @@ export const town: Place = {
 
 export function enterTown(sim: Sim, site: Site) {
   const a = makeTown(site, splendorOf(sim.world, site)), folk: Actor[] = []
-  // Past the six with a purpose, a door leads to somebody's cottage.
-  a.houses.forEach((h, i) => { const door = a.sites[i]; if (door.kind === 'door' && door.id > 5) h.owner = ownerOf(sim, site, door) })
+  // Three of the doors lead to somebody's cottage.
+  a.houses.forEach((h, i) => { const door = a.sites[i]; if (door.kind === 'door' && (door.id === 2 || door.id > 5)) h.owner = ownerOf(sim, site, door) })
   // The same people live there each time.
   const r = rng(9000 + site.id * 31)
   const names = townsfolk(r, site.region, 12), open = trodden(a)
@@ -33,5 +34,8 @@ export function enterTown(sim: Sim, site: Site) {
     const one = names.pop()!, who = actor(sim, 'villager', site.region, one.name, null, x, y)
     folk.push(Object.assign(who, { variant: one.variant, size: one.size }))
   }
+  // Two of them are at the first of the tables before the card shop, and stay there.
+  const table = a.sites.find(s => s.piece === TABLE)
+  if (table) folk.slice(0, 2).forEach((who, i) => { const x = table.x + (i ? 0.85 : -0.85); Object.assign(who, { x, y: table.y, hx: x, hy: table.y, tx: x, ty: table.y, bx: x, by: table.y, safeX: x, safeY: table.y }); who.facing = who.stays = i ? Math.PI : 0 })
   go(sim, site, a, folk)
 }

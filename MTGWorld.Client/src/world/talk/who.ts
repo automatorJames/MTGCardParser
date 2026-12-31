@@ -3,7 +3,8 @@ import type { Area, Site } from '../area.ts'
 import { MEN, type Person, townsfolk, tradeOf } from '../people.ts'
 import { type Rng, rng } from '../rng.ts'
 import { LAYOUTS } from '../shops/layouts.ts'
-import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
+import { KEEPERS } from '../shops/keepers.ts'
+import { signOf } from '../shops/names.ts'
 
 // Everybody who lives in the towns of a world, and how some of them are to each other over the hills. It is worked out from the
 // world alone, without going into any town, and is the same each time; the towns and houses are peopled from here.
@@ -87,8 +88,8 @@ function store(world: Area, t: Site): Soul[] {
 
 /** Which of its land's stores a town has: its number among the land's towns, the way it is laid out, its colors, and what it is called. */
 export function storeOf(world: Area, town: Site): { nth: number; way: 0 | 1; tone: number; name: string } {
-  const nth = Math.max(0, world.sites.filter(s => s.kind === 'town' && s.region === town.region).findIndex(s => s.id === town.id)), names = STORES[town.region] ?? ['The Card Shop']
-  return { nth, way: (nth % 2) as 0 | 1, tone: nth, name: names[nth % names.length] }
+  const nth = Math.max(0, world.sites.filter(s => s.kind === 'town' && s.region === town.region).findIndex(s => s.id === town.id))
+  return { nth, way: (nth % 2) as 0 | 1, tone: nth, name: signOf(town.region, nth, town.name).name }
 }
 
 /** One town of each land has a gallery, where others have a chapel, and nobody is in. */

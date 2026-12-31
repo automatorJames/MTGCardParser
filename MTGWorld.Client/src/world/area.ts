@@ -54,8 +54,9 @@ export interface House {
   floors: number
   /** Who lives in it, if that is to be seen from outside: their calling, as in world/rooms/dwellings.ts. */
   owner?: string
-  /** How grand it is, if it is the card shop (Splendor in shop.ts). */
+  /** If it is the card shop: how grand it is (Splendor in shop.ts), and which of its land's names and looks it has (shops/names.ts). */
   splendor?: number
+  shop?: number
 }
 
 /**
@@ -85,6 +86,8 @@ export interface Site {
   verb?: string
   /** Which of its kind it is: of the eight designs of gate, the eighteen landmarks (three to a land, in the order of LANDS), or the castles of a color. */
   which?: number
+  /** For a town, which of its land's places its card shop has (towns/plans.ts). */
+  stand?: number
   /** The territory it stands in, if any. */
   territory?: number
   pass?: Pass

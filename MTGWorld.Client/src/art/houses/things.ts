@@ -97,11 +97,10 @@ export function about(b: Builder, what: Extra, at: Room, look: Look, side: numbe
 
 /** A board on a bracket by the door of whoever has a trade, with its mark on it. */
 export function signFor(b: Builder, look: Look, at: Room, mid: number) {
-  const mark = look.form === 'shop' ? 'card' : look.form === 'inn' ? 'moon' : look.form === 'forge' ? 'anvil' : /Elder/.test(look.name) ? 'scroll' : null
+  const mark = look.form === 'inn' ? 'moon' : look.form === 'forge' ? 'anvil' : /Elder/.test(look.name) ? 'scroll' : null
   if (!mark) return
-  const f = at.front, x = mid - (mark === 'card' ? 0 : 0.62), y = mark === 'card' ? 1.62 : 1.28, z = f + (mark === 'card' ? 0.12 : 0.2), k = z + 0.05
-  if (mark !== 'card') { b.box(x - 0.24, y + 0.4, f, 0.48, 0.045, 0.045, IRON); b.box(x - 0.02, y + 0.4, f, 0.04, 0.045, 0.24, IRON) }
-  if (mark === 'card') { b.tipped(x, y, 0.12, () => { b.box(x - 0.26, y - 0.04, z - 0.02, 0.4, 0.56, 0.04, INK); b.box(x - 0.23, y - 0.01, z + 0.02, 0.34, 0.5, 0.012, look.door) }); b.box(x - 0.1, y - 0.08, z + 0.03, 0.42, 0.6, 0.04, INK); b.box(x - 0.065, y - 0.045, z + 0.07, 0.35, 0.53, 0.012, hex('#d8a24a')); b.box(x - 0.03, y + 0.2, z + 0.08, 0.28, 0.22, 0.012, hex('#7ac0e0')); b.box(x - 0.03, y - 0.01, z + 0.08, 0.28, 0.16, 0.012, CREAM); b.disc(x + 0.13, y + 0.31, z + 0.09, 0.07, 0.01, hex('#fff0a0'), 'plain', 8); return }
+  const f = at.front, x = mid - 0.62, y = 1.28, z = f + 0.2, k = z + 0.05
+  b.box(x - 0.24, y + 0.4, f, 0.48, 0.045, 0.045, IRON); b.box(x - 0.02, y + 0.4, f, 0.04, 0.045, 0.24, IRON)
   b.box(x - 0.2, y, z, 0.4, 0.38, 0.05, look.door); b.box(x - 0.17, y + 0.03, z + 0.045, 0.34, 0.32, 0.01, lit(look.door, 0.7))
   if (mark === 'moon') { b.disc(x, y + 0.19, k, 0.13, 0.015, GOLD, 'plain', 12); b.disc(x + 0.06, y + 0.22, k + 0.01, 0.105, 0.015, lit(look.door, 0.7), 'plain', 12); b.box(x + 0.09, y + 0.09, k + 0.01, 0.05, 0.05, 0.01, CREAM) }
   if (mark === 'anvil') { b.box(x - 0.13, y + 0.2, k, 0.24, 0.08, 0.02, CREAM); b.box(x - 0.05, y + 0.12, k, 0.1, 0.09, 0.02, CREAM); b.box(x - 0.1, y + 0.07, k, 0.2, 0.06, 0.02, CREAM) }
