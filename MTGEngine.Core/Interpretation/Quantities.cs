@@ -545,7 +545,7 @@ public static class Quantities
                 {
                     // As it was then, with the effects of what left alongside it (608.2h).
                     if (ctx.State.LastKnownTraitsOf(gone.Id) is { } then && characteristic.Characteristic is "Power" or "Toughness")
-                        return Filters.CharacteristicValue(characteristic.Characteristic, known, then);
+                        return then.IsCreature ? Filters.CharacteristicValue(characteristic.Characteristic, known, then) : 0;
                     obj = known;
                 }
                 // "The exiled spell's mana value" (Synthesis Pod), "that spell's" of one just countered: as it was on the stack, its x as chosen (202.3e, 608.2h).
@@ -565,6 +565,9 @@ public static class Quantities
                     var colors = Characteristics.Of(ctx.State, obj).Colors;
                     return Choices.ChosenColors(chooserOf).Distinct().Count(colors.Contains);
                 }
+                // A permanent that isn't a creature has no power or toughness, whatever is printed on it (208.3): a vehicle, a god without its devotion.
+                if (obj is { Zone: Zone.Battlefield } && characteristic.Characteristic is "Power" or "Toughness" && !Characteristics.Of(ctx.State, obj).IsCreature)
+                    return 0;
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
             // "For each {e} you've paid or lost this turn": the controller's energy that went down, paid or taken.
