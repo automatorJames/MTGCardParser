@@ -529,6 +529,14 @@ public static class Quantities
                 // it has on the stack.
                 if (characteristic.Characteristic == "TargetCount")
                     return objects.Count == 0 ? 0 : ctx.State.Stack.LastOrDefault(x => x.Spell == objects[0])?.Targets?.Distinct().Count() ?? 0;
+                // "When this creature dies, it deals damage equal to its power", of a token that died: it has ceased to exist, and is
+                // asked as it last was (608.2h).
+                if (objects.Count == 0 && characteristic.Of is Self && ctx.Source is { } ceased && ctx.State.Object(ceased) is null && ctx.State.LastKnownOf(ceased) is { } asItWas)
+                {
+                    if (characteristic.Characteristic is "Power" or "Toughness" && ctx.State.LastKnownTraitsOf(ceased) is { } itsTraits)
+                        return Filters.CharacteristicValue(characteristic.Characteristic, asItWas, itsTraits);
+                    objects = [ceased];
+                }
                 // "Gain life equal to that creature card's toughness" when no card was chosen: nothing.
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;

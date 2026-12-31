@@ -509,8 +509,8 @@ public static class Filters
             "Distinction" => qualifier.Quality switch
             {
                 nameof(Distinction.Other) => obj.Id != (ctx?.OtherThan ?? source),
-                // "Cards named {this}".
-                nameof(Distinction.NamedThis) => source is { } named && state?.Object(named) is { } self && (SameName(obj, self) || CountsAsNamedFor(obj, self)),
+                // "Cards named {this}" (a token that has died, Gruff Triplets, among them: as it last was).
+                nameof(Distinction.NamedThis) => source is { } named && (state?.Object(named) ?? state?.LastKnownOf(named)) is { } self && (SameName(obj, self) || CountsAsNamedFor(obj, self)),
                 // "The creature with the greatest toughness or tied for it": ties count already (see IsExtreme).
                 nameof(Distinction.OrTied) => true,
                 nameof(Distinction.NotOnTheBattlefield) => obj.Zone != Zone.Battlefield,
