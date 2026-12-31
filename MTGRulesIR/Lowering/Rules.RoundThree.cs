@@ -165,7 +165,9 @@ public sealed partial class Lowerer
                 ForEachTarget: eachOther,
                 // "That player copies that spell for each other creature they control": the copies are the caster's.
                 Controller: eachOther is not null && ctx.Subject is not null and not PlayerSelector { Kind: PlayerKind.You }
-                    ? new PlayerSelector(PlayerKind.ControllerOf, LowerAs<Selector>(g.Spell, ctx)) : null) : null);
+                    ? new PlayerSelector(PlayerKind.ControllerOf, LowerAs<Selector>(g.Spell, ctx))
+                    // "Whenever a player casts an instant or sorcery spell, that player copies it" (Bonus Round): so is the one copy.
+                    : ctx.Subject is Reference { Text: "that player" } copier ? copier : null) : null);
         Rule<G.DiscardHand>((g, ctx) => new Discard(Actor(ctx), new Special("All")));
         Rule<G.DiscardThisCard>((g, ctx) => new Discard(Actor(ctx), new Fixed(1), new ObjectFilter(With: [new Related(Relation.Is, new Self())])));
         Rule<G.GetEnergy>((g, ctx) => new GetEnergy(Actor(ctx), Multiply(LowerAs<Quantity>(g.Amount, ctx), g.Multiplier is null ? null : LowerAs<Quantity>(g.Multiplier, ctx))));
