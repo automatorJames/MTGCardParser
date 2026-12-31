@@ -1,4 +1,4 @@
-import { hex, mix } from '../pixels.ts'
+import { hex } from '../pixels.ts'
 import { type Build, dress } from '../people/build.ts'
 import { blade, type Held, HIDE, knob, rod } from '../people/held.ts'
 import { band, belt, caped, clothed, type Kit, legged, plain, plated, skirted, sleeved } from '../people/parts.ts'
@@ -133,8 +133,6 @@ const inquisitor = (c: Build): Build => ({
     head(k) {
       plain.head(k)
       const { p, s, c } = k, { hx, hy, side, back, turn } = s, cx = hx + 8, she = c.sex === 'f', skin = k.t.skin
-      // The mark of his own iron on one cheek.
-      if (!she && !back) { const u = side ? hx + 9 : hx + 11 + turn; if (!turn || side) { p.rect(u, hy + 10, 3, 1, skin[0]); p.rect(u + 1, hy + 9, 1, 3, mix(skin[0], hex('#c03028'), 0.5)) } }
       const hat = ramp(hex('#7a1522')), lean = she ? 2 : 0, h = she ? 9 : 12, w = she ? 5 : 6
       p.poly([[cx - w - 2, hy + 1], [cx - w + lean, hy - h], [cx + w + lean, hy - h - (she ? 1 : 0)], [cx + w + 2, hy + 1]], tube(hat, cx - w - 1 + lean * 0.5, w * 2 + 2)); p.rect(cx - w + lean, hy - h, w * 2, 1, hat[3])
       p.poly([[cx - w - 2, hy - 3], [cx + w + 2, hy - 3], [cx + w + 2, hy], [cx - w - 2, hy]], tube(LINEN, cx - w - 2, w * 2 + 4))
