@@ -210,8 +210,9 @@ public static class Quantities
             {
                 var players = Resolver.Players(actedOn.By, ctx).ToHashSet();
                 var rest = acted.Filter with { Kinds = null, Zone = null, With = with.Where(x => x is not ActedOn).ToList() };
+                // (A permanent sacrificed is judged as it last was: a token has ceased to exist.)
                 bool Fits(ObjectId? id) =>
-                    id is { } some && ctx.State.Object(some) is { } obj && !(acted.Other && some == ctx.Source)
+                    id is { } some && ((actedOn.Action == "Sacrificed" ? ctx.State.LastKnownOf(some) : null) ?? ctx.State.Object(some)) is { } obj && !(acted.Other && some == ctx.Source)
                     && Filters.Matches(ctx.State, rest, obj with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx);
                 var events = ctx.State.ThisTurnEventList;
                 return actedOn.Action switch
