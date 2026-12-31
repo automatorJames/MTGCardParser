@@ -50,6 +50,10 @@ public static class ReferenceKinds
                     Pump { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: nameof(ObjectKind.Card) }] } } pump => pump with { Objects = host },
                     _ => node,
                 });
+            // "Whenever a knight you control deals combat damage to a player, put a +1/+1 counter on that creature" (Exsanguinator
+            // Cavalry): the knight, as a player is no creature.
+            if (ability is TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Binding: { } dealer, Quantifier: Quantifier.Any }, Events: [var dealt] }, Effect: { } then } hits && dealt.StartsWith("Deals") && dealt.EndsWith("ToAPlayer"))
+                ability = hits with { Effect = (Effect)SelfReferenceRepair.Rewrite(then, node => node is Reference { Binding: null, Text: "that creature" } it ? it with { Binding = dealer } : node) };
             // "You may play those cards for as long as they remain exiled" (Petty Larceny, Shadow of the Enemy): the cards exiled, and neither
             // the player they were taken from nor the land that entered (Valakut Exploration).
             var entered = (ability is LabeledAbility labeled ? labeled.Ability : ability) is TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Binding: { } came } } } ? came : null;
