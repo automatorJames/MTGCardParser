@@ -1575,7 +1575,8 @@ public sealed partial class Game
         // "As long as {this} is on the stack, spells that target it cost {2} more to cast" (Kaervek's Torch): a spell's own rule, there.
         var onStack = state.Stack.Select(x => x.Spell is { } there ? state.Object(there) : null)
             .Where(x => x is not null && x.Card.Abilities.Any(a => a is StaticAbility { Effect: CostModification, While: IsInZone { Object: Self, Place.Zone: "Stack" } }));
-        foreach (var source in state.Battlefield.Concat(onStack))
+        // (And an emblem, "artifact spells you cast cost {1} less to cast": Saheeli, Filigree Master.)
+        foreach (var source in state.Battlefield.Concat(state.Emblems).Concat(onStack))
         {
             var traits = Characteristics.Of(state, source);
             if (traits.LostAbilities)
