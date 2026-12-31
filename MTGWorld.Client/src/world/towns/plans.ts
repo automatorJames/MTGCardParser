@@ -254,13 +254,13 @@ const middle: TownPlan = {
  * near by, those being asked first who are nearest. So neighbors differ, and all the places come up about as often.
  */
 export function standsOf(towns: readonly { x: number; y: number; region: number }[]): number[] {
-  const has: number[] = []
-  towns.forEach((t, n) => {
-    const all = PLANS[t.region].stands.length, near = towns.slice(0, n).map((o, i) => ({ d: Math.hypot(o.x - t.x, o.y - t.y), i })).sort((a, b) => a.d - b.d)
-    // The latest use counts by how near it was: the nearest of all is out of the question, whatever else.
-    const cost = Array.from({ length: all }, (_, s) => near.reduce((sum, { i }, rank) => sum + (has[i] === s ? 1 / (rank + 1) ** 2 : 0), ((s + n) % all) * 0.001))
-    has.push(cost.indexOf(Math.min(...cost)))
-  })
+  const all = PLANS[towns[0]?.region ?? 0].stands.length, near = towns.map(t => towns.map((o, i) => ({ d: Math.hypot(o.x - t.x, o.y - t.y), i })).filter(o => towns[o.i] !== t).sort((a, b) => a.d - b.d).map(o => o.i))
+  const has = towns.map((_, n) => n % all)
+  // Each in its turn has the place that is had least near it, and least of all that of its nearest neighbor or of one whose nearest it is; after a few rounds nobody wants another.
+  for (let round = 0; round < 8; round++) for (const n of towns.keys()) {
+    const cost = Array.from({ length: all }, (_, s) => near[n].reduce((sum, i, rank) => sum + (has[i] === s ? 1 / (rank + 1) ** 2 + (near[i][0] === n ? 4 : 0) + (rank ? 0 : 4) : 0), ((s + n) % all) * 0.001))
+    has[n] = cost.indexOf(Math.min(...cost))
+  }
   return has
 }
 
