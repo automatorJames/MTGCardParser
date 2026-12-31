@@ -4804,6 +4804,10 @@ public static class Interpreter
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 
+            // "Copy it for each …. You may choose new targets for the copies": all of them made at once, to be aimed together.
+            case ForEachOf { Effect: CopySpell { Times: null, ForEachTarget: null } copyEach } copyForEach:
+                return Execute(copyEach with { Times = new Fixed(Quantities.Evaluate(copyForEach.Count, ctx) ?? 0) }, ctx);
+
             case ForEachOf forEach:
             {
                 var times = Quantities.Evaluate(forEach.Count, ctx) ?? 0;
