@@ -2434,7 +2434,14 @@ public sealed partial class Game
                         && ManaPayment.MaxX(State, player, withX, new ManaPayment.Purpose(Activating: source, Ability: effect)) is var mostX && ValuesOfX(costs, player, source.Id)?.Any(v => v <= mostX) != true)
                         return false;
                     if (Discardable(discard, player, source.Id) is var discardable
-                        && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < (discard.Count is Variable ? 0 : (discard.Count as Fixed)?.Value ?? 1))
+                        // ("Discard your hand": with none in it too.)
+                        && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < (discard.Count is Variable or Special { Kind: "All" } ? 0 : (discard.Count as Fixed)?.Value ?? 1))
+                        return false;
+                    break;
+                // "{X}, {T}, exile an artifact card with mana value X from your graveyard" (Osgir, the Reconstructor): likewise one that can be paid for.
+                case ActionCost { Action: Exile exile } when XInFilter(exile):
+                    if (ValuesOfX(costs, player, source.Id) is not { } worths || !worths.Any(v => costs.OfType<PayMana>().Select(x => ActivationCost(source, x, effect, player)).FirstOrDefault(x => x.X > 0) is not { } ofX
+                        || v <= ManaPayment.MaxX(State, player, ofX, new ManaPayment.Purpose(Activating: source, Ability: effect, TapsItself: costs.Any(c => c is TapSelf)))))
                         return false;
                     break;
                 // "Remove all charge counters", "remove any number of storage counters": payable with none.
