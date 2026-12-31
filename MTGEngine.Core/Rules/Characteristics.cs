@@ -1350,6 +1350,10 @@ public sealed record Characteristics(
                     else if (holds != true)
                         continue;
                 }
+                // "Equipped creature has deathtouch during your turn. Otherwise, it has reach" (Hunter's Blowgun).
+                else if (stated is Pump { Duration: DuringPhase } && i + 1 < abilities.Count && abilities[i + 1] is EffectLine { Effect: Otherwise { Effect: { } else_ } }
+                    && During(stated, state, source) is null)
+                    stated = Aimed(else_, ObjectsOf(ability.Effect));
                 if (StatedAlways(stated) is { } always)
                     foreach (var (effect, objects) in always)
                         yield return (effect, objects, source);
