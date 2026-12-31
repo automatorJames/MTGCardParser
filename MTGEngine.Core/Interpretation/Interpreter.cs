@@ -6360,8 +6360,8 @@ public static class Interpreter
             // "Until the end of defending player's next turn".
             UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.DefendingPlayer } } } => UntilEndOfNextTurnOf(state.PlayersInGame.FirstOrDefault(x => x != state.ActivePlayer)),
             ThisTurn => state.Turn,
-            // "Until your next end step", said in another's turn or in your own end step: through your next turn.
-            UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } when you is { } mine && (state.ActivePlayer != mine || state.Step >= Step.End) => UntilEndOfNextTurnOf(mine),
+            // "Until your next end step": until that step begins, this turn or the next that has one (Reducer.ApplyCore, StepBegan).
+            UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } when you is { } mine => UntilNextEndStepOf(mine),
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
             UntilPhase { Phase.Phase: "EndOfCombatStep" or "EndOfNextCombat" } => state.Turn,
@@ -6397,6 +6397,11 @@ public static class Interpreter
     public static int UntilEndOfNextTurnOf(PlayerId player) => UntilEndOfNextTurnBase - player.Value;
 
     const int UntilEndOfNextTurnBase = int.MaxValue - 128;
+
+    /// <summary>The end of "until your next end step" for <paramref name="player"/>, kept apart like the two above: it ends as that step begins.</summary>
+    public static int UntilNextEndStepOf(PlayerId player) => UntilNextEndStepBase - player.Value;
+
+    const int UntilNextEndStepBase = int.MaxValue - 256;
 
     /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
     static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>

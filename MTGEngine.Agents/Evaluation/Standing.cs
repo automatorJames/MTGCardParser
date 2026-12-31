@@ -40,7 +40,7 @@ public static class Standing
         if (state.PermissionList.Count == 0)
             return 0;
         var cards = Game.Permitted(state, player)
-            .Where(x => x.Card.Zone == Zone.Exile && (x.Permission.ExpiresAfterTurn is not { } last || last > state.Turn)
+            .Where(x => x.Card.Zone == Zone.Exile && (x.Permission.ExpiresAfterTurn is not { } last || last > state.Turn && !(last == Interpreter.UntilNextEndStepOf(player) && state.ActivePlayer == player && state.Step < Step.End))
                 && (x.Permission.ThroughCombatAfter is not { } through || through.Whose == player && (state.ActivePlayer != player || state.Turn == through.Turn)))
             .DistinctBy(x => x.Card.Id).ToList();
         if (cards.Count == 0)

@@ -312,9 +312,11 @@ public static class Reducer
     /// "Until your next turn": as <paramref name="player"/>'s turn begins, each kind of lasting thing held until it
     /// (Interpreter.UntilNextTurnOf) ends, whatever turns came between.
     /// </summary>
-    static GameState UntilNextTurnEnds(GameState state, PlayerId player)
+    static GameState UntilNextTurnEnds(GameState state, PlayerId player) => Ends(state, Interpreter.UntilNextTurnOf(player));
+
+    /// <summary>Ends each kind of lasting thing held until <paramref name="at"/>, one of the numbers kept apart for a player (Interpreter.UntilNextTurnOf, UntilNextEndStepOf).</summary>
+    static GameState Ends(GameState state, int at)
     {
-        var at = Interpreter.UntilNextTurnOf(player);
         foreach (var copy in state.All.Where(x => x.CopyUntilTurn == at).ToList())
             state = state.WithObject(copy with { Card = copy.OriginalCard ?? copy.Card, OriginalCard = null, CopyUntilTurn = null });
         return state with
@@ -415,6 +417,8 @@ public static class Reducer
                 // "Until end of combat, you don't lose this mana": over once combat is.
                 if (step.Step is Step.Main2 or Step.End && state.Players.Any(x => x.KeptManaList.Any(y => y.Combat)))
                     state = state with { Players = state.Players.Select(x => x with { KeptMana = x.KeptMana?.RemoveAll(y => y.Combat) }).ToImmutableArray() };
+                if (step.Step == Step.End)
+                    state = Ends(state, Interpreter.UntilNextEndStepOf(step.Player));
                 return state with
                 {
                     Step = step.Step,
