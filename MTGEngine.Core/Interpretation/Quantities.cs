@@ -1275,7 +1275,9 @@ public static class Conditions
                 var players = Resolver.Players(hand.Player, ctx);
                 if (players.Count == 0)
                     return null;
-                return players.Any(p =>
+                // ("Each player has no cards in hand": all of them, not one.)
+                return hand.Player is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } ? players.All(Fits) : players.Any(Fits);
+                bool Fits(PlayerId p)
                 {
                     var size = state.Player(p).Hand.Count;
                     // "Draw cards equal to the difference": how far apart the hands were.
@@ -1297,7 +1299,7 @@ public static class Conditions
                         null => size > 0,
                         _ => false,
                     };
-                });
+                }
             }
             // "This spell costs {1} less to cast if it targets …": "it" is the spell.
             case Targets targets when targets.Spell is Self or Reference { Text: "it" }:
