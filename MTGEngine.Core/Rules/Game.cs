@@ -2666,8 +2666,10 @@ public sealed partial class Game
                     continue;
                 // What the cost changes by with these targets chosen ("costs {2} less to activate if it targets a colorless
                 // creature", "for each +1/+1 counter on the creature it targets").
+                var held = 0;
                 int ChangeWith(ImmutableList<TargetRef> aimed)
                 {
+                    held = 0;
                     var aimedAt = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
                     if (aimed is { Count: > 0 })
                         aimedAt[mana] = aimed;
@@ -2681,6 +2683,7 @@ public sealed partial class Game
                     // ("... {x} less, where x is the power of the creature it targets": a negative power is 0 here, 107.1b.)
                     var times = modification.PerEach is null ? 1 : Math.Max(0, Quantities.Evaluate(modification.PerEach, ctx) ?? 0);
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
+                    held = times;
                     return modification.Change == "Less" ? amount : -amount;
                 }
 
@@ -2698,6 +2701,15 @@ public sealed partial class Game
                     reduction += TargetSlots.Candidates(aimedSlot, this, activator ?? source.Controller, source.Id).Select(x => ChangeWith([x])).DefaultIfEmpty(0).Max();
                 else
                     reduction += ChangeWith(targets);
+                // "Costs {1}{u} less to activate": the blue mana too, or where there's none to take, a generic one (118.7c).
+                if (modification.Change == "Less" && held > 0)
+                    foreach (var (color, count) in ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).Colored)
+                    {
+                        var taken = Math.Min(count * held, cost.Colored.GetValueOrDefault(color));
+                        if (taken > 0)
+                            cost = cost with { Colored = cost.Colored[color] == taken ? cost.Colored.Remove(color) : cost.Colored.SetItem(color, cost.Colored[color] - taken) };
+                        reduction += count * held - taken;
+                    }
             }
 
         // "Activated abilities of creatures you control cost {2} less to activate", "activated abilities of creature cards
