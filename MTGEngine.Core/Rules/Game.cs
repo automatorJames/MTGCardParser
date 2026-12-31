@@ -6597,7 +6597,11 @@ public sealed partial class Game
             return null;
         if (dealer.Zone is Zone.Battlefield or Zone.Stack)
             return Characteristics.Of(State, dealer);
-        return State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { SourceZoneChanges: >= 0 and var was } item && item.Source == dealer.Id
+        var item = State.Stack.LastOrDefault(x => x.Id == _resolvingItem);
+        // "{R}, {T}, sacrifice this creature: it deals 1 damage to any target": an activated ability notes no count of its source's; it
+        // is the permanent that has left the battlefield just once since.
+        var was = item is { Kind: StackKind.Activated, SourceZoneChanges: < 0 } ? dealer.ZoneChangeCount - 1 : item?.SourceZoneChanges ?? -1;
+        return was >= 0 && item.Source == dealer.Id
             && dealer.ZoneChangeCount != was && State.LastKnownOf(dealer.Id)?.ZoneChangeCount == was
                 ? State.LastKnownTraitsOf(dealer.Id)
                 : null;
