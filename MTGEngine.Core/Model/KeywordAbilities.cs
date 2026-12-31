@@ -159,8 +159,8 @@ public static class KeywordAbilities
                     _standsFor.AddOrUpdate(expanded, CardDefinition.Normalize(keyword.Keyword));
                     // "Mountaincycling {2}", "Equip {1}": an ability a keyword stands for is offered and logged by the keyword.
                     var activated = expanded switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
-                    if (activated?.Effect is { } done && Interpreter.Printed(done) is null && keyword.Cost is { } cost)
-                        Interpreter.AbilityText.AddOrUpdate(done, $"{Label(keyword)} {Game.CostText(cost)}");
+                    if (activated?.Effect is { } done && Interpreter.Printed(done) is null && (keyword.Cost is not null || activated.Costs is not [TapCreaturesWithPower]))
+                        Interpreter.AbilityText.AddOrUpdate(done, keyword.Cost is { } cost ? $"{Label(keyword)} {Game.CostText(cost)}" : Label(keyword));
                     // A trigger a keyword stands for (evoke's "when this enters, if it was evoked, sacrifice it") is named by the keyword.
                     if (expanded is TriggeredAbility { Effect: { } triggered })
                         Interpreter.TriggerText.AddOrUpdate(triggered, Label(keyword));
