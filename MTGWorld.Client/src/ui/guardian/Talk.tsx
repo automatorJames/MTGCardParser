@@ -39,7 +39,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
             <ul>
               <li>You each stake a card, drawn at random from your decks. The winner keeps both. If you lose, you lose only that card, and you can try again.</li>
               {inside && <li>You play with the {it.you.life} life you have left in here. If you lose, you are put out at the door{done ? '' : ', and everything but the chests begins again'}.</li>}
-              {g.home === 'lodging' ? <li>Win, and {g.name} is gone for good, and the trove behind them is yours: a card beyond price, two rare foil cards and packs of the oldest set. You don’t have to: this isn’t the way to {lordOf(g.colors[0] ?? 8).name}.</li> : <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'you may walk about the keep as you like'}, {it.coming ? <>you are half the way to the next set, <b>{it.coming}</b></> : 'word of it goes round the whole land'}, and there are a pack of cards, <Coins n={it.coins} /> and a card of your choice out of three.</li>}
+              {g.home === 'lodging' ? <li>Win, and {g.name} is gone for good, and the trove behind them is yours: a card beyond price, two good rares and packs of the oldest set. You don’t have to: this isn’t the way to {lordOf(g.colors[0] ?? 8).name}.</li> : <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'you may walk about the keep as you like'}, {it.coming ? <>you are half the way to the next set, <b>{it.coming}</b></> : 'word of it goes round the whole land'}, and there are a pack of cards, <Coins n={it.coins} /> and a card of your choice out of three.</li>}
             </ul>
           </div>
         )}

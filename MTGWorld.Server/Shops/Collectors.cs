@@ -7,7 +7,10 @@ namespace MTGWorld.Server;
 public sealed record Collector(string Key, string Name, Func<PoolCard, Copy, int, bool> Likes);
 
 /// <summary>A card a collector holds out.</summary>
-public sealed record SwapOffer(int Id, string Name, string Set, bool Foil, int Worth);
+public sealed record SwapOffer(int Id, string Name, string Set, bool Foil, int Worth)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 /// <summary>
 /// A collector as the player finds them: what they hold out today, whether they have swapped today already, how often they ever have, and

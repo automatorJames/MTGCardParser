@@ -6,6 +6,8 @@ namespace MTGWorld.Server;
 /// </summary>
 public sealed record Lot(string Name, string Set, bool Foil, int Worth, int Bid, int? Leader, IReadOnlyList<int> Limits, bool? Won = null)
 {
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+
     public const int You = -1;
     public int Step => Math.Max(1, Worth / 20);
     /// <summary>The least that may be bid now.</summary>

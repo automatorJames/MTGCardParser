@@ -9,7 +9,7 @@ import { slashFrame, STEP, SURFACE, sweptTo } from '../sim/types.ts'
 import type { System } from './system.ts'
 import { touchesOn } from './touches.ts'
 
-/** What the game's server says was in one of them: nothing mostly, or some coins, a button, a card, and once in a long while a card that shines. */
+/** What the game's server says was in one of them: nothing mostly, or some coins, a button, a card, and once in a long while a rare as good as new. */
 export interface Spill { what: 'nothing' | 'coins' | 'junk' | 'card' | 'splendid'; coins: number; card: string | null; name: string; says: string }
 /** One that has just gone to pieces, by a number that only goes up; sunk is a barrel that found water. */
 export interface Broken { n: number; at: number; kind: SmashKind; x: number; y: number; z: number; way: number; v: number; region: number; nth: number; sunk: boolean }

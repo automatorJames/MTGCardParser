@@ -59,6 +59,8 @@ public sealed record Notice(string Id, bool Strong, Bounty Bounty, string DeckOf
 /// </summary>
 public sealed record BountyPrize(int Coins, string Card = null, string Set = null, bool Foil = false, string Pack = null, string PackName = null, int Share = 0)
 {
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+
     public int For(int worth) => Coins + worth * Share / 100;
 }
 

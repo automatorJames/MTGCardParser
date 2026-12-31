@@ -7,7 +7,7 @@ import { usePlayer } from '../../cards/world.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { type Handed, loadAlbum, loadGuide, prizesHad } from './api.ts'
 import './book.css'
-import { bare, Cards } from './Cards.tsx'
+import { Cards } from './Cards.tsx'
 import { Cats } from './Cats.tsx'
 import { Creatures } from './Creatures.tsx'
 import { Marvels } from './Marvels.tsx'
@@ -65,15 +65,15 @@ export default function Book({ with: with_, onClose, game }: ScreenProps) {
   )
 }
 
-const WHY: Record<string, string> = { page: 'A full page', commons: 'Every common', uncommons: 'Every uncommon', rares: 'Every rare', set: 'The whole set', clean: 'All clean: a page', won: 'All won: a page', foil: 'All shining: a page' }
+const WHY: Record<string, string> = { page: 'A full page', commons: 'Every common', uncommons: 'Every uncommon', rares: 'Every rare', set: 'The whole set', clean: 'All clean: a page', won: 'All won: a page', foil: 'All foils: a page' }
 function Prize({ handed: h, card, onDone }: { handed: Handed; card: Parameters<typeof PixelCard>[0]['card'] | undefined; onDone(): void }) {
   const [what, , n] = h.key.split('/'), whole = what === 'set' || n === 'all'
   return (
     <div className="handed" role="alertdialog" aria-label="A prize" onClick={onDone}>
       <div>
         <h2>{n === 'all' ? WHY[what].replace('a page', 'the whole') : WHY[what]} of {h.set}</h2>
-        {card ? <div className="shown"><PixelCard card={card} width={284} /><span className="foil" aria-hidden="true" /></div> : null}
-        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs === 1 ? 'A pack' : `${h.packs} packs`} of {h.set}</b> : null, card ? <b key="k">a shining {bare(card.name)}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
+        {card ? <div className="shown"><PixelCard card={card} width={284} /></div> : null}
+        <p>{[h.coins ? <Coins key="c" n={h.coins} /> : null, h.packs ? <b key="p">{h.packs === 1 ? 'A pack' : `${h.packs} packs`} of {h.set}</b> : null, card ? <b key="k">{card.name}</b> : null].filter(Boolean).flatMap((x, i) => (i ? [' and ', x] : [x]))}</p>
         <button autoFocus onClick={onDone}>{whole ? 'I did it' : 'Lovely'}</button>
       </div>
     </div>

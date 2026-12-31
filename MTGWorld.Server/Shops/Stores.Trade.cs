@@ -13,7 +13,10 @@ public sealed record TalkView(int Season, string Sought, string Stale, RumorView
 public sealed record RumorView(int Town, string Name);
 
 /// <summary>The card in a store's cabinet: what it is, what it costs, and since when it is there, or when it was sold.</summary>
-public sealed record Glass(string Name, string Set, bool Foil, int Price, int Day, bool Sold = false);
+public sealed record Glass(string Name, string Set, bool Foil, int Price, int Day, bool Sold = false)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 /// <summary>What there is in a town for one who trades: the card its keeper is missing, and the one in the cabinet.</summary>
 public sealed partial class Stores
@@ -33,7 +36,7 @@ public sealed partial class Stores
     {
         if (Enumerable.Range(0, 3).Select(_ => market.Draw(chance, 2, released, x => x.Price >= 80)).MaxBy(x => x?.Price ?? 0) is not { } card)
             return null;
-        var foil = chance.Next(5) == 0;
+        var foil = Condition.IsFoil(chance, 1 / 5.0);
         return new(card.Name, store.Printings.Any(chance, card.Name, released), foil, (market.Worth(card.Name, 0, foil) * Dear + 99) / 100, day);
     }
 

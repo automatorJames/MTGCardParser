@@ -39,7 +39,7 @@ public static class Drafters
         new("Jory Larkspur", 4, "steady", 4, "Counts everyone\u2019s forests. Out loud."),
         new("Tamsin Wick", 2, "hasty", 3, "Prefers her endings early."),
         new("The Miller", 3, "dealer", 2, "Won\u2019t say what happened to the last deck."),
-        new("Nell Copperpot", 1, "dealer", 3, "Only here for the shiny ones."),
+        new("Nell Copperpot", 1, "dealer", 3, "Only here for the pretty ones."),
         new("Brother Fenwick", 0, "fickle", 2, "Took a vow of poverty, and drafts accordingly."),
         new("Rook", 2, "dealer", 4, "Nobody has seen Rook arrive."),
         new("Agatha Thorne", 4, "sharp", 5, "Won last year. Mentions it."),

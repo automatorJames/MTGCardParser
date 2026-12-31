@@ -30,7 +30,7 @@
 .sheet.sheet.sheet.tourney .cup-doors button { background: #e7d6a8; color: inherit; border-color: #b99c62; padding: 5px 12px; font-size: 15px; }
 .sheet.sheet.sheet.sheet.tourney .cup-decks .go { color: #fff3d6; opacity: 1; } .sheet.sheet.sheet.sheet.tourney .cup-decks .go:disabled { background: #cfbf98; border-color: #b99c62; color: #5b4a50; } .tourney .cup-decks .go:disabled .coins { color: #7a4a08; }
 .tourney .bad, .precons .bad { color: #b03a24; }
-.cup-foils > p { max-width: 40em; text-align: center; }
+.cup-keepsakes > p { max-width: 40em; text-align: center; }
 
 /* The shelf of ready made decks. */
 .sheet.precons { background: #221a2c; }

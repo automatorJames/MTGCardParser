@@ -35,7 +35,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
   const cards = (
     <div className="sheetlet records">
       <h2>The collection</h2>
-      <dl><div><dt>Cards</dt><dd>{all.reduce((n, c) => n + c.count, 0).toLocaleString('en-US')}</dd></div><div><dt>Pockets full</dt><dd>{full.toLocaleString('en-US')}</dd></div><div><dt>Packs opened</dt><dd>{h.packs.toLocaleString('en-US')}</dd></div><div><dt>Foils, ever</dt><dd>{h.foils.toLocaleString('en-US')}</dd></div></dl>
+      <dl><div><dt>Cards</dt><dd>{all.reduce((n, c) => n + c.count, 0).toLocaleString('en-US')}</dd></div><div><dt>Pockets full</dt><dd>{full.toLocaleString('en-US')}</dd></div><div><dt>Packs opened</dt><dd>{h.packs.toLocaleString('en-US')}</dd></div></dl>
       <div className="cabinet">{held(dear, 'Your dearest card', dear && <Coins n={bestOf(dear.copies)!.worth} />)}{held(many, 'The card you have most of', many && `${many.count} of them. Why?`)}{held(old, 'Played in the most duels', old && `${worn(old)} ${worn(old) === 1 ? 'duel' : 'duels'}`)}</div>
       <h3>Pockets full</h3>
       <ul className="shares">{['Commons', 'Uncommons', 'Rares'].map((name, i) => <Row key={name} name={name} share={pockets[i]} color={['#4a3a30', '#8496a5', '#c9982f'][i]} />)}</ul>

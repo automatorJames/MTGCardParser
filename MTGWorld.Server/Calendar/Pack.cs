@@ -1,7 +1,10 @@
 namespace MTGWorld.Server;
 
-/// <summary>A card out of a pack: the set it is of, how rare it was there, and whether it shines.</summary>
-public sealed record PackCard(string Name, string Set, int Rarity, bool Foil = false);
+/// <summary>A card out of a pack: the set it is of, how rare it was there, and whether it is a foil.</summary>
+public sealed record PackCard(string Name, string Set, int Rarity, bool Foil = false)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 /// <summary>How many cards come from a set's sheet of commons, how many from that of uncommons and how many from that of rares; of the commons each this likely to be from that of uncommons after all; and whether basic lands may be among them.</summary>
 public sealed record Recipe(int Commons, int Uncommons, int Rares, double Lift = 0, bool Lands = false)
@@ -24,7 +27,7 @@ public static class Pack
     public static readonly Recipe Loose = new(3, 0, 0, Lift: 0.15);
     public static int LoosePrice(CardSet set, Market market) => (int)Math.Ceiling(Worth([(set, Loose)], market) * Share / 5) * 5;
 
-    /// <summary>One card in so many shines. That began with Urza's Legacy; here every set always had a few.</summary>
+    /// <summary>One card in so many is a foil, where there are any (<see cref="Condition.Foils"/>).</summary>
     public const int Foils = 40;
 
     static readonly string[] Eights = ["arn", "atq", "drk", "fem", "hml"];
@@ -64,7 +67,7 @@ public static class Pack
             Add(1);
         for (var n = 0; n < recipe.Rares; n++)
             Add(2);
-        return [.. cards.OrderBy(x => x.Rarity).Select(x => new PackCard(x.Name, set.Code, x.Rarity, !Starters.IsFree(x.Name) && chance.Next(Foils) == 0))];
+        return [.. cards.OrderBy(x => x.Rarity).Select(x => new PackCard(x.Name, set.Code, x.Rarity, !Starters.IsFree(x.Name) && Condition.IsFoil(chance, 1.0 / Foils)))];
     }
 
     /// <summary>What the cards of a pack come to on the average, at the shops' prices; a foil is taken for a plain card.</summary>

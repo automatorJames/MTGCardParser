@@ -44,13 +44,13 @@ public sealed class BookTests(Cards cards) : IDisposable
             Assert.Equal(set.Cards.SelectMany(x => x).Distinct().Order(), all.Select(x => x.Name).Order());
             var rewards = album.Rewards(set);
             Assert.Equal(all.Select(x => x.Name), rewards.Where(x => x.Key.StartsWith("page/")).SelectMany(x => x.Needs));
-            Assert.All(rewards, x => Assert.True(x.Needs.Count > 0 && x.Coins + x.Packs > 0 && x.Shines is not { Count: 0 }, x.Key));
+            Assert.All(rewards, x => Assert.True(x.Needs.Count > 0 && x.Coins + x.Packs > 0 && x.Gives is not { Count: 0 }, x.Key));
             Assert.All(rewards, x => Assert.True(x.Key.Length <= 48));
         }
         var alpha = album.Of(_calendar.Sets[0]).Select(x => x.Name).ToList();
         Assert.Equal("Animate Wall", alpha[0]);
         Assert.True(alpha.IndexOf("Wrath of God") < alpha.IndexOf("Air Elemental") && alpha.IndexOf("Wild Growth") < alpha.IndexOf("Ankh of Mishra") && alpha.IndexOf("Ankh of Mishra") < alpha.IndexOf("Badlands"));
-        Assert.Equal("Black Lotus", Assert.Single(album.Rewards(_calendar.Sets[0])[^1].Shines));
+        Assert.Equal("Black Lotus", Assert.Single(album.Rewards(_calendar.Sets[0])[^1].Gives));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class BookTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void A_whole_set_brings_packs_shining_cards_and_its_finest_one()
+    public void A_whole_set_brings_packs_good_cards_and_its_finest_one()
     {
         var x = Begin();
         var all = _books.Album(x.Id).Sets[0].Cards;
@@ -99,17 +99,16 @@ public sealed class BookTests(Cards cards) : IDisposable
         Assert.Equal(2, Packs(x.Id));
         Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "uncommons/alpha"));
         Give(x.Id, all.Where(c => c.Rarity > 0).Select(c => c.Name));
-        var shiny = _books.Fetch(x.Id, "uncommons/alpha");
-        Assert.Equal(1, _calendar.RarityIn(shiny.Card, "lea"));
+        Assert.Equal(1, _calendar.RarityIn(_books.Fetch(x.Id, "uncommons/alpha").Card, "lea"));
         Assert.Equal(2, _calendar.RarityIn(_books.Fetch(x.Id, "rares/alpha").Card, "lea"));
         Assert.Equal(9, Packs(x.Id));
         var grand = _books.Fetch(x.Id, "set/alpha");
         var copy = grand.Player.Cards.Single(c => c.Name == "Black Lotus").Copies.Single(c => c.Id == grand.Copy);
-        Assert.Equal((true, "lea", "prize"), (copy.Foil, copy.Set, copy.How));
+        Assert.Equal((Condition.Foils, 0, "lea", "prize"), (copy.Foil, copy.Wear, copy.Set, copy.How));
     }
 
     [Fact]
-    public void A_page_may_be_filled_again_with_copies_that_were_won_or_that_shine()
+    public void A_page_may_be_filled_again_with_copies_that_were_won()
     {
         var x = Begin();
         var page = _books.Album(x.Id).Sets[0].Cards.Take(9).Select(c => c.Name).ToList();
@@ -124,14 +123,25 @@ public sealed class BookTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "won/alpha/1"));
         Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "foil/alpha/1"));
         Again("found", true, 60);
-        Assert.Equal(2, _books.Fetch(x.Id, "foil/alpha/1").Packs);
+        if (Condition.Foils)
+            Assert.Equal(2, _books.Fetch(x.Id, "foil/alpha/1").Packs);
         foreach (var key in new[] { "foil/alpha/2", "foil/alpha/99", "foil/alpha", "foil/alpha/all" })
             Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, key));
     }
 
     [Fact]
-    public void Eight_of_a_kind_are_pressed_into_one_that_shines()
+    public void Eight_of_a_kind_are_pressed_into_a_foil_if_there_are_any()
     {
+        if (!Condition.Foils)
+        {
+            var one = Begin();
+            Give(one.Id, Enumerable.Repeat("Air Elemental", 8));
+            Assert.Equal(0, _books.Album(one.Id).Press);
+            var had = cards.Store.Copies(one.Id).Count;
+            Assert.Throws<RefusedException>(() => _books.Press(one.Id, new("Air Elemental", "lea")));
+            Assert.Equal(had, cards.Store.Copies(one.Id).Count);
+            return;
+        }
         // What one begins with is drawn by chance, and it is not to have one of them already.
         var x = Begin();
         while (x.Cards.Any(c => c.Name == "Air Elemental"))

@@ -368,9 +368,12 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         var walks = (CachesModule)cards.Services.GetService(typeof(CachesModule));
         const int days = 40;
         var (made, found, all) = (new List<double>(), new List<double>(), new List<double>());
-        for (var seed = 1; seed <= 4; seed++)
+        // What is found differs by some seven coins a day from world to world, so that it takes a dozen of them to tell; four will do for the binders.
+        for (var seed = 1; seed <= 12; seed++)
         foreach (var (finds, people, of) in new[] { (false, false, made), (true, false, found), (true, true, all) })
         {
+            if (people && seed > 4)
+                continue;
             var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null, people ? traders : null, cards.Services.GetRequiredService<CupDecks>());
             for (var day = 0; day < days; day++)
                 trader.Day(day);
@@ -383,7 +386,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         Assert.InRange(found.Average() - made.Average(), 0, PayModule.For(3, false));
         // People with a binder add next to nothing to that: all of it together stays within the same bounds.
         Assert.InRange(all.Average(), 1, 4 * PayModule.For(3, false));
-        Assert.InRange(all.Average() - found.Average(), -PayModule.For(3, false) / 2, PayModule.For(3, false) / 2);
+        Assert.InRange(all.Average() - found.Take(all.Count).Average(), -PayModule.For(3, false) / 2, PayModule.For(3, false) / 2);
     }
 
     [Theory]

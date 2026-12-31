@@ -104,7 +104,7 @@ const share = ([have, of]: [number, number]) => (of ? (have / of) * 100 : 0)
 export const Fill = ({ of, color }: { of: [number, number]; color?: string }) => <span className="fill" aria-hidden="true"><i style={{ width: `${share(of)}%`, background: color }} /></span>
 
 /** The first page: whose book it is, how far along, the latest cards, and what is waiting to be fetched. */
-const ROUND = { clean: 'clean', won: 'won', foil: 'shining' } as Record<string, string>
+const ROUND = { clean: 'clean', won: 'won', foil: 'foils' } as Record<string, string>
 function Front({ laid, due, all, onPrize, onWish }: { laid: Slot[][]; due: Promised[]; all: Mine[]; onPrize(p: Promised): void; onWish(name: string, set: string): void }) {
   const [have, of] = filled(laid.flat()), player = usePlayer()!, latest = all.slice(0, 3), names = new Map(laid.map(s => [s[0].set!.key, s[0].set!.name])), wish = wishOf(player)
   return (
@@ -165,23 +165,21 @@ function Contents({ laid, loose, more, had, onSet }: { laid: Slot[][]; loose: nu
   )
 }
 
-/** "a shining Tabernacle", and not "a shining The Tabernacle". */
-export const bare = (name: string) => name.replace(/^The /, '')
 export const Reward = ({ of: p }: { of: Promised }) => (
-  <span className="reward">{p.coins ? <Coins n={p.coins} /> : null}{p.packs ? <span className="packs">{p.packs === 1 ? 'a pack' : `${p.packs} packs`}</span> : null}{p.shines ? <span className="shines">{p.shines === 'uncommon' ? 'a shining uncommon' : p.shines === 'rare' ? 'a shining rare' : `a shining ${bare(p.shines)}`}</span> : null}</span>
+  <span className="reward">{p.coins ? <Coins n={p.coins} /> : null}{p.packs ? <span className="packs">{p.packs === 1 ? 'a pack' : `${p.packs} packs`}</span> : null}{p.card ? <span className="gives">{p.coins || p.packs ? 'and ' : ''}{p.card === 'uncommon' ? 'an uncommon' : p.card === 'rare' ? 'a rare' : p.card}</span> : null}</span>
 )
 
 const when = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 const KINDS = [['commons', 'Commons'], ['uncommons', 'Uncommons'], ['rares', 'Rares'], ['set', 'The whole set']] as const
 
-const AGAIN: Record<string, [string, string]> = { clean: ['Clean', 'all of them clean, no worse than Near Mint'], won: ['Won', 'all of them won in duels'], foil: ['Shining', 'all of them foils'] }
+const AGAIN: Record<string, [string, string]> = { clean: ['Clean', 'all of them clean, no worse than Near Mint'], won: ['Won', 'all of them won in duels'], foil: ['Foils', 'all of them foils'] }
 /** The second time round: three small stamps, each with how far it is, and gold once it has been had. */
 const Again = ({ of, all, had, onTake }: { of: Promised[]; all: readonly Slot[]; had: ReadonlySet<string>; onTake(p: Promised): void }) => (
   <span className="again">
     {of.map(p => {
-      const [name, how] = AGAIN[p.key.split('/')[0]], [have, whole] = toward(p, all), pays = [p.coins ? `${p.coins} coins` : '', p.packs ? (p.packs === 1 ? 'a pack' : `${p.packs} packs`) : '', p.shines ? 'a shining rare' : ''].filter(Boolean).join(' and ')
+      const [name, how] = AGAIN[p.key.split('/')[0]], [have, whole] = toward(p, all), pays = [p.coins ? `${p.coins} coins` : '', p.packs ? (p.packs === 1 ? 'a pack' : `${p.packs} packs`) : '', p.card ? 'a rare' : ''].filter(Boolean).join(' and ')
       return had.has(p.key) ? <span key={p.key} className="stamped" title={`Had: ${pays}`}><i className="star" />{name}</span>
-        : have === whole ? <button key={p.key} className="take" title={pays} onClick={() => onTake(p)}>{name}! Fetch <Reward of={{ ...p, shines: p.shines && 'rare' }} /></button>
+        : have === whole ? <button key={p.key} className="take" title={pays} onClick={() => onTake(p)}>{name}! Fetch <Reward of={{ ...p, card: p.card && 'rare' }} /></button>
         : <span key={p.key} className="stamp" title={`Fill it again, ${how}: ${pays}`}>{name} <b>{have}/{whole}</b></span>
     })}
   </span>

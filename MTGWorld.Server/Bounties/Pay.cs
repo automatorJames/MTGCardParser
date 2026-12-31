@@ -3,7 +3,10 @@ using System.Text.Json;
 namespace MTGWorld.Server;
 
 /// <summary>A card to be picked, as it would be got.</summary>
-public sealed record PickCard(string Name, string Set, bool Foil, int Wear, string Grade);
+public sealed record PickCard(string Name, string Set, bool Foil, int Wear, string Grade)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 /// <summary>Cards out of the deck of a creature beaten for the first time, of which the player may have one.</summary>
 public sealed record PickView(int Id, string Creature, string Foe, IReadOnlyList<PickCard> Cards);
 /// <summary>The last duel that was paid for: against whom, how much, whether it was the first won over that kind, and the ante won with it.</summary>

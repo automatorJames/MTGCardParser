@@ -98,7 +98,7 @@ Small, each by one agent in files of its own, next to something that is already 
 
 | Unit | What | Beside |
 |---|---|---|
-| **M1 Shiny ones** | Once in a long while a creature comes in the wrong colors and glitters. It carries a foil, which shimmers in the binder and in the duel. | The slash's rainbow |
+| **M1 Shiny ones** | Once in a long while a creature comes in the wrong colors and glitters. It carries its own card, as good as new. | The slash's rainbow |
 | **M2 The one that got away** | Whoever won the player's card can be hunted down for it, and is on the bounty board at once. | The ante |
 | **M3 Fishing** | The right button at the water's edge. Mostly boots; now and then a card in a bottle. | Water |
 | **M4 Swaps** | Townsfolk who collect too: this for two of those. A good home for the fourth copy. | Townsfolk |

@@ -40,7 +40,7 @@ public sealed class PackTests(Cards cards, ITestOutputHelper output)
         Dictionary<string, double> Opened(string code)
         {
             var packs = Enumerable.Range(0, Packs).SelectMany(_ => Pack.Open(_calendar.Set(code), chance)).ToList();
-            Assert.InRange(packs.Where(x => !Starters.IsFree(x.Name)).Average(x => x.Foil ? 1.0 : 0), 0.022, 0.028);
+            Assert.InRange(packs.Where(x => !Starters.IsFree(x.Name)).Average(x => x.Foil ? 1.0 : 0), Condition.Foils ? 0.022 : 0, Condition.Foils ? 0.028 : 0);
             return packs.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => (double)x.Count() / Packs);
         }
         var nights = Opened("arn");

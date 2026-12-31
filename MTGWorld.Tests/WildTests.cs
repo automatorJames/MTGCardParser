@@ -52,7 +52,7 @@ public sealed class WildTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void A_shiny_creature_turns_up_after_some_duels_and_its_own_card_is_won_as_a_foil()
+    public void A_shiny_creature_turns_up_after_some_duels_and_its_own_card_is_won_as_good_as_new()
     {
         var x = Begin();
         Assert.Null(Wild(x.Id).Shiny);
@@ -68,7 +68,7 @@ public sealed class WildTests(Cards cards) : IDisposable
         Duel(x.Id, null, "Forest", Angel, met.Key);
         Assert.Equal(1, Wild(x.Id).Shiny);
         Duel(x.Id, true, "Forest", Angel, met.Key);
-        Assert.Contains(Copies(x.Id, Angel), c => c is { Foil: true, Wear: 0, How: "won" });
+        Assert.Contains(Copies(x.Id, Angel), c => c is { Wear: 0, How: "won" } && c.Foil == Condition.Foils);
         Assert.Null(Wild(x.Id).Shiny);
         Assert.Throws<RefusedException>(() => _wild.Meet(x.Id, new Challenge(Angel, null, 3, 20, Place: "shiny/1")));
     }
@@ -82,7 +82,7 @@ public sealed class WildTests(Cards cards) : IDisposable
         Duel(x.Id, false, "Shivan Dragon", Bears, staked: id);
         Assert.Empty(Copies(x.Id, "Shivan Dragon"));
         var away = Assert.Single(Wild(x.Id).Away);
-        Assert.Equal((Angel, "the Serra Angel", "Shivan Dragon", 12, true), (away.Creature, away.Foe, away.Cards[0].Name, away.Cards[0].Wear, away.Cards[0].Foil));
+        Assert.Equal((Angel, "the Serra Angel", "Shivan Dragon", 12, Condition.Foils), (away.Creature, away.Foe, away.Cards[0].Name, away.Cards[0].Wear, away.Cards[0].Foil));
 
         // It is met again, wins again, and has two.
         var met = _wild.Meet(x.Id, new Challenge("Anything", "Serra Angel", 1, 20, Place: $"away/{away.Id}"));
@@ -93,7 +93,7 @@ public sealed class WildTests(Cards cards) : IDisposable
 
         Duel(x.Id, true, "Forest", met.Stake, met.Key);
         var back = Assert.Single(Copies(x.Id, "Shivan Dragon"));
-        Assert.Equal((true, 9, 4, "lea"), (back.Foil, back.Played, back.Won, back.Set));
+        Assert.Equal((Condition.Foils, 9, 4, "lea"), (back.Foil, back.Played, back.Won, back.Set));
         Assert.InRange(back.Wear, 12, 14);
         Assert.Contains("won it from you", back.From);
         Assert.NotEmpty(Copies(x.Id, "Lightning Bolt"));
@@ -132,7 +132,7 @@ public sealed class WildTests(Cards cards) : IDisposable
         var had = Copies(x.Id, Angel).Count;
         Duel(x.Id, true, "Forest", "Fog", $"away/{away.Id}");
         Assert.Equal(had + 1, Copies(x.Id, Angel).Count);
-        Assert.Contains(Copies(x.Id, Angel), c => c.Foil);
+        Assert.Contains(Copies(x.Id, Angel), c => c.Wear == 0 && c.Foil == Condition.Foils);
     }
 
     [Fact]

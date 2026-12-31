@@ -129,7 +129,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
                     continue;
                 var used = _chance.NextDouble() < Condition.UsedChance;
                 var wear = land switch { Terms.Black => _chance.Next(30, 95), Terms.Middle => 0, _ => used ? Condition.Worn(_chance, "used") : 0 };
-                var foil = Condition.IsFoil(_chance) || land == Terms.Middle && _chance.Next(16) == 0;
+                var foil = Condition.IsFoil(_chance) || land == Terms.Middle && Condition.IsFoil(_chance, 1 / 16.0);
                 var count = land switch { Terms.White when rarity == 0 && n < 5 => 4, Terms.Black or Terms.Middle => 1, _ => rarity == 0 && wear == 0 ? _chance.Next(1, 4) : 1 };
                 stock.Add(card.Name, new Ware(card.Name, count, store.Printings.Any(_chance, card.Name, released), foil, land == Terms.White && count == 4 ? 0 : wear));
             }
@@ -147,7 +147,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         foreach (var rarity in new[] { 1, 2, 2 })
             if (Enumerable.Range(0, 3).Select(_ => market.Draw(_chance, rarity, released, x => x.Price >= 8 && x.Price <= Market.Grades[grade].Dearest && x.Name != missing && !lots.Exists(l => l.Name == x.Name))).MaxBy(x => x?.Price ?? 0) is { } card)
             {
-                var foil = _chance.Next(8) == 0;
+                var foil = Condition.IsFoil(_chance, 1 / 8.0);
                 lots.Add(Stalls.PutUp(card.Name, store.Printings.Any(_chance, card.Name, released), foil, market.Worth(card.Name, 0, foil), _chance));
             }
         return [.. lots.OrderBy(x => x.Worth)];

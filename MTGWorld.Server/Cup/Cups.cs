@@ -10,7 +10,7 @@ namespace MTGWorld.Server;
 //   POST cup               CupEntry    CupView     pays the fee and hands in the deck
 //   POST cup/match                     CupView     begins the next match, or goes on with it: the duel screen joins Match, as seat 0
 //   POST cup/match/leave               CupView     gets up from the table: a match that isn't over is lost
-//   POST cup/foil          CupChoice   CupView     the winner's choice
+//   POST cup/keepsake      CupChoice   CupView     the winner's choice
 //   POST cup/leave                     nothing     goes home, or shuts the door behind one that is over
 
 /// <summary>Someone of the town, as the page knows them: what they are called, and the land and number they are painted by.</summary>
@@ -21,11 +21,11 @@ public sealed record CupChoice(string Name);
 /// <summary>Someone at the table. Deck is what they play, once the player has played them or it is all over.</summary>
 public sealed record CupSeatView(int Seat, string Name, bool You, string Habit, int Region, int Variant, string Deck);
 /// <summary>Entered: the player has been in this one. Busy: they are still in another.</summary>
-public sealed record CupOffer(int Released, string Format, string Set, string SetName, int Fee, IReadOnlyList<Prize> Prizes, int Foils, IReadOnlyList<CupSeatView> Field, bool Entered, bool Busy);
+public sealed record CupOffer(int Released, string Format, string Set, string SetName, int Fee, IReadOnlyList<Prize> Prizes, int Keepsakes, IReadOnlyList<CupSeatView> Field, bool Entered, bool Busy);
 
-/// <summary>A tournament as it stands, in the words of a <see cref="DraftView"/> where it is the same. Foils is there while the winner has one to choose.</summary>
+/// <summary>A tournament as it stands, in the words of a <see cref="DraftView"/> where it is the same. Keepsakes is there while the winner has one to choose.</summary>
 public sealed record CupView(int Id, string Phase, string Town, int TownId, int Released, string Format, string Set, string Name, int Games, IReadOnlyList<CupSeatView> Table, string DeckName, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Side,
-    IReadOnlyList<RoundView> Rounds, IReadOnlyList<StandingView> Standings, string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, IReadOnlyList<string> Foils, string Chosen);
+    IReadOnlyList<RoundView> Rounds, IReadOnlyList<StandingView> Standings, string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, IReadOnlyList<string> Keepsakes, string Chosen);
 
 /// <summary>The part of the player's game that is about these: the tournament they are in, if any, and whether a match of it is waiting.</summary>
 public sealed record CupPart(string Phase, string Town, bool Match, bool Choosing);
@@ -102,7 +102,7 @@ public sealed class Cups
         var (who, released) = (Need(player), _world.Released(player));
         var set = _calendar.Sets[released];
         var entered = _world.Together(w => CupStore.Entered(w, player, at.Id, at.Day));
-        return new(released, Formats.At(released).Name, set.Code, set.Name, CupPrizes.Fee(set, _market), [.. Enumerable.Range(1, Bracket.Seats).Select(p => CupPrizes.Of(p, Pack.IsSmall(set)))], CupPrizes.Foils,
+        return new(released, Formats.At(released).Name, set.Code, set.Name, CupPrizes.Fee(set, _market), [.. Enumerable.Range(1, Bracket.Seats).Select(p => CupPrizes.Of(p, Pack.IsSmall(set)))], CupPrizes.Keepsakes,
             [.. Field(who.Seed, at, released).Select((x, n) => Seat(x, n + 1, false))], entered, _store.Current(player) is { } row && Cup.Load(row.State).Phase != "over");
     }
 
@@ -114,7 +114,7 @@ public sealed class Cups
             var (who, released) = (Need(player), _world.Released(player));
             var last = _store.Current(player);
             if (last is not null && Cup.Load(last.State) is var old && (old.Phase != "over" || old.Choosing))
-                throw new RefusedException(old.Phase != "over" ? $"You are still in the tournament in {old.Town}." : "Choose your foil from the last one first.");
+                throw new RefusedException(old.Phase != "over" ? $"You are still in the tournament in {old.Town}." : "Choose your card from the last one first.");
             var deck = _world.Decks(player).FirstOrDefault(x => x.DeckId == at.Deck) ?? throw new RefusedException("Which deck?");
             var by = _world.Copies(player).Where(x => x is { Stored: false, Playable: true }).ToLookup(x => x.Name);
             if (_formats.Check(deck.Main, deck.Sideboard, released, x => by[x].Count()) is { Legal: false, Troubles: var why })
@@ -171,7 +171,7 @@ public sealed class Cups
                     var prize = CupPrizes.Of(place, Pack.IsSmall(set));
                     DraftStore.AddPacks(w, player, set.Code, prize.Packs, "prize");
                     if (place == 1)
-                        cup.Foils = [.. CupPrizes.Draw(new Random(cup.Seed), _formats, _market, cup.Released, cup.Fee)];
+                        cup.Keepsakes = [.. CupPrizes.Draw(new Random(cup.Seed), _formats, _market, cup.Released, cup.Fee)];
                     var (won, lost) = cup.Standings().Where(x => x.Seat == 0).Select(x => (x.Won, x.Lost)).Single();
                     w.Deed(player, "cup", set.Key, 1, new { town = cup.TownId, place, won, lost, deck = cup.Table[0].Deck, foe = cup.Rounds[^1].Where(x => x.Has(0)).Select(x => cup.Called(x.Other(0))).FirstOrDefault(), format = Formats.At(cup.Released).Name });
                 }
@@ -213,8 +213,8 @@ public sealed class Cups
 
     public CupView Choose(int player, CupChoice body) => Change(player, (_, cup) =>
     {
-        if (!cup.Choosing || !cup.Foils.Contains(body.Name))
-            throw new RefusedException("That isn\u2019t one of the foils.");
+        if (!cup.Choosing || !cup.Keepsakes.Contains(body.Name))
+            throw new RefusedException("That isn\u2019t one of the three.");
         cup.Chosen = body.Name;
     }, also: (w, cup) => w.Gain(player, new NewCopy(cup.Chosen, "cup", cup.Town, Foil: true)));
 
@@ -222,7 +222,7 @@ public sealed class Cups
     public void Leave(int player) => Change(player, (_, cup) =>
     {
         if (cup.Choosing)
-            throw new RefusedException("Choose your foil first.");
+            throw new RefusedException("Choose your card first.");
         if (cup.Match is { } match)
             _tables.Leave(match);
         cup.Match = null;
@@ -254,6 +254,6 @@ public sealed class Cups
         bool Met(int seat) => cup.Phase == "over" || cup.Rounds.Any(r => r.Any(t => t.Has(0) && t.Has(seat) && t.Winner is not null));
         return new(id, cup.Phase, cup.Town, cup.TownId, cup.Released, Formats.At(cup.Released).Name, set.Code, set.Name, cup.Games, [.. cup.Table.Select((x, n) => Seat(x, n, n == 0 || Met(n)))], you.Deck, you.Main, you.Side,
             cup.RoundViews(), cup.StandingViews(), mine is null ? null : cup.Called(mine.Other(0)), cup.Playing ? cup.Match : null, mine is { Winner: null }, mine is { Winner: not null },
-            cup.Place, cup.Place is { } place ? CupPrizes.Of(place, Pack.IsSmall(set)) : null, Need(player).Coins, cup.Choosing ? cup.Foils : null, cup.Chosen);
+            cup.Place, cup.Place is { } place ? CupPrizes.Of(place, Pack.IsSmall(set)) : null, Need(player).Coins, cup.Choosing ? cup.Keepsakes : null, cup.Chosen);
     }
 }

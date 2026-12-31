@@ -10,12 +10,17 @@ namespace MTGWorld.Server;
 /// </summary>
 public sealed record Copy(int Id, string Name, string Set, bool Foil, bool Fake, int Wear, bool Stored, int Sleeve, int SleeveLeft, DateTime Got, string How, string From, int Played, int Won, string Flaw = null)
 {
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+
     /// <summary>Whether it can be shuffled into a deck as it is.</summary>
     public bool Playable => Wear < Condition.Ragged || Sleeve > 0;
 }
 
 /// <summary>A copy to be given to a player. Without a <see cref="Set"/> it is from the latest that is out and has the card. A fake without a <see cref="Flaw"/> gets any clumsy one (<see cref="Fakes"/>).</summary>
-public sealed record NewCopy(string Name, string How, string From = null, string Set = null, bool Foil = false, int Wear = 0, bool Fake = false, string Flaw = null);
+public sealed record NewCopy(string Name, string How, string From = null, string Set = null, bool Foil = false, int Wear = 0, bool Fake = false, string Flaw = null)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 /// <summary>
 /// What is done all together or not at all, within one transaction of the Magic database: <see cref="WorldStore.Together"/>

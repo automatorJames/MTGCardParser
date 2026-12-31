@@ -59,7 +59,7 @@ export function Sign({ at, pool, game, open, onIn }: { at: At; pool: Pool; game:
         </section>
         <section className="cup-paper cup-terms" aria-label="How it is played, and for what">
           <p className="cup-how"><b>Eight players, three rounds.</b> Best of three games, twenty life, no ante and no equipment. Everybody plays all three rounds.</p>
-          <table><tbody>{lines(offer.prizes).map(({ from, to }) => <tr key={from.place}><td>{ORDINALS[from.place]}{to !== from ? ` to ${ORDINALS[to.place].toLowerCase()}` : ''}</td><td>{from.packs ? `${from.packs} ${from.packs === 1 ? 'pack' : 'packs'} of ${offer.setName}` : 'A handshake'}{from.place === 1 ? `, and one of ${offer.foils} foils` : ''}</td></tr>)}</tbody></table>
+          <table><tbody>{lines(offer.prizes).map(({ from, to }) => <tr key={from.place}><td>{ORDINALS[from.place]}{to !== from ? ` to ${ORDINALS[to.place].toLowerCase()}` : ''}</td><td>{from.packs ? `${from.packs} ${from.packs === 1 ? 'pack' : 'packs'} of ${offer.setName}` : 'A handshake'}{from.place === 1 ? ` and a card of your choice out of ${offer.keepsakes}` : ''}</td></tr>)}</tbody></table>
           <div className="cup-field" aria-label="Who plays">{offer.field.map(x => <figure key={x.seat} title={x.habit ?? `${x.name}, of ${at.town}`}><Face name={x.name} scale={3} bust /><figcaption>{x.name}</figcaption></figure>)}</div>
         </section>
         <section className="cup-paper cup-decks" aria-label="Your decks">

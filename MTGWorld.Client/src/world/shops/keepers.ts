@@ -39,7 +39,7 @@ const U: Keeper[] = [
     'I sing for free. I stop singing for two coins.', 'The big fish in the tank is called Counterspell. Whatever you do, he doesn\u2019t like it.',
     'I had a shop on dry land once. It was cheaper, but nobody ever sang in it.', 'I dropped a rare over the side once. The fish still has it. He won\u2019t sell.',
     'The auction is over there on the planks. Three cards a day. Raise your hand to bid.', 'My aunt {cross} keeps a shop in {crossTown}, with a proper pier. Everyone tells me about the pier.',
-    'Foil cards cost more, but do they shine! Hold one over the water and look.', 'There\u2019s good fishing from the jetty, if you like that. I\u2019ve pulled up cards there. And boots.',
+    'Hold the card over the water and look at it in the light. Two hands, please.', 'There\u2019s good fishing from the jetty, if you like that. I\u2019ve pulled up cards there. And boots.',
     'You\u2019re drier than my last customer. He was an octopus. He bought sleeves. Eight.', 'Let me row you over to the good cards. There. We\u2019re here.'] },
 ]
 const B: Keeper[] = [

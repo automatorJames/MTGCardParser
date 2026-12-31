@@ -9,7 +9,7 @@ public sealed record FeatherView(string Card, PlayerView Player);
 
 /// <summary>
 /// The things about the land that can be broken, and the feathers of a bird of paradise. Breaking is its own reward: there is a purse now and
-/// then, but only so many to a day of the game, whatever is broken; a card seldom; and once in a long while one that shines.
+/// then, but only so many to a day of the game, whatever is broken; a card seldom; and once in a long while a rare as good as new.
 /// </summary>
 public sealed class Marvels(WorldStore store, WorldGame game, ICalendar calendar, Printings printings, Strays strays) : IWorldModule
 {

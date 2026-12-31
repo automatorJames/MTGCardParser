@@ -10,7 +10,7 @@ import { worldSeven } from './field.ts'
 
 let id = 0
 const copy = (set: string, more: Partial<Copy> = {}): Copy => ({ id: ++id, set, foil: false, fake: false, wear: 0, grade: 'Mint', worth: 10, stored: false, sleeve: 0, sleeveLeft: 0, how: 'found', from: null, got: '', played: 0, won: 0, ...more })
-const prize = (key: string) => ({ key, coins: 10, packs: 0, shines: null })
+const prize = (key: string) => ({ key, coins: 10, packs: 0, card: null })
 const set = (key: string, code: string, n: number, also: string[] = []) => ({
   key, name: key, code, also, released: '1993-08-05', cards: Array.from({ length: n }, (_, i) => ({ name: `Card ${i}`, rarity: i % 3 })),
   prizes: [...Array.from({ length: Math.ceil(n / 9) }, (_, i) => prize(`page/${key}/${i + 1}`)), ...['commons', 'uncommons', 'rares', 'set'].map(k => prize(`${k}/${key}`))],

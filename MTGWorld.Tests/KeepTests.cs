@@ -168,8 +168,8 @@ public sealed class KeepTests : IDisposable
         Assert.True(_cards.Market.Of(dear.Card).Price >= Market.Precious, $"{dear.Card}: {_cards.Market.Of(dear.Card).Price}");
         var shine = _dungeons.Open(x, new("hold/2", 8));
         Assert.Single(shine.More);
-        var foils = _cards.Store.Together(w => w.Copies(x)).Where(c => c.Foil && (c.Name == shine.Card || c.Name == shine.More[0])).ToList();
-        Assert.True(foils.Count >= 2);
+        var good = _cards.Store.Together(w => w.Copies(x)).Where(c => c.Wear == 0 && c.Foil == Condition.Foils && (c.Name == shine.Card || c.Name == shine.More[0])).ToList();
+        Assert.True(good.Count >= 2);
         var velvet = _dungeons.Open(x, new("hold/2", 9));
         Assert.Equal((3, 400), (velvet.Packs, velvet.Coins));
         foreach (var box in new[] { 7, 8, 9 })

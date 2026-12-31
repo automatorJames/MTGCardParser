@@ -9,19 +9,19 @@ namespace MTGWorld.Server;
 //
 //   GET  album              AlbumView   the sets that are out, card by card in the collector's order, and the prizes
 //   POST prize   PrizeBody  PrizeView   fetches a prize, once, if it has been earned
-//   POST press   PressBody  PressView   eight copies of a card for one that shines
+//   POST press   PressBody  PressView   eight copies of a card for a foil, if there are any
 //   GET  guide              GuideView   the duels, the decks as far as they have been seen, the coins and the counts
 
 /// <summary>What the player is told with everything else: the keys of the prizes they have had, and how much they have of each set that is out.</summary>
 public sealed record BooksPart(IReadOnlyList<string> Prizes, IReadOnlyList<SetTally> Sets);
 
-/// <summary>A prize as the album promises it: <see cref="Shines"/> is the name of a card, or "uncommon" or "rare" for any one of those.</summary>
-public sealed record PromiseView(string Key, int Coins, int Packs, string Shines);
+/// <summary>A prize as the album promises it: <see cref="Card"/> is the name of a card, or "uncommon" or "rare" for any one of those.</summary>
+public sealed record PromiseView(string Key, int Coins, int Packs, string Card);
 
 /// <summary>A set's part of the album. <see cref="Also"/> are the codes of other sets that count as it.</summary>
 public sealed record AlbumSet(string Key, string Name, string Code, IReadOnlyList<string> Also, string Released, IReadOnlyList<Pocket> Cards, IReadOnlyList<PromiseView> Prizes);
 
-/// <summary><see cref="More"/> is how many sets are yet to come out, and <see cref="Press"/> how many copies are pressed into one.</summary>
+/// <summary><see cref="More"/> is how many sets are yet to come out, and <see cref="Press"/> how many copies are pressed into one, 0 if they can't be.</summary>
 public sealed record AlbumView(IReadOnlyList<AlbumSet> Sets, int More, IReadOnlyList<Round> Rounds, int Press);
 
 public sealed record PressBody(string Name, string Set);
@@ -44,7 +44,7 @@ public sealed record Purse(string Kind, int Came, int Went);
 public sealed record CountOf(string Kind, int Times);
 public sealed record DraftRow(string Set, int Place);
 
-/// <summary>What a collector is proud of: by which ways cards came, and how many; how many of them shone; the packs opened; the drafts sat down to, played out or not; and the cards that went over a counter.</summary>
+/// <summary>What a collector is proud of: by which ways cards came, and how many; how many of them were foils; the packs opened; the drafts sat down to, played out or not; and the cards that went over a counter.</summary>
 public sealed record Hoard(IReadOnlyList<CountOf> Came, int Foils, int Packs, int Drafts, int Sold);
 
 public sealed record GuideView(DateTime Began, IReadOnlyList<DuelRow> Duels, IReadOnlyList<SeenDeck> Decks, IReadOnlyList<Purse> Coins, IReadOnlyList<CountOf> Counts, IReadOnlyList<DraftRow> Drafts, IReadOnlyList<DraftRow> Cups, Hoard Hoard);
@@ -79,10 +79,10 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
     public AlbumView Album(int player)
     {
         var sets = calendar.Out(store.Released(player));
-        return new([.. sets.Select(x => new AlbumSet(x.Key, x.Name, x.Code, x.Also, x.Released.ToString("yyyy-MM-dd"), _album.Of(x), [.. _album.Rewards(x).Select(Promise)]))], calendar.Sets.Count - sets.Count, MTGWorld.Server.Album.Rounds, MTGWorld.Server.Album.Press);
+        return new([.. sets.Select(x => new AlbumSet(x.Key, x.Name, x.Code, x.Also, x.Released.ToString("yyyy-MM-dd"), _album.Of(x), [.. _album.Rewards(x).Select(Promise)]))], calendar.Sets.Count - sets.Count, MTGWorld.Server.Album.Rounds, Condition.Foils ? MTGWorld.Server.Album.Press : 0);
     }
 
-    static PromiseView Promise(Reward x) => new(x.Key, x.Coins, x.Packs, x.Shines switch { null => null, [var one] => one, _ => x.Key.StartsWith("rares") ? "rare" : "uncommon" });
+    static PromiseView Promise(Reward x) => new(x.Key, x.Coins, x.Packs, x.Gives switch { null => null, [var one] => one, _ => x.Key.StartsWith("rares") ? "rare" : "uncommon" });
 
     /// <summary>Hands over a prize, once, if every card it is for is there now, from its own set and real.</summary>
     public PrizeView Fetch(int player, string key)
@@ -109,7 +109,7 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
                 w.Note(player, "prize", null, null, 0, prize.Coins);
             }
             DraftStore.AddPacks(w, player, prize.Set.Code, prize.Packs, "prize");
-            if (prize.Shines is { Count: > 0 } some)
+            if (prize.Gives is { Count: > 0 } some)
             {
                 card = some[Random.Shared.Next(some.Count)];
                 copy = w.Gain(player, new NewCopy(card, "prize", $"the album, for {prize.Set.Name}", prize.Set.Code, Foil: true));
@@ -120,12 +120,14 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
     }
 
     /// <summary>
-    /// Presses eight copies of a card out of one set into one that shines: the most worn first, none that shines already or was left in the
+    /// Presses eight copies of a card out of one set into a foil: the most worn first, none that is one already or was left in the
     /// shop, and none the carried deck can't spare.
     /// </summary>
     public PressView Press(int player, PressBody body)
     {
         const int Of = MTGWorld.Server.Album.Press;
+        if (!Condition.Foils)
+            throw new RefusedException("Nothing comes of pressing cards but flat cards.");
         var copy = store.Together(w =>
         {
             var set = calendar.Set(body.Set) ?? throw new RefusedException("There is no such pocket.");

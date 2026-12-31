@@ -119,8 +119,8 @@
 .tome .gem-1 { background: linear-gradient(135deg, #f4f8fb, #8496a5); } .tome .gem-2 { background: linear-gradient(135deg, #ffe58f, #b97d14); } .tome .gem-3 { background: linear-gradient(135deg, #ff9a6a, #a8322a); }
 .tome .sheetlet p.slip { margin: auto 0; min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 15px; color: var(--faded); }
 .tome .reward { display: inline-flex; gap: 9px; align-items: baseline; }
-.tome .reward .shines { font-weight: 700; background: linear-gradient(100deg, #a8322a, #b5760a, #3b7a3f, #2d5f9a, #7a3a8a); background-clip: text; color: transparent; }
-.tome .take .reward .shines { background: none; color: inherit; }
+.tome .reward .gives { font-weight: 700; color: #8a3a1e; }
+.tome .take .reward .gives { color: inherit; }
 .tome .star { display: inline-block; width: 17px; height: 17px; margin: 0 6px -2px; background: linear-gradient(135deg, #ffe58f, #c98a17); clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 82% 96%, 50% 75%, 18% 96%, 29% 59%, 0 36%, 37% 34%); }
 .tome .fill { display: block; height: 9px; background: #5a3a1c26; border-radius: 5px; box-shadow: inset 0 1px 2px #3a1d0a60; overflow: hidden; }
 .tome .fill i { display: block; height: 100%; min-width: 0; border-radius: 5px; background: #8a5a2a; box-shadow: inset 0 0 0 1px #3a292090; }

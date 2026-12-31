@@ -9,7 +9,7 @@ public sealed record Grade(string Name, int From, decimal Share);
 /// </summary>
 public sealed record Sleeve(string Name, int Price, double Wear, int Duels, string Key = null, string From = Swag.Shop);
 
-/// <summary>Cards are things: they wear, are sleeved, and once in a while they shine. All the numbers of that are here.</summary>
+/// <summary>Cards are things: they wear and are sleeved. All the numbers of that are here.</summary>
 public static class Condition
 {
     public const int Ruined = 100;
@@ -39,6 +39,13 @@ public static class Condition
     /// <summary>What the price of a card counts for in a copy's: from fifty coins on wear costs more of it, as those who pay so much look closer.</summary>
     static double Closer(int price) => 1 + 0.5 * Math.Clamp(Math.Log10(Math.Max(1, price) / 50.0) / 1.5, 0, 1);
 
+    /// <summary>
+    /// Whether there are foils in this world. There are none for now, and this is the one switch: whatever holds a card (<see cref="Copy"/>, <see cref="NewCopy"/>,
+    /// <see cref="PackCard"/> and the like) asks it, so that nothing is made, kept or read as a foil. The field goes all the way to the client, which still
+    /// knows how to draw one, and the numbers below wait for it. What isn't there while it is off: the album's round of foils, and pressing.
+    /// </summary>
+    public static bool Foils => false;
+
     /// <summary>What a foil is worth, times a plain one, and how often a card that turns up is one.</summary>
     public const decimal Foil = 2;
     public const double FoilChance = 1 / 80.0;
@@ -46,7 +53,7 @@ public static class Condition
     /// <summary>How many of a shop's wares have had an owner before.</summary>
     public const double UsedChance = 0.3;
 
-    public static bool IsFoil(Random chance) => chance.NextDouble() < FoilChance;
+    public static bool IsFoil(Random chance, double share = FoilChance) => chance.NextDouble() < share && Foils;
 
     /// <summary>How worn a card is that comes by this way. Most have been looked after; some have been in a pocket.</summary>
     public static int Worn(Random chance, string how)
@@ -56,5 +63,5 @@ public static class Condition
     }
 
     /// <summary>The share of its card's price a copy is worth: it falls fast at first and then ever more slowly, and faster for a dear card.</summary>
-    public static decimal Share(int wear, bool foil, bool fake, int price = 0) => fake ? 0 : (decimal)Math.Pow((double)Of(wear).Share, Closer(price)) * (foil ? Foil : 1);
+    public static decimal Share(int wear, bool foil, bool fake, int price = 0) => fake ? 0 : (decimal)Math.Pow((double)Of(wear).Share, Closer(price)) * (foil && Foils ? Foil : 1);
 }

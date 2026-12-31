@@ -10,10 +10,10 @@ import { soulsIn } from '../world/talk/who.ts'
 export interface At { town: string; id: number; day: number }
 export interface Entered extends At { grade: number; locals: { name: string; region: number; variant: number }[] }
 export interface CupSeat { seat: number; name: string; you: boolean; habit: string | null; region: number; variant: number; deck: string | null }
-export interface CupOffer { released: number; format: string; set: string; setName: string; fee: number; prizes: Prize[]; foils: number; field: CupSeat[]; entered: boolean; busy: boolean }
+export interface CupOffer { released: number; format: string; set: string; setName: string; fee: number; prizes: Prize[]; keepsakes: number; field: CupSeat[]; entered: boolean; busy: boolean }
 /** What a tournament and a draft have in common is called the same in both. */
 export interface CupView extends Pick<DraftView, 'id' | 'town' | 'set' | 'name' | 'games' | 'rounds' | 'standings' | 'foe' | 'match' | 'canPlay' | 'othersPlaying' | 'place' | 'prize' | 'coins'> {
-  phase: 'playing' | 'over'; townId: number; released: number; format: string; table: CupSeat[]; deckName: string; main: Entry[]; side: Entry[]; foils: string[] | null; chosen: string | null
+  phase: 'playing' | 'over'; townId: number; released: number; format: string; table: CupSeat[]; deckName: string; main: Entry[]; side: Entry[]; keepsakes: string[] | null; chosen: string | null
 }
 /** The part of the player that is about these (Player.parts.cup). */
 export interface CupPart { phase: CupView['phase']; town: string; match: boolean; choosing: boolean }
@@ -48,7 +48,7 @@ export const cup = {
   signUp: async (at: Entered, deck: number) => met(await changing<CupView>('/cup', { ...at, deck })),
   play: async () => met(await ask<CupView>(mine('/cup/match'), 'POST', {})),
   getUp: async () => met(await changing<CupView>('/cup/match/leave')),
-  choose: async (name: string) => met(await changing<CupView>('/cup/foil', { name })),
+  choose: async (name: string) => met(await changing<CupView>('/cup/keepsake', { name })),
   async leave() { await changing<void>('/cup/leave'); return null },
 }
 

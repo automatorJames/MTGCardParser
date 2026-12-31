@@ -9,7 +9,10 @@ public sealed record CardValue(string Name, int Rarity, decimal Strength, int Pr
 public sealed record StockCard(string Name, int Count);
 
 /// <summary>What a shop lays out: a card, how many of it, from which set and in what condition. The most a shop has of one kind are all alike.</summary>
-public sealed record Ware(string Name, int Count, string Set, bool Foil = false, int Wear = 0);
+public sealed record Ware(string Name, int Count, string Set, bool Foil = false, int Wear = 0)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 /// <summary>
 /// How well stocked a kind of shop is: how many different cards of each rarity it lays out, the most a card there may

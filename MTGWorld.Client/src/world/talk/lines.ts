@@ -315,8 +315,8 @@ export const LINES = {
     ...by('Traveler', 'I met {creature} on the road, {way}. I don’t play cards, so I ran.'),
   ],
   shinyOut: [
-    'There’s a creature about that glitters all over. Whoever beats it wins a foil card.',
-    ...by('Hunter', 'I saw {creature} that shines like a new coin. Those are rare, and if you beat one you get a foil card.'),
+    'There’s a creature about that glitters all over. Whoever beats it wins its card, as good as new.',
+    ...by('Hunter', 'I saw {creature} that shines like a new coin. Those are rare, and if you beat one you get its card, without a scratch on it.'),
   ],
   gateShut: [
     '{place} is shut, {way}, and {guardian} guards it. You have to beat {guardian} in a duel to get through.',

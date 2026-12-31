@@ -36,7 +36,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
     {
         Assert.Equal(["Mint", "Mint", "Near Mint", "Near Mint", "Lightly Played", "Moderately Played", "Heavily Played", "Heavily Played", "Damaged"], new[] { 0, 4, 5, 14, 15, 30, 50, 74, 100 }.Select(x => Condition.Of(x).Name));
         var price = cards.Market.Of("Serra Angel").Price;
-        Assert.Equal((price, price * 2, 0), (cards.Market.Worth("Serra Angel", 0, false), cards.Market.Worth("Serra Angel", 0, true), cards.Market.Worth("Serra Angel", 0, false, true)));
+        Assert.Equal((price, Condition.Foils ? price * 2 : price, 0), (cards.Market.Worth("Serra Angel", 0, false), cards.Market.Worth("Serra Angel", 0, true), cards.Market.Worth("Serra Angel", 0, false, true)));
         // The first grades cost it most, and each after them less; and all of them more where the card is dear.
         decimal[] cheap = [.. Condition.Grades.Select(x => Condition.Share(x.From, false, false, 20))], dear = [.. Condition.Grades.Select(x => Condition.Share(x.From, false, false, 5000))];
         Assert.Equal(Condition.Grades.Select(x => x.Share), cheap.Select(x => Math.Round(x, 4)));
@@ -242,6 +242,22 @@ public sealed class CopyTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void Nothing_is_a_foil_while_there_are_none()
+    {
+        if (Condition.Foils)
+            return;
+        var x = Begin();
+        // Not if it is asked for, nor if it was written down as one.
+        var id = Give(x.Id, "Shivan Dragon", 0, true);
+        Assert.False(Store.Copies(x.Id).Single(c => c.Id == id).Foil);
+        Set(id, "Foil = 1");
+        Assert.False(Store.Copies(x.Id).Single(c => c.Id == id).Foil);
+        Assert.All(Of(Game.Now(x.Id), "Shivan Dragon").Copies, c => Assert.False(c.Foil));
+        Assert.Equal(cards.Market.Worth("Shivan Dragon", 0, false), cards.Market.Worth("Shivan Dragon", 0, true));
+        Assert.False(new PackCard("Fog", "lea", 0, true).Foil || new Ware("Fog", 1, "lea", true).Foil || new BountyPrize(1, "Fog", "lea", true).Foil);
+    }
+
+    [Fact]
     public void A_copy_sells_for_what_it_is_worth_and_lies_in_the_case_as_it_is()
     {
         var x = Begin();
@@ -249,7 +265,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         var price = cards.Market.Of("Shivan Dragon").Price;
         var (fresh, rag, foil, fake) = (Give(x.Id, "Shivan Dragon"), Give(x.Id, "Shivan Dragon", 80), Give(x.Id, "Shivan Dragon", 0, true), Give(x.Id, "Shivan Dragon", 0, false, true));
         int Fetches(int copy) => Market.Gives(Of(Game.Now(x.Id), "Shivan Dragon").Copies.Single(c => c.Id == copy).Worth);
-        Assert.Equal((price / 2, price), (Fetches(fresh), Fetches(foil)));
+        Assert.Equal((price / 2, Condition.Foils ? price : price / 2), (Fetches(fresh), Fetches(foil)));
         Assert.True(Fetches(rag) < price / 7);
         Assert.Contains("a fake", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, 1, Copies: [fake]))).Message);
         Assert.Contains("price", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, price / 2, Copies: [rag]))).Message);
@@ -257,7 +273,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Assert.Equal([fresh, fake], Of(sold.Player, "Shivan Dragon").Copies.Where(c => c.How == "found").Select(c => c.Id).Order());
         var wares = sold.Shop.Cards.Where(c => c.Name == "Shivan Dragon").OrderBy(c => c.Price).ToList();
         Assert.Contains(wares, c => (c.Wear, c.Grade, c.Foil) == (80, "Damaged", false) && c.Price < price / 4);
-        Assert.Contains(wares, c => (c.Wear, c.Foil, c.Price) == (0, true, price * 2));
+        Assert.Contains(wares, c => (c.Wear, c.Foil, c.Price) == (0, Condition.Foils, Condition.Foils ? price * 2 : price));
         // Bought back it is the same card, with a new line to its story.
         Store.Grant(x.Id, price);
         var ragged = wares.Single(c => c.Wear == 80);
@@ -266,11 +282,11 @@ public sealed class CopyTests(Cards cards) : IDisposable
     }
 
     [Fact]
-    public void A_shop_has_used_cards_that_are_cheaper_and_now_and_then_a_foil()
+    public void A_shop_has_used_cards_that_are_cheaper()
     {
         var stock = Enumerable.Range(0, 200).SelectMany(seed => cards.Market.Stock(new Random(seed), 1, 6, Store.Printings)).ToList();
         Assert.InRange(stock.Count(x => x.Wear > 0) / (double)stock.Count, 0.2, 0.4);
-        Assert.InRange(stock.Count(x => x.Foil), 10, 120);
+        Assert.InRange(stock.Count(x => x.Foil), Condition.Foils ? 10 : 0, Condition.Foils ? 120 : 0);
         Assert.All(stock, x => Assert.InRange(x.Wear, 0, 70));
     }
 }

@@ -41,7 +41,7 @@ public sealed class CupModule : IWorldModule, IDisposable
         player.MapPost("/cup", (int id, CupEntry body) => Cups.Begin(id, body));
         player.MapPost("/cup/match", (int id) => Cups.Play(id));
         player.MapPost("/cup/match/leave", (int id) => Cups.GetUp(id));
-        player.MapPost("/cup/foil", (int id, CupChoice body) => Cups.Choose(id, body));
+        player.MapPost("/cup/keepsake", (int id, CupChoice body) => Cups.Choose(id, body));
         player.MapPost("/cup/leave", (int id) => { Cups.Leave(id); return Results.NoContent(); });
     }
 

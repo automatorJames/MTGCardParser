@@ -119,7 +119,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     static int? Number(string key, string of) => key?.StartsWith(of) == true && int.TryParse(key[of.Length..], out var n) ? n : null;
 
     /// <summary>
-    /// A shiny creature stakes its own card, and it will be a foil. One that got away has the player's card to stake. And who
+    /// A shiny creature stakes its own card, as fresh as it was printed, and a foil if there are any. One that got away has the player's card to stake. And who
     /// asks for double or nothing plays for another card against the one just won.
     /// </summary>
     public Challenge Meet(int player, Challenge with)
@@ -205,7 +205,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
         {
             w.Execute("update WorldWild set IsOut = 0 where PlayerId = @player", new { player });
             if (won == true)
-                Shines(w, player, card);
+                Fresh(w, player, card);
         }
         else if (Number(key, Away) is { } id && won == true && AtLarge(w, player).FirstOrDefault(x => x.AwayId == id) is { } x)
         {
@@ -224,10 +224,10 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     /// <summary>The copy of a card that was won just now, or null.</summary>
     static int? Won(Work w, int player, string card) => w.Scalar<int?>("select max(CopyId) from WorldCopy where PlayerId = @player and Name = @card", new { player, card });
 
-    static void Shines(Work w, int player, string card)
+    static void Fresh(Work w, int player, string card)
     {
         if (Won(w, player, card) is { } copy)
-            w.Execute("update WorldCopy set Foil = 1, Wear = 0 where CopyId = @copy", new { copy });
+            w.Execute("update WorldCopy set Foil = @foil, Wear = 0 where CopyId = @copy", new { copy, foil = Condition.Foils });
     }
 
     /// <summary>The player has beaten the one that got away: every card it had of theirs is theirs again, with all it has been through. A shiny one's own card comes on top.</summary>

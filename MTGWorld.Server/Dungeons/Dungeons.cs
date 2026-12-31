@@ -122,7 +122,7 @@ public static class Dungeons
 
     static string Best(Random chance, int of, int released, Market market, Func<CardValue, bool> may = null) => Enumerable.Range(0, of).Select(_ => market.Draw(chance, 2, released, may)).Where(x => x is not null).MaxBy(x => x.Price)?.Name;
 
-    /// <summary>What a lodger has put by: one of the dearest cards there are by then, two rares that shine, of which one suits the keep, and packs of the oldest set there is.</summary>
+    /// <summary>What a lodger has put by: one of the dearest cards there are by then, two good rares, of which one suits the keep, and packs of the oldest set there is.</summary>
     public static (IReadOnlyList<(string Card, bool Foil)> Cards, string Pack, int Packs, int Coins) Trove(Random chance, int box, Keep keep, int released, Market market, CardPool pool, Calendar calendar)
     {
         bool Suits(CardValue x) => pool.Card(x.Name) is { } card && (keep.Land > 4 ? card.Colors.Count == 0 : card.Colors.Contains($"{"WUBRG"[keep.Land]}"));
@@ -134,7 +134,7 @@ public static class Dungeons
                 var own = dear.Where(Suits).ToList();
                 var from = own.Count > 0 && chance.Next(3) > 0 ? own : dear;
                 return ([(from.Count > 0 ? from[chance.Next(from.Count)].Name : Best(chance, 12, released, market), false)], null, 0, 0);
-            // The glass case: they shine.
+            // The glass case: foils, if there are any.
             case 1:
                 var first = Best(chance, 5, released, market, Suits) ?? Best(chance, 5, released, market);
                 return ([(first, true), (Best(chance, 5, released, market, x => x.Name != first), true)], null, 0, 0);

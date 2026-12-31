@@ -130,7 +130,7 @@ export const STORES: readonly (readonly StoreSign[])[] = [
     The Hollow Counter | toadstool 8a5a34 fff3d0 fff3d0 owl plain
     Bark & Barter | log d0a870 7a4a2e 4a2414 dog dance
     The Second Ring | oval d8b480 6a4524 4a2a14 rings serif
-    Fern & Foil | leaf 35603a 9ad070 e0ffb8 fern slant
+    Fern & Fetch | leaf 35603a 9ad070 e0ffb8 fern slant
     The Low Branch | log 6a8a4a 3a2a18 fff8d0 bird plain
     Moss Has It | toadstool c8432f fbf4e2 ffffff toadstool dance
     The Green Ledger | book 2f5a3a d8c070 e8ffc0 letter gothic

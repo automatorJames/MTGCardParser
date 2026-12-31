@@ -31,10 +31,10 @@ public sealed class Cup : Bracket
     public List<CupSeat> Table { get; set; } = [];
     /// <summary>Whether the prize for the place has been handed over.</summary>
     public bool Paid { get; set; }
-    /// <summary>The foils the winner has the choice of, and what they chose.</summary>
-    public List<string> Foils { get; set; }
+    /// <summary>The cards the winner has the choice of, and which they chose.</summary>
+    public List<string> Keepsakes { get; set; }
     public string Chosen { get; set; }
-    [JsonIgnore] public bool Choosing => Foils is not null && Chosen is null;
+    [JsonIgnore] public bool Choosing => Keepsakes is not null && Chosen is null;
 
     protected override string NameOf(int seat) => Table[seat].Name;
 
@@ -50,12 +50,12 @@ public sealed class Cup : Bracket
 
 /// <summary>
 /// What a place in a constructed tournament is worth: packs of the latest set for everybody who has won a match, and for the winner also one of
-/// <see cref="Foils"/> foils of their choice. A middling player who sells it all gets about
+/// <see cref="Keepsakes"/> cards of their choice. A middling player who sells it all gets about
 /// their fee back, and one who loses every match nothing.
 /// </summary>
 public static class CupPrizes
 {
-    public const int Foils = 3;
+    public const int Keepsakes = 3;
 
     /// <summary>It costs three quarters of a pack to enter, or of two where they are small.</summary>
     public static int Fee(CardSet set, Market market) => (int)Math.Round(Pack.Price(set, market) * (Pack.IsSmall(set) ? 2 : 1) * 0.15) * 5;
@@ -70,12 +70,12 @@ public static class CupPrizes
         _ => "You won a match. There\u2019s a pack in it.",
     });
 
-    /// <summary>The foils to choose from: cards of the format that are worth something, though none beyond anybody's means.</summary>
+    /// <summary>What to choose from: cards of the format that are worth something, though none beyond anybody's means.</summary>
     public static IReadOnlyList<string> Draw(Random chance, Formats formats, Market market, int released, int fee)
     {
-        List<string> foils = [];
-        while (foils.Count < Foils && market.Draw(chance, foils.Count == 0 ? 1 : 2, released, x => x.Price >= Math.Min(12, fee / 8) && x.Price <= Math.Max(40, fee) && !foils.Contains(x.Name) && formats.Legal(x.Name, released)) is { } card)
-            foils.Add(card.Name);
-        return foils;
+        List<string> keepsakes = [];
+        while (keepsakes.Count < Keepsakes && market.Draw(chance, keepsakes.Count == 0 ? 1 : 2, released, x => x.Price >= Math.Min(12, fee / 8) && x.Price <= Math.Max(40, fee) && !keepsakes.Contains(x.Name) && formats.Legal(x.Name, released)) is { } card)
+            keepsakes.Add(card.Name);
+        return keepsakes;
     }
 }

@@ -3,7 +3,10 @@ using Dapper;
 namespace MTGWorld.Server;
 
 /// <summary>One card on a shop's shelf.</summary>
-public sealed record Shelved(int Id, string Name, string Set, bool Foil, int Wear);
+public sealed record Shelved(int Id, string Name, string Set, bool Foil, int Wear)
+{
+    public bool Foil { get; init; } = Foil && Condition.Foils;
+}
 
 public sealed partial class WorldStore
 {

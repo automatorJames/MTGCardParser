@@ -66,9 +66,9 @@ export default function Cup({ with: at, onClose, open, say, game }: ScreenProps)
         {going ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? 'Really leave? You take the last place still open' : 'Drop out'}</button> : null}
         <button className="close" onClick={onClose}>{going ? 'Step outside' : 'Close'}</button>
       </header>
-      {view.foils && choosing ? <Foils view={view} busy={busy} tiles={view.foils.flatMap((name, at) => { const card = pool.byName.get(name); return card ? [{ at, name, card, foil: true, rarity: 0, colors: card.colors, types: card.types, manaValue: card.manaValue }] : [] })}
-        onTake={name => void act(() => cup.choose(name), () => { game.noise('prize'); setChoosing(false); say(`${name} goes into your album, and it shines.`) })} />
-        : <Hall view={{ ...view, name: `${view.format} tournament` }} packs={view.name} busy={busy} choose={view.foils && 'Choose your foil'} plays={seat => view.table[seat].deck} onPlay={play} onChoose={() => setChoosing(true)} onHome={home}
+      {view.keepsakes && choosing ? <Keepsakes view={view} busy={busy} tiles={view.keepsakes.flatMap((name, at) => { const card = pool.byName.get(name); return card ? [{ at, name, card, foil: false, rarity: 0, colors: card.colors, types: card.types, manaValue: card.manaValue }] : [] })}
+        onTake={name => void act(() => cup.choose(name), () => { game.noise('prize'); setChoosing(false); say(`${name} goes into your album.`) })} />
+        : <Hall view={{ ...view, name: `${view.format} tournament` }} packs={view.name} busy={busy} choose={view.keepsakes && 'Choose your card'} plays={seat => view.table[seat].deck} onPlay={play} onChoose={() => setChoosing(true)} onHome={home}
             onPacks={() => void act(cup.leave, () => open('packs'))}>
             <p className="quiet beside">{view.side.length ? 'Between games you can swap cards with your sideboard.' : 'You have no sideboard, so your deck stays as it is between games.'}</p>
           </Hall>}
@@ -80,11 +80,11 @@ export default function Cup({ with: at, onClose, open, say, game }: ScreenProps)
 /** They are large enough as they lie there. */
 const seen = () => {}
 /** The winner takes one of three home. */
-function Foils({ view, tiles, busy, onTake }: { view: CupView; tiles: Tile[]; busy: boolean; onTake: (name: string) => void }) {
+function Keepsakes({ view, tiles, busy, onTake }: { view: CupView; tiles: Tile[]; busy: boolean; onTake: (name: string) => void }) {
   const [one, setOne] = useState<string | null>(null), width = Math.floor(Math.min(270, innerWidth / 5, (innerHeight - 270) * 63 / 88))
   return (
-    <div className="keeping cup-foils">
-      <h3>You won! Choose a foil to remember it by</h3>
+    <div className="keeping cup-keepsakes">
+      <h3>You won! Choose a card to remember it by</h3>
       <p>It will say in your album that it was first prize at {view.town}.</p>
       <div className="keep-cards">{tiles.map(t => <OneCard key={t.name} tile={t} width={width} onClick={() => setOne(t.name)} onLook={seen} className={one === t.name ? 'chosen' : one ? 'faded' : ''} />)}</div>
       <button className="go" disabled={busy || !one} onClick={() => onTake(one!)}>{one ? `Take ${one}` : 'Which one?'}</button>

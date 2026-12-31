@@ -12,7 +12,7 @@ export async function fetchPrize(key: string): Promise<Handed> {
   keep(player)
   return handed
 }
-/** Presses copies of a card into one that shines, and says which. */
+/** Presses copies of a card into a foil, and says which. (Not while there are none: album.press is 0.) */
 export async function press(name: string, set: string): Promise<number> { const { player, copy } = await ask<{ copy: number; player: Player }>(mine('/books/press'), 'POST', { name, set }); keep(player); return copy }
 /** Pins the one card that is wished for, or takes the pin out. */
 export const wish = async (what: { name: string; set: string } | null, day: number) => { keep(await ask<Player>(mine('/wish'), 'POST', { name: what?.name ?? null, set: what?.set ?? null, day })) }

@@ -157,7 +157,7 @@ public sealed class CupTests : IDisposable
     }
 
     [Fact]
-    public void Three_matches_are_played_whatever_happens_to_the_screen_and_the_winner_chooses_a_foil()
+    public void Three_matches_are_played_whatever_happens_to_the_screen_and_the_winner_chooses_a_card()
     {
         var (x, deck) = Begin();
         var view = Hall.Begin(x, At(deck: deck));
@@ -194,15 +194,15 @@ public sealed class CupTests : IDisposable
             Hall.GetUp(x);
         }
         Until(() => (view = Hall.Current(x)).Phase == "over", "the tournament was never over");
-        Assert.Equal((1, 3, 3), (view.Place, view.Foils.Count, view.Prize.Packs));
+        Assert.Equal((1, 3, 3), (view.Place, view.Keepsakes.Count, view.Prize.Packs));
         Assert.All(view.Table, t => Assert.NotNull(t.Deck));
         Refused(() => Hall.Leave(x));
         Refused(() => Hall.Choose(x, new("Black Lotus")));
         Refused(() => Hall.Begin(x, At(day: 9, deck: deck)));
-        view = Hall.Choose(x, new(view.Foils[1]));
+        view = Hall.Choose(x, new(view.Keepsakes[1]));
         Refused(() => Hall.Choose(x, new(view.Chosen)));
-        var foil = Assert.Single(_cards.Store.Copies(x), c => c.How == "cup");
-        Assert.Equal((view.Chosen, true, "Nether Wallop", before + 1), (foil.Name, foil.Foil, foil.From, _cards.Store.Copies(x).Count));
+        var kept = Assert.Single(_cards.Store.Copies(x), c => c.How == "cup");
+        Assert.Equal((view.Chosen, 0, "Nether Wallop", before + 1), (kept.Name, kept.Wear, kept.From, _cards.Store.Copies(x).Count));
         var deed = _cards.Ledger.First(x, "cup");
         Assert.Equal((1, 1, 3, "alpha", coins), (_cards.Ledger.Count(x, "cup"), deed.Get<int>("place"), deed.Get<int>("won"), deed.Subject, _cards.Store.Player(x).Coins));
         Assert.Equal(3, _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @x", new { x })));
@@ -225,7 +225,7 @@ public sealed class CupTests : IDisposable
     }
 
     /// <summary>
-    /// What the packs and the foil bring if everything in them is sold. Whoever wins as often as they lose gets about their fee back, for some seven games; and one who
+    /// What the packs and the card bring if everything in them is sold. Whoever wins as often as they lose gets about their fee back, for some seven games; and one who
     /// wins every time gets no more than for a tournament of drafting.
     /// </summary>
     [Fact]
@@ -236,10 +236,10 @@ public sealed class CupTests : IDisposable
             var set = ((Calendar)_cards.Calendar).Sets[n];
             var fee = CupPrizes.Fee(set, _cards.Market);
             var sold = Pack.Worth(set, _cards.Market) * Terms.Usual / 100;
-            var foil = Enumerable.Range(1, 60).Average(s => CupPrizes.Draw(new Random(s), _cards.Services.GetRequiredService<Formats>(), _cards.Market, n, fee).Max(x => _cards.Market.Worth(x, 0, true))) * Terms.Usual / 100;
-            double Of(int place) => CupPrizes.Of(place, Pack.IsSmall(set)).Packs * sold + (place == 1 ? foil : 0);
+            var card = Enumerable.Range(1, 60).Average(s => CupPrizes.Draw(new Random(s), _cards.Services.GetRequiredService<Formats>(), _cards.Market, n, fee).Max(x => _cards.Market.Worth(x, 0, true))) * Terms.Usual / 100;
+            double Of(int place) => CupPrizes.Of(place, Pack.IsSmall(set)).Packs * sold + (place == 1 ? card : 0);
             var (middling, winner) = (Enumerable.Range(1, 8).Average(Of) - fee, Of(1) - fee);
-            _output.WriteLine($"{set.Name}: fee {fee}, middling {middling:0}, winner {winner:0}; foil {foil:0}");
+            _output.WriteLine($"{set.Name}: fee {fee}, middling {middling:0}, winner {winner:0}; card {card:0}");
             Assert.True(Math.Abs(middling) < fee / 5.0, $"{set.Name}: {middling:0} for {fee}");
             Assert.True(winner > fee && winner < 3 * fee, $"{set.Name}: {winner:0}");
             // Nobody buys their way in for the packs: they can be had for less than two entries.

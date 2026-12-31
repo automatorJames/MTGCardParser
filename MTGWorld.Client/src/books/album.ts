@@ -4,11 +4,11 @@ import { POCKETS, sectionOf } from '../cards/binder.ts'
 // How the album is laid out, and what in it is full. The sets, the order of their cards and the prizes come from the game's
 // server (Books/Album.cs). Nothing here knows how a page is drawn.
 
-export interface Promised { key: string; coins: number; packs: number; shines: string | null }
+export interface Promised { key: string; coins: number; packs: number; /** A card's name, or uncommon or rare for any of those. */ card: string | null }
 export interface AlbumSet { key: string; name: string; code: string; also: string[]; released: string; cards: { name: string; rarity: number }[]; prizes: Promised[] }
-/** What a page may be filled with once it has been full: clean copies, ones won in duels, or shining ones. Percent is what a page pays of its first prize, and allPacks is for the whole set of them. */
+/** What a page may be filled with once it has been full: clean copies, ones won in duels, or foils, if the server says there are any. Percent is what a page pays of its first prize, and allPacks is for the whole set of them. */
 export interface Round { key: 'clean' | 'won' | 'foil'; percent: number; packs: number; allPacks: number }
-/** The sets that are out, and how many are yet to come; the rounds a page goes; and how many copies are pressed into one that shines. */
+/** The sets that are out, and how many are yet to come; the rounds a page goes; and how many copies are pressed into a foil, 0 while there are none. */
 export interface Album { sets: AlbumSet[]; more: number; rounds: Round[]; press: number }
 
 /** A card's place in the album: which set it is for, its number there, and the copies that lie in it, none if it is missing. A loose one belongs to no set. */
@@ -77,9 +77,9 @@ export const toward = (prize: Promised, all: readonly Slot[]): [number, number] 
 
 /** What there is for filling a page again, or with no page the whole set, once its first prize has been had. */
 export function again(album: Album, set: AlbumSet, had: ReadonlySet<string>, n?: number): Promised[] {
-  const first = set.prizes.find(p => p.key === (n ? `page/${set.key}/${n}` : `set/${set.key}`)), shines = set.prizes.find(p => p.key.startsWith('rares/'))?.shines ?? null
+  const first = set.prizes.find(p => p.key === (n ? `page/${set.key}/${n}` : `set/${set.key}`)), card = set.prizes.find(p => p.key.startsWith('rares/'))?.card ?? null
   if (!first || !had.has(first.key)) return []
-  return album.rounds.map(r => (n ? { key: `${r.key}/${set.key}/${n}`, coins: Math.floor((first.coins * r.percent) / 100), packs: r.packs, shines: null } : { key: `${r.key}/${set.key}/all`, coins: 0, packs: r.allPacks, shines }))
+  return album.rounds.map(r => (n ? { key: `${r.key}/${set.key}/${n}`, coins: Math.floor((first.coins * r.percent) / 100), packs: r.packs, card: null } : { key: `${r.key}/${set.key}/all`, coins: 0, packs: r.allPacks, card }))
 }
 
 /** The prizes that have been earned and not been fetched yet, in the order of the album; the second time round after the first. */

@@ -144,7 +144,7 @@ export const STORIES: Story[] = [
   { when: 'cupWon', headline: 'Deck Wins Tournament', body: 'A deck called {deck} has won three matches in one afternoon. {player} was holding it at the time, and is thought to have helped.' },
   { when: 'cupWon', headline: '{foe} “Had It on the Board”', body: 'So we were told after the final, which {player} won. We went to see the board. It was a very good board. It was one turn short.' },
   { when: 'cupWon', headline: 'Champion Asked for Deck List', body: '{player} won with {deck}, and wrote the list down for us. It has been printed on page nine. This paper has eight pages, and we apologize.' },
-  { when: 'cupWon', headline: 'Trophy Too Large for Door', body: 'The tournament went to {player}, and the trophy went back to the shop. The winner was given something flat and shiny instead, which fits through most doors.' },
+  { when: 'cupWon', headline: 'Trophy Too Large for Door', body: 'The tournament went to {player}, and the trophy went back to the shop. The winner was given something flat instead, which fits through most doors.' },
 
   { when: 'cupLost', headline: '{deck} “Better Than It Looked”', body: '{player} explained to us how close it was, match by match and then turn by turn. We missed the last coach home. It was close.' },
   { when: 'cupLost', headline: '{foe} Shakes Hand, Wins', body: 'It was a firm handshake, and {player} thinks it was meant to be. The judges have looked into it. They found it firm.' },
