@@ -53,7 +53,7 @@ public sealed partial class Lowerer
         });
         Rule<G.GrantsQuotedAbilityFor>((g, ctx) =>
         {
-            var grant = GrantedWith(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx);
+            var grant = GrantedWith(ctx.Subject ?? new Self(), InQuotes(g.Ability, ctx), g.Alongside, ctx);
             return DurationOf(Lower(g.Duration, ctx)) is { } duration ? new Lasting(grant, duration) : grant;
         });
         Rule<G.HalvingActionRounded>((g, ctx) => Halved(g.Action, g.Factor, g.What, g.Rounded, ctx));

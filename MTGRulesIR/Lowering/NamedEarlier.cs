@@ -155,6 +155,8 @@ public static class NamedEarlier
         // (Also "one or more Mutants, Ninjas, and/or Turtles", Heroes in a Half Shell: creatures by the types they have.)
         if (named is not [{ Filter.Kinds: { Count: > 0 } kinds } one] || kinds is not [{ Value: "Creature" }] && kinds.Any(x => x.Vocabulary != "CreatureType")
             || !(said.OfType<ForEachOf>().Any(x => x is { Effect: Draw, Count: CountOf { Of: ObjectSelector counted } } && counted.Binding == one.Binding)
+                // "X target creatures can't be blocked this turn. Until end of turn, those creatures gain …" (Open into Wonder): the rule about them does nothing to them that could name them.
+                || said.OfType<CombatRestriction>().Any(x => x.Objects is ObjectSelector { Quantifier: Quantifier.Target } restricted && restricted.Binding == one.Binding)
                 || said.OfType<TriggeredAbility>().Any(x => x.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } several } && several.Binding == one.Binding)))
             return abilities;
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reference { Binding: null, Text: "those creatures" } those ? those with { Binding = one.Binding } : node)).ToList();

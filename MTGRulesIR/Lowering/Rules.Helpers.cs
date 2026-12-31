@@ -615,6 +615,20 @@ public sealed partial class Lowerer
         };
 
     /// <summary>"Has flying, annihilator 1, and '…'": an ability in quotes and the keywords beside it, given to <paramref name="whose"/>.</summary>
+    /// <summary>
+    /// What stands in quotation marks, whose sentences are not said of the clause around it: in "those creatures gain "whenever this creature deals
+    /// combat damage to a player, draw a card"" (Open into Wonder) it's you who draw, not those creatures. (Where the clause is about
+    /// objects it describes, "creatures you control", nobody takes them for the player who does something.)
+    /// </summary>
+    Ability InQuotes(object quoted, LoweringContext ctx)
+    {
+        var around = ctx.Subject;
+        if (around is Reference or Self)
+            ctx.Subject = null;
+        try { return AsAbility(Lower(quoted, ctx), ctx, quoted); }
+        finally { ctx.Subject = around; }
+    }
+
     Effect GrantedWith(Selector whose, Ability ability, G.KeywordsAlongside alongside, LoweringContext ctx)
     {
         List<IrNode> rest = [];

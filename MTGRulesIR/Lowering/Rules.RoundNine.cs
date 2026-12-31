@@ -78,7 +78,7 @@ public sealed partial class Lowerer
             List<Effect> steps = [];
             foreach (var node in LowerAll(g.Buffs, ctx))
                 steps.Add(node is BuffGroup group ? PumpOf(group, null, null, ctx) : EffectOf(node));
-            steps.Add(GrantedWith(subject, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx));
+            steps.Add(GrantedWith(subject, InQuotes(g.Ability, ctx), g.Alongside, ctx));
             return Seq([.. steps]);
         });
         Rule<G.WithStatsEqualTo>((g, ctx) =>
