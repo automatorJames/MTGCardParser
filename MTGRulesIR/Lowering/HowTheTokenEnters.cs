@@ -24,6 +24,16 @@ public static class HowTheTokenEnters
                 abilities[i - 1] = mode with { Effect = new Sequence([back with { Objects = target with { Binding = it.Binding } }, new Conditional(kind with { Object = it }, enters with { Objects = it, If = null })]) };
                 abilities.RemoveAt(i);
             }
+        // "Create three 1/1 … tokens. If this spell's sneak cost was paid, they enter tapped and attacking" (The Last Ronin's Technique): the
+        // tokens as they're made, one way or the other.
+        for (var i = abilities.Count - 1; merge && i > 0; i--)
+            if (abilities[i] is SpellAbility { Effect: Conditional { If: WasCastWith paid, Else: null, Then: EntersBattlefield { Objects: Reference { Binding: null, Text: "they" or "it" }, With: null, If: null, States: [("Tapped" or "TappedAndAttacking") and var how] } } }
+                && abilities[i - 1] is SpellAbility { Effect: CreateTokens { Token: TokenSpec plain } making } spell)
+            {
+                abilities = abilities.ToList();
+                abilities[i - 1] = spell with { Effect = new Conditional(paid, making with { Token = plain with { Tapped = true, Attacking = how == "TappedAndAttacking" } }, making) };
+                abilities.RemoveAt(i);
+            }
         for (var i = abilities.Count - 1; merge && i > 0; i--)
         {
             if (abilities[i] is not ReplacementAbility { Effect: EntersBattlefield { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: [{ Value: "Token" }], Qualifiers: null, Controller: null, With: null } }, With: null, If: null, States: [("Tapped" or "TappedAndAttacking") and var state] } }
