@@ -28,7 +28,9 @@ public static class History
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
         state.Object(attacker) is { Attacking: true }
         && state.ThisTurnEventList.LastOrDefault(x => x is BlockersDeclared declared && declared.Blocks.Any(b => b.Attacker == attacker) || x is BecameBlocked made && made.Attacker == attacker
-            || x is BecameUnblocked unmade && unmade.Attacker == attacker) is not (null or BecameUnblocked);
+            || x is BecameUnblocked unmade && unmade.Attacker == attacker
+            // (In an additional combat phase nothing has blocked it yet, whatever did in the one before.)
+            || x is StepBegan { Step: Step.BeginCombat }) is not (null or BecameUnblocked or StepBegan);
 
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
