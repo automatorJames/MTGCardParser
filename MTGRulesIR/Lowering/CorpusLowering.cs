@@ -432,6 +432,8 @@ public sealed class CorpusLowering
         abilities = EnchantedOnes.Restore(abilities);
         // "Unless they pay …", "unless any player pays …": who is asked (WhoPays).
         abilities = WhoPays.Restore(abilities, line.SourceText.FormattedText);
+        // "Unless you sacrifice three creatures, pay 3 life, and have target opponent draw three cards": all of it (WholePrice).
+        abilities = WholePrice.Restore(abilities, line.SourceText.FormattedText);
         // "Firebending X, where X is …", "you get twice that many {E} instead" (StatedAmounts).
         abilities = StatedAmounts.Restore(abilities, line.SourceText.FormattedText);
         // "The player or planeswalker it's attacking" (WhatItAttacks).
