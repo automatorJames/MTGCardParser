@@ -218,10 +218,7 @@ const reaver = (c: Build): Build => {
           const horn = (x: number, d: number) => { spike(k, [[x, hy + 1], [x + d * 5, hy - 2], [x + d * 6, hy - 8], [x + d * 3, hy - 13]], 4, IVORY); limb(p, [x + d * 1.6, hy - 1.4], [x + d * 2.4, hy + 1.6], 1.4, 1.4, bright(GOLD), false) }
           p.rect(hx + (side ? 2 : 1), hy + 1, side ? 12 : 14, 1, tube(GOLD, hx, 16))
           if (side) horn(hx + 7, -1); else { horn(hx + 2, -1); horn(hx + 14 - (half ? 1 : 0), 1) }
-          if (back) return
-          gem(k, side ? hx + 13 : cx - 1 + turn, hy + 1, '#ff4a20')
-          // Two strokes of paint on each cheek.
-          if (side) stain(k, hx + 10, hy + 11, 3, 1, () => GORE); else for (const x of [hx + 2 + turn, hx + 11 + turn]) stain(k, x, hy + 11, 3, 1, () => GORE)
+          if (!back) gem(k, side ? hx + 13 : cx - 1 + turn, hy + 1, '#ff4a20')
           return
         }
         // An iron cap with horns that have seen use: dark at the root and pale at the point.
@@ -230,15 +227,19 @@ const reaver = (c: Build): Build => {
         p.poly([[hx - 1, hy + 4], [hx, hy - 1], [cx - 4, hy - 4], [cx + 4, hy - 4], [hx + 16, hy - 1], [hx + (side ? 16 : 17), hy + 4]], globe(SOOT, cx, hy + 2, 10, 8, true)); p.rect(hx - 1, hy + 3, side ? 17 : 18, 2, tube(STEELY, hx - 1, 18)); for (let x = 1; x < 16; x += 3) p.set(hx + x, hy + 3, STEELY[4])
         if (side) horn(hx + 6, -1)
         if (back) return
-        // Soot in the hollows of the eyes, red that runs down from them, and what somebody's blade once left.
-        const run = [0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0]
-        stain(k, hx, hy + 6, 18, 8, (x, y) => { const u = x - hx - turn + (side ? 1 : 0); if (side ? u < 11 || u > 15 : !((u > 1 && u < 7) || (u > 8 && u < 14))) return null; return y <= hy + 9 ? soot : y <= hy + 9 + (side ? [2, 2, 1][u - 12] ?? 0 : run[u] ?? 0) ? GORE : null })
+        // War paint: red over the brow and a band of soot from temple to temple. Nothing of it is below the eyes, where it would be tears.
+        stain(k, hx, hy + 5, 18, 5, (x, y, n) => (y < hy + 6 + ((x * 5) % 3 ? 0 : 1) ? (n > 1 ? GORE : mix(GORE, INK, 0.35)) : n > 1 ? soot : INK))
         p.part = PART.eye
         if (!s.sore) for (const [x, w] of side ? [[hx + 11, 3]] : [[hx + 3 + turn, 3], [hx + 10 + turn, half ? 2 : 3]]) { p.rect(x, hy + 8, w, 1, INK); p.rect(x, hy + 9, w, 1, FLAME); p.set(x + (x > cx + turn ? 0 : w - 1), hy + 9, SPARK) }
         p.part = PART.face
-        const u = side ? hx + 9 : hx + 12 + turn, pale = mix(t.skin[4], hex('#ffb0a0'), 0.4); for (const [a, b] of [[-1, 5], [0, 6], [0, 7], [1, 10], [1, 11], [1, 12], [0, 13]]) p.set(u + a, hy + b, pale)
+        // Under them is plain skin, and no part of the eye.
+        stain(k, hx, hy + 10, 18, 1, (_x, _y, n) => t.skin[n])
+        // What somebody's blade once left: a cut from the brow over the nose, and one along the jaw.
+        const pale = mix(t.skin[4], hex('#ffb0a0'), 0.4)
+        if (side) { p.set(hx + 14, hy + 5, pale); p.set(hx + 14, hy + 6, pale); for (const [a, b] of [[7, 10], [8, 11], [8, 12], [9, 13], [9, 14]]) { p.set(hx + a, hy + b, pale); p.set(hx + a - 1, hy + b, t.skin[0]) } }
+        else for (const [a, b] of [[10, 5], [9, 6], [9, 7], [8, 8], [8, 9], [7, 10], [7, 11], [6, 12]]) { p.set(hx + a + turn, hy + b, pale); p.set(hx + a + turn + 1, hy + b, b < 10 ? INK : t.skin[0]) }
         // A sneer.
-        if (side) { p.rect(hx + 12, hy + 13, 4, 1, ink); p.set(hx + 11, hy + 14, ink); p.rect(hx + 13, hy + 13, 2, 1, IVORY[4]) } else { const x = cx + turn; p.rect(x - 3, hy + 13, 6, 1, ink); p.set(x - 4, hy + 14, ink); p.set(x + 2, hy + 12, ink); p.set(x + 3, hy + 11, t.skin[0]); p.set(x + 3, hy + 12, ink); p.set(x, hy + 13, IVORY[4]); p.set(x + 1, hy + 13, IVORY[4]); p.set(x + 2, hy + 13, IVORY[4]) }
+        if (side) { p.rect(hx + 12, hy + 13, 4, 1, ink); p.set(hx + 11, hy + 14, ink); p.rect(hx + 13, hy + 13, 2, 1, IVORY[4]) } else { const x = cx + turn; p.rect(x - 3, hy + 13, 6, 1, ink); p.set(x - 4, hy + 14, ink); p.set(x + 2, hy + 12, ink); p.set(x + 3, hy + 12, ink); p.set(x, hy + 13, IVORY[4]); p.set(x + 1, hy + 13, IVORY[4]); p.set(x + 2, hy + 13, IVORY[4]) }
         p.part = PART.rest
         // Two plaits from the chin, with a ring on each.
         for (const d of side ? [0] : [-1, 1]) { const x = side ? hx + 12 : cx + turn + (d < 0 ? -3 : 1); p.rect(x, hy + 15, 2, 7, (a, b) => t.hair[(b - hy) % 3 === 0 ? 0 : a === x ? 4 : 2]); p.rect(x, hy + 20, 2, 1, IVORY[4]) }
