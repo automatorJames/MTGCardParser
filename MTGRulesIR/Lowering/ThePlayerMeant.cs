@@ -11,12 +11,16 @@ namespace MTGRulesIR.Lowering;
 /// Storyteller): each one asked draws their own. "Enchanted player mills X cards, where X is the number of cards put into their graveyard"
 /// (Fraying Sanity), "Curses attached to them" (Curse of Thirst): the enchanted player's. "That attacking player may tap or untap target
 /// permanent of their choice" (Curse of Inertia): the attacker's choice. "Unless defending player sacrifices a creature" (Ogre Marauder): theirs.
+/// "Cast this spell only during an opponent's turn. Tap target creature that player controls" (Delirium): the player whose turn it is.
 /// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
 /// (Biomantic Mastery): not the same one twice.
 /// </summary>
 public static class ThePlayerMeant
 {
     static readonly Regex _another = new(@"\banother target player\b", RegexOptions.IgnoreCase);
+
+    /// <summary>A sentence that begins with "that player" when nobody was named: the line before said whose turn the spell is cast in.</summary>
+    static readonly Regex _whoseTurn = new(@"^(?:(?!\b(?:players?|opponents?|controllers?|owners?|you|their)\b)[^.])*\bthat player controls\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
@@ -44,6 +48,9 @@ public static class ThePlayerMeant
                 _ => node,
             });
         }).ToList();
+        if (abilities.Count > 0 && abilities.All(x => x is SpellAbility) && _whoseTurn.IsMatch(text))
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability,
+                node => node is Reference { Binding: null, Text: "that player" or "the player" } ? new PlayerSelector(PlayerKind.ActivePlayer) : node)).ToList();
         return _another.IsMatch(text) ? abilities.Select(TheOther).ToList() : abilities;
     }
 
