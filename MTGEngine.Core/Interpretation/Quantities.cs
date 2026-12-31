@@ -1263,6 +1263,12 @@ public static class Conditions
                 // "If a creature card is put into a graveyard this way" (Come Back Wrong): not one exiled instead, nor one that never left.
                 if (affected.Action == "PutIntoAGraveyard")
                     pool = pool.Where(x => x.Zone == Zone.Graveyard).ToList();
+                // "If a colorless creature is dealt damage this way" (Pathway Arrows): not where all of it was prevented.
+                if (affected.Action == "DealtDamage")
+                {
+                    targets = targets.Where(x => ctx.Game?.DamagedWhileResolving(x) != false).ToImmutableList();
+                    pool = pool.Where(x => targets.Contains(TargetRef.Of(x.Id))).ToList();
+                }
                 return affected.Object switch
                 {
                     // "If a player is dealt damage this way, scry 1" (Play with Fire): match players in the affected targets.
