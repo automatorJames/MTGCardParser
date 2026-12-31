@@ -2161,7 +2161,11 @@ public sealed partial class Game
             bool Settle(int at, List<TargetRef> taken) => at == players.Count || players[at].Any(p => !taken.Contains(p) && Settle(at + 1, [.. taken, p]));
             return Settle(0, []);
         }
-        var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
+        // "Entwine—sacrifice two lands" (Solar Tide, Betrayal of Flesh): a cost that isn't mana, done as the spell is cast. (All the modes are
+        // chosen, so each must have its targets.)
+        var entwineAction = source is { } entwining && State.Object(entwining) is { } entwiningCard && KeywordCost(entwiningCard.Card, "Entwine") is ActionCost byAction && AdditionalPayable(byAction, player, entwining, x) ? byAction.Action : null;
+        var entwined = (entwine is not null || entwineAction is not null) && modal.Modes.All(m => ModePossible(m.Effect, player, source, x, subject))
+            && Decide(new YesNo(player, entwine is not null ? $"Pay entwine {entwine}?" : $"Pay entwine: {Interpreter.Describe(entwineAction)}?")).Yes;
         var actionEscalate = source is { } escalator && State.Object(escalator) is { } escalatorCard && KeywordCost(escalatorCard.Card, "Escalate") is ActionCost escalateAction ? escalateAction : null;
         if (entwined)
             chosen.AddRange(Enumerable.Range(0, modal.Modes.Count));
@@ -2212,12 +2216,12 @@ public sealed partial class Game
         chosen.Sort();
         Emit(new ModesChosen(player, chosen.ToImmutableList(), modal.Unchosen is null ? null : source));
         castOptions?.Add(ModesChosenPrefix + chosen.Count);
-        _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
+        _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined && entwine is not null ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
         // Escalate: its cost once for each mode chosen beyond the first.
         if (source is { } escalating && State.Object(escalating) is { } spellCard && KeywordCost(spellCard.Card, "Escalate") is PayMana escalate)
             for (var extra = 1; extra < chosen.Count; extra++)
                 _modeCost = _modeCost.Plus(ManaCost.Parse(string.Concat(escalate.Symbols)));
-        _modeActions = actionEscalate is { Action: var escalated } && chosen.Count > 1 ? [.. Enumerable.Repeat(escalated, chosen.Count - 1)] : [];
+        _modeActions = actionEscalate is { Action: var escalated } && chosen.Count > 1 ? [.. Enumerable.Repeat(escalated, chosen.Count - 1)] : entwined && entwine is null ? [entwineAction] : [];
         var steps = modal.Repeatable ? RepeatedSteps(chosen) : chosen.Select(m => modal.Modes[m].Effect).ToList();
         return (steps.Count == 1 ? steps[0] : new Sequence(steps), null);
     }
