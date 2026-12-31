@@ -64,7 +64,8 @@ public static class ManaPayment
         // "To cast a Dragon spell or an Omen spell" (Maelstrom of the Spirit Dragon): either; a union had counted as any spell.
         bool Spell(Selector what, GameObject spell) => what switch
         {
-            ObjectSelector { Filter: var filter } => Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, spell with { Zone = Zone.Stack }, controller, sourceId),
+            // ("Spells from your graveyard", "from exile": a card about to be cast is where it will have been cast from.)
+            ObjectSelector { Filter: var filter } => Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, Game.AsCast(spell, spell.Controller), controller, sourceId),
             Union { Members: var members } => members.Any(m => Spell(m, spell)),
             _ => true,
         };

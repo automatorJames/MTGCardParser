@@ -13,7 +13,7 @@ public sealed partial class Game
     /// A card as the spell it would be if <paramref name="player"/> cast it from where it is, which is known before the cast is
     /// recorded ("spells you cast from exile have convoke", "spells you cast from your graveyard cost {1} less"). A spell on the stack stays as it is.
     /// </summary>
-    static GameObject AsCast(GameObject spell, PlayerId player) => spell with
+    internal static GameObject AsCast(GameObject spell, PlayerId player) => spell with
     {
         Zone = Zone.Stack,
         Controller = player,
