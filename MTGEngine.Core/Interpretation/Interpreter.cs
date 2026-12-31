@@ -6246,7 +6246,9 @@ public static class Interpreter
     /// "you may cast it this turn", nor a play of a land ("until you exile a nonland card" names no time). "… and mana of any type can be spent to cast it" is cast now too, with any mana.
     /// </summary>
     static bool CastsNow(Optional optional) =>
-        (optional.Effect is Sequence { Steps: [var cast, SpendManaAsThough { Spent: null }] } ? cast : optional.Effect) is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
+        // "Whenever another phoenix you control dies, you may cast this card from your graveyard" (Syrix, Sproutback Trudge): likewise.
+        optional.Effect is MayPlayFrom { Free: false, Duration: null, Among: null, Plays: [{ Verb: "Cast", What: Self }], From.Zone: nameof(Zone.Graveyard) }
+        || (optional.Effect is Sequence { Steps: [var cast, SpendManaAsThough { Spent: null }] } ? cast : optional.Effect) is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
         && LineText.TryGetValue(optional, out var said) && said.Contains("may cast", StringComparison.OrdinalIgnoreCase)
         && System.Text.RegularExpressions.Regex.Replace(said, "mana of any (type|color) can be spent|until (you|they|that player) (exiles?|reveals?)|gets [^ ]+ until end of turn", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
         && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));

@@ -38,6 +38,8 @@ public static class Triggers
     public static bool WorksFromGraveyard(TriggeredAbility ability) =>
         (bool)_fromGraveyard.GetValue(ability, x => !OwnEvent(x.Trigger) && MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node =>
             node is IsInZone { Object: Self, Place.Zone: "Graveyard" }
+            // "Whenever another phoenix you control dies, you may cast this card from your graveyard" (Syrix, Sproutback Trudge).
+            || node is MayPlayFrom { From.Zone: "Graveyard", Plays: [{ What: Self }] }
             || node is ObjectSelector { Filter: { Zone.Zone: "Graveyard", With: { } with } } && with.Any(w => w is Related { Relation: Relation.Is, To: Self })));
 
     /// <summary>
