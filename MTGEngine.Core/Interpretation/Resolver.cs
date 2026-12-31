@@ -1431,7 +1431,7 @@ public static class TargetSlots
                 earlier[named] = picked;
         if (slot.XDefined is { } xDefinition)
             x = Quantities.Evaluate(xDefinition, new EffectContext(game, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
-                TriggerSubject: about, Last: about is { } counted ? [counted] : null)) ?? x;
+                TriggerSubject: about, Last: about is { } counted ? [counted] : null, LastAmount: amount)) ?? x;
         var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
             Bindings: earlier, TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
 
