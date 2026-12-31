@@ -1366,6 +1366,9 @@ public sealed record CardDefinition(
             EffectLine { Effect: Conditional { If: var holds, Then: Skip { Phase: { } phase, Turns: null, Event: null } skip, Else: null } } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip, holds),
             // "Skip your draw step", "players skip their upkeep steps": a standing skip, read as each step would begin (Game.BeginStep).
             EffectLine { Effect: Skip { Phase: { } phase, Turns: null, Event: null } skip } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip),
+            // "Equipped creature has base power and toughness x/x, where x is your life total" (Aettir and Priwen): the amount itself.
+            EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, Power: null, Toughness: null, BaseStats: { } stats } based, Definition: var amount } }
+                => new StaticAbility(based with { BaseStats = new StatsMod(stats.Power is Variable { Name: "X" or "x" } ? amount : stats.Power, stats.Toughness is Variable { Name: "X" or "x" } ? amount : stats.Toughness) }),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
                 => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x, Keywords = KeywordsWithX(pump.Keywords, x) }),
