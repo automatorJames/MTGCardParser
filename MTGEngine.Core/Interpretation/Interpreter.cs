@@ -753,7 +753,10 @@ public static class Interpreter
                 }
                 // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
                 // (A note that no counter was removed is nothing done: "you may remove a counter from it. If you do" with none there.)
-                game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
+                // ("Choose any number of tapped creatures they control and pay {2} for each" (Mudslide): done if that was paid, which the
+                // payment has said, not for having chosen more than can be paid for.)
+                if (optional.Effect is not Sequence { Steps: [_, .., PayCost] })
+                    game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;
                 if (game.LastOptionalTaken)
                     game.NoteDoneThisTurn();
