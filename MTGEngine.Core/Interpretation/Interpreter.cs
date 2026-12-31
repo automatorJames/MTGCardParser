@@ -4115,7 +4115,11 @@ public static class Interpreter
                     var holder = ctx.Source is { } held ? state.Object(held) : null;
                     if (copy.Duration is not While && holder is not { Zone: Zone.Battlefield })
                         return ctx;
-                    lasts = new CopyLayer(null, While: (copy.Duration as While)?.Condition, Source: holder?.Id, SourceController: ctx.Controller,
+                    // "For as long as that creature remains tapped" (Zygon Infiltrator): the one named now, whose binding is gone when it's asked again.
+                    var whilst = (copy.Duration as While)?.Condition is { } standing ? (Condition)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(standing, node =>
+                        node is Reference { Binding: { } bound } && ctx.Binds.GetValueOrDefault(bound) is { Count: > 0 } meant && meant.All(x => x.IsObject)
+                            ? new PinnedObjects([.. meant.Select(x => x.Object.Value)], [.. meant.Select(x => state.Object(x.Object.Value)?.ZoneChangeCount ?? -1)]) : node) : null;
+                    lasts = new CopyLayer(null, While: whilst, Source: holder?.Id, SourceController: ctx.Controller,
                         SourceZoneChanges: holder is { Zone: Zone.Battlefield } ? holder.ZoneChangeCount : -1);
                 }
                 // "Any creature on the battlefield" is chosen now; a target or reference is what it names.
