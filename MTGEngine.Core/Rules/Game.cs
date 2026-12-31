@@ -1740,7 +1740,7 @@ public sealed partial class Game
             else if (FreeFromHand(obj, player) is not null && CanAffordFreeCast(obj, player))
                 actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
-            if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}"), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true })))
+            if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, FaceDownCost(obj, player, free: false), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true })))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
             foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
                 if (CanAffordAlternative(obj, player, alternative))

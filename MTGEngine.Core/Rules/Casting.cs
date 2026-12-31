@@ -647,7 +647,7 @@ public sealed partial class Game
             mana = mana.Plus(ManaCost.Parse(string.Concat(unwaived.Symbols)));
         // Cast without paying its mana cost, what is left (kicker, additional costs) still takes cost increases and reductions
         // (rule 601.2f): Thalia's {1} and Sphere of Resistance's are due on a free noncreature spell too.
-        var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
+        var total = options.Contains("FaceDown") ? FaceDownCost(obj, player, free) : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
         while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay, x)) || LifeShort(actions, player, id, x, bySelector))
@@ -1490,6 +1490,13 @@ public sealed partial class Game
     /// <summary>What a card's X is paid in: its mana cost, and an additional cost that has one ("as an additional cost to cast this spell, waterbend {X}").</summary>
     internal static ManaCost XCostOf(CardDefinition card) =>
         card.ManaCost.X > 0 || AdditionalManaOf(card) is not { X: > 0 } additional ? card.ManaCost : card.ManaCost.Plus(additional);
+
+    /// <summary>
+    /// What a card cast face down costs (708.4): {3}, changed as any other spell's cost is, for the nameless 2/2 that it is and by nothing it
+    /// says itself ("face-down spells you cast this turn cost {1} less", Goblin Maskmaker; "each spell costs {1} more", Sphere of Resistance).
+    /// </summary>
+    ManaCost FaceDownCost(GameObject obj, PlayerId player, bool free) =>
+        CostToCast(obj with { FaceDown = true, Card = FaceDownCard(obj.Card) }, player, free ? ManaCost.Free : ManaCost.Parse("{3}"), null, manaCostUnpaid: free);
 
     /// <summary>
     /// The mana a spell costs <paramref name="player"/> after cost changes: "this spell costs {1} less for each …"
