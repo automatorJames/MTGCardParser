@@ -5528,6 +5528,11 @@ public static class Interpreter
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(ReturnedThisWay))
                     subject = null;
                 later = AsManyAsWerePut(later, ctx);
+                // "When you next cast an instant or sorcery spell this turn, copy that spell x times" (Storm King's Thunder): the x of the spell
+                // that said so, which the trigger can't ask of it any more. (Not one the text defines, nor the x of a spell yet to be cast.)
+                if (ctx.Source is { } saying && state.Object(saying) is { Zone: Zone.Stack, Card.ManaCost.X: > 0 } && !MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is LetVariable)
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is Variable { Name: "X" or "x" }))
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is Variable { Name: "X" or "x" } ? new Fixed(ctx.X) : node);
                 // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
                 // one the trigger is about then ("that player"); with no target, nothing is set up.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetPlayer or PlayerKind.TargetOpponent) is { } targeted)
