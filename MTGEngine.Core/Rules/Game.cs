@@ -5294,7 +5294,7 @@ public sealed partial class Game
             if (pending[i].Event is not ZoneMoved { To: Zone.Battlefield })
                 continue;
             var last = i;
-            for (var j = i + 1; j < pending.Count && pending[j].Event is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy; j++)
+            for (var j = i + 1; j < pending.Count && RunsOn(pending[j].Event); j++)
                 if (pending[j].Event is ZoneMoved { To: Zone.Battlefield })
                     last = j;
             if (last > i)
@@ -5991,11 +5991,15 @@ public sealed partial class Game
         {
             if (_log[i] is ZoneMoved { To: Zone.Battlefield } moved)
                 together.Add(moved.Object);
-            else if (_log[i] is not (CountersChanged or BecameCopy or TemporaryEffectAdded))
+            else if (_log[i] is not TemporaryEffectAdded && !RunsOn(_log[i]))
                 break;
         }
         return together;
     }
+
+    /// <summary>What lies between the moves of permanents that enter together. Tokens made together are each created, and note what made them, before the next (Securitron Squadron's squad).</summary>
+    static bool RunsOn(GameEvent evt) =>
+        evt is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy or ObjectCreated { Object.IsToken: true } or ChoiceRecorded { Kind: "CreatedWith" };
 
     /// <summary>
     /// What was exiled until something happened comes back, those still where they were put. An instant or sorcery card
