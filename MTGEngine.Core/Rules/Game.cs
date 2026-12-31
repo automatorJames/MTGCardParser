@@ -5806,14 +5806,7 @@ public sealed partial class Game
                         Sacrifice(to, pick.Object.Value);
                 }
             }
-            if (!enteredFaceDown && obj.Card.IsSaga)
-            {
-                // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
-                var chapter = obj.Card.Keywords.Contains("ReadAhead") && obj.Card.FinalChapter is { } final && final > 1
-                    ? Math.Clamp(Decide(new ChooseNumber(State.Object(id)?.Controller ?? obj.Controller, $"Read ahead: choose a chapter of {obj.Card.Name}", 1, final)).Number, 1, final)
-                    : 1;
-                Emit(new CountersChanged(id, "lore", chapter));
-            }
+            SagaEnters(id);
             // Impending N: cast for its impending cost, it enters with N time counters (and isn't a creature while it has any: Characteristics).
             if (obj.WasCastWith("Impending") && KeywordAmount(obj.Card, "Impending") is { } impending && impending > 0)
                 Emit(new CountersChanged(id, "time", impending));
@@ -6882,6 +6875,7 @@ public sealed partial class Game
             // A token that's a copy of a planeswalker enters with its loyalty, as the card does (306.5b).
             if (original.IsPlaneswalker && original.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", loyalty));
+            SagaEnters(id);
             Entered(id, controller, onEntry);
             CreateExtraTokens(id, controller, wouldBe, () => CreateCopyToken(original, controller, wouldBe, castWith));
             TokenCreated(id, wouldBe);

@@ -4071,7 +4071,10 @@ public static class Interpreter
                     // Likewise the copied card's own entry replacements: "enters tapped", "with three +1/+1 counters", "as this
                     // creature enters, choose a color" (614.1c).
                     if (copy.Verb == "EntersAs")
+                    {
+                        game.SagaEnters(id);
                         game.EnteredAsCopy(id);
+                    }
                     // "It" in what the copy differs in is the copy, not what the trigger is about.
                     // "It enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."
                     foreach (var (kind, number) in rest.Any(x => x is PutCounters { Counters.Kind: Triggers.ThatKind }) ? original.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).ToList() : [])
