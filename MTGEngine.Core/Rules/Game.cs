@@ -2478,7 +2478,7 @@ public sealed partial class Game
                     break;
                 }
                 case ActionCost { Action: var action }:
-                    if (!ActionPayable(action, player, source.Id, 0))
+                    if (!ActionPayable(action, player, source.Id, 0, activating: true))
                         return false;
                     break;
                 // "{3}, {t} or {u}, {t}:", "equip—pay {3} or discard a card": payable when one of them is.

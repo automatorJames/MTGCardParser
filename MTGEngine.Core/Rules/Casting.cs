@@ -2183,13 +2183,14 @@ public sealed partial class Game
     }
 
     /// <summary>Whether <paramref name="player"/> can do <paramref name="action"/> as a cost now: enough to sacrifice, discard, exile, reveal, tap, return, mill, or counters to remove.</summary>
-    public bool ActionPayable(Effect action, PlayerId player, ObjectId? source, int x)
+    /// <param name="activating">Whether it is for an ability of <paramref name="source"/>, which in a graveyard is a card there like the others ("exile three artifact cards from your graveyard", Salvage Titan), not a spell being cast.</param>
+    public bool ActionPayable(Effect action, PlayerId player, ObjectId? source, int x, bool activating = false)
     {
         var spell = source ?? default;
         var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x) { Acting = player };
         int Count(Quantity quantity) => quantity is Special { Kind: "AnyNumber" } ? 0 : Quantities.Evaluate(quantity, ctx) ?? 1;
         int Matching(ObjectSelector objects, Func<GameObject, bool> also = null) =>
-            Resolver.Candidates(objects.Filter, ctx).Count(o => (o.Id != spell || o.Zone == Zone.Battlefield) && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx) && (also?.Invoke(o) ?? true));
+            Resolver.Candidates(objects.Filter, ctx).Count(o => (o.Id != spell || o.Zone == Zone.Battlefield || activating && o.Zone == Zone.Graveyard) && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx) && (also?.Invoke(o) ?? true));
         // "Sacrifice all permanents you control": paid with however many there are, none too.
         int Wanted(ObjectSelector objects) =>
             objects.Count is Special { Kind: "AnyNumber" or "All" } ? 0 : objects.Quantifier == Quantifier.Count ? Count(objects.Count) : 1;
