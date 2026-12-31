@@ -5620,7 +5620,7 @@ public static class Interpreter
                     if (ctx.Binds.TryGetValue(way, out var doneThisWay) && doneThisWay.Count > 0)
                         carried = (carried ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(way, doneThisWay);
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat,
-                    Bindings: carried is { Count: > 0 } ? carried : null)));
+                    Bindings: carried is { Count: > 0 } ? carried : null) { NotInTurn = delayed.When is PhaseEvent { At.LaterTurn: true } ? state.Turn : null }));
                 return ctx;
             }
 

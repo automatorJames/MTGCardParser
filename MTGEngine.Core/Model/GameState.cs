@@ -260,6 +260,9 @@ public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId 
 {
     /// <summary>The source's zone-change count as the trigger was set up, where it was on the battlefield; else -1.</summary>
     public int SourceZoneChanges { get; init; } = -1;
+
+    /// <summary>"At the beginning of the end step on your next turn": the turn it was set up in, whose end step isn't the one.</summary>
+    public int? NotInTurn { get; init; }
 }
 
 /// <summary>Mana in a pool that a restriction limits, with the object whose ability made it (for "spend this mana only to activate abilities of artifacts").</summary>

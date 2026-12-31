@@ -402,7 +402,7 @@ public static class Triggers
 
         foreach (var delayed in after.DelayedTriggers)
         {
-            if (ReturnsDuringUntap(delayed))
+            if (ReturnsDuringUntap(delayed) || delayed.NotInTurn == after.Turn)
                 continue;
             // (A token that set it up and has since ceased to exist is still what "it" means, as it last was: "create a token
             // that's a copy of it at the beginning of the next end step".)

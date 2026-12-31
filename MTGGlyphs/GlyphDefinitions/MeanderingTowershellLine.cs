@@ -12,6 +12,6 @@ public class MeanderingTowershellLine : Glyph, ICardSpecific
         Steps(
             new Ir.Exile(ThisCard),
             new Ir.Delayed(
-                new Ir.PhaseEvent(new("DeclareAttackersStep", "Beginning", You, true)),
+                new Ir.PhaseEvent(new("DeclareAttackersStep", "Beginning", You, true, LaterTurn: true)),
                 new Ir.ChangeZone(ThisCard, new("Battlefield"), true, You, ["Attacking"]))));
 }
