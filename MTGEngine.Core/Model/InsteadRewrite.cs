@@ -233,6 +233,11 @@ public static class InsteadRewrite
         if (replacement is UnlessPaid { Effect: { } spared } unless && previous is UnlessPaid { Effect: { } sparedBefore })
             return unless with { Effect = Fill(spared, sparedBefore) };
 
+        // "Create a token that's a copy of target creature. If this spell was kicked, create five of those tokens instead" (Rite of Replication): copies of
+        // the target the replaced step declared, which the spell kicked had asked for no more.
+        if (replacement is CreateTokens { Token: ThoseTokens } more && previous is CreateTokens { Token: TokenCopy copied })
+            replacement = more with { Token = copied };
+
         // "Instead it deals 4 damage to that creature": a recipient left out, or named only as the one the replaced damage had.
         if (replacement is DealDamage damage && previous is DealDamage before)
             return damage with
