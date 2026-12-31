@@ -4142,7 +4142,8 @@ public sealed partial class Game
         if (slots.Count == 0)
             return ctx;
         // ("Choose up to one target creature card exiled this way": among what the step before named.)
-        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, ctx.X, about: ctx.TriggerSubject, amount: ctx.LastAmount, bound: ctx.Bindings?.ToImmutableDictionary());
+        // ("Choose a player at random. When you do, … another target creature that player controls": the player just chosen.)
+        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, ctx.X, about: ctx.TriggerSubject ?? (ctx.Last is [{ IsPlayer: true } player] ? player : null), amount: ctx.LastAmount, bound: ctx.Bindings?.ToImmutableDictionary());
         if (targets is null)
             return null;
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance);

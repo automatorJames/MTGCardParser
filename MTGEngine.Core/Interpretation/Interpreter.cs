@@ -223,6 +223,9 @@ public static class Interpreter
         var did = false;
         for (var i = before; i < game.Log.Count && !did; i++)
             did = game.Log[i] is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded);
+        // "Choose a player at random. When you do, …" (Strax, Sontaran Nurse): the choice is what is done.
+        if (inner is ChooseEffect { Kinds: ["RandomPlayer"] } && game.Log.Skip(before).Any(x => x is MTGEngine.Core.ChoiceMade))
+            did = true;
         // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
         if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
             did = false;
