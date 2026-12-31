@@ -5017,6 +5017,19 @@ public static class Interpreter
                     payer = who;
                     switch (EachTime(Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx), unless.Payment.PerEach, times))
                     {
+                        // "Unless you pay {e}{e}": energy, and no mana cost.
+                        case PayMana { Symbols: { Count: > 0 } energies } when energies.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)):
+                        {
+                            var amount = energies.Count * times;
+                            asked = $"{amount} energy";
+                            if (state.Player(who).Energy >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} energy", unless, ctx))).Yes)
+                            {
+                                if (amount > 0)
+                                    game.Emit(new EnergyChanged(who, -amount));
+                                paid = true;
+                            }
+                            break;
+                        }
                         case PayMana mana:
                         {
                             var cost = ManaCost.Parse(string.Concat(mana.Symbols));
