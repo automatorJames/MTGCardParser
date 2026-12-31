@@ -394,7 +394,7 @@ public static class Triggers
             var now = saga.CountersOf("lore");
             var was = now - lore.Delta;
             // A saga read ahead enters with its chosen chapter's counters; only that chapter triggers.
-            var readAhead = was == 0 && saga.Card.Keywords.Contains("ReadAhead");
+            var readAhead = was == 0 && Characteristics.Of(after, saga).HasKeyword("ReadAhead");
             foreach (var chapter in Characteristics.AbilitiesOf(after, saga).OfType<ChapterAbility>())
                 if (chapter.Chapters.Any(n => readAhead ? n == now : n > was && n <= now))
                     yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent(chapter.Chapters.Contains(saga.Card.FinalChapter ?? -1) ? "FinalChapter" : "Chapter"), chapter.Effect), null, saga.Controller);
