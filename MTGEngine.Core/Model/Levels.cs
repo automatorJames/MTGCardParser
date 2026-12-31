@@ -38,11 +38,22 @@ public static class Levels
         var rows = list.OfType<StationThresholdRow>().ToList();
         if (rows.Count == 0)
             return list;
-        List<Ability> rewritten = [];
-        foreach (var ability in list)
-            rewritten.AddRange(ability is StationThresholdRow row
-                ? Rewrite([new LevelRange(row.Threshold, 0, true), row.Ability], "charge")
-                : [ability]);
+        // A box holds all that is written in it, not its first line only (721.2a): "8+ | Flying", and below that "whenever you sacrifice a
+        // land, each opponent loses 2 life" (Hearthhull) up to the next box.
+        List<Ability> rewritten = [.. list.TakeWhile(x => x is not StationThresholdRow)], box = [];
+        foreach (var ability in list.Skip(rewritten.Count).Append(null))
+        {
+            if (ability is null or StationThresholdRow)
+            {
+                rewritten.AddRange(Rewrite(box, "charge"));
+                box.Clear();
+            }
+            if (ability is StationThresholdRow row)
+                // ("3+ | You may play an additional land on each of your turns": a static written as an effect.)
+                box.AddRange([new LevelRange(row.Threshold, 0, true), CardDefinition.AsStatic(row.Ability)]);
+            else if (ability is not null)
+                box.Add(ability);
+        }
         if (stationCreature)
             rewritten.Add(new StaticAbility(new Animate(new Self(), Types: ["Creature"], InAddition: true), Counters("charge", rows.Max(x => x.Threshold), Comparison.GreaterOrEqual)));
         return rewritten;
