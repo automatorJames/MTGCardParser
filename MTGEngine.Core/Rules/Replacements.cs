@@ -625,7 +625,9 @@ public sealed partial class Game
     {
         bool Fits(string name) => name switch
         {
-            "Die" or "Dies" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard && Characteristics.Of(State, obj).IsCreature,
+            // (700.4: any permanent dies that is put into a graveyard from the battlefield; whether a creature must it be, what would die says.
+            // A planeswalker that "would die this turn" too: Chandra, Awakened Inferno.)
+            "Die" or "Dies" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard,
             "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" => zone == Zone.Graveyard,
             "IsPutIntoAGraveyardFromTheBattlefield" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard,
             ResolvesIntoGraveyard => obj.Zone == Zone.Stack && zone == Zone.Graveyard && !countered && obj.Id != _countering,

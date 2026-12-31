@@ -103,11 +103,24 @@ public static class ReplacementRiders
     /// replacement of a permanent leaving, about what the step before named. (Not "if that spell would be put into your
     /// graveyard": a spell cast later is another object than the card named now.)
     /// </summary>
+    /// <remarks>"If a permanent dealt damage this way would die this turn, exile it instead" (Chandra, Awakened Inferno; The War Doctor) likewise.</remarks>
     static Replacement Rider(Ability ability) =>
-        ability is ReplacementAbility { Effect: Replacement { Would: ObjectEvent { Subject: Reference, Events: [var leaves] } } replacement }
+        ability is ReplacementAbility { Effect: Replacement { Would: ObjectEvent { Subject: var subject, Events: [var leaves] } } replacement }
+        && (subject is Reference || OfThoseDamaged(replacement))
         && leaves is "Die" or "Dies" or "LeaveTheBattlefield" or "LeavesTheBattlefield" && Game.ZoneReplacementOf(replacement) is not null
             ? replacement
             : null;
+
+    static bool OfThoseDamaged(Replacement rider) =>
+        rider.Would is ObjectEvent { Subject: ObjectSelector { Filter.Qualifiers: { } said } } && said.Any(x => x is { Quality: "DealtDamageThisWay", Negated: false });
+
+    /// <summary>The effect with the rider right after its last step that deals damage; null when none does.</summary>
+    static Effect AfterDamage(Effect effect, Replacement rider)
+    {
+        IReadOnlyList<Effect> steps = effect is Sequence { Steps: { } several } ? several : [effect];
+        var at = steps.ToList().FindLastIndex(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is DealDamage));
+        return at < 0 ? null : new Sequence([.. steps.Take(at + 1), rider, .. steps.Skip(at + 1)]);
+    }
 
     static readonly ObjectSelector _thoseMoved = new(Quantifier.Those, new ObjectFilter());
 
@@ -122,7 +135,8 @@ public static class ReplacementRiders
         var bound = ((ObjectEvent)rider.Would).Subject is Reference { Binding: { } binding } && MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<ObjectSelector>().Any(x => x.Binding == binding);
         var forMoved = rider with { Would = ((ObjectEvent)rider.Would) with { Subject = _thoseMoved } };
         Effect Then(Effect effect) =>
-            bound ? effect is Sequence { Steps: var steps } ? new Sequence([.. steps, rider]) : new Sequence([effect, rider])
+            OfThoseDamaged(rider) ? AfterDamage(effect, rider)
+                : bound ? effect is Sequence { Steps: var steps } ? new Sequence([.. steps, rider]) : new Sequence([effect, rider])
                 : AfterReturn(effect, forMoved);
         return ability switch
         {
@@ -131,7 +145,7 @@ public static class ReplacementRiders
             LoyaltyAbility loyalty when Then(loyalty.Effect) is { } effect => loyalty with { Effect = effect },
             // "• {this} deals 4 damage to target creature. If that creature would die this turn, exile it instead.": part of the
             // mode — as an ability of its own it ended the modes, and the ones after were lost.
-            Mode mode when bound && Then(mode.Effect) is { } effect => mode with { Effect = effect },
+            Mode mode when (bound || OfThoseDamaged(rider)) && Then(mode.Effect) is { } effect => mode with { Effect = effect },
             LabeledAbility labeled when WithRider(labeled.Ability, rider) is { } inner => labeled with { Ability = inner },
             FlavorAbility flavor when WithRider(flavor.Ability, rider) is { } inner => flavor with { Ability = inner },
             _ => null,
