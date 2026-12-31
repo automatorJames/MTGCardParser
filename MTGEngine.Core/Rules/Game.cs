@@ -3642,6 +3642,8 @@ public sealed partial class Game
                     var taken = remove.Counters.Count switch
                     {
                         Special { Kind: "All" } => have,
+                        // "Remove one or more dream counters: add that much {c}" (Rasputin, the Oneiromancer; Arcee, Sharpshooter): one was taken, unasked.
+                        Special { Kind: "OneOrMore" } => have <= 1 ? have : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {remove.Counters.Kind} counters", 1, have)).Number, 1, have),
                         Special { Kind: "AnyNumber" } => have == 0 ? 0 : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {remove.Counters.Kind} counters", 0, have)).Number, 0, have),
                         Variable => Math.Min(x, have),
                         _ => (remove.Counters.Count as Fixed)?.Value ?? 1,
@@ -3738,6 +3740,8 @@ public sealed partial class Game
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: var onlyOnce } && onlyOnce.Any(t => t.Kind == nameof(TimingKind.Once)))
             Emit(new ChoiceRecorded(source, ActivatedOnceKey(index), "1"));
+        // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
+        int? removedByCost = ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removed) ? removed : null;
         if (IsManaEffect(effect) && targets.Count == 0)
         {
             var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
@@ -3755,7 +3759,7 @@ public sealed partial class Game
             try
             {
                 // (With the X its cost was paid for: "{1}, remove x storage counters from this land: add x mana …" made none.)
-                Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, bindings.ToDictionary()));
+                Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, bindings.ToDictionary()) { LastAmount = removedByCost ?? 0 });
             }
             finally
             {
@@ -3783,8 +3787,7 @@ public sealed partial class Game
         }
 
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {AbilityWords(ability, effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
-            // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
-            Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
+            Amount: removedByCost,
             SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null,
             // (An artifact sacrificed for mana along the way isn't among what the ability's own costs took.)
             LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))));
