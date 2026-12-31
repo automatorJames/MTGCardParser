@@ -63,7 +63,7 @@ public sealed partial class Game
     /// <summary>"Draw cards equal to the difference": how far apart the last comparison's two sides were.</summary>
     public int? LastDifference { get; set; }
 
-    /// <summary>The gift promised as a spell was cast, given to an opponent as the spell starts to resolve: a card drawn, a tapped 1/1 blue fish, a food, a treasure.</summary>
+    /// <summary>The gift promised as a spell was cast, given to an opponent as the spell starts to resolve: a card drawn, a tapped 1/1 blue fish, an 8/8 blue octopus, a food, a treasure, an extra turn.</summary>
     void GiveGift(GameObject spell)
     {
         var opponents = State.OpponentsOf(spell.Controller).ToList();
@@ -80,6 +80,13 @@ public sealed partial class Game
                 break;
             case "TappedFish":
                 CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Fish"], Colors: ["Blue"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true), opponent);
+                break;
+            case "Octopus":
+                CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Octopus"], Colors: ["Blue"], Power: new Fixed(8), Toughness: new Fixed(8)), opponent);
+                break;
+            case "ExtraTurn":
+                ExtraTurns.Push(opponent);
+                Emit(new Note($"{opponent} will take an extra turn"));
                 break;
             case "Food" or "Treasure" or "Clue":
                 CreateToken(new TokenSpec(Predefined: gift), opponent);
