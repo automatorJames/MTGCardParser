@@ -934,8 +934,8 @@ export class Diorama {
       // The lower the light, the softer the edge of a shadow; by the moon it is softer still, and lets more through.
       this.air.update(m, this.eye, dt, sun, sky, new THREE.Vector3(lamp.x, lamp.up, lamp.y), lamp.moon ? 6 : 1 + (1 - lamp.up) * 2.4, lamp.moon ? 0.62 : 0.94)
     }
-    // In the open it is whatever shows have a lamp lit.
-    const posts = dark > 0.02 ? (a.kind === 'town' ? a.props.filter(p => p.type === 'lamp') : a.kind === 'world' ? this.shows.flatMap(s => s.lamps?.(sim) ?? []) : []).sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y)) : []
+    // In a town the front of the card shop counts as one of the lamps; in the open it is whatever shows have a lamp lit.
+    const posts = dark > 0.02 ? (a.kind === 'town' ? [...a.props.filter(p => p.type === 'lamp'), ...a.houses.filter(h => h.splendor !== undefined).map(h => ({ x: h.x + h.w / 2, y: h.y + h.d + 0.6 }))] : a.kind === 'world' ? this.shows.flatMap(s => s.lamps?.(sim) ?? []) : []).sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y)) : []
     this.lamps.forEach((l, i) => {
       const p = posts[i]
       l.intensity = p ? 7 * dark * Math.max(0, Math.min(1, (13 - Math.hypot(p.x - me.x, p.y - me.y)) / 4)) : 0

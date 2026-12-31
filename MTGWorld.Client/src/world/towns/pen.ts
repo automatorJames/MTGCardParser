@@ -54,13 +54,19 @@ export class Pen {
   }
   /** Something that stands by itself, at a point. */
   put(type: PropType, x: number, y: number, v: number, block = true) {
+    // But what there is one of has to stand, and a plan that puts it there is wrong (tests/towns.test.ts).
+    if (!['well', 'stall', 'board'].includes(type) && this.kept.has(Math.floor(y) * this.area.w + Math.floor(this.x(x)))) return
     this.area.props.push({ type, x: this.x(x), y, v, region: this.area.region[0] })
     if (block) this.each(Math.floor(x), Math.floor(y), Math.floor(x), Math.floor(y), k => { this.area.blocked[k] = SOLID })
   }
-  house(n: number, name: string, kind: string, x: number, y: number, w: number, v: number, floors: number) {
-    const { area } = this, d = 3, region = area.region[0], X = this.flip ? area.w - x - w - this.off : x + this.off, dx = X + w / 2, dy = y + d
+  /** The ground of the houses and what lies before the card shop, where nothing is put. */
+  private readonly kept = new Set<number>()
+  keep(x0: number, y0: number, x1: number, y1: number) { this.each(x0, y0, x1, y1, k => { this.kept.add(k) }) }
+  house(n: number, name: string, kind: string, x: number, y: number, w: number, v: number, floors: number, d = 3) {
+    const { area } = this, region = area.region[0], X = this.flip ? area.w - x - w - this.off : x + this.off, dx = X + w / 2, dy = y + d
     area.houses.push({ x: X, y, w, d, v, region, floors })
-    this.each(x, y, x + w - 1, y + d - 1, k => { area.blocked[k] = SOLID; area.ground[k] = Ground.Natural; area.hurdle[k] = 0 })
+    this.each(x, y, x + w - 1, y + d - 1, k => { area.blocked[k] = SOLID; area.ground[k] = Ground.Natural; area.hurdle[k] = 0; area.level[k] = Math.max(1, area.level[k]) })
+    this.keep(x, y, x + w - 1, y + d - 1)
     area.sites.push({ id: n, kind, name, region, x: dx, y: dy - 0.2, ex: dx, ey: dy + 0.5, v })
     // A step before the door, wherever the way to it comes from.
     this.each(Math.floor(x + w / 2 - 0.01), y + d, Math.floor(x + w / 2), y + d, this.road)

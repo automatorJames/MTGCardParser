@@ -4,6 +4,8 @@ import { hex, lit, type RGB } from '../pixels.ts'
 
 // What the houses of the towns are put together from: roofs of every shape, windows, doors and chimneys. x is east, z south, y up.
 
+const WOOD = hex('#8a5f3a'), BONE = hex('#f3ead4')
+
 export type V3 = [number, number, number]
 export type Rect = { x0: number; z0: number; x1: number; z1: number }
 
@@ -31,7 +33,25 @@ export type Pointed = keyof typeof LOFTS
 export class Builder extends Model {
   readonly r: () => number
   readonly c: (typeof BUILD)[number]
-  constructor(region: number, r: () => number) { super(); this.r = r; this.c = BUILD[region] }
+  readonly region: number
+  constructor(region: number, r: () => number) { super(); this.r = r; this.c = BUILD[region]; this.region = region }
+
+  /** What the corners and the face of a wall are made of, in the manner of the land. */
+  dress({ x0, x1, z1 }: Rect, y0: number, y1: number, wall: RGB) {
+    const { c, r, region } = this, b = this, h = y1 - y0, wide = x1 - x0, z = z1
+    if (region === 0) {
+      for (const x of [x0 - 0.02, x1 - 0.1]) b.box(x, y0, z - 0.08, 0.12, h, 0.12, c.trim)
+      b.box(x0, y1 - 0.1, z - 0.04, wide, 0.1, 0.08, c.trim)
+      if (y0 > 0.5) { b.box(x0, y0, z - 0.04, wide, 0.1, 0.08, c.trim); for (const [a, e] of [[x0 + 0.08, x0 + 0.42], [x1 - 0.08, x1 - 0.42]]) b.beam([a, y0 + 0.1, z + 0.01], [e, y1 - 0.1, z + 0.01], 0.05, c.trim) }
+    } else if (region === 1) for (let y = y0 + 0.2; y < y1 - 0.05; y += 0.2) b.box(x0 - 0.01, y, z - 0.03, wide + 0.02, 0.03, 0.045, lit(wall, 0.84))
+    else if (region === 2) { for (let i = 0; i < 3; i++) { const x = x0 + 0.15 + r() * (wide - 0.6), y = y0 + 0.25 + r() * (h - 0.4); b.box(x, y, z - 0.02, 0.4, 0.07, 0.035, lit(wall, 0.7)) } b.beam([x0 + 0.04, y0, z], [x0 + 0.1, y1, z], 0.06, c.trim); b.beam([x1 - 0.04, y0, z], [x1 - 0.12, y1, z], 0.06, c.trim) }
+    else if (region === 3) for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.36) b.tube([x, y1 - 0.2, z - 0.05], [x, y1 - 0.2, z + 0.13], 0.05, 0.05, 5, c.trim)
+    else if (region === 4) { for (let y = y0 + 0.12; y < y1; y += 0.24) for (const x of [x0, x1]) b.tube([x, y, z - 0.1], [x, y, z + 0.1], 0.115, 0.115, 6, y % 0.48 < 0.24 ? lit(WOOD, 1.15) : WOOD); for (let y = y0 + 0.24; y < y1 - 0.05; y += 0.24) b.box(x0, y - 0.015, z - 0.03, wide, 0.03, 0.04, lit(wall, 0.72)) }
+    else if (region === 5) { if (y0 < 0.1) b.box(x0 - 0.03, 0, z - 0.03, wide + 0.06, 0.5, 0.05, c.stone, 'brick') }
+    else if (region === 6) for (const [x, s] of [[x0, 1], [x1, -1]]) { b.tube([x, y0, z], [x + s * 0.05, y0 + h * 0.55, z + 0.05], 0.08, 0.065, 6, BONE); b.tube([x + s * 0.05, y0 + h * 0.55, z + 0.05], [x, y1, z], 0.065, 0.09, 6, BONE) }
+    else if (region === 7) { for (const y of [y0 + 0.02, y1 - 0.12]) { b.box(x0 - 0.02, y, z - 0.03, wide + 0.04, 0.1, 0.06, c.trim); for (let x = x0 + 0.12; x < x1; x += 0.34) b.box(x, y + 0.03, z + 0.025, 0.05, 0.05, 0.02, c.spire) } }
+    else { for (let x = x0 + wide / 3; x < x1 - 0.1; x += wide / 3) b.box(x, y0, z - 0.03, 0.03, h, 0.045, lit(wall, 0.78)); b.box(x0 - 0.02, y1 - 0.1, z - 0.03, wide + 0.04, 0.08, 0.06, c.spire) }
+  }
 
   /** Draws something, and then moves every corner of it: to lean, to turn or to bend it. */
   moved(draw: () => void, f: (p: V3) => V3) {

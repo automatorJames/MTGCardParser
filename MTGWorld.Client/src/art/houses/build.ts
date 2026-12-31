@@ -3,6 +3,7 @@ import { rng } from '../../world/rng.ts'
 import { hex, lit, mix } from '../pixels.ts'
 import { Builder, type ChimneyKind, type Rect, type V3 } from './kit.ts'
 import { about, belonging, signFor } from './things.ts'
+import { buildShop } from './shops.ts'
 import type { Look } from './street.ts'
 
 // Puts a house together as its look says (street.ts), with its north-west ground corner at the origin. It keeps within its footprint, and its
@@ -16,7 +17,9 @@ export interface Room { left: V3; right: V3; wide: number; front: number; top: V
 const DEEP = 3, FLOOR = 1.25
 const WOOD = hex('#8a5f3a'), BONE = hex('#f3ead4')
 
-export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Look): Built {
+export function buildHouse(house: Pick<House, 'region' | 'w' | 'splendor' | 'shop'>, look: Look): Built {
+  const { region, w } = house
+  if (look.form === 'shop') return buildShop(house, look)
   const r = rng(look.seed), b = new Builder(region, r), { c } = b, mid = w / 2, smoke: V3[] = []
   for (let i = 0; i < 4; i++) r()
   const { wall, roof } = look, flip = r() < 0.5 ? -1 : 1
@@ -24,22 +27,7 @@ export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Loo
   /** A chimney, on the side of the house that is said, or on either. */
   const chimney = (x: number, z: number, from: number, to: number, kind = kinds[Math.floor(r() * kinds.length)]) => { smoke.push(b.chimney(kind, x, z, from, to)) }
 
-  /** What the corners and the face of a wall are made of, in the manner of the land. */
-  const dress = ({ x0, x1, z1 }: Rect, y0: number, y1: number) => {
-    const h = y1 - y0, wide = x1 - x0, z = z1
-    if (region === 0) {
-      for (const x of [x0 - 0.02, x1 - 0.1]) b.box(x, y0, z - 0.08, 0.12, h, 0.12, c.trim)
-      b.box(x0, y1 - 0.1, z - 0.04, wide, 0.1, 0.08, c.trim)
-      if (y0 > 0.5) { b.box(x0, y0, z - 0.04, wide, 0.1, 0.08, c.trim); for (const [a, e] of [[x0 + 0.08, x0 + 0.42], [x1 - 0.08, x1 - 0.42]]) b.beam([a, y0 + 0.1, z + 0.01], [e, y1 - 0.1, z + 0.01], 0.05, c.trim) }
-    } else if (region === 1) for (let y = y0 + 0.2; y < y1 - 0.05; y += 0.2) b.box(x0 - 0.01, y, z - 0.03, wide + 0.02, 0.03, 0.045, lit(wall, 0.84))
-    else if (region === 2) { for (let i = 0; i < 3; i++) { const x = x0 + 0.15 + r() * (wide - 0.6), y = y0 + 0.25 + r() * (h - 0.4); b.box(x, y, z - 0.02, 0.4, 0.07, 0.035, lit(wall, 0.7)) } b.beam([x0 + 0.04, y0, z], [x0 + 0.1, y1, z], 0.06, c.trim); b.beam([x1 - 0.04, y0, z], [x1 - 0.12, y1, z], 0.06, c.trim) }
-    else if (region === 3) for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.36) b.tube([x, y1 - 0.2, z - 0.05], [x, y1 - 0.2, z + 0.13], 0.05, 0.05, 5, c.trim)
-    else if (region === 4) { for (let y = y0 + 0.12; y < y1; y += 0.24) for (const x of [x0, x1]) b.tube([x, y, z - 0.1], [x, y, z + 0.1], 0.115, 0.115, 6, y % 0.48 < 0.24 ? lit(WOOD, 1.15) : WOOD); for (let y = y0 + 0.24; y < y1 - 0.05; y += 0.24) b.box(x0, y - 0.015, z - 0.03, wide, 0.03, 0.04, lit(wall, 0.72)) }
-    else if (region === 5) { if (y0 < 0.1) b.box(x0 - 0.03, 0, z - 0.03, wide + 0.06, 0.5, 0.05, c.stone, 'brick') }
-    else if (region === 6) for (const [x, s] of [[x0, 1], [x1, -1]]) { b.tube([x, y0, z], [x + s * 0.05, y0 + h * 0.55, z + 0.05], 0.08, 0.065, 6, BONE); b.tube([x + s * 0.05, y0 + h * 0.55, z + 0.05], [x, y1, z], 0.065, 0.09, 6, BONE) }
-    else if (region === 7) { for (const y of [y0 + 0.02, y1 - 0.12]) { b.box(x0 - 0.02, y, z - 0.03, wide + 0.04, 0.1, 0.06, c.trim); for (let x = x0 + 0.12; x < x1; x += 0.34) b.box(x, y + 0.03, z + 0.025, 0.05, 0.05, 0.02, c.spire) } }
-    else { for (let x = x0 + wide / 3; x < x1 - 0.1; x += wide / 3) b.box(x, y0, z - 0.03, 0.03, h, 0.045, lit(wall, 0.78)); b.box(x0 - 0.02, y1 - 0.1, z - 0.03, wide + 0.04, 0.08, 0.06, c.spire) }
-  }
+  const dress = (q: Rect, y0: number, y1: number) => b.dress(q, y0, y1, wall)
   /** Windows over so much of a wall that faces south, but none where the door is. */
   const windows = (x0: number, x1: number, z: number, y: number, kind = look.window, many = Math.max(1, Math.floor((x1 - x0) / 0.92))) => {
     for (let i = 0; i < many; i++) {
@@ -90,28 +78,6 @@ export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Loo
       at = room(L, R, q.z1, [mid, 2.9, 1.5], 1.6); chimney(w * 0.75, 0.9, 1.9, 3.4, 'square')
       break
     }
-    case 'shop': {
-      const q = { x0: L, z0: B, x1: R, z1: Fr }, h = look.way === 1 ? 2.2 : 1.7
-      walls(q, 0, h); door(Fr, look.doorKind === 'round' ? 'plain' : look.doorKind)
-      if (look.way === 0) { top(q, h, 1.35); dormer(mid, h + 0.35, Fr - 0.3) }
-      else if (look.way === 1) {
-        // A false front in steps, taller than what is behind it.
-        top(q, h, 0.9, 'shed')
-        for (let i = 0; i < 4; i++) { const s = (q.x1 - q.x0) * (0.5 - i * 0.12); b.box(mid - s, h - 0.15 + i * 0.34, Fr - 0.08, s * 2, 0.35, 0.14, lit(wall, 1.03), skin); b.box(mid - s - 0.04, h + 0.16 + i * 0.34, Fr - 0.1, s * 2 + 0.08, 0.06, 0.2, c.trim) }
-        b.window('round', mid, h + 0.12, Fr + 0.06)
-      } else top(q, h, 1.5, 'point')
-      // Two shop windows, full of cards, under a striped awning.
-      for (const s of [-1, 1]) {
-        const x = mid + s * (w / 4 + 0.2), wide = Math.min(0.78, w / 2 - 0.72)
-        b.box(x - wide / 2 - 0.07, 0.28, Fr - 0.02, wide + 0.14, 0.82, 0.12, c.trim); b.box(x - wide / 2, 0.36, Fr, wide, 0.66, 0.12, c.glow, 'glow')
-        for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) b.box(x - wide / 2 + 0.06 + (i * wide) / 3, 0.42 + k * 0.3, Fr + 0.115, wide / 3 - 0.09, 0.22, 0.02, [look.door, look.roof, look.bright][(i + k) % 3])
-      }
-      const n = Math.round((R - L) / 0.24), s = (R - L) / n
-      for (let i = 0; i < n; i++) { const x = L + i * s, k = i % 2 ? hex('#f6efdf') : look.bright; if (Math.abs(x + s / 2 - mid) < 0.4) continue; b.quad([x, 1.16, Fr + 0.46], [x + s, 1.16, Fr + 0.46], [x + s, 1.5, Fr], [x, 1.5, Fr], k); b.box(x, 1.05, Fr + 0.44, s, 0.12, 0.02, k) }
-      if (h > 2) windows(L, R, Fr, 1.5, look.window === 'wide' ? 'square' : look.window)
-      at = room(L, R, Fr, [mid, h + 1.3, 1.2], h); chimney(mid + flip * (w * 0.28), 0.8, h, h + 1.5)
-      break
-    }
     case 'inn': {
       const q = { x0: L + 0.05, z0: B, x1: R - 0.05, z1: DEEP - 0.55 }, up = { x0: L - 0.05, z0: B, x1: R + 0.05, z1: DEEP - 0.3 }, h = 2.6
       walls(q, 0, 1.3); door(q.z1, look.doorKind === 'round' ? 'arched' : look.doorKind); windows(q.x0, q.x1, q.z1, 0.45, 'wide', 3)
@@ -129,35 +95,6 @@ export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Loo
       }
       at = room(L, R, q.z1, [mid, h + 1.35, 1.2], 1.2)
       chimney(0.75, 0.9, h, h + 1.75, region === 2 ? 'crooked' : 'square'); chimney(w - 0.75, 0.9, h, h + 1.55)
-      break
-    }
-    case 'hall': {
-      const z = DEEP - 0.45, q = { x0: L, z0: B, x1: R, z1: z }
-      if (look.way === 0) {
-        // Low walls, and a great roof whose beams cross at the ends.
-        walls(q, 0, 1.75); top(q, 1.75, 2); for (const x of [L - 0.18, R + 0.18]) for (const s of [-1, 1]) b.beam([x, 3.4, 1.35 + s * 0.35], [x, 4.15, 1.35 - s * 0.35], 0.06, c.trim)
-        porchOver(1.5, z, 1.7)
-      } else if (look.way === 1) {
-        // Pillars, and a gable over them.
-        const back = { ...q, z1: z - 0.35 }
-        walls(back, 0, 2.1); b.box(L - 0.05, 0, back.z1, R - L + 0.1, 0.12, 0.72, c.stone, 'brick')
-        for (const x of [0.42, 1.18, w - 1.18, w - 0.42]) { b.tube([x, 0.12, z], [x, 2, z], 0.15, 0.12, 8, lit(c.stone, 1.12)); b.box(x - 0.19, 0.1, z - 0.19, 0.38, 0.1, 0.38, c.stone); b.box(x - 0.19, 1.96, z - 0.19, 0.38, 0.1, 0.38, c.stone) }
-        b.box(L - 0.05, 2.05, B, R - L + 0.1, 0.16, z - B + 0.2, c.stone); b.ridged('gable', { ...q, z1: z + 0.12 }, 2.2, 1.15, roof, lit(wall, 1.06), true)
-        b.disc(mid, 2.62, z + 0.1, 0.3, 0.05, c.spire); b.disc(mid, 2.62, z + 0.12, 0.2, 0.06, look.bright)
-      } else {
-        // A round roof between two stout towers.
-        walls({ ...q, x0: 0.7, x1: w - 0.7 }, 0, 1.9); top({ ...q, x0: 0.6, x1: w - 0.6 }, 1.9, 1.5, region === 2 || region === 7 ? 'ridge' : 'point')
-        for (const x of [0.62, w - 0.62]) { b.tube([x, 0, z - 0.45], [x, 2.7, z - 0.45], 0.48, 0.44, 9, lit(wall, 0.96), 'brick'); b.round(region === 3 ? 'mansard' : look.pointed, x, z - 0.45, 2.7, 0.56, 0.95, roof, 9); b.window('slit', x, 1.6, z + 0.0) }
-      }
-      const back = look.way === 1 ? z - 0.35 : z
-      door(back, 'double'); if (look.way !== 2) windows(L, R, back, 0.5, 'tall', 4)
-      for (const s of [-1, 1]) {
-        // The banners of the hall, each with a blade on it.
-        const x = mid + s * (look.way === 1 ? 0.62 : 0.78), y = look.way === 0 ? 0.42 : 0.75, k = look.way === 1 ? back + 0.02 : back + 0.03
-        b.box(x - 0.16, y + 0.92, k, 0.32, 0.05, 0.07, c.trim); b.box(x - 0.13, y, k, 0.26, 0.92, 0.03, look.bright); b.tri([x - 0.13, y, k + 0.03], [x, y - 0.14, k + 0.03], [x + 0.13, y, k + 0.03], look.bright)
-        b.box(x - 0.02, y + 0.3, k + 0.03, 0.04, 0.42, 0.015, hex('#f6f2e6')); b.box(x - 0.08, y + 0.28, k + 0.03, 0.16, 0.04, 0.02, hex('#4a4250'))
-      }
-      at = room(L, R, back, [mid, look.way === 0 ? 3.75 : 3.3, 1.3], 1.4); chimney(w * 0.72, 0.8, 1.9, look.way === 0 ? 3.7 : 3.6)
       break
     }
     case 'forge': {
@@ -391,5 +328,4 @@ export function buildHouse({ region, w }: Pick<House, 'region' | 'w'>, look: Loo
   /** The whole of it leaning, the more the higher; the door stays upright, more or less. */
   function bent(draw: () => void, much: number) { b.moved(draw, ([x, y, z]) => { const up = Math.max(0, y - 0.9); return [x + flip * (Math.sin(up * 1.25) * much * 1.6 + up * much * 0.35) + (x - mid) * up * 0.02, y - (x - mid) * flip * Math.min(1, up) * much * 0.35, z + up * 0.02] }) }
   function dormer(x: number, y: number, z: number) { b.box(x - 0.36, y, z - 0.7, 0.72, 0.62, 0.72, wall); b.ridged('gable', { x0: x - 0.36, z0: z - 0.9, x1: x + 0.36, z1: z + 0.02 }, y + 0.62, 0.42, lit(roof, 1.1), wall, true, 0.1); b.window('square', x, y + 0.1, z + 0.02, { w: 0.34 }) }
-  function porchOver(half: number, z: number, y: number) { b.ridged('gable', { x0: mid - half / 2, z0: z - 0.3, x1: mid + half / 2, z1: DEEP - 0.3 }, y, 0.6, lit(roof, 1.1), wall, true, 0.1); for (const s of [-1, 1]) b.box(mid + s * (half / 2 - 0.05) - 0.06, 0, DEEP - 0.33, 0.12, y, 0.12, c.trim) }
 }

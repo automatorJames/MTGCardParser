@@ -146,16 +146,3 @@ const M: Keeper[] = [
 
 /** By the land's number, for each of its two sorts of store. */
 export const KEEPERS: Record<number, Keeper[]> = { 0: W, 1: U, 2: B, 3: R, 4: G, 5: H, 6: F, 7: M, 8: C }
-
-/** What the stores of a land are called, one to a town. */
-export const NAMES: Record<number, string[]> = {
-  0: ['The Long Table', 'The Squared Deck', 'Banner & Bracket', 'The Fair Shuffle', 'First Strike Hall', 'The Fourth Copy', 'Good Order', 'The Sunday Guild', 'Vigilance House', 'The Honest Cut', 'Dawn & Discard', 'The Tidy Sideboard', 'Bannerman\u2019s', 'The Upright Pile', 'Round Four', 'The Polished Coin', 'The Third Bell', 'Match Slip House', 'The Sworn Deck'],
-  1: ['Low Tide Lots', 'The Damp Sleeve', 'Going, Going, Gull', 'The Drawn Card', 'Third Time Tide', 'The Floating Counter', 'Untapped Islands', 'Bubble & Bid', 'The Leaky Vault', 'Deep Draw', 'The Second Wave', 'Barnacle & Sons', 'The Bottled Bid', 'Neap & Spring', 'The Dry Shelf', 'Anchor Lots', 'The Patient Pearl', 'Ebb & Auction', 'The Seventh Card'],
-  2: ['No Questions', 'The Second Owner', 'Moulder\u2019s', 'The Graveyard Shift', 'Slightly Foxed', 'The Back of the Cart', 'Lost & Pawned', 'The Bent Raven', 'Unclaimed', 'Three Bronze Balls', 'The Quiet Drawer', 'Nearly New', 'The Late Mr. Moulder', 'Candle & Ledger', 'The Spare Key', 'Good as Gone', 'The Long Loan', 'Previously Loved', 'The Last Offer'],
-  3: ['Hammer & Dice', 'The Hot Table', 'Haste Makes', 'The Singed Corner', 'Burnt Commons', 'Anvil Odds', 'Double or Cinders', 'The Smoking Deck', 'Sparks & Sons', 'First to Shout', 'The Loud Table', 'Cinder & Coin', 'The Scorched Sleeve', 'Tongs & Tokens', 'The Quick Attack', 'Ember Lots', 'The Dented Die', 'Spitfire Singles', 'The Last Match'],
-  4: ['The Swapping Bough', 'Leaf for Leaf', 'The Mossy Binder', 'Up & Over', 'Fair Branch', 'The Turning Leaf', 'Nest of Commons', 'Acorns Accepted', 'The Long Climb', 'Root & Trade', 'The Hollow Counter', 'Bark & Barter', 'The Second Ring', 'Fern & Foil', 'The Low Branch', 'Moss Has It', 'The Green Ledger', 'Bramble Lots', 'The Tall Stack'],
-  5: ['Knit One, Draw Two', 'The End of the Thread', 'The Warm Deck', 'Purl & Priority', 'The Woolly Mulligan', 'Dropped Stitches', 'The Spare Button', 'Heather & Holo', 'The Long Scarf', 'Wool Over Coin'],
-  6: ['The Dig', 'The Frog Has a Lease', 'Card Strata', 'Bones & Boosters', 'The Third Layer', 'Mint Under Sand', 'The Dry Layer', 'Sift & Sort', 'The Salted Shelf', 'Pan & Pick'],
-  7: ['Sorting Office No. 1', 'The Ten-Fifteen', 'Cogs & Commons', 'The Right Drawer', 'Sprocket\u2019s', 'Platform Two', 'The Left Drawer', 'Belt & Binder', 'The Greased Wheel', 'Return to Sender'],
-  8: ['Slot Seven', 'Insert Coin', 'The Flap', 'Vend 8', 'Push to Begin', 'Exact Change', 'Button Three', 'The Hopper', 'Out of Order, Mostly', 'The Second Slot', 'Coins Only'],
-}

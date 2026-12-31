@@ -5,9 +5,9 @@ import type { DoorKind, Pointed, Ridged, WindowKind } from './kit.ts'
 
 // What each house of a town looks like: chosen for the whole town at once, so that no two in it are alike. How it is built is in build.ts.
 
-/** The outline of a house. The first five are for those with a trade; the rest are for anybody, each land having its own. */
+/** The outline of a house. The first few are for those with a trade; the rest are for anybody, each land having its own. */
 export type Form =
-  | 'shop' | 'inn' | 'hall' | 'forge' | 'chapel' | 'front'
+  | 'shop' | 'inn' | 'forge' | 'chapel' | 'front'
   | 'gable' | 'narrow' | 'long' | 'cross' | 'tower' | 'porch' | 'stair' | 'round' | 'crooked' | 'sunk' | 'stack'
   | 'hull' | 'stilts' | 'cap' | 'tree' | 'mill' | 'ribs' | 'tank' | 'drum'
 /** What there is about it. */
@@ -57,7 +57,7 @@ export const MANNERS: Manner[] = [
   m('d3d4d6 b6bfca ebe8e0 cdb890 a9bcc0', '5f9a90 cf9f4c 7a8fa8 9ab8b0 5a6a80 bf8a58', 'c49a4c 4f8a88 5a6480 8a5a4a e8e4d8', 'barrel gable barrel', 'dome mansard onion', 'round wide slit', 'arched round double', 'drum round stack tower porch stair long', `${ANYWHERE} crystal dish`),
 ]
 const BRIGHTS = ['#e05a4a', '#f0c040', '#f4f0e4', '#e88ab0', '#6a9ae0', '#e8884a', '#b070c8']
-const TRADES: (Form | null)[] = ['shop', 'inn', 'hall', null, 'forge', 'chapel', null, null, 'front']
+const TRADES: (Form | null)[] = ['shop', 'inn', null, null, 'forge', 'chapel', null, null, 'front']
 
 const known = new WeakMap<Area, Look[]>()
 /** What the houses of a town look like, in their order. */
@@ -79,7 +79,7 @@ export function looksOf(houses: readonly House[], seed: number, name: (n: number
     const form = TRADES[n] ?? home()
     return {
       form, way: Math.floor(hash2(n, seed, 5) * 3), wall: hex(wall()), roof: hex(roof()), door: hex(door()), bright: hex(bright()), ridged: ridged(), pointed: pointed(), window: window(), doorKind: kind(),
-      shutters: r() < 0.4, boxes: r() < 0.45, extras: n === 8 ? [] : n < 3 || n === 4 ? [about()] : [own(), about(), about()], name: name(n), owner: h.owner, seed: seed * 13 + n * 101,
+      shutters: r() < 0.4, boxes: r() < 0.45, extras: n === 8 ? [] : n < 2 || n === 4 ? [about()] : [own(), about(), about()], name: name(n), owner: h.owner, seed: seed * 13 + n * 101,
     }
   })
 }
