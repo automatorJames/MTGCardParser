@@ -84,6 +84,12 @@ public static class WhichOneIsMeant
         {
             CombatEncounterEvent { Subject: ObjectSelector { Quantifier: Quantifier.Attached, Binding: { } bearer }, Other: ObjectSelector { Binding: { } met } } =>
                 node => node is Destroy { Objects: Reference { Text: "that creature", Binding: { } named } that } destroy && named == bearer ? destroy with { Objects = that with { Binding = met } } : node,
+            // "Whenever equipped creature deals damage to a creature, exile that creature" (Sword of Kaldra), "destroy the other creature" (Venomous Fangs): the one hurt.
+            ObjectEvent { Events: ["DealsDamageToACreature" or "DealsCombatDamageToACreature"], Subject: ObjectSelector { Quantifier: Quantifier.Attached, Binding: { } striker } } =>
+                node => node is Reference { Text: "that creature" or "the other creature", Binding: { } named } && named == striker ? new Reference(null, "that creature") : node,
+            // "Whenever enchanted creature deals combat damage to a player, double its controller's life total" (Celestial Mantle): the creature's.
+            ObjectEvent { Events: ["DealsDamageToAPlayer" or "DealsCombatDamageToAPlayer"], Subject: ObjectSelector { Quantifier: Quantifier.Attached, Binding: { } striker } } =>
+                node => node is PlayerSelector { Kind: PlayerKind.ControllerOf, Of: Reference { Text: "its", Binding: null } whose } its ? its with { Of = whose with { Binding = striker } } : node,
             ObjectEvent { Events: ["Dies"], Subject: ObjectSelector { Quantifier: Quantifier.Any, Binding: { } died, Filter.With: { } with } } when with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.DealtDamageBy) is { To: var dealer } =>
                 node => node switch
                 {
