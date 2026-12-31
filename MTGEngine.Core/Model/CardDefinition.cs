@@ -708,8 +708,8 @@ public sealed record CardDefinition(
             {
                 var lasts = spellTrigger.Trigger is ObjectEvent && line.Text?.Contains("whenever ", StringComparison.OrdinalIgnoreCase) == true;
                 Effect set = lasts ? new Lasting(new Delayed(spellTrigger.Trigger, spellTrigger.Effect), new ThisTurn()) : new Delayed(spellTrigger.Trigger, spellTrigger.Effect);
-                // ("This way": set up before the spell does it, to see it happen.)
-                list[i - 1] = spellBefore with { Effect = lasts ? new Sequence([spellBefore.Effect, set]) : new Sequence([set, spellBefore.Effect]) };
+                // ("This way": set up before the spell does it, to see it happen; "a creature dealt damage this way" once it's dealt.)
+                list[i - 1] = spellBefore with { Effect = lasts || DamagedThisWay.Named(spellTrigger.Trigger) ? new Sequence([spellBefore.Effect, set]) : new Sequence([set, spellBefore.Effect]) };
                 list.RemoveAt(i);
                 continue;
             }

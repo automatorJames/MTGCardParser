@@ -851,7 +851,7 @@ public static class Interpreter
                         // "Whenever a creature dealt damage by that creature dies this turn" (Touch of Moonglove): that creature, fixed now.
                         : x is Related { Relation: Relation.DealtDamageBy, To: Reference dealer } dealtBy ? dealtBy with { To = new PinnedObjects(Resolver.Objects(dealer, ctx)) } : x),
                 };
-                scoped = scoped with { Effect = AsManyAsWerePut(scoped.Effect, ctx) };
+                scoped = scoped with { When = DamagedThisWay.Fixed(scoped.When, ctx), Effect = AsManyAsWerePut(scoped.Effect, ctx) };
                 // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.When).Any(x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer })
                     && Resolver.Players(new PlayerSelector(PlayerKind.DefendingPlayer), ctx).FirstOrDefault(ctx.Controller) is var defending)
@@ -5438,6 +5438,7 @@ public static class Interpreter
 
             case Delayed delayed:
             {
+                delayed = delayed with { When = DamagedThisWay.Fixed(delayed.When, ctx) };
                 // "When that token leaves the battlefield": watch the tokens this ability just made. If a
                 // replacement made more than one, the first to leave uses up the trigger (Ugin, the Ineffable).
                 if (delayed.When is ObjectEvent { Subject: Reference { Text: "that token", Binding: null }
