@@ -22,19 +22,22 @@ const Latest = lazy(() => import('./aids/Latest.tsx'))
 
 export function SettingsPanel({ game, onClose }: { /** The game that is being played, if one is. */ game?: Game | null; onClose: () => void }) {
   const player = usePlayer(), s = useSyncExternalStore(settings.subscribe, settings.get)
-  const panel = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLElement>(null), close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
     // A click outside closes it, but not one that began inside (a slider let go of past the edge), nor one on the button that opens and
-    // closes it itself. Only once the click is over, so that it does nothing in the world, which stands still until then.
+    // closes it itself. Only once the click is over, so that it does nothing in the world, which stands still until then. It is listened for
+    // once and for all: the game is drawn anew many times a second, and what began anew with it would forget a click halfway.
     let out = false, over = 0
     const press = (e: PointerEvent) => { const at = e.target as Element; out = !panel.current?.contains(at) && !at.closest('[data-settings]') }
-    const click = () => { if (out) over = window.setTimeout(onClose); out = false }
+    const click = () => { if (out) over = window.setTimeout(() => close.current()); out = false }
     addEventListener('keydown', key)
     addEventListener('pointerdown', press, true)
-    addEventListener('click', click, true)
-    return () => { clearTimeout(over); removeEventListener('keydown', key); removeEventListener('pointerdown', press, true); removeEventListener('click', click, true) }
-  }, [onClose])
+    // (Any button of the mouse will do.)
+    for (const kind of ['click', 'auxclick'] as const) addEventListener(kind, click, true)
+    return () => { clearTimeout(over); removeEventListener('keydown', key); removeEventListener('pointerdown', press, true); for (const kind of ['click', 'auxclick'] as const) removeEventListener(kind, click, true) }
+  }, [])
   return (
     <section ref={panel} className="settings" role="dialog" aria-label="Settings">
       <h2>Settings</h2>

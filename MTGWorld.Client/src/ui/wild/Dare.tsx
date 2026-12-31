@@ -7,7 +7,7 @@ import { ROSTER } from '../../world/mobs.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import './wild.css'
 
-const ASKS = ['Double or nothing?', 'Again! Double or nothing!', 'All right. ALL RIGHT. One last time.']
+const ASKS = ['Double or nothing?', 'Again! Double or nothing!', 'Alright. ALRIGHT. One last time.']
 const WHY = ['{Foe} gets up and offers you another duel, for a better card.', '{Foe} wants its cards back. It offers one more duel, and stakes a better card still.', '{Foe} stakes the best card it has left. This is the last duel it offers.']
 
 /** Whoever was just beaten puts up a better card for another go, against the one it lost. Nobody has to. */

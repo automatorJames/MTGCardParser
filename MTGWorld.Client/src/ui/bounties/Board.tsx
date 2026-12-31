@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCards } from '../../cards/hooks.ts'
 import { Mark } from '../../cards/Copies.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { usePlayer } from '../../cards/world.ts'
 import type { Bounty } from '../../world/bounties/written.ts'
 import { cardsOf, sinceThen } from '../../world/bounties/causes.ts'
@@ -129,7 +130,7 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
     <div className="handing">
       <h3>{b.name}</h3>
       <p>{held.bounty.giver.split(',')[0]} keeps these. Choose {many(count)}{different ? ' different ones' : ''}.</p>
-      <div className="bounty-fits">
+      <div className="bounty-fits" ref={evenly}>
         {all.map(c => { const card = pool?.byName.get(c.name); return (
           <button key={c.id} className="pocket" aria-pressed={chosen.includes(c.id)} aria-label={`${c.name}, ${c.grade}`} onClick={() => toggle(c.id)}>
             <span>{card ? <PixelCard card={card} width={150} /> : null}<Mark of={c} /></span>

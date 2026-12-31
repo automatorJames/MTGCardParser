@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react'
+import { evenly } from '@duel/duel/rows'
 import type { Pool } from '@duel/decks/pool'
 import { useWindow } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
@@ -114,7 +115,7 @@ export function Keeping({ view, pool, busy, onKeep, onLook }: { view: DraftView;
     <div className="keeping">
       <h3>Choose {keep.count} to take home</h3>
       <p>For {th(view.place!)} place, cards worth up to <Coins n={keep.free} /> are free. For a dearer card you pay the difference.</p>
-      <div className="keep-cards" style={{ width: across * (width + 8) }}>
+      <div className="keep-cards" ref={evenly} style={{ width: across * (width + 8) }}>
         {sorted.map(t => (
           <OneCard key={t.at} tile={t} width={width} onClick={flip} onLook={onLook} className={chosen.includes(t.at) ? 'chosen' : chosen.length === keep.count ? 'faded' : ''}>
             <span className={`owes${owes(t.at) ? ' pay' : ''}${owes(t.at) > view.coins ? ' dear' : ''}`}>{owes(t.at) ? <>pay <Coins n={owes(t.at)} /></> : <>worth <Coins n={keep.worth[t.at]} /></>}</span>

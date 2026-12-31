@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useCards, useWindow } from '../../cards/hooks.ts'
 import { PixelCard } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { decks, type Entry, FREE, usePlayer } from '../../cards/world.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import './first.css'
@@ -46,7 +47,7 @@ export function Swap({ onClose, open }: ScreenProps) {
               {!fits.length ? <p className="quiet">You have no spare card that your deck could use. The shopkeeper at the counter sells some.</p> : null}</div>
           </section>
           <section aria-label="Comes out" className={into && !busy ? 'asked' : undefined}><h3>{deck.name}{size(deck.main) < 40 ? <button disabled={!into || busy} onClick={() => void make(null)}>There is room: nothing comes out</button> : null}</h3>
-            <div className="swap-out">{there.map(({ card, count, gone, copy }) => <button key={card.name} className={`pocket${gone ? ' gone' : ''}`} aria-label={`${card.name}, ${count}`} disabled={!into || busy || into === card.name} onClick={() => void make(card.name)}><PixelCard card={card} width={small} copy={copy} />{count > 1 ? <span className="times">×{count}</span> : null}{gone ? <em>Lost</em> : null}</button>)}</div>
+            <div className="swap-out" ref={evenly}>{there.map(({ card, count, gone, copy }) => <button key={card.name} className={`pocket${gone ? ' gone' : ''}`} aria-label={`${card.name}, ${count}`} disabled={!into || busy || into === card.name} onClick={() => void make(card.name)}><PixelCard card={card} width={small} copy={copy} />{count > 1 ? <span className="times">×{count}</span> : null}{gone ? <em>Lost</em> : null}</button>)}</div>
           </section>
         </div>
       )}

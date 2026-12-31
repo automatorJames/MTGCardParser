@@ -30,8 +30,8 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
 
   const said = useSaying(view), folk = Math.min(264, Math.round(h * 0.19)), scale = folk < 220 ? 4 : 6
   const below = Math.round(h * 0.3), mid = h - 56 - folk - below - 40, n = pack.length
-  // As large as they will go: in one row if that shows them larger, else in two.
-  const fit = (rows: number) => Math.min(270, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)
+  // As large as they will go, in one row or in two alike. A whole pack lies in two if that costs little: one row right across a wide window leaves the few cards below it looking lost.
+  const fit = (rows: number) => Math.min(270, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) * (n > 9 ? 0.8 : 1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)
   // What one doesn't mean to play is laid aside by a click, and taken back by another.
   const [aside, setAside] = useState<ReadonlySet<number>>(() => new Set(view.aside)), main = useMemo(() => mine.filter(t => !aside.has(t.at)), [mine, aside]), left = useMemo(() => mine.filter(t => aside.has(t.at)), [mine, aside])
   const lay = (t: Tile) => { const now = new Set(aside); if (!now.delete(t.at)) now.add(t.at); setAside(now); noise('cardSlide'); onLook(null); hall.aside([...now]).catch(() => {}) }

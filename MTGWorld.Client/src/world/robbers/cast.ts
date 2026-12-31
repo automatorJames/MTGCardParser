@@ -47,7 +47,7 @@ export const ROBBERS_CAST: Robber[] = [
     lines: {
       spot: ['TOWN: 2 miles. YOUR PURSE: 0 miles.', 'You read me. Hardly anyone reads anymore.', 'Turn left. No, my left. Hold still.'],
       snatch: ['Toll road!', 'You were warned. It was on the back.', 'Sorry. It was a sign.'],
-      caught: ['I wanted to see where the road went.', 'All right. I am not from around here either.', 'I only ran because I was pointing that way.'],
+      caught: ['I wanted to see where the road went.', 'Alright. I am not from around here either.', 'I only ran because I was pointing that way.'],
       beaten: ['I have lost all sense of direction.', 'Tell the crossroads it was only ever a post to me.', 'I shall go straight. It is what it says on me.'],
     },
   },

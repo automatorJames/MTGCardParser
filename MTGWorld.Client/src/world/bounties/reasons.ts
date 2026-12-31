@@ -26,7 +26,7 @@ export const HUNT_WORDS = {
     ],
     titles: ['Another of Them', 'the Next One', 'Who Has Heard of You'],
     greet: ['You lost to {one}, didn’t you? I’m one too.', 'I’ve heard about you. You lost.', 'Back for more? Good.'],
-    beaten: ['You’ve been practicing!', 'That’s not how I heard it goes.', 'All right. Now we’re even.'],
+    beaten: ['You’ve been practicing!', 'That’s not how I heard it goes.', 'Alright. Now we’re even.'],
     thanks: ['You did it! Nobody can say now that you can’t beat {one}.', 'That’s the road clear, and you’ve got your own back. Well done.'],
   },
   beat: {
@@ -36,7 +36,7 @@ export const HUNT_WORDS = {
     ],
     titles: ['Who Wants a Rematch', 'the Ghost', 'Back Again'],
     greet: ['There you are! I want a rematch.', 'You beat me once. I haven’t stopped thinking about it.', 'I’m a ghost now. It’s your fault, but I’m not cross.'],
-    beaten: ['Beaten twice. Fine. Now I can rest.', 'All right. You really are better.', 'Thank you. That was bothering me.'],
+    beaten: ['Beaten twice. Fine. Now I can rest.', 'Alright. You really are better.', 'Thank you. That was bothering me.'],
     thanks: ['The ghost is gone! It said goodbye to me very politely.', 'I slept all night. Thank you. No ghost, no questions.'],
   },
   guests: {
@@ -91,14 +91,14 @@ export const HUNT_WORDS = {
     ],
     titles: ['of the {next} Road', 'Who Stops Everybody', 'the Regular'],
     greet: ['Stop! Nobody gets by without a duel.', 'You’re from {town}, aren’t you? They always lose.', 'This is my road. Let’s play for it.'],
-    beaten: ['All right. The road’s yours.', 'I’ll go and find another road, then.', 'You’re the first from {town} to beat me.'],
+    beaten: ['Alright. The road’s yours.', 'I’ll go and find another road, then.', 'You’re the first from {town} to beat me.'],
     thanks: ['I walked to {next} and back this morning, and nobody stopped me. Thank you!', 'The road’s clear! I’ve sent word to {next}. They’ll be as glad as we are.'],
   },
   giant: {
     notices: ['There’s {one} on the road to {next}, and it’s far bigger than they ought to be. It’s called {name}. Carts can’t get round it, and nobody in {town} dares to play it. Please go and beat it, so that it moves.'],
     titles: ['Far Too Big', 'Who Fills the Road'],
     greet: ['I can’t hear you from up here. Let’s just play.', 'Go round me? You can try.'],
-    beaten: ['All right, I’ll move. Stand back.', 'You’re very good for somebody so small.'],
+    beaten: ['Alright, I’ll move. Stand back.', 'You’re very good for somebody so small.'],
     thanks: ['It moved! The first carts have gone through to {next}. Thank you.', 'The road’s open. There’s a big dent in it, but one can drive round that.'],
   },
   tiny: {
@@ -112,7 +112,7 @@ export const HUNT_WORDS = {
     notices: ['There’s {one} on the road to {next}, and it’s gold all over. It’s called {name}. The sun shines on it so brightly that three carts have driven into the ditch. Please beat it, and ask it to stand in the shade.'],
     titles: ['Gold All Over', 'Who Shines'],
     greet: ['Yes, I’m gold. Shall we play?', 'Don’t look straight at me. Look at your cards.'],
-    beaten: ['You’ve scratched me!', 'All right. I’ll stand in the shade.'],
+    beaten: ['You’ve scratched me!', 'Alright. I’ll stand in the shade.'],
     thanks: ['It stands in the shade now. The carts are out of the ditch. Thank you!', 'I can see the road to {next} again. It has always had a bend in it, it turns out.'],
   },
   // What the first thing led to.
@@ -122,7 +122,7 @@ export const HUNT_WORDS = {
     ],
     titles: ['Who Says It’s Theirs', 'Finders Keepers'],
     greet: ['You took what I’d found! I want it back.', 'If I win, I get what you found. Agreed?'],
-    beaten: ['All right. It was never mine.', 'I only wanted it because somebody else had it.'],
+    beaten: ['Alright. It was never mine.', 'I only wanted it because somebody else had it.'],
     thanks: ['Then it’s mine, and nobody says otherwise. Thank you, for both times!', 'It has given up. I’ve locked mine away all the same, just to be sure.'],
   },
   afterCollect: {

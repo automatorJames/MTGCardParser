@@ -1,5 +1,6 @@
 import { topOfStack } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { evenly } from '../rows'
 import { shown, useDuel, useDuelActions } from '../store'
 import { stepInWords, type LogLine, type ObjectView } from '../types'
 import { Card } from './Card'
@@ -132,7 +133,7 @@ function ZoneCards({ cards, title }: { cards: ObjectView[]; title: string }) {
     <div className="modal-backdrop" onClick={() => actions.openZone(null)}>
       <div className="modal zone-viewer" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">{title}</div>
-        <div className="zone-cards">
+        <div className="zone-cards" ref={evenly}>
           {cards.length === 0 ? <div className="empty">Empty</div> : [...cards].reverse().map((o) => <CardSlot key={o.id} object={o} width={width} />)}
         </div>
         <button onClick={() => actions.openZone(null)}>Close</button>
@@ -187,7 +188,7 @@ export function ChoiceTray() {
         <span>{prompt.text}</span>
         <button className="link" onClick={() => setHidden(prompt.seq)} title="Hide these to see the table">hide</button>
       </div>
-      <div className="choice-tray-cards">
+      <div className="choice-tray-cards" ref={evenly}>
         {shownOffTable.map((o) => (
           <div key={o.id} className="choice-tray-card">
             <CardSlot object={o} width={width} />
@@ -224,7 +225,7 @@ export function TriggerOrderTray() {
         <span>Your abilities triggered together: click the one to resolve first</span>
         <button className="link" onClick={() => setHidden(prompt.seq)} title="Hide these to see the table">hide</button>
       </div>
-      <div className="choice-tray-cards">
+      <div className="choice-tray-cards" ref={evenly}>
         {prompt.choiceObjects.map((id, i) => {
           const object = view.objects.find((o) => o.id === id)
           const text = prompt.choices?.[i] ?? ''

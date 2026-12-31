@@ -52,7 +52,7 @@ export const TALK: Record<Nature, Talk> = {
   loose: {
     hello: ['Hello! I have far too many cards. Take what you like, and give me something for it.', 'Trade? Oh, yes please! I never look up what they\u2019re worth. It spoils the fun.', 'Look through it all, please! I only want cards that I can use.'],
     again: ['You\u2019re back! I love the cards you gave me. What shall we trade today?', 'My favorite person to trade with! Come and look, there are new ones.'],
-    pitch: ['Ooh, would you take my {theirs} for your {yours}? Please say yes!', 'I\u2019d give you {theirs} for {yours}. Is that all right?'],
+    pitch: ['Ooh, would you take my {theirs} for your {yours}? Please say yes!', 'I\u2019d give you {theirs} for {yours}. Is that alright?'],
     close: ['Oh, just a tiny bit more, and it\u2019s yours!', 'Nearly! Have you got one more little card for me?'],
     short: ['Even I think that\u2019s a bit too little.', 'Hmm. My friends told me to say no to trades like that one.'],
     far: ['I give a lot away, but not that much!', 'For that? Oh dear, no. I\u2019d get into trouble at home.'],

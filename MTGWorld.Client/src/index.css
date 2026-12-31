@@ -76,7 +76,7 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .menu .settings { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 .settings h2 { margin: 0; font-weight: 400; font-size: 22px; }
 /* What is only there for working on the game. */
-.settings fieldset { margin: 12px 0 0; padding: 4px 12px 8px; border: 1px dashed #7fa7b8; border-radius: 5px; }
+.settings fieldset { min-width: 0; margin: 12px 0 0; padding: 4px 12px 8px; border: 1px dashed #7fa7b8; border-radius: 5px; }
 .settings legend { padding: 0 6px; color: #9fd0e4; font-size: 14px; }
 .settings p { margin: 4px 0 12px; color: #cfc3b4; font-size: 14px; }
 .settings label { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }

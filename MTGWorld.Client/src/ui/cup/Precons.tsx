@@ -4,6 +4,7 @@ import { ManaSymbol } from '@duel/duel/components/Symbols'
 import { useCards, useEscape, useWindow } from '../../cards/hooks.ts'
 import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard, pixels } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { type Entry, usePlayer, type Value, world } from '../../cards/world.ts'
 import { entered, placed, type Precon, type PreconShelf, precons } from '../../cup/api.ts'
 import { useFormat } from '../../cup/format.ts'
@@ -38,7 +39,7 @@ function Box({ of, art }: { of: Precon; art?: string }) {
 
 /** The cards of a deck side by side, how many of each on them. */
 function Cards({ of, pool, width }: { of: Entry[]; pool: Pool; width: number }) {
-  return <div className="cup-cards">{of.map(x => { const card = pool.byName.get(x.name); return card ? <span key={x.name} className="ware"><PixelCard card={card} width={width} /><b>{'\u00d7'}{x.count}</b></span> : null })}</div>
+  return <div className="cup-cards" ref={evenly}>{of.map(x => { const card = pool.byName.get(x.name); return card ? <span key={x.name} className="ware"><PixelCard card={card} width={width} /><b>{'\u00d7'}{x.count}</b></span> : null })}</div>
 }
 
 /** The shelf of ready made decks in a shop: every one of them may be played in a tournament as it is. */

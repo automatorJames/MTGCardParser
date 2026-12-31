@@ -4,6 +4,7 @@ import { Mark, setName } from '../../cards/Copies.tsx'
 import { useCards, useEscape, useMine } from '../../cards/hooks.ts'
 import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { usePlayer } from '../../cards/world.ts'
 import type { Stall } from '../../world/shops/uses.ts'
 import { CABINET } from '../../world/trade/words.ts'
@@ -16,7 +17,7 @@ interface Bench { at: Stall; store: Store; pool: Pool; coins: number; busy: bool
 const wait = (ms: number) => new Promise(f => setTimeout(f, ms))
 
 const Cards = ({ of, pool, width = 150 }: { of: Won[]; pool: Pool; width?: number }) => (
-  <div className="haul">{of.map((c, i) => { const card = pool.byName.get(c.name); return card ? <div key={c.copy} className="ware" style={{ animationDelay: `${i * 70}ms` }}><PixelCard card={card} width={width} offered={c.set} but={c.copy} />{c.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</div> : null })}</div>
+  <div className="haul" ref={evenly}>{of.map((c, i) => { const card = pool.byName.get(c.name); return card ? <div key={c.copy} className="ware" style={{ animationDelay: `${i * 70}ms` }}><PixelCard card={card} width={width} offered={c.set} but={c.copy} />{c.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</div> : null })}</div>
 )
 
 /** Three cards on the block, and four people who want them too. */

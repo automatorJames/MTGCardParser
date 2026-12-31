@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCards } from '../../cards/hooks.ts'
 import { Huge } from '../../cards/Huge.tsx'
 import { PixelCard } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { usePlayer } from '../../cards/world.ts'
 import { changeOf, type FormatChange } from '../../cup/api.ts'
 import { fitOf, formatFor } from '../../cup/format.ts'
@@ -36,11 +37,11 @@ export default function RuleChange({ with: about, onClose, open }: ScreenProps) 
         {dear.length || hit.one.length ? (
           <>
             {dear.length ? <><p>{dear.length === 1 ? 'One of your cards' : `${dear.length} of your cards`} can’t be played in tournaments any more{dear.length > SHOWN ? ', among them' : ''}:</p>
-              <div className="struck">{dear.slice(0, SHOWN).map(name => { const card = pool.byName.get(name); return card ? <span key={name} className="ware"><PixelCard card={card} width={104} /></span> : null })}</div></> : null}
+              <div className="struck" ref={evenly}>{dear.slice(0, SHOWN).map(name => { const card = pool.byName.get(name); return card ? <span key={name} className="ware"><PixelCard card={card} width={104} /></span> : null })}</div></> : null}
             {hit.one.length ? <div className="line">Of these a tournament deck may have only one: <Names of={hit.one} pool={pool} /></div> : null}
           </>
         ) : <p>None of them is affected.</p>}
-        <div className="row">{hit.decks.length ? <button onClick={() => open('decks')}>Look at the decks</button> : null}<button className="go" autoFocus onClick={onClose}>All right</button></div>
+        <div className="row">{hit.decks.length ? <button onClick={() => open('decks')}>Look at the decks</button> : null}<button className="go" autoFocus onClick={onClose}>Alright</button></div>
       </div>
       <Huge />
     </div>

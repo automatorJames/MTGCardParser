@@ -141,7 +141,7 @@ const GOBLINS_THIRD = [
   }),
   (): Room => ({
     name: 'works', look: 'patch', size: [9, 12],
-    furniture: [own('shuffler', [3, 1.9], [1, 1, 4, 2], 'Shuffling Machine', [3, 3.5], 1.8, 2.6, ['A steam engine that shuffles your deck. It puts most of the cards back.', 'The needle on the dial is in the red. The goblins have moved the red, so that\u2019s all right.', 'The shuffling machine found a Mountain in a deck that had none. Nobody knows where it gets them.']), BENCH(6.5)],
+    furniture: [own('shuffler', [3, 1.9], [1, 1, 4, 2], 'Shuffling Machine', [3, 3.5], 1.8, 2.6, ['A steam engine that shuffles your deck. It puts most of the cards back.', 'The needle on the dial is in the red. The goblins have moved the red, so that\u2019s alright.', 'The shuffling machine found a Mountain in a deck that had none. Nobody knows where it gets them.']), BENCH(6.5)],
     nooks: [nook(1, 5, 4, 3, 'game', 'odd'), nook(1, 9, 3, 1, 'museum', 'pet', 'odd')], about: [{ x: 6, y: 5.4 }, { x: 5.6, y: 9.8 }], lamps: [lamp(3, 3.2, 2, 9, WARM, 7), lamp(6.6, 2.8, 2, 6, PALE, 5), lamp(3.2, 7, 2.2, 8, LIGHT, 7)],
   }),
 ]

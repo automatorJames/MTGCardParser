@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useCards, useEscape } from '../../cards/hooks.ts'
+import { useCards, useEscape, useWindow } from '../../cards/hooks.ts'
 import { PixelCard } from '../../cards/PixelCard.tsx'
+import { evenly } from '@duel/duel/rows'
 import { FREE, type Player, usePlayer } from '../../cards/world.ts'
 import { evening, type Word } from '../../world/first/family.ts'
 import { doing, gearOf, ownedGear } from '../../world/gear/goods.ts'
@@ -44,15 +45,17 @@ export function Family({ onClose, game: { sim } }: ScreenProps) {
 
 /** What is handed over along with what is said. */
 function Handed({ gives, player, gear }: { gives: Word['gives']; player: Player | null; gear?: string }) {
-  const { pool, values } = useCards(), deck = player?.decks[0], piece = gear ? gearOf(gear) : undefined
-  const show = (name: string, n: number, i: number, wide: number) => { const card = pool?.byName.get(name); return <div key={`${name}/${i}`} style={{ animationDelay: `${i * 45}ms` }}>{card ? <PixelCard card={card} width={wide} /> : null}{n > 1 ? <span className="times">×{n}</span> : null}</div> }
+  const { pool, values } = useCards(), { h } = useWindow(), deck = player?.decks[0], piece = gear ? gearOf(gear) : undefined
+  // Two rows of them, and the words above and below, in a low window too.
+  const low = Math.max(70, Math.floor(((h - 420) / 2 - 10) * 63 / 88))
+  const show = (name: string, n: number, i: number, wide: number) => { const card = pool?.byName.get(name); return <div key={`${name}/${i}`} style={{ animationDelay: `${i * 45}ms` }}>{card ? <PixelCard card={card} width={Math.min(wide, low)} /> : null}{n > 1 ? <span className="times">×{n}</span> : null}</div> }
   if (gives === 'deck' && deck) {
     const lands = deck.main.filter(e => FREE.has(e.name))
-    return <div className="handed"><h2>{deck.name}</h2><div className="dealt">{deck.main.filter(e => !FREE.has(e.name)).map((e, i) => show(e.name, e.count, i, 108))}</div><p>With {lands.map(e => `${e.count} ${e.name}`).join(' and ')}, that makes a deck of {deck.main.reduce((n, e) => n + e.count, 0)}.</p></div>
+    return <div className="handed"><h2>{deck.name}</h2><div className="dealt" ref={evenly}>{deck.main.filter(e => !FREE.has(e.name)).map((e, i) => show(e.name, e.count, i, 108))}</div><p>With {lands.map(e => `${e.count} ${e.name}`).join(' and ')}, that makes a deck of {deck.main.reduce((n, e) => n + e.count, 0)}.</p></div>
   }
   if (gives === 'extras' && player) {
     const cards = loose(player).map(name => ({ name, rarity: values?.get(name)?.rarity ?? 0 })).sort((a, b) => b.rarity - a.rarity)
-    return <div className="handed"><h2>{cards.length} more cards</h2><div className="dealt">{cards.map((c, i) => show(c.name, 1, i, 122))}</div><p>You can put them in your deck under Decks, at the top of the screen.</p></div>
+    return <div className="handed"><h2>{cards.length} more cards</h2><div className="dealt" ref={evenly}>{cards.map((c, i) => show(c.name, 1, i, 122))}</div><p>You can put them in your deck under Decks, at the top of the screen.</p></div>
   }
   if (gives === 'heirloom' && piece) return <div className="handed heirloom"><GearPicture of={piece.key} k={7} /><h2>{piece.name}</h2><Doing of={piece} /><p>You are wearing it already. You can see it under Equipment, at the top of the screen.</p></div>
   return <div className="handed" />

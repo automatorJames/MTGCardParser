@@ -341,7 +341,7 @@ export const FETCHES: Fetch[] = [
     reward: { coins: 90, card: 'uncommon' } },
   { id: 'half-map', kind: 'fetch', from: 0, name: 'The Other Half of the Map', where: 'dungeon',
     giver: 'Carrow, pirate, retired',
-    notice: 'I\u2019ve half of a treasure map. After thirty years\u2019 study I\u2019ve worked out what it shows, which is the way to the other half. My knees are finished. Yours look all right.',
+    notice: 'I\u2019ve half of a treasure map. After thirty years\u2019 study I\u2019ve worked out what it shows, which is the way to the other half. My knees are finished. Yours look alright.',
     joke: 'X marks the spot where the first half was.',
     look: 'the torn half of an old map, with a river and a red X',
     picture: { palette: { k: '#5f4120', p: '#efdfb0', s: '#cdb27a', r: '#cf3527', b: '#5b93bd', g: '#6d9a50', t: '#8a6a3a' }, rows: [

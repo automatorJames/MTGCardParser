@@ -96,8 +96,8 @@ export function greeting(c: Caller): string {
 /** And what they answer, by how it went (Custom.Haggle). */
 const ANSWERS: Record<string, readonly string[]> = {
   deal: ['Done! Pleasure doing business.', 'Shake on it. Mind the claw. I haven\u2019t got a claw. Just mind.', 'You\u2019re a gentle soul. Done.'],
-  half: ['Halfway. All right. That\u2019s what halves are for.', 'In the middle, then, like civilized people.', 'Hm. Hm! Yes.'],
-  yielded: ['Fine. FINE. You\u2019ve a face like a wall.', 'All right, all right. What\u2019s money for.', 'You drive a hard bargain. I drive a soft one, it seems.'],
+  half: ['Halfway. Alright. That\u2019s what halves are for.', 'In the middle, then, like civilized people.', 'Hm. Hm! Yes.'],
+  yielded: ['Fine. FINE. You\u2019ve a face like a wall.', 'Alright, alright. What\u2019s money for.', 'You drive a hard bargain. I drive a soft one, it seems.'],
   pack: ['A whole pack? On top? Done, before you wake up.', 'Ooh, a crinkly one. Sold.'],
   closer: ['Not that much. But I can come up to {theirs}.', '{theirs}. I can feel my wallet crying.'],
   more: ['{theirs}, then. I\u2019m stretching.', 'You\u2019re not even blinking. {theirs}?', '{theirs}, and I walk home.'],

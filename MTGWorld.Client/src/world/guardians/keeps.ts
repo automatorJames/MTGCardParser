@@ -89,7 +89,7 @@ export const KEEPS: Guardian[] = [
       greet: ['Tick. Visitor. Do not run. Running makes me chase. Chasing costs six turns.', 'Wound once. Long ago. Every word is spring. You are. Expensive.', 'There is a key. In my back. You see my arms. You see the problem.'],
       begin: ['I had been saving this. For something. You will do.', 'Do not make me roar. I have one. I would like to keep it.'],
       win: ['Tock.', 'Tell the small loud one, at the pass. Rex won. Somebody winds him daily. I can hear it. From here.'],
-      lose: ['Slower now. It is all right. It was a good... tick. To spend.', 'What are you doing? Behind me. Is that... the key? Oh. Oh!', 'Nobody ever thought to ask. They all just screamed. Left a bit.'],
+      lose: ['Slower now. It is alright. It was a good... tick. To spend.', 'What are you doing? Behind me. Is that... the key? Oh. Oh!', 'Nobody ever thought to ask. They all just screamed. Left a bit.'],
       after: ['Tick tick tick! I have so much to say! I have been wanting to say it since the ice!', 'Listen. No, do listen: rawr. I can do that WHENEVER I LIKE now.'],
     },
     cheat: [

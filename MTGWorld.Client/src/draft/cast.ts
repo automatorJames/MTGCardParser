@@ -24,7 +24,7 @@ const WHO: Record<string, Drafter> = {
   'Grisk the Tanner': { region: 2, variant: 101011, glad: ['Smells like Swamp. Good.', 'Heh.'], sad: ['No Swamp in it.', 'Who keeps opening flowers?'],
     hello: 'Swamp. You\u2019ll see.', won: 'Swamp.', lost: 'Not enough Swamp.' },
   'Wendeline Oat': { region: 4, variant: 202007, glad: ['Oh, look at its FACE.', 'You\u2019re coming home with me, dear.'], sad: ['I can\u2019t take you all. I\u2019m so sorry.', 'Somebody be nice to that Wall.'],
-    hello: 'They\u2019re all very excited to meet you.', won: 'They did it together! I\u2019m so proud.', lost: 'It\u2019s all right, everyone. Back in the box. Soup later.' },
+    hello: 'They\u2019re all very excited to meet you.', won: 'They did it together! I\u2019m so proud.', lost: 'It\u2019s alright, everyone. Back in the box. Soup later.' },
   'Dov Kettleby': { region: 3, variant: 110008, glad: ['Sniff. Aha. SNIFF.', 'I knew it. I could smell it from here.'], sad: ['Nothing. Not a whiff.', 'Someone\u2019s been at this one before me.'],
     hello: 'You smell of a decent rare. Let\u2019s find out which.', won: 'The nose knows.', lost: 'I had a cold.' },
   'Professor Lund': { region: 1, variant: 107006, glad: ['This confirms everything!', 'Precisely as predicted, from now on.'], sad: ['An outlier. We ignore outliers.', 'My theory never mentioned this.'],

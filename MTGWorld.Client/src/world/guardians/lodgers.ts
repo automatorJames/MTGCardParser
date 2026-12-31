@@ -58,10 +58,10 @@ export const LODGERS: Guardian[] = [
     key: 'temper', look: 'temper', name: 'The Temper', title: 'Which the Grand Duchess Lost', colors: [3], home: 'lodging',
     lines: {
       greet: ['SHE SAYS SHE IS CALM! OF COURSE SHE IS CALM! I AM DOWN HERE!', 'WHO SHUT THAT DOOR? WAS IT YOU? I HEARD IT SHUT!', 'DO YOU KNOW HOW LONG I HAVE BEEN COUNTING TO TEN?'],
-      begin: ['RIGHT! THAT IS IT! THAT IS ABSOLUTELY IT!', 'NO WAITING! NO TURNS! ALL RIGHT, TURNS! BUT FAST ONES!'],
+      begin: ['RIGHT! THAT IS IT! THAT IS ABSOLUTELY IT!', 'NO WAITING! NO TURNS! ALRIGHT, TURNS! BUT FAST ONES!'],
       win: ['HA! AND STAY OUT! AND SHUT THE DOOR! NOT LIKE THAT!', 'I FEEL MUCH BETTER! NO I DO NOT!'],
       lose: ['I\u2026 huh. That is odd. It has all gone out of me. Is this what she feels like all day?', 'I think I will go for a walk. A nice, slow walk. Tell her that she can keep the door shut.'],
-      after: ['I am quite all right, thank you.'],
+      after: ['I am quite alright, thank you.'],
     },
     cheat: [
       'NOBODY WAITS IN HERE! EVERY CREATURE ATTACKS AS SOON AS IT COMES! MINE HIT HARDER! I HAVE A LAND OUT ALREADY! BECAUSE I AM ANGRY!',

@@ -173,7 +173,7 @@ export const STORIES: Story[] = [
   { when: 'bought', headline: 'Card Sold; Till Has to Be Helped', body: '{player} paid {price} coins for {card}. The shop at {town} hadn’t opened its big drawer since the wedding, and it took two customers and some butter.' },
   { when: 'bought', needs: { price: 200 }, headline: 'Could Have Had a Cow', body: 'For {price} coins one gets a cow, a gate, and most of a second cow. {player} bought {card}. Two cow owners asked to see it, and went home quiet.' },
   { when: 'bought', headline: '{player} on Soup for a Week', body: 'The soup is explained by {card}, bought for {price} coins. Neighbors say that the card is propped against the pepper at every meal, and that the two seem happy.' },
-  { when: 'bought', headline: 'Shop Sees Off {card}', body: 'It had been in the case for so long that it had a birthday. {player} paid {price} coins. The shopkeeper wrapped it twice, and asked if it would be all right to write.' },
+  { when: 'bought', headline: 'Shop Sees Off {card}', body: 'It had been in the case for so long that it had a birthday. {player} paid {price} coins. The shopkeeper wrapped it twice, and asked if it would be alright to write.' },
 
   { when: 'sold', headline: 'Bargain of the Week Was Theirs', body: '{player} let {card} go for {price} coins. The shop has it in the window at {worth}, beside a very small sign that says “thank you.”' },
   { when: 'sold', headline: '{card} Goes for Price of Lunch', body: 'It was {price} coins, and not a good lunch. {player} says that it was only gathering dust. The shop has since sold the dust.' },
