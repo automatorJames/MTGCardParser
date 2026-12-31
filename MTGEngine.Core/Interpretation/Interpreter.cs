@@ -4767,6 +4767,20 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "2 damage to each creature for each aura attached to that creature" (Baki's Curse): each creature as much as is counted for it, all at once.
+            case ForEachOf { Effect: DealDamage { Portions: [{ To: ObjectSelector { Quantifier: Quantifier.Each } damaged, Amount: var once } portion] } dealt } perCreature
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(perCreature.Count).Any(x => x is Reference { Binding: null, Text: "that creature" or "that permanent" }):
+            {
+                using var together = game.DamageEvent();
+                foreach (var one in Resolver.Objects(damaged, ctx).Select(TargetRef.Of).ToList())
+                {
+                    var its = ctx with { Last = [one], Affected = [one], TriggerSubject = one };
+                    if ((Quantities.Evaluate(once, its) ?? 0) * (Quantities.Evaluate(perCreature.Count, its) ?? 0) is > 0 and var amount)
+                        Execute(dealt with { Portions = [portion with { To = new PinnedTargets([one]), Amount = new Fixed(amount) }] }, its);
+                }
+                return ctx;
+            }
+
             // "Flip a coin for each creature that isn't a demon, devil, or imp. Destroy each creature whose coin comes up
             // tails": a coin of its own for each, no flip won or lost; "each creature whose coin comes up tails" is those after.
             case ForEachOf { Count: CountOf { Of: ObjectSelector each }, Effect: FlipCoin { Count: null, UntilLost: false } coin }:
