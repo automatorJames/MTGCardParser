@@ -4926,6 +4926,7 @@ public sealed partial class Game
             UpdateControl();
             if (EndLapsedCopies())
                 changed = true;
+            EndLapsedEffects();
             if (ApplyStandingTextChanges())
                 changed = true;
             RevealStandingCards();
