@@ -226,12 +226,24 @@ public sealed partial class Game
     {
         if (State.Object(creature) is not { Zone: Zone.Battlefield } acting)
             return;
-        foreach (var holder in State.Battlefield.ToList())
-            foreach (var ability in Characteristics.AbilitiesOf(State, holder).OfType<ReplacementAbility>())
-                if (ability.Effect is Replacement { Would: WouldHappen { Subject: ObjectSelector subject, What: KeywordAction { Actions: [{ Keyword: var named }] } } } replacement
-                    && named == keyword && Characteristics.Covers(State, subject, holder, acting))
-                    Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 1, TargetRef.Of(creature)));
+        // "Instead it explores, then it explores again": what it does before is the same action, to which each such effect applies but once (614.5).
+        var outer = _appliedBeforeActing;
+        try
+        {
+            foreach (var holder in State.Battlefield.ToList())
+                foreach (var ability in Characteristics.AbilitiesOf(State, holder).OfType<ReplacementAbility>())
+                    if (!_appliedBeforeActing.Contains((holder.Id, ability))
+                        && ability.Effect is Replacement { Would: WouldHappen { Subject: ObjectSelector subject, What: KeywordAction { Actions: [{ Keyword: var named }] } } } replacement
+                        && named == keyword && Characteristics.Covers(State, subject, holder, acting))
+                    {
+                        _appliedBeforeActing = _appliedBeforeActing.Add((holder.Id, ability));
+                        Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 1, TargetRef.Of(creature)));
+                    }
+        }
+        finally { _appliedBeforeActing = outer; }
     }
+
+    ImmutableHashSet<(ObjectId Holder, ReplacementAbility Ability)> _appliedBeforeActing = [];
 
     /// <summary>
     /// Whether a permanent untaps in its controller's untap step, or a standing replacement does something else instead ("if a
