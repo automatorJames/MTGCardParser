@@ -5866,6 +5866,7 @@ public sealed partial class Game
                 (entryChoices ??= ImmutableDictionary.CreateBuilder<string, string>())[choice.Kind] = choice.Value;
             onEntry.Remove(naming);
         }
+        CountBeforeEntering(obj, to, onEntry);
 
         // 702.145e: a daybound permanent entering while it's night enters with its back face up (without transforming).
         var entersTransformed = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield
