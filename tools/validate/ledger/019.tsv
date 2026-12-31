@@ -1,0 +1,77 @@
+Summon: Primal Odin	ok	Summon_Primal_Odin_destroys_a_creature_then_kills_by_combat_damage_alone	
+Summon: Good King Mog XII	fixed	Summon_Good_King_Mog_XII_copies_tokens_for_noncreature_spells_and_grows_the_moogles	engine: a token that's a copy of a saga, or a permanent entering as one's copy, had no lore counter and so no first chapter
+Origin of the Hidden Ones	ok	Origin_of_the_Hidden_Ones_sends_more_assassins_with_those_that_attack	
+The Girl in the Fireplace	fixed	The_Girl_in_the_Fireplace_gives_a_noble_a_horse_and_time_travel	engine: a token's "prevent all damage that would be dealt to this token", stated in a line of its own, did nothing
+Roads Go Ever, Ever On	ok	Roads_Go_Ever_Ever_On_exiles_plains_hands_them_over_and_counts_those_in_play	
+The Akroan War	ok	The_Akroan_War_takes_a_creature_goads_the_rest_and_hurts_the_tapped	
+The Sea Devils	ok	The_Sea_Devils_deal_their_combat_damage_to_a_creature_of_that_player_too	
+Summon: Leviathan	ok	Summon_Leviathan_bounces_landlubbers_draws_for_the_sea_and_wards	
+The Mirari Conjecture	ok	The_Mirari_Conjecture_regrows_both_kinds_then_copies_them The_Mirari_Conjecture_lets_the_copy_aim_elsewhere	
+Firja's Retribution	ok	Firja_s_Retribution_lets_angels_destroy_the_weaker	
+King Narfi's Betrayal	fixed	King_Narfi_s_Betrayal_casts_from_both_graveyards_with_any_mana_on_its_two_turns	lowering: one card in all was exiled, not one from each graveyard
+Welcome to Sweettooth	ok	Welcome_to_Sweettooth_counts_one_and_the_foods	
+Summon: Titan	ok	Summon_Titan_mills_returns_the_lands_and_lends_their_number	
+The Triumph of Anax	ok	The_Triumph_of_Anax_grows_with_its_lore_and_ends_in_a_fight	
+Summon: Yojimbo	ok	Summon_Yojimbo_exiles_taxes_attackers_and_counts_strong_opponents	
+The Weatherseed Treaty	ok	The_Weatherseed_Treaty_is_read_ahead_from_the_chosen_chapter	
+Fall of the Thran	ok	Fall_of_the_Thran_destroys_all_lands_and_returns_them_by_twos	
+The Long Reach of Night // Animus of Night's Reach	ok	The_Long_Reach_of_Night_takes_a_card_or_a_creature_of_their_choice	
+Crystal Fragments // Summon: Alexander	ok	Crystal_Fragments_equips_and_turns_into_Alexander_who_shields_and_taps	
+Triumph of Gerrard	ok	Triumph_of_Gerrard_targets_only_my_strongest	
+Summon: Choco/Mog	ok	Summon_Choco_Mog_stampedes_four_times	
+Michiko's Reign of Truth // Portrait of Michiko	ok	Michiko_s_Reign_of_Truth_counts_each_artifact_or_enchantment_once	
+Tale of Tinúviel	ok	Tale_of_Tinuviel_protects_while_it_is_there_and_brings_one_back	
+The Aesir Escape Valhalla	ok	The_Aesir_Escape_Valhalla_trades_on_the_exiled_card_s_mana_value	
+Song of Eärendil	ok	Song_of_Earendil_scries_makes_two_tokens_and_teaches_flight	
+The Flame of Keld	ok	The_Flame_of_Keld_burns_the_hand_and_then_burns_hotter	
+Binding the Old Gods	ok	Binding_the_Old_Gods_destroys_fetches_and_makes_deadly	
+There and Back Again	ok	There_and_Back_Again_keeps_one_from_blocking_and_leads_to_Smaug	
+Boseiju Reaches Skyward // Branch of Boseiju	ok	Boseiju_Reaches_Skyward_finds_forests_saves_a_land_and_grows_a_branch	
+The Cave of Two Lovers	ok	The_Cave_of_Two_Lovers_finds_a_mountain_or_a_cave_and_bends_earth	
+The Bath Song	ok	The_Bath_Song_shuffles_away_any_number_and_adds_two_blue	
+Death in Heaven	ok	Death_in_Heaven_raises_the_exiled_creatures_as_face_down_cybermen	
+The Legend of Kyoshi // Avatar Kyoshi	ok	The_Legend_of_Kyoshi_draws_bends_an_island_and_becomes_her	
+Vault 87: Forced Evolution	ok	Vault_87_Forced_Evolution_takes_a_creature_and_mutates_it	
+The World Spell	ok	The_World_Spell_finds_permanents_that_arent_sagas_and_puts_two_in	
+The Antiquities War	ok	The_Antiquities_War_finds_an_artifact_and_makes_them_fives	
+The Mending of Dominaria	ok	The_Mending_of_Dominaria_mills_regrows_and_restores_the_lands	
+Kardur's Vicious Return	ok	Kardur_s_Vicious_Return_sacrifices_discards_and_brings_back	
+Down, Down to Goblin-town	ok	Down_Down_to_Goblin_town_robs_amasses_and_drains	
+The Cruelty of Gix	ok	The_Cruelty_of_Gix_is_read_ahead_to_rob_tutor_or_reanimate	
+Behold the Unspeakable // Vision of the Unspeakable	fixed	Behold_the_Unspeakable_shrinks_draws_by_the_hand_and_becomes_a_vision	lowering: "otherwise, scry 2, then draw two" drew the two also after drawing four
+The Parting of the Ways	fixed	The_Parting_of_the_Ways_suspends_travels_in_time_and_breaks_an_artifact	lowering/engine: every exiled card, lands too, got the time counters of all of them, and suspend wasn't asked of each
+Esper Origins // Summon: Esper Maduin	fixed	Esper_Origins_comes_back_from_the_graveyard_as_Maduin	lowering: "exile it" wasn't the spell, so it never came back as Maduin
+The Creation of Avacyn	fixed	The_Creation_of_Avacyn_hides_a_card_and_makes_her	lowering/engine: no life lost for the card turned up, and chapter III left it in exile
+Nightmares and Daydreams	ok	Nightmares_and_Daydreams_mills_by_mana_value_and_draws_by_the_graveyard	
+Tymaret Calls the Dead	ok	Tymaret_Calls_the_Dead_trades_a_card_for_a_zombie	
+The First Eruption	ok	The_First_Eruption_needs_a_mountain_for_its_last	
+Roll-Roll-Roll-Roll	ok	Roll_Roll_Roll_Roll_sends_mine_away_until_the_end_step	
+Origin of the Avengers	ok	Origin_of_the_Avengers_puts_in_a_small_hero_or_draws	
+Of Herbs and Stewed Rabbit	ok	Of_Herbs_and_Stewed_Rabbit_feeds_halflings Of_Herbs_and_Stewed_Rabbit_needs_no_creature_for_its_food	
+Ajani Fells the Godsire	ok	Ajani_Fells_the_Godsire_and_puts_a_cat_on_watch	
+Summon: Kujata	fixed	Summon_Kujata_strikes_two_freezes_three_and_burns_a_card	engine: the discarded card's mana value was read of the cards drawn since
+Origin of Iron Man	ok	Origin_of_Iron_Man_holds_a_creature_while_it_stays	
+Invasion of the Giants	ok	Invasion_of_the_Giants_reveals_one_to_hurt_and_cheapens_the_next	
+Korvold and the Noble Thief	ok	Korvold_and_the_Noble_Thief_plays_what_it_stole_this_turn	
+Fall of Gil-galad	ok	Fall_of_Gil_galad_sells_a_life_for_two_cards Fall_of_Gil_galad_needs_nobody_to_fight_and_lasts_the_turn	
+Summon: Esper Valigarmanda	fixed	Summon_Esper_Valigarmanda_pays_for_the_spells_it_took	lowering: one card in all was exiled, not one from each graveyard
+The Shattered States Era // Nameless Conqueror	ok	The_Shattered_States_Era_borrows_cheers_and_conquers	
+Scroll of Isildur	ok	Scroll_of_Isildur_steals_stuns_and_counts_the_tapped	
+Okiba Reckoner Raid // Nezumi Road Captain	ok	Okiba_Reckoner_Raid_drains_twice_and_leaves_a_captain	
+Summon: Ixion	ok	Summon_Ixion_holds_a_creature_and_strengthens_two	
+War of the Last Alliance	ok	War_of_the_Last_Alliance_calls_legends_and_strikes_twice	
+Oath of Eorl	ok	Oath_of_Eorl_musters_and_crowns	
+Summon: Anima	ok	Summon_Anima_draws_in_pain_and_ends_in_oblivion	
+Ballad of the Black Flag	ok	Ballad_of_the_Black_Flag_keeps_the_historic_and_cheapens_it	
+Kraven's Last Hunt	ok	Kraven_s_Last_Hunt_hits_with_the_greatest_power_in_the_graveyard	
+The Restoration of Eiganjo // Architect of Restoration	ok	The_Restoration_of_Eiganjo_rebuilds_for_a_discard	
+Awaken the Honored Dead	ok	Awaken_the_Honored_Dead_destroys_mills_and_awakens_for_a_discard	
+Summon: Primal Garuda	ok	Summon_Primal_Garuda_strikes_the_tapped_and_lifts_another	
+The Princess Takes Flight	ok	The_Princess_Takes_Flight_and_the_exiled_one_comes_home	
+Origin of Captain America	ok	Origin_of_Captain_America_trains_shields_and_stuns	
+Summon: Knights of Round	ok	Summon_Knights_of_Round_musters_twelve_and_makes_them_last	
+Yotia Declares War	fixed	Yotia_Declares_War_is_read_ahead_to_build_shoot_or_wake Yotia_Declares_War_deals_as_much_as_was_tapped	engine: "that much damage" after tapping any number of artifacts was none
+Swarming Goblins	ok	Swarming_Goblins_brings_one_two_or_three	
+Farideh's Fireball	ok	Farideh_s_Fireball_burns_both_or_only_them	
+Djinni Windseer	ok	Djinni_Windseer_scries_by_the_roll	
+Overwhelming Encounter	ok	Overwhelming_Encounter_pumps_or_puts_counters	
