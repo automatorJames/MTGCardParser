@@ -1615,7 +1615,7 @@ public static class Interpreter
                 var exiling = exile is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } chance }
                     ? chance with { Filter = (chance.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chance.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", false, "Manner")] } } : exile.Objects;
                 var objects = (exiling is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
-                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
+                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id)).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
@@ -6344,6 +6344,13 @@ public static class Interpreter
         state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Source: { } source } item
         && (item.Kind == StackKind.Triggered ? item.SourceZoneChanges : item.SourceOncePaid) is >= 0 and var then
         && source == id && state.Object(id) is { } obj && obj.ZoneChangeCount != then && !game.MovedWhileResolving(id);
+
+    /// <summary>
+    /// The same of a trigger that isn't about its source leaving: "when this creature deals combat damage to a player, exile it and the top
+    /// card of your library" (Jeskai Infiltrator) doesn't find one that has died since; "when this creature dies, exile it" does.
+    /// </summary>
+    static bool SourceLeftSince(Game game, GameState state, ObjectId id) =>
+        SourceIsAnother(game, state, id) && state.Stack.First(x => x.Id == game.ResolvingItem).Subject?.Object != id;
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
