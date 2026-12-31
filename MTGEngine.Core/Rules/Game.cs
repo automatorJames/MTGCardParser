@@ -2450,7 +2450,8 @@ public sealed partial class Game
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null, bool convoke = false)
     {
         var traits = Characteristics.Of(State, source);
-        foreach (var cost in ActivationTax(source, costs, effect).Concat(CostsAsPaid(costs, player, source)).Concat(ActivationExtraCosts(source, effect, player)))
+        var asked = ActivationTax(source, costs, effect).Concat(CostsAsPaid(costs, player, source)).Concat(ActivationExtraCosts(source, effect, player)).ToList();
+        foreach (var cost in asked)
             switch (cost)
             {
                 case TapSelf:
@@ -2463,7 +2464,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect, TapsItself: costs.Any(c => c is TapSelf))))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect, TapsItself: costs.Any(c => c is TapSelf), Held: HeldForSacrifice(asked, player, source))))
                         return false;
                     break;
                 // "Pay 1 life" as a cost, bare or as "{t}, pay 1 life:" lowers it.
@@ -3494,7 +3495,7 @@ public sealed partial class Game
         {
             xInCost = true;
             var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
-            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf)));
+            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf), Held: HeldForSacrifice(costsPaid, player, obj)));
             // "{x}…, exile x creature cards from your graveyard": no more than there are cards to exile.
             most = Math.Min(most, MostXOf(costsPaid, player, obj) ?? most);
             if (most < minX)
@@ -3572,7 +3573,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf))))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf), Held: HeldForSacrifice(costsPaid, player, obj, x))))
                         return;
                     spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
                     spentToActivate = spentToActivate is null ? _lastSpent : With(spentToActivate, _lastSpent);
