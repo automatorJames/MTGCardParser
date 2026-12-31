@@ -238,16 +238,20 @@ public static class Quantities
             // "For each zubera that died this turn", "the number of creatures that died this turn": each creature put into a graveyard
             // from the battlefield this turn, as it last was there (a filter with no zone would ask the battlefield, where none of
             // them is any longer).
-            case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } died } dying }
+            // "Each creature put into your graveyard from the battlefield this turn" (Asmira, Fresh Meat): tokens too, and those that have
+            // left the graveyard since, by whose graveyard it was.
+            case CountOf { Of: ObjectSelector { Filter: { Zone: null or { Zone: "Graveyard", Owner: not null }, With: { } with } died } dying }
                 when with.Any(x => x is Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] }, Span: "ThisTurn" } }):
             {
-                var rest = died with { With = with.Where(x => x is not Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] } } }).ToList() };
+                var rest = died with { Zone = null, With = with.Where(x => x is not Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] } } }).ToList() };
+                var whoseGraveyard = died.Zone?.Owner is { } graves ? Resolver.Players(graves, ctx).ToHashSet() : null;
                 // "Each creature that died under your control this turn" (Callous Sell-Sword): those its controller had as they died.
                 var diedUnder = with.OfType<Satisfying>().Select(x => x.Condition).OfType<Happened>().Select(x => x.Event).OfType<ObjectEvent>()
                     .FirstOrDefault(x => x.UnderControlOf is not null)?.UnderControlOf is { } underWhom ? Resolver.Players(underWhom, ctx).ToHashSet() : null;
                 return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard }
                     && (ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was && Characteristics.Of(ctx.State, was with { Zone = Zone.Battlefield }).IsCreature
                     && (diedUnder is null || diedUnder.Contains(was.Controller))
+                    && (whoseGraveyard is null || whoseGraveyard.Contains(was.Owner))
                     && !(dying.Other && x.Object == ctx.Source)
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
