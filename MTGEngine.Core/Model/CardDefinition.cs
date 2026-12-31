@@ -233,6 +233,8 @@ public sealed record CardDefinition(
                 }).ToList(),
             // (And what a card states in a line of its own: "prevent all damage that would be dealt to this token", The Girl in the Fireplace.)
             EffectLine stated => AsStatics(stated),
+            // ("Landfall — whenever a land you control enters, put a +1/+1 counter on Zabu", Ka-Zar of the Savage Land.)
+            LabeledAbility or FlavorAbility => Own(Unwrap(x)),
             _ => [x],
         };
         var abilities = (spec.Abilities ?? []).SelectMany(Own).ToImmutableList();
