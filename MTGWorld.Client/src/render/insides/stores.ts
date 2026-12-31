@@ -7,7 +7,7 @@ import { Model } from '../../art/models.ts'
 import { hex, lit, mix, Pixels } from '../../art/pixels.ts'
 import { boatModel, DIVE, duckModel, fishModel, gondolaModel, pools, tideManner } from '../../art/stores/tide.ts'
 import { BEAM } from '../../art/stores/odds/blue.ts'
-import { leaves, treeManner } from '../../art/stores/tree.ts'
+import { DOOR, doorModel, eyesModel, leaves, treeManner } from '../../art/stores/tree.ts'
 import { card, FRAMES } from '../../art/stores/kit.ts'
 import { armModel, binsModel, carModel, cogModel, cogManner, heldModel, RAIL, WHEELS } from '../../art/stores/cog.ts'
 import { camelModel, digManner, flyModel, grain, jawModel, ringModel, wingsModel } from '../../art/stores/dig.ts'
@@ -130,12 +130,15 @@ const tree = shops(4, { light: [255, 244, 200], sky: [168, 206, 150], bright: 0.
   manner: treeManner,
   more(kit, rooms) {
     const { area, shop } = rooms, [leaf, bright] = leaves(shop.tone)
-    for (const r of shop.rooms) for (const [u, k] of r.w > 11 ? [[3.4, 1], [r.w - 3.8, 1.1]] : [[3.6, 1]]) { const x = r.x + u, z = r.y, y = r.level > 1 ? UP : 0; kit.group.add(kit.soft(shaft([[x - 0.5 * k, y + 3, z + 1.6], [x + 0.5 * k, y + 3, z + 1.6]], [[x + 0.1, y + 0.03, z + 5.8], [x + 1.5 * k, y + 0.03, z + 5.8]], '#fff2b0'), 0.15)) }
+    for (const r of shop.rooms) if (r.w > 11 && (!r.look || r.look === 'glass')) for (const [u, k] of [[3.4, 1], [r.w - 3.8, 1.1]]) { const x = r.x + u, z = r.y, y = r.level > 1 ? UP : 0; kit.group.add(kit.soft(shaft([[x - 0.5 * k, y + 3, z + 1.6], [x + 0.5 * k, y + 3, z + 1.6]], [[x + 0.1, y + 0.03, z + 5.8], [x + 1.5 * k, y + 0.03, z + 5.8]], '#fff2b0'), 0.1)) }
     const flake = kit.keep(new THREE.PlaneGeometry(0.1, 0.07)), paint = [leaf, bright].map(c => kit.keep(new THREE.MeshLambertMaterial({ color: new THREE.Color(`rgb(${c.map(Math.round).slice(0, 3).join(',')})`), side: THREE.DoubleSide })))
     const falling = Array.from({ length: 22 }, (_, i) => { const m = new THREE.Mesh(flake, paint[i % 2]); kit.group.add(m); return m })
     const home = area.sites.find(s => s.piece === 'tree counter')!, half = shop.rooms.find(r => r.counter)!.w === 17 ? 1.5 : 2, s = loose(kit, squirrel(), home.x, 0.75, home.y - 0.3, home)
+    // Where the shop goes round the trunk somebody lives in it, who opens the door a little and shuts it again.
+    const trunk = area.sites.find(s => s.piece === 'tree trunk'), door = trunk && loose(kit, doorModel(shop.tone), trunk.x + DOOR.x, 0.02, trunk.y + DOOR.z + 0.045, trunk), eyes = trunk && loose(kit, eyesModel(), trunk.x + 0.06, 0.62, trunk.y + DOOR.z + 0.036, trunk)
     return (_, clock) => {
       falling.forEach((m, i) => { const t = (clock * 0.09 + hash2(i, 3, 1)) % 1, x = 1 + hash2(i, 7, 2) * (area.w - 2), z = 1.5 + hash2(i, 5, 4) * (area.h - 3), y = z < shop.ground ? UP : 0; m.visible = t < 0.72; m.position.set(x + Math.sin(clock * 0.9 + i) * 0.5, y + 3.6 - t * 5, z); m.rotation.set(clock * 1.3 + i, clock * 0.7 + i, 0) })
+      if (door && eyes) { const u = clock % 9, a = u < 5 ? 0 : u < 6 ? u - 5 : u < 7.8 ? 1 : Math.max(0, 1 - (u - 7.8) * 7); door.rotation.y = -a * a * (3 - 2 * a) * 1.1; eyes.visible = a > 0.3; eyes.scale.y = u > 6.8 && u < 6.95 ? 0.1 : 1 }
       // It runs a little, and sits a little.
       const t = (clock * 0.16) % 2, run = Math.floor(t * 4) / 4 + Math.min(0.25, ((t * 4) % 1) * 0.8) , u = run < 1 ? run : 2 - run
       s.position.x = home.x - half + u * half * 2; s.position.y = 0.75 + ((t * 4) % 1 < 0.31 ? Math.abs(Math.sin(clock * 16)) * 0.06 : 0); s.rotation.y = run < 1 ? 0 : Math.PI

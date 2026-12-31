@@ -83,7 +83,7 @@ const G: Keeper[] = [
     'Don\u2019t mind the swaying. The shop is up a tree, and there\u2019s a bit of wind.', 'The best swap is one where you both walk off thinking you won.',
     'My cousin {cross} has a shop in {crossTown}, twice as big as mine. I think that\u2019s showing off.', 'If you\u2019re carrying big creatures, stay near the trunk, please. The branch bends.'] },
   { family: 'Oldacorn', first: ['Fennel', 'Linden', 'Cedric', 'Nolan', 'Eamon', 'Alder', 'Barnet', 'Oswin', 'Tobias', 'Wendell'], look: 'forester', lines: [
-    'Mind the edge. We\u2019re high up, and there\u2019s no rail.', 'I don\u2019t buy and I don\u2019t sell. I swap. Lay your cards on the scales against one of mine.',
+    'Mind the edge. We\u2019re high up, and the rail is only string.', 'I don\u2019t buy and I don\u2019t sell. I swap. Lay your cards on the scales against one of mine.',
     'See one you like? Offer me a card or two for it. The scales will tell us if it\u2019s enough.', 'I pay a little over for the cards I\u2019m fond of. Ask me what sells here, and bring me those.',
     'If a card of mine has holes in it, that\u2019s the woodpecker. I\u2019ve spoken to him.', 'My scales are fair. I test them every morning with two acorns.',
     'That plank always bends like that. It has never broken. Nearly never.', 'Rare cards weigh more on my scales. So put up a good one, or a handful of small ones.',
