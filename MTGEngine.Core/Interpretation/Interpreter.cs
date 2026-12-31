@@ -2472,10 +2472,11 @@ public static class Interpreter
                 var moved = 0;
                 // "When this creature dies, … put this creature's counters on that token": one that has left has the counters it
                 // last had, put on the other without being taken from anything.
+                // A counter is moved only from where it is: nothing once this artifact has left (Costume Closet), unless its leaving is what the trigger is about.
                 // (Copied, not moved, its own counters are put on itself too: Denry Klin sees himself enter.)
                 var holders = from.Where(x => move.Copy || !to.Contains(x) || from.Count > 1)
                     .Select(x => game.State.Object(x) is { Zone: Zone.Battlefield } live ? (Holder: live, Live: true) : (Holder: game.State.LastKnownOf(x), Live: false))
-                    .Where(x => x.Holder is not null).ToList();
+                    .Where(x => x.Holder is not null && (x.Live || move.Copy || ctx.TriggerSubject?.Object == x.Holder.Id)).ToList();
                 foreach (var (holder, live) in holders)
                     foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key) && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
                     {
