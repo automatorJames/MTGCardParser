@@ -11,7 +11,8 @@ namespace MTGRulesIR.Lowering;
 /// creature. That creature can't be blocked this turn" (Trygon Prime): the one just named.</item>
 /// <item>"Whenever equipped creature blocks or becomes blocked by a Vampire, destroy that creature" (Wooden Stake): the Vampire. "Whenever a
 /// creature dealt damage by enchanted creature this turn dies, put a +1/+1 counter on that creature" (Vampiric Embrace): the enchanted one.
-/// "Whenever a creature dealt damage by this creature this turn dies, return it" (Dread Slaver): what died.</item>
+/// "Whenever a creature dealt damage by this creature this turn dies, return it" (Dread Slaver): what died. "Whenever a creature you control becomes the
+/// target of …, put a +1/+1 counter on target creature you control other than that creature" (Pawpatch Recruit): the one targeted first.</item>
 /// <item>"Whenever a creature is put into your graveyard from the battlefield, you may sacrifice this enchantment. If you do, return that
 /// card" (Angelic Renewal): not the enchantment.</item>
 /// <item>"Put three -1/-1 counters on target creature. Its controller loses 3 life unless they sacrifice another nonland permanent" (Torment
@@ -103,6 +104,9 @@ public static class WhichOneIsMeant
             PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ControllerOf, Of: ObjectSelector { Quantifier: Quantifier.Attached } worn } } =>
                 node => node is UnlessPaid { Payment.Cost: ActionCost { Action: Sacrifice { Objects: ObjectSelector { Other: true } another } given } cost } unless
                     ? unless with { Payment = unless.Payment with { Cost = cost with { Action = given with { Objects = OtherThan(another, worn with { Binding = null }) } } } } : node,
+            // "Whenever a creature you control becomes the target of …, put a +1/+1 counter on target creature you control other than that creature" (Pawpatch Recruit).
+            ObjectEvent { Events: ["BecomesTarget"], Subject: ObjectSelector { Quantifier: Quantifier.Any, Binding: { } aimedAt } } =>
+                node => node is Related { Relation: Relation.OtherThan, To: Reference { Binding: null, Text: "that creature" or "that permanent" } that } other ? other with { To = that with { Binding = aimedAt } } : node,
             _ => null,
         };
         return change is null ? ability : triggered with { Effect = (Effect)SelfReferenceRepair.Rewrite(effect, change) };
