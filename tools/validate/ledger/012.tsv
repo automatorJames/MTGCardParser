@@ -1,0 +1,131 @@
+Akki Coalflinger	ok	Akki_Coalflinger_lends_first_strike_to_attackers_alone	
+Dwarven Pony	ok	Dwarven_Pony_takes_a_Dwarf_past_whoever_has_a_Mountain	
+Whalebone Glider	ok	Whalebone_Glider_lifts_a_creature_of_power_three_or_less	
+Devoted Caretaker	ok	Devoted_Caretaker_guards_against_instants_and_sorceries_but_not_abilities Devoted_Caretaker_guards_a_land_until_end_of_turn	
+War Screecher	ok	War_Screecher_raises_your_other_creatures	
+Scroll of the Masters	ok	Scroll_of_the_Masters_gives_as_much_as_there_was_lore	
+Bone Flute	ok	Bone_Flute_weakens_all_creatures_there_are	
+Aegis of the Meek	ok	Aegis_of_the_Meek_shelters_only_a_1_1	
+Abbey Matron	ok	Abbey_Matron_hardens_herself	
+Hisoka's Guard	fixed	Hisokas_Guard_shrouds_another_creature_while_it_stays_tapped	engine: "for as long as this creature remains tapped" came back when it was tapped again
+Ashnod's Battle Gear	fixed	Gear_works_on_one_creature_while_it_stays_tapped	engine: "for as long as this artifact remains tapped" came back when it was tapped again
+Thran Weaponry	fixed	Thran_Weaponry_arms_all_creatures_there_are_while_it_stays_tapped Thran_Weaponry_has_an_echo	engine: "for as long as this artifact remains tapped" came back when it was tapped again
+Endoskeleton	fixed	Gear_works_on_one_creature_while_it_stays_tapped Endoskeleton_moves_from_one_creature_to_the_next	engine: "for as long as this artifact remains tapped" came back when it was tapped again
+Archway of Innovation	ok	Archway_of_Innovation_enters_tapped_without_an_Island Archway_of_Innovation_lets_artifacts_pay_for_the_next_spell	
+Autonomous Assembler	ok	Autonomous_Assembler_comes_large_or_small	
+Dueling Coach	ok	Dueling_Coach_trains_those_already_trained	
+Drannith Ruins	ok	Lands_that_grow_what_entered_this_turn	
+Ent-Draught Basin	ok	Ent_Draught_Basin_feeds_a_creature_of_power_X	
+Novijen, Heart of Progress	ok	Lands_that_grow_what_entered_this_turn	
+Gallia, the Merrymaker	ok	Gallia_sends_a_newcomer_straight_into_battle	
+Tempered Veteran	ok	Tempered_Veteran_hardens_the_hardened_cheaply	
+Gnarled Effigy	ok	Gnarled_Effigy_withers_a_creature	
+That Which Was Taken	ok	That_Which_Was_Taken_makes_another_permanent_last_while_it_is_there	
+Accursed Duneyard	ok	Accursed_Duneyard_regenerates_the_undead	
+Clockwork Gnomes	ok	Clockwork_Gnomes_mend_an_artifact_creature	
+Orcish Healer	ok	Orcish_Healer_heals_black_and_green_or_forbids_it	
+Chainbreaker	ok	Chainbreaker_strikes_off_its_own_chains	
+Pentagram of the Ages	ok	Pentagram_of_the_Ages_stops_the_chosen_source_once	
+Frontier Guide	ok	Frontier_Guide_finds_a_basic_land	
+Lin Sivvi, Defiant Hero	ok	Lin_Sivvi_calls_a_Rebel_that_costs_X_or_less Lin_Sivvi_puts_a_dead_Rebel_under_the_library	
+Elvish Clancaller	ok	Elvish_Clancaller_calls_another	
+Citanul Flute	ok	Citanul_Flute_finds_a_creature_that_costs_X_or_less	
+Dragonstorm Forecaster	fixed	Dragonstorm_Forecaster_finds_either_of_two_cards	lowering: "a card named A or B" was one long name, so nothing was found
+Planar Portal	ok	Planar_Portal_finds_any_card_and_shows_none	
+Three Tree City	ok	Three_Tree_City_gives_mana_for_creatures_of_the_chosen_type	
+Pyramid of the Pantheon	ok	Pyramid_of_the_Pantheon_pays_threefold_once_it_is_built	
+Clan Guildmage	ok	Clan_Guildmage_wakes_a_land_of_yours_for_a_turn Clan_Guildmage_keeps_a_creature_from_blocking	
+Balduvian Frostwaker	ok	Balduvian_Frostwaker_wakes_a_snow_land_for_good	
+Woodwraith Corrupter	ok	Woodwraith_Corrupter_wakes_a_Forest_for_good	
+Mistform Wakecaster	ok	Mistform_Wakecaster_makes_your_creatures_one_kind	
+Disciple of Kangee	ok	Disciple_of_Kangee_turns_a_creature_blue_and_lifts_it	
+Tyrite Sanctum	ok	Tyrite_Sanctum_raises_a_god_that_lasts	
+Ashnod's Cylix	fixed	Ashnods_Cylix_leaves_a_player_one_card_of_three	lowering: the ability's controller, not the target player, chose the card put back
+Soulcipher Board // Cipherbound Spirit	ok	Soulcipher_Board_loses_an_omen_for_a_creature_card_in_your_graveyard Soulcipher_Board_sets_its_Spirit_free	
+Gilt-Leaf Seer	ok	Gilt_Leaf_Seer_orders_the_top_two	
+Instrument of the Bards	ok	Instrument_of_the_Bards_sings_of_a_creature_as_costly_as_its_harmony Instrument_of_the_Bards_may_go_without_harmony	
+Perception Bobblehead	ok	Perception_Bobblehead_casts_from_as_many_cards_as_there_are_Bobbleheads	
+Mayael the Anima	ok	Mayael_brings_down_something_with_power_five	
+Icon of Ancestry	ok	Icon_of_Ancestry_raises_and_finds_its_kin	
+Heroes' Podium	fixed	Heroes_Podium_makes_heroes_of_heroes	engine: each legendary creature counted itself among the "other" ones
+Loot, Exuberant Explorer	ok	Loot_lets_you_play_two_lands Loot_finds_a_creature_your_lands_could_pay	
+Mtenda Griffin	ok	Mtenda_Griffin_changes_places_with_a_dead_Griffin_in_your_upkeep	
+Geth, Thane of Contracts	ok	Geth_lends_a_creature_life_once	
+Nephalia Smuggler	ok	A_borrowed_creature_is_sent_away_and_comes_back	
+Mike, the Dungeon Master	ok	Mike_brings_back_whoever_fell_this_turn	
+Distinguished Conjurer	ok	A_borrowed_creature_is_sent_away_and_comes_back	
+Triad of Fates	ok	Triad_of_Fates_deals_with_whom_it_marked	
+Ruin Ghost	ok	Ruin_Ghost_renews_a_land	
+Cyclopean Snare	ok	Cyclopean_Snare_taps_and_comes_home	
+Thran Tome	ok	Thran_Tome_loses_the_card_your_opponent_picks	
+Cabal Interrogator	ok	Cabal_Interrogator_takes_one_of_the_cards_they_show	
+Yenna, Redtooth Regent	fixed	Yenna_copies_an_enchantment_that_has_no_double Yenna_wakes_and_scries_for_an_Aura	engine: a token copy of an Aura entered attached to nothing and was gone
+Willowdusk, Essence Seer	ok	Willowdusk_gives_the_greater_of_life_gained_and_lost	
+Goblin Sappers	ok	Goblin_Sappers_get_a_creature_through_and_blow_it_up	
+Zimone, Quandrix Prodigy	ok	Zimone_draws_twice_with_eight_lands Zimone_may_put_down_a_land_tapped	
+Orochi Eggwatcher // Shidako, Broodmistress	ok	Orochi_Eggwatcher_flips_with_ten_creatures Shidako_feeds_one_creature_to_another	
+Collector's Cage	ok	Collectors_Cage_opens_for_three_different_powers	
+Jushi Apprentice // Tomoya the Revealer	ok	Jushi_Apprentice_flips_with_nine_cards	
+Lumengrid Augur	ok	Lumengrid_Augur_wakes_for_a_discarded_artifact	
+Treasure Map // Treasure Cove	ok	Treasure_Map_leads_to_a_cove	
+Wand of Ith	ok	Wand_of_Ith_asks_life_for_a_card	
+Zoologist	ok	Zoologist_releases_a_creature_or_buries_the_card	
+Druidic Satchel	ok	Druidic_Satchel_yields_by_the_kind_of_card	
+Cellar Door	ok	Cellar_Door_opens_on_the_bottom_card	
+Graveyard Shovel	ok	Graveyard_Shovel_has_a_player_give_up_a_dead_card	
+Bison Whistle	fixed	Bison_Whistle_calls_a_Bison_first	engine: a Bison put onto the battlefield was then moved to the hand as a creature card
+Bucolic Ranch	ok	Bucolic_Ranch_looks_for_a_Mount Bucolic_Ranch_has_colors_for_a_Mount_alone	
+Candles of Leng	ok	Candles_of_Leng_burn_out_on_a_name_already_dead	
+Holy Justiciar	ok	Holy_Justiciar_banishes_Zombies	
+Scrying Sheets	ok	Scrying_Sheets_draws_snow_with_snow	
+Helldozer	ok	Helldozer_goes_on_after_a_nonbasic_land	
+Wirefly Hive	ok	Wirefly_Hive_breeds_or_loses_every_Wirefly	
+The Gold Saucer	ok	The_Gold_Saucer_pays_out_and_takes_prizes	
+Dakra Mystic	ok	Dakra_Mystic_buries_or_gives_what_each_reveals	
+Woeleecher	ok	Woeleecher_drinks_a_minus_counter	
+Sanctuary Wall	ok	Sanctuary_Wall_may_stun_at_its_own_cost	
+Goblin Archaeologist	ok	Goblin_Archaeologist_digs_or_is_buried	
+Sorcerer's Strongbox	ok	Sorcerers_Strongbox_opens_on_a_won_flip	
+Stiltzkin, Moogle Merchant	ok	Stiltzkin_draws_for_what_he_hands_over	
+Durkwood Tracker	ok	Durkwood_Tracker_trades_blows_with_an_attacker_if_it_is_there	
+League Guildmage	ok	League_Guildmage_draws League_Guildmage_copies_a_spell_that_costs_X	
+Echo Mage	ok	Echo_Mage_echoes_louder_with_each_level	
+Saheeli, the Sun's Brilliance	ok	Saheeli_copies_a_creature_as_a_hasty_artifact_for_a_turn	
+The Fire Crystal	ok	The_Fire_Crystal_copies_a_creature_for_a_turn	
+Shorikai, Genesis Engine	ok	Shorikai_is_crewed_by_its_Pilots_as_if_they_were_stronger	
+Hornet Cannon	ok	Hornet_Cannon_shoots_a_Hornet Hornet_Cannon_destroys_its_Hornet_and_so_can_fail	
+Collector's Vault	ok	Collectors_Vault_trades_a_card_and_adds_a_Treasure	
+Cemetery Reaper	ok	Cemetery_Reaper_makes_Zombies_of_the_dead	
+Emil, Vastlands Roamer	ok	Emil_grows_a_Fractal_by_differently_named_lands	
+Baru, Wurmspeaker	ok	Baru_pays_less_for_a_bigger_Wurm	
+Berta, Wise Extrapolator	ok	Berta_grows_with_costlier_spells_and_makes_mana_of_it	
+Stitcher's Apprentice	ok	Stitchers_Apprentice_makes_one_and_gives_one	
+Viashino Heretic	ok	Viashino_Heretic_burns_the_owner_of_an_artifact	
+Goblin Tinkerer	ok	Goblin_Tinkerer_suffers_for_what_it_breaks	
+Tahngarth, Talruum Hero	ok	Tahngarth_trades_blows	
+Abyssal Hunter	ok	Abyssal_Hunter_taps_and_strikes_with_its_power	
+Rin and Seri, Inseparable	ok	Rin_and_Seri_count_dogs_and_cats	
+Bullwhip	ok	Bullwhip_drives_a_creature_to_attack	
+Stun Sniper	ok	Stun_Sniper_wounds_and_taps	
+Arbalest Elite	ok	Arbalest_Elite_shoots_into_combat_and_rests_a_turn	
+Atreus, Impulsive Son	ok	Atreus_draws_for_experience	
+Nin, the Pain Artist	ok	Nin_pays_pain_with_cards	
+Mystifying Maze	ok	Mystifying_Maze_loses_an_attacker_until_the_end_step	
+Dragon Mask	ok	A_creature_grows_and_is_gone_at_the_end_step	
+Thawing Glaciers	ok	Ruin_Ghost_renews_a_land Thawing_Glaciers_fetch_a_land_and_come_home_in_the_cleanup	
+Puffer Extract	ok	A_creature_grows_and_is_gone_at_the_end_step Only_a_sacrifice_ends_the_indestructible	
+Zirilan of the Claw	ok	Zirilan_borrows_a_Dragon_from_the_library	
+Celestial Sword	ok	A_creature_grows_and_is_gone_at_the_end_step Only_a_sacrifice_ends_the_indestructible	
+Incandescent Soulstoke	ok	Incandescent_Soulstoke_kindles_an_Elemental_for_a_turn	
+Rag Man	ok	Rag_Man_robs_a_creature_card_in_your_turn	
+Ring of Renewal	ok	Ring_of_Renewal_discards_before_it_draws	
+Geier Reach Sanitarium	ok	Geier_Reach_Sanitarium_has_everyone_trade_a_card	
+Kill Switch	fixed	Kill_Switch_holds_other_artifacts_down_until_it_wakes	engine: untapping, it let its controller's other artifacts untap in the same untap step
+Entrancing Lyre	fixed	Entrancing_Lyre_holds_a_creature_while_it_plays	engine: "for as long as this artifact remains tapped" came back when it was tapped again
+Samite Alchemist	ok	Samite_Alchemist_shields_a_creature_and_lays_it_down	
+Gwafa Hazid, Profiteer	ok	Gwafa_Hazid_buys_a_creature_off	
+Silent Gravestone	ok	Silent_Gravestone_guards_graveyards_and_then_empties_them	
+Mirror of Galadriel	ok	Mirror_of_Galadriel_is_clearer_with_legends	
+Castle Locthwain	ok	Castle_Locthwain_gives_a_card_for_blood	
+Bone Mask	ok	Bone_Mask_takes_cards_for_the_damage	
+Cori Mountain Monastery	ok	Cori_Mountain_Monastery_lends_its_top_card_until_your_next_turn_ends	
