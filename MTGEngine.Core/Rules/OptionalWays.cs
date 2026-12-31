@@ -46,7 +46,7 @@ public sealed partial class Game
     IEnumerable<string> OpenOptions(GameObject obj, PlayerId player)
     {
         var (card, mana) = (obj.Card, obj.Card.ManaCost.WithX(0));
-        if (Kickers(card).Any(k => k.Cost.X == 0 && AffordsMana(obj, player, mana.Plus(k.Cost)))
+        if (Kickers(card).Any(k => k.Cost.X == 0 && AffordsMana(PaidAs(obj, ["Kicked"]), player, mana.Plus(k.Cost)))
             || card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords).Any(k => CardDefinition.Normalize(k.Keyword) == "Kicker" && k.Cost is not null and not MTGRulesIR.Model.PayMana
                 && AdditionalPayable(k.Cost, player, obj.Id, 0) && AffordsOnTop(k.Cost, mana, player, obj.Id)))
             yield return "Kicked";

@@ -84,6 +84,10 @@ public sealed partial class Game
     /// <summary>The permanents being sacrificed for the spell's own reduction, which make none of its mana: a Treasure is spent once, for one or the other.</summary>
     ImmutableHashSet<ObjectId> _heldForCost;
 
+    /// <summary>The spell as it is being paid for: kicked, where a kicker is among its <paramref name="options"/>, for mana "only to cast kicked spells".</summary>
+    static GameObject PaidAs(GameObject spell, IEnumerable<string> options) =>
+        options.Contains("Kicked") ? spell with { CastWith = (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("Kicked") } : spell;
+
     ManaPayment.Purpose SpellPurpose(GameObject spell, AlternativeCost cast = null, int x = 0) => new(Spell: spell, Held: _heldForCost, From: cast?.ManaFrom as ObjectSelector) { X = x };
 
     const string ExiledForCostBinding = "#exiledForCost";
@@ -397,12 +401,18 @@ public sealed partial class Game
                 mana = AsGeneric(mana);
         }
 
+        // An optional cost on top of the others: paid as the spell itself is, with convoke and with mana that may be spent on such a
+        // spell only ("only to cast creature spells", "only to cast kicked spells").
+        bool AffordsWith(ManaCost cost, string how = null) =>
+            ManaPayment.CanPay(State, player, CostToCast(obj, player, cost, null), HasConvoke(obj, card, player),
+                SpellPurpose(PaidAs(obj, how is null ? options : options.Append(how)), thisWay, x));
+
         // Kicker: an optional additional mana cost, decided as the spell is cast ("kicker {x}": with the x chosen).
         foreach (var (listedKicker, symbols) in Kickers(card))
             // ("Kicker {x}. X can't be 0": Thieving Skydiver isn't kicked for nothing.)
             if ((listedKicker.X == 0 || x > 0 || !card.Abilities.OfType<ActivationLimits>().Any(a => a.Timings.Any(t => t is { Kind: "XCantBeZero", Keyword: "Kicker" })))
                 && (listedKicker.X > 0 ? KickerWithX(card, listedKicker, x, player, obj, mana) : listedKicker) is { } kicker
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && (PaidForTargets(card, player, id, x, options, "Kicked") ?? Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes))
+                && AffordsWith(mana.Plus(kicker), "Kicked") && (PaidForTargets(card, player, id, x, options, "Kicked") ?? (!free && !AffordsWith(mana) || Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)))
             {
                 mana = mana.Plus(kicker);
                 // A second kicker paid ("kicker {b} and/or {r}") is "kicked twice", numbered as multikicker's payments are;
@@ -420,7 +430,7 @@ public sealed partial class Game
             var planned = new List<Effect>();
             var extra = ImmutableHashSet.CreateBuilder<string>();
             if (AdditionalPayable(keyword.Cost, player, id, 0) && PlanAdditional(keyword.Cost, player, id, 0, ref trial, planned, extra)
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && (PaidForTargets(card, player, id, x, options, "Kicked") ?? Decide(new YesNo(player, "Pay kicker?")).Yes))
+                && AffordsWith(trial, "Kicked") && (PaidForTargets(card, player, id, x, options, "Kicked") ?? Decide(new YesNo(player, "Pay kicker?")).Yes))
             {
                 mana = trial;
                 actions.AddRange(planned);
@@ -437,7 +447,7 @@ public sealed partial class Game
         {
             var symbols = string.Concat(((MTGRulesIR.Model.PayMana)multikicker.Cost).Symbols).ToLowerInvariant();
             var kicker = ManaCost.Parse(symbols);
-            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay multikicker {kicker} (paid {times} times so far)?")).Yes; times++)
+            for (var times = 0; AffordsWith(mana.Plus(kicker), "Kicked") && Decide(new YesNo(player, $"Pay multikicker {kicker} (paid {times} times so far)?")).Yes; times++)
             {
                 mana = mana.Plus(kicker);
                 // The options are a set, so the second and later payments are numbered ("Kicked", "Kicked2", …).
@@ -453,7 +463,7 @@ public sealed partial class Game
         foreach (var squad in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Where(x => CardDefinition.Normalize(x.Keyword) == "Squad" && x.Cost is MTGRulesIR.Model.PayMana).ToList())
         {
             var squadCost = ManaCost.Parse(string.Concat(((MTGRulesIR.Model.PayMana)squad.Cost).Symbols).ToLowerInvariant());
-            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(squadCost), null)) && Decide(new YesNo(player, $"Pay squad {squadCost} (paid {times} times so far)?")).Yes; times++)
+            for (var times = 0; AffordsWith(mana.Plus(squadCost)) && Decide(new YesNo(player, $"Pay squad {squadCost} (paid {times} times so far)?")).Yes; times++)
             {
                 mana = mana.Plus(squadCost);
                 options.Add(++squads == 1 ? "Squad" : $"Squad{squads}");
@@ -470,7 +480,7 @@ public sealed partial class Game
                 var planned = new List<Effect>();
                 if (SquadTimes(squad.Cost, times + 1) is not { } together || !AdditionalPayable(together, player, id, 0)
                     || !PlanAdditional(squad.Cost, player, id, 0, ref trial, planned, ImmutableHashSet.CreateBuilder<string>())
-                    || !ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null))
+                    || !AffordsWith(trial)
                     || !Decide(new YesNo(player, $"Pay squad: {Interpreter.Describe(squad.Cost)} (paid {times} times so far)?")).Yes)
                     break;
                 mana = trial;
@@ -485,7 +495,7 @@ public sealed partial class Game
         var grantedReplicates = GrantedKeywords(State, obj, player).Where(k => CardDefinition.Normalize(k.Keyword) == "Replicate" && k.Cost is PayMana)
             .Select(k => ManaCost.Parse(string.Concat(((PayMana)k.Cost).Symbols)).WithX(x));
         foreach (var replicate in OptionalCosts(card, "Replicate").Concat(grantedReplicates).ToList())
-            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(replicate), null)) && Decide(new YesNo(player, $"Pay replicate {replicate} (paid {times} times so far)?")).Yes; times++)
+            for (var times = 0; AffordsWith(mana.Plus(replicate)) && Decide(new YesNo(player, $"Pay replicate {replicate} (paid {times} times so far)?")).Yes; times++)
             {
                 mana = mana.Plus(replicate);
                 options.Add(++replicated == 1 ? "Replicated" : $"Replicated{replicated}");
@@ -493,7 +503,7 @@ public sealed partial class Game
 
         // "Buyback costs cost {2} less."
         foreach (var buyback in OptionalCosts(card, "Buyback").Select(x => x.AdjustGeneric(KeywordCostChange(player, "Buyback"))).ToList())
-            if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(buyback), null)) && Decide(new YesNo(player, $"Pay buyback {buyback}?")).Yes)
+            if (AffordsWith(mana.Plus(buyback)) && Decide(new YesNo(player, $"Pay buyback {buyback}?")).Yes)
             {
                 mana = mana.Plus(buyback);
                 options.Add("Buyback");
@@ -506,7 +516,7 @@ public sealed partial class Game
             var planned = new List<Effect>();
             var extra = ImmutableHashSet.CreateBuilder<string>();
             if (!options.Contains("Buyback") && AdditionalPayable(keyword.Cost, player, id, 0) && PlanAdditional(keyword.Cost, player, id, 0, ref trial, planned, extra)
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && Decide(new YesNo(player, "Pay buyback?")).Yes)
+                && AffordsWith(trial) && Decide(new YesNo(player, "Pay buyback?")).Yes)
             {
                 mana = trial;
                 actions.AddRange(planned);
@@ -543,7 +553,7 @@ public sealed partial class Game
 
         // Offspring: an optional additional cost; a 1/1 copy as it enters (KeywordAbilities).
         foreach (var offspring in OptionalCosts(card, "Offspring"))
-            if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(offspring), null)) && Decide(new YesNo(player, $"Pay offspring {offspring}?")).Yes)
+            if (AffordsWith(mana.Plus(offspring)) && Decide(new YesNo(player, $"Pay offspring {offspring}?")).Yes)
             {
                 mana = mana.Plus(offspring);
                 options.Add("Offspring");
@@ -650,7 +660,7 @@ public sealed partial class Game
         var total = options.Contains("FaceDown") ? FaceDownCost(obj, player, free) : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
-        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay, x)) || LifeShort(actions, player, id, x, bySelector))
+        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(PaidAs(obj, options), thisWay, x)) || LifeShort(actions, player, id, x, bySelector))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
@@ -669,7 +679,7 @@ public sealed partial class Game
             actions.Add(sacrifice.Action);
         }
         // "Tap two untapped creatures and/or lands you control": chosen before the mana is paid, so none of it comes from them.
-        if (!ChooseTapped(actions, obj, player, x, () => ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay, x))))
+        if (!ChooseTapped(actions, obj, player, x, () => ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(PaidAs(obj, options), thisWay, x))))
             return;
         // "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks).
         var standingLife = StandingAdditionalLife(obj, player, bySelector);
@@ -685,7 +695,7 @@ public sealed partial class Game
         var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
         var floating = State.Player(player).Pool.Total;
         // "Spend this mana only to cast face-down spells": the spell as it is being cast.
-        if (!Pay(player, total, HasConvoke(obj, card, player), SpellPurpose(options.Contains("FaceDown") ? obj with { FaceDown = true } : obj, thisWay, x)))
+        if (!Pay(player, total, HasConvoke(obj, card, player), SpellPurpose(PaidAs(options.Contains("FaceDown") ? obj with { FaceDown = true } : obj, options), thisWay, x)))
             return;
         var spent = _lastSpent;
         var spentFrom = _lastSpentFrom;
@@ -815,7 +825,9 @@ public sealed partial class Game
         if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
             return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
         // (What is tapped for the cost makes none of the mana: Fear of Exposure off two lands and two more.)
-        return HoldingTapped(obj, player, () => AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player))))
+        return HoldingTapped(obj, player, () => AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)))
+                // (With mana for kicked spells only, it may be affordable kicked and not otherwise.)
+                || Kickers(obj.Card).Any(k => k.Cost.X == 0 && AffordsMana(PaidAs(obj, ["Kicked"]), player, mana.Plus(k.Cost).Plus(RequiredAdditionalMana(obj, player)))))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
 
@@ -1082,7 +1094,7 @@ public sealed partial class Game
     {
         var card = obj.Card;
         var withX = OneOfEachColorX(card) ? kicker with { XColors = [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green] } : kicker;
-        var most = Math.Max(0, PayableXOrNone(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost.Plus(withX), null))));
+        var most = Math.Max(0, PayableXOrNone(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost.Plus(withX), null), SpellPurpose(PaidAs(obj, ["Kicked"])))));
         return OneOfEachColorX(card) ? Math.Min(most, 5) : most;
     }
 
@@ -1095,7 +1107,7 @@ public sealed partial class Game
         var left = new List<string> { "{w}", "{u}", "{b}", "{r}", "{g}" };
         for (var i = 0; i < x; i++)
         {
-            var color = left.FirstOrDefault(c => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(paying).Plus(ManaCost.Parse(c)), null)));
+            var color = left.FirstOrDefault(c => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(paying).Plus(ManaCost.Parse(c)), null), HasConvoke(obj, card, player), SpellPurpose(PaidAs(obj, ["Kicked"]))));
             if (color is null)
                 return null;
             paying = paying.Plus(ManaCost.Parse(color));
