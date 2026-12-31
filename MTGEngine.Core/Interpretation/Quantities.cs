@@ -996,7 +996,7 @@ public static class Quantities
                         ? resolved
                         : devotion.Of is Reference ? (ctx.TriggerSubject is { IsObject: true } its ? [its.Object.Value] : ctx.Source is { } own ? [own] : []) : [])
                         .Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).Where(x => x is not null);
-                var devotionTotal = counted.Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
+                var devotionTotal = counted.Sum(x => colors.Sum(c => x.ManaCostNow.Colored.GetValueOrDefault(c)) + x.ManaCostNow.Hybrid.Count(h => h.Any(colors.Contains)) + x.ManaCostNow.TwoOrColors.Count(colors.Contains) + x.ManaCostNow.Phyrexians.Count(p => p.Any(colors.Contains)));
                 // "Your devotion to each color and each combination of colors is increased by one" (a player's devotion, not one object's).
                 // Read from the permanents' printed abilities: devotion decides whether a god is a creature, so going through the
                 // active statics (which compute characteristics) would come back here.

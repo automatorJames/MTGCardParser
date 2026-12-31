@@ -95,8 +95,14 @@ public sealed record GameObject(
     /// Its mana value: a split card's is both halves' together, but on the stack (709.4); on the stack, X is what was chosen for
     /// it, and 0 anywhere else (202.3e).
     /// </summary>
-    public int ManaValue => Zone == Zone.Battlefield && Game.IsRoom(this) && Game.UnlockedDoorsOf(this) is not 1 and var doors ? doors == 0 ? 0 : Card.ManaCost.ManaValue + ((Transformed ? FrontFace : Card.Back)?.ManaCost.ManaValue ?? 0)
+    public int ManaValue => InDisguise ? ManaCostNow.ManaValue : Zone == Zone.Battlefield && Game.IsRoom(this) && Game.UnlockedDoorsOf(this) is not 1 and var doors ? doors == 0 ? 0 : Card.ManaCost.ManaValue + ((Transformed ? FrontFace : Card.Back)?.ManaCost.ManaValue ?? 0)
         : (BothHalves ? Card.ManaCost.ManaValue + Card.Back.ManaCost.ManaValue : Card.ManaCost.ManaValue) + (Zone == Zone.Stack ? Card.ManaCost.X * XPaid : 0);
+
+    /// <summary>Whether it's a spell or permanent with a mana cost other than its card's: face down it has none (708.2), cast as a prototype it has the prototype's (718.3b).</summary>
+    bool InDisguise => Zone is Zone.Battlefield or Zone.Stack && (FaceDown || WasCastWith("Prototyped"));
+
+    /// <summary>Its mana cost as it stands now, for its mana value and for devotion.</summary>
+    public ManaCost ManaCostNow => !InDisguise ? Card.ManaCost : FaceDown ? ManaCost.Free : Characteristics.Prototyped(Card).ManaCost;
 
     public bool OnBattlefield => Zone == Zone.Battlefield;
 
