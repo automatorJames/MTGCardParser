@@ -118,13 +118,19 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
     }
 
-    /// <summary>The cards on an adventure in exile whose permanent half <paramref name="player"/> could cast now.</summary>
+    /// <summary>The cards on an adventure in exile whose permanent half <paramref name="player"/> could cast now, or play as the land it is (Zanarkand).</summary>
     IEnumerable<LegalAction> AdventureCastActions(PlayerId player, bool sorcerySpeed)
     {
         foreach (var obj in State.Player(player).ZoneList(Zone.Exile).Select(State.Object).Where(x => x is { Zone: Zone.Exile } && x.Chosen(OnAnAdventure) is not null).ToList())
         {
             var card = obj.Card;
-            if (card.IsLand || Forbidden(player, obj) || !(sorcerySpeed || card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
+            if (card.IsLand)
+            {
+                if (sorcerySpeed && State.Player(player).LandsPlayedThisTurn < LandPlays(player) && !Forbidden(player, obj))
+                    yield return new PlayLand(obj.Id);
+                continue;
+            }
+            if (Forbidden(player, obj) || !(sorcerySpeed || card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id) || !ModesAvailable(card, player, obj.Id) || !CanAffordToCast(obj, player))
                 continue;
