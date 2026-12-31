@@ -69,10 +69,12 @@ public static class ManaPayment
         bool Spell(Selector what, GameObject spell) => what switch
         {
             // ("Spells from your graveyard", "from exile": a card about to be cast is where it will have been cast from.)
-            ObjectSelector { Filter: var filter } => Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, Game.AsCast(spell, spell.Controller), controller, sourceId),
+            ObjectSelector { Filter: var filter } => Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, BeingCast(spell), controller, sourceId),
             Union { Members: var members } => members.Any(m => Spell(m, spell)),
             _ => true,
         };
+        // ("From anywhere other than your hand": what is asked of a spell that was cast, asked of this one as it is cast.)
+        GameObject BeingCast(GameObject spell) => Game.AsCast(spell, controller) is var cast ? cast with { CastWith = (cast.CastWith ?? []).Add("Cast") } : null;
         bool Use(Playable use) => use.Verb switch
         {
             "Cast" => purpose?.Spell is { } spell && Spell(use.What, spell),
