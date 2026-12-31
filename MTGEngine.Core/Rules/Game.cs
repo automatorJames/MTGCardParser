@@ -2329,6 +2329,12 @@ public sealed partial class Game
             if (here is { } bound)
                 most = Math.Min(most ?? bound, bound);
         }
+        // "{x}{b}, {t}, pay x life" (Krumar Initiate): at least 1 is kept, as for a spell (AdditionalX).
+        if (costs.Any(x => x is PayLife { Amount: Variable }))
+        {
+            var spare = CantPayLifeAsCost(player) ? 0 : Math.Max(0, State.Player(player).Life - 1);
+            most = Math.Min(most ?? spare, spare);
+        }
         return most;
     }
 
@@ -2647,6 +2653,9 @@ public sealed partial class Game
                 // (Of what has no mana cost, a token say, one that can't be paid: 118.6.)
                 flat[i] = new PayMana([owner.Card.NoManaCost || owner.FaceDown ? "{1000000}" : (owner.Card.ManaCost with { X = 0 }).ToString()]);
             // "Equip {x}, where x is that artifact's mana value": that much generic mana, as the source is now.
+            // "Pay 3 life for each velocity counter on this enchantment" (Tornado): that many times.
+            else if (flat[i] is ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: var life } }, PerEach: { } times } } && source is not null)
+                flat[i] = new PayLife(new Fixed(life * Math.Max(0, Quantities.Evaluate(times, EffectContext.Snapshot(State, player, source.Id)) ?? 0)));
             else if (flat[i] is PayGenericMana generic && source is not null)
                 flat[i] = new PayMana([$"{{{Math.Max(0, Quantities.Evaluate(generic.Amount, EffectContext.Snapshot(State, player, source.Id)) ?? 0)}}}"]);
         return flat.Any(x => x is DiscardThis { Cycling: true }) && KeywordCostOffered(player, "Cycling") is PayMana { Symbols: ["{0}"] }
@@ -3544,7 +3553,7 @@ public sealed partial class Game
                     lifePaid += LastLifeForMana;
                     break;
                 case PayLife life:
-                    if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
+                    if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source) with { X = x }) is > 0 and var due)
                     {
                         ChangeLife(player, -due, "cost");
                         lifePaid += due;
