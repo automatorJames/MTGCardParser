@@ -250,7 +250,8 @@ public sealed partial class Lowerer
         Rule<G.ThisWay>((g, ctx) => new Term(nameof(EventSpan.ThisWay), nameof(EventSpan)));
 
         // Quantities.
-        Rule<G.LifeTotalOf>((g, ctx) => new LifeTotal(PlayerOf(g.Whose)));
+        // ("If a player's life total is …" (Game Over): any one player's, not each player's.)
+        Rule<G.LifeTotalOf>((g, ctx) => new LifeTotal(g.Whose.ToString() == "Any" ? new PlayerSelector(PlayerKind.AnyPlayer) : PlayerOf(g.Whose)));
         Rule<G.LifeChangedAmount>((g, ctx) =>
             new DamageOrLifeTotal(
                 nameof(G.DamageOrLife.Life),
