@@ -694,7 +694,10 @@ public sealed partial class Game
             options.Add($"ConvokedBy:{creature.Value}");
         var delved = _lastDelved.Count > 0 ? string.Join(",", _lastDelved.Select(x => x.Value)) : null;
         options.Add("Cast");
-        options.Add("From" + obj.Zone);
+        // (The copy of a prepared permanent's spell waits in exile, wherever Prepared.cs makes it.)
+        options.Add("From" + (obj.Chosen(PreparedCopy) is null ? obj.Zone : Zone.Exile));
+        if (obj.Chosen(PreparedCopy) is not null)
+            options.Add(PreparedChoice);
 
         MoveToZone(id, Zone.Stack, player);
         // "If a creature card with flying was exiled with this creature's delve ability": the cards it delved, carried to the battlefield.

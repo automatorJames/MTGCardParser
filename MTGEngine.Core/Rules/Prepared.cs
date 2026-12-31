@@ -13,7 +13,10 @@ public sealed partial class Game
     /// <summary>The choice recorded on a prepared permanent.</summary>
     public const string PreparedChoice = "Prepared";
 
-    public static bool IsPrepared(GameObject obj) => obj.Chosen(PreparedChoice) == "true";
+    /// <summary>The choice recorded on the copy of its spell as it's cast, which makes that one "a prepared spell" (Codie, Ravenous Codex).</summary>
+    const string PreparedCopy = "PreparedCopy";
+
+    public static bool IsPrepared(GameObject obj) => obj.Zone == Zone.Stack ? obj.WasCastWith(PreparedChoice) : obj.Chosen(PreparedChoice) == "true";
 
     /// <summary>The prepared permanents whose spell half <paramref name="player"/> could cast a copy of now.</summary>
     IEnumerable<LegalAction> PreparedCastActions(PlayerId player, bool sorcerySpeed)
@@ -36,7 +39,7 @@ public sealed partial class Game
         if (State.Object(permanent) is not { Zone: Zone.Battlefield } obj || !IsPrepared(obj) || obj.Card.Back is not { } back)
             return;
         var id = new ObjectId(State.NextObjectId);
-        Emit(new ObjectCreated(new GameObject(id, back with { IsToken = true }, player, player, Zone.Hand)));
+        Emit(new ObjectCreated(new GameObject(id, back with { IsToken = true }, player, player, Zone.Hand, Choices: ImmutableDictionary<string, string>.Empty.Add(PreparedCopy, "true"))));
         Cast(id, player, maxX);
         if (State.Object(id) is { Zone: Zone.Stack })
             Emit(new ChoiceRecorded(permanent, PreparedChoice, "false"));

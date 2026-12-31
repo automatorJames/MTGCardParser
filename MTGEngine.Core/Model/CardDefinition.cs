@@ -529,7 +529,7 @@ public sealed record CardDefinition(
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
                 // creature deals combat damage … this turn, …".)
-                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } })))
+                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } or BecomesAspect { Negated: true, Aspects: [{ Value: "Prepared" }] } })))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;
