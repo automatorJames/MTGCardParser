@@ -426,6 +426,8 @@ public sealed class CorpusLowering
         abilities = SharedUntil.Restore(abilities, line.SourceText.FormattedText);
         // A card's own name in what it gives a token (NamedInTokens). "A creature or basic land card" (KindOrNarrowerKind).
         abilities = KindOrNarrowerKind.Restore(NamedInTokens.Restore(abilities, document.Name), line.SourceText.FormattedText);
+        // "Each Spider and legendary creature you control": one or the other (EachOfEither).
+        abilities = EachOfEither.Restore(abilities, line.SourceText.FormattedText);
         // "At the beginning of the upkeep of enchanted creature's controller, …, untap that creature" (EnchantedOnes).
         abilities = EnchantedOnes.Restore(abilities);
         // "Unless they pay …", "unless any player pays …": who is asked (WhoPays).
