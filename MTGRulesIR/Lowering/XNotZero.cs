@@ -12,6 +12,16 @@ public static class XNotZero
     const string Kind = "XCantBeZero";
     static readonly Regex _said = new(@"\bx can(?:'|’)t be 0\b", RegexOptions.IgnoreCase);
 
+    /// <summary>"{X}, remove X +1/+1 counters: choose one — • Put X +1/+1 counters on target creature. X can't be 0. • …" (Marath): said of every mode, so of the ability.</summary>
+    public static List<LineRules> SaidOfEachMode(List<LineRules> lines)
+    {
+        for (var i = 0; i < lines.Count; i++)
+            if (lines[i].Abilities.Any(x => x is ActivatedAbility { Effect: ChooseModes })
+                && lines.Skip(i + 1).TakeWhile(x => x.Abilities is [Mode]).ToList() is { Count: > 0 } modes && modes.All(x => _said.IsMatch(x.Text)))
+                lines[i] = lines[i] with { Abilities = Restore([.. lines[i].Abilities], "X can't be 0") };
+        return lines;
+    }
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         if (string.IsNullOrEmpty(text) || !_said.IsMatch(text) || abilities.OfType<ActivationLimits>().Any(x => x.Timings.Any(t => t.Kind == Kind)))

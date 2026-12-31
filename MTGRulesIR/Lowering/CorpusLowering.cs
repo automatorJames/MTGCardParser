@@ -41,7 +41,7 @@ public sealed class CorpusLowering
             origins.Add(lineOrigins);
         }
 
-        return (new CardRules(document.Document.Name, types, lines, InfoOf(document.Document as MTGGlyphs.Data.Card)), origins);
+        return (new CardRules(document.Document.Name, types, XNotZero.SaidOfEachMode(lines), InfoOf(document.Document as MTGGlyphs.Data.Card)), origins);
     }
 
     static CardInfo InfoOf(MTGGlyphs.Data.Card card) =>
