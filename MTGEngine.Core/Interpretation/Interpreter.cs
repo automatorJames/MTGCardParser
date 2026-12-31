@@ -1565,7 +1565,8 @@ public static class Interpreter
 
             case Exile exile:
             {
-                var objects = Resolver.ForEffect(exile.Objects, ctx).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
+                var objects = (exile.Objects is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
+                    : Resolver.ForEffect(exile.Objects, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
