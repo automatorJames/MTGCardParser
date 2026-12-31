@@ -142,6 +142,11 @@ public static class Triggers
                 justBuried = milledCard;
         }
 
+        // "When you lose control of {this}, draw two cards": an ability of the player who controlled it until now (603.10d).
+        GameObject lostFrom = null;
+        if (evt is ControlChanged { Object: var handedOver } && before.Object(handedOver) is { } had && after.Object(handedOver) is { Zone: Zone.Battlefield } has && had.Controller != has.Controller)
+            sources.Add(lostFrom = has with { Controller = had.Controller });
+
         // "When this card is put into your hand from your graveyard": the card itself, now in hand.
         GameObject raisedUp = null;
         if (evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand, Object: var raised } && after.Object(raised) is { } raisedCard && !sources.Any(x => x.Id == raised))
@@ -202,6 +207,8 @@ public static class Triggers
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not TriggeredAbility ability)
+                    continue;
+                if (lostFrom is not null && source.Id == lostFrom.Id && ReferenceEquals(source, lostFrom) != ability.Trigger is ObjectEvent { Subject: Self, Events: ["ControlLost"] })
                     continue;
                 // A card just returned to its owner's hand: only its "when this card is put into your hand from your graveyard".
                 if (ReferenceEquals(source, raisedUp) && ability.Trigger is not ObjectEvent { Events: ["PutIntoYourHandFromYourGraveyard"] })

@@ -3444,6 +3444,9 @@ public static class Interpreter
             case GainControl control:
             {
                 var players = Resolver.Players(control.Player, ctx);
+                // "An opponent of your choice gains control of it" (Khârn the Betrayer): nobody was chosen before; there is one opponent.
+                if (players.Count == 0 && control.Player is PlayerSelector { Kind: PlayerKind.Chosen })
+                    players = [.. state.OpponentsOf(ctx.Controller)];
                 var player = players.Count > 0 ? players[0] : ctx.Controller;
                 // "Gain control of a land you don't control": one of them, chosen.
                 var objects = control.Objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } ? Resolver.ForEffect(control.Objects, ctx) : Resolver.Objects(control.Objects, ctx);
