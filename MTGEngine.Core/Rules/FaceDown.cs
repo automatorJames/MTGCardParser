@@ -131,7 +131,30 @@ public sealed partial class Game
         FaceUpKeyword(obj.Card) is { Cost: PayMana mana } keyword
             // "All morph costs cost {2} more": megamorph is a morph cost too; disguise isn't.
             ? ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric((CardDefinition.Normalize(keyword.Keyword) is "Morph" or "Megamorph" ? KeywordCostChange(obj.Controller, "Morph") : 0) + OwnFaceUpCostChange(obj))
+            // "Morph—discard a card": no mana but what others make morph cost more.
+            : FaceUpAction(obj) is { } action ? ManaIn(action).AdjustGeneric(KeywordCostChange(obj.Controller, "Morph") + OwnFaceUpCostChange(obj))
             : obj.Chosen("Manifested") is not null && obj.Card.IsCreature ? obj.Card.ManaCost.WithX(0) : null;
+
+    /// <summary>
+    /// The cost to turn a face-down permanent face up that is something done and no mana ("morph—reveal a blue card in your hand",
+    /// "morph—pay 5 life"), where it can be paid; null for any other.
+    /// </summary>
+    Cost FaceUpAction(GameObject obj) =>
+        FaceUpKeyword(obj.Card)?.Cost is { } cost and not MTGRulesIR.Model.PayMana && KeywordAbilities.CostOf(cost) is var paid && BesidesManaPayable(paid, obj.Controller, obj.Id) ? paid : null;
+
+    /// <summary>Does what such a cost asks for, once its mana is paid.</summary>
+    void PayFaceUpAction(GameObject obj, Cost cost)
+    {
+        var (mana, actions) = (ManaCost.Free, new List<Effect>());
+        if (!PlanAdditional(cost, obj.Controller, obj.Id, 0, ref mana, actions, ImmutableHashSet.CreateBuilder<string>()))
+            return;
+        var ctx = new EffectContext(this, obj.Controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        foreach (var action in actions)
+        {
+            var before = ctx;
+            ctx = AsCost(() => Interpreter.Execute(action, before), new CostPayment(action, obj.Id, []));
+        }
+    }
 
     /// <summary>
     /// "Disguise {5}{r}. This cost is reduced by {1} for each instant and sorcery card in your graveyard": a change to its own
@@ -159,6 +182,7 @@ public sealed partial class Game
         var paidX = 0;
         if (pay)
         {
+            var action = FaceUpAction(obj);
             if (FaceUpMana(obj) is not { } cost)
                 return;
             // "Disguise {x}{3}{w}", "when this creature is turned face up, exile up to x other target creatures": x is chosen as the
@@ -171,6 +195,8 @@ public sealed partial class Game
             }
             if (!Pay(obj.Controller, cost, purpose: new ManaPayment.Purpose(Activating: obj, Special: ManaPayment.TurnFaceUp)))
                 return;
+            if (action is not null)
+                PayFaceUpAction(obj, action);
         }
         if (paidX != obj.XPaid && keyword is { Cost: PayMana { Symbols: { } symbols } } && ManaCost.Parse(string.Concat(symbols)).X > 0)
             Emit(new ChoiceRecorded(id, GameObject.PaidX, paidX.ToString()));
