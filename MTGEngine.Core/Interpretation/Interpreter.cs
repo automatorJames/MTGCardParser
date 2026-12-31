@@ -7522,6 +7522,8 @@ public static class Interpreter
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        // "You may mill three cards" with two left: nobody may choose to mill more than there are (701.17b).
+        Mill { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: { } many } => Quantities.Evaluate(many, ctx with { Controller = chooser }) > ctx.State.Player(chooser).Library.Count,
         // "You may sacrifice a permanent other than that creature or this equipment" (Saw) with no other there.
         Sacrifice { Player: null or PlayerSelector { Kind: PlayerKind.You }, Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, UpTo: false } given } =>
             !Resolver.Objects(given with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Any(id => ctx.State.Object(id)?.Controller == chooser),
