@@ -814,10 +814,13 @@ public static class Resolver
         return Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, rest, namesCards || obj.Zone == Zone.Battlefield ? obj : obj with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
     }
 
-    /// <summary><paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask).</summary>
-    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx, ObjectFilter unlike = null)
+    /// <summary>
+    /// <paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask),
+    /// kept to what <paramref name="among"/> says of them together: different names, "with total mana value 4 or less" (Lively Dirge).
+    /// </summary>
+    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx, ObjectFilter among = null)
     {
-        unlike = unlike?.With?.Any(x => x is Distinct) == true ? unlike : null;
+        var unlike = among?.With?.Any(x => x is Distinct) == true ? among : null;
         ImmutableList<ObjectId> Apart(IEnumerable<ObjectId> some) => unlike is null ? some.ToImmutableList() : Filters.DistinctBy(some, unlike, ctx.State, id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).ToImmutableList();
         count = Math.Min(count, Apart(candidates).Count);
         if (ctx.Game is null || count == 0)
@@ -827,7 +830,7 @@ public static class Resolver
         var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : ctx.Game.ChoosingFor is { } purpose ? (upTo ? $"Choose up to {count} {purpose}" : $"Choose {count} {purpose}") : "Choose", options, upTo ? 0 : count, count) { Unlike = unlike }).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
         if (!upTo && picked.Count < count)
             picked = Apart(picked.Concat(candidates.Except(picked))).Take(count).ToList();
-        return picked.ToImmutableList();
+        return Filters.WithinTotal(ctx.State, among, picked.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
     }
 
     /// <summary>
