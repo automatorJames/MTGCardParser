@@ -1678,7 +1678,7 @@ public sealed record Characteristics(
             return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities.SelectMany((ability, i) =>
                 ability is ActivatedAbility activated && !Game.IsManaEffect(activated.Effect)
                     ? x.Card.Abilities.Skip(i + 1).TakeWhile(next => next is ActivationLimits).Prepend(ability) : [])).ToList();
-        return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities).Where(x => gained.Category switch
+        return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities.Concat(OfLandTypes(state, x))).Where(x => gained.Category switch
         {
             nameof(AbilityCategory.Activated) => x is ActivatedAbility,
             nameof(AbilityCategory.Triggered) => x is TriggeredAbility,
@@ -1686,6 +1686,13 @@ public sealed record Characteristics(
             _ => false,
         }).ToList();
     }
+
+    /// <summary>"{T}: Add {G}", for each basic land type a land has (305.6): a Forest's own activated abilities, though no line of it says them.</summary>
+    static IEnumerable<Ability> OfLandTypes(GameState state, GameObject land) =>
+        !land.Card.IsLand || Of(state, land) is not { NoIntrinsicMana: false } traits ? []
+        : MTGEngine.Core.Colors.All.Where(x => traits.Subtypes.Contains(MTGEngine.Core.Colors.BasicLandTypeOf(x))).Select(x => _tapsFor[x]);
+
+    static readonly Dictionary<Color, ActivatedAbility> _tapsFor = MTGEngine.Core.Colors.All.ToDictionary(x => x, x => new ActivatedAbility([new TapSelf()], new AddMana([new ManaAmount([$"{{{"wubrg"[(int)x]}}}"])])));
 
     /// <summary>The effects of static abilities whose condition holds now, whatever they act on, each with its source; sequences flattened. For rules read elsewhere than an object's characteristics (hand sizes, untap steps).</summary>
     /// <summary>
