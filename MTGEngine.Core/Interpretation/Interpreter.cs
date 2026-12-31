@@ -226,6 +226,9 @@ public static class Interpreter
         // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
         if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
             did = false;
+        // "Draw four cards. When you do, …" (The Royal Scions): with three left to draw, the four weren't drawn.
+        if (inner is Draw { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: > 1 } toDraw, UpTo: false } && ctx.LastAmount < toDraw.Value)
+            did = false;
         // "Exile that many cards from your graveyard instead. If you can't, you lose the game" (Nefarious Lich).
         if (exileWanted is > 0 && (ctx.Affected?.Count ?? 0) < exileWanted)
             did = false;
