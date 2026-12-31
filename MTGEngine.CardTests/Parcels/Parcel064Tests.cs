@@ -1673,6 +1673,7 @@ public sealed class Parcel064Tests : CardPlay
     {
         var game = Start();
         var atlas = Ready(game, "Atlas, Sizable Stooge");
+        Assert.True(Has(game, atlas, "Reach"));
         Put(game, Creature("Strong", 4, 4), P0);
         Put(game, Creature("Weak", 3, 3), P0);
         var foe = Put(game, Creature("Foe", 9, 2), P1);
@@ -1715,6 +1716,7 @@ public sealed class Parcel064Tests : CardPlay
         Put(game, "Ornithopter", P1);
         Put(game, Thing("Rock", "{2}", "Artifact"), P1);
         Put(game, Thing("Rock", "{2}", "Artifact"), P0);
+        Assert.True(Has(game, emissary, "Flying"));
         Fight(game, [emissary]);
         Assert.Equal((22, 18), (Life(game), Life(game, P1)));
     }
@@ -1937,6 +1939,7 @@ public sealed class Parcel064Tests : CardPlay
         var game = Start(new Do("Small Spirit|Large Spirit"));
         ObjectId small = Put(game, Creature("Small Spirit", type: "Spirit", cost: "{5}{W}"), P0, Zone.Graveyard), large = Put(game, Creature("Large Spirit", type: "Spirit", cost: "{6}{W}"), P0, Zone.Graveyard);
         var kami = Cast(game, "Kami of the Honored Dead");
+        Assert.True(Has(game, kami, "Flying"));
         Hit(game, Put(game, Bear, P1), kami, 6);
         Assert.Equal((26, Zone.Graveyard, Zone.Hand, Zone.Graveyard), (Life(game), In(game, kami), In(game, small), In(game, large)));
     }

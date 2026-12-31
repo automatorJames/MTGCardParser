@@ -51,7 +51,7 @@ Nylea's Disciple	ok	Nyleas_Disciple_gains_life_for_devotion_to_green
 Flourishing Hunter	ok	Flourishing_Hunter_gains_the_greatest_toughness_among_your_others	
 Centaur Peacemaker	ok	Centaur_Peacemaker_gives_each_player_four	
 Soldevi Steam Beast	ok	Soldevi_Steam_Beast_gives_the_opponent_two_whenever_it_taps	
-Skystreamer	ok	Skystreamer_gives_the_target_player_four	
+Skystreamer	ok	Skystreamer_gives_the_target_player_four	assist not played: only the opponent could pay, and the engine never asks them
 Sheoldred, the Apocalypse	ok	Sheoldred_pays_you_for_your_draws_and_drains_theirs	
 Graf Mole	ok	Graf_Mole_likes_your_clues	
 Gluttonous Guest	ok	Gluttonous_Guest_brings_a_blood_and_gains_a_life_for_its_sacrifice	
