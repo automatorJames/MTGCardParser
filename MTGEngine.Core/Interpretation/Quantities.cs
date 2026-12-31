@@ -1282,6 +1282,10 @@ public static class Conditions
                     : ctx.Affected ?? ctx.Last ?? [];
                 // What was sacrificed is asked about as it last was on the battlefield ("if a modified creature was sacrificed this way").
                 var pool = targets.Where(x => x.IsObject).Select(x => (affected.Action == "Sacrificed" ? state.LastKnownOf(x.Object.Value) : null) ?? state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+                // "Draw a card. Then you may discard a nonland card. When you discard a card this way, …" (Serum-Core Chimera) with none discarded:
+                // the card drawn isn't one.
+                if (affected.Action == "Discarded")
+                    pool = pool.Where(x => state.ThisTurnEventList.Any(e => e is Discarded gone && gone.Card == x.Id)).ToList();
                 // "If a creature card is put into a graveyard this way" (Come Back Wrong): not one exiled instead, nor one that never left.
                 if (affected.Action == "PutIntoAGraveyard")
                     pool = pool.Where(x => x.Zone == Zone.Graveyard).ToList();
