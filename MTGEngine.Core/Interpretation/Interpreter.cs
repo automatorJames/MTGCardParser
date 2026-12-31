@@ -2983,6 +2983,11 @@ public static class Interpreter
                     game.MoveToZone(id, Zone.Library);
                 foreach (var owner in objects.Select(id => state.Object(id)?.Owner).Where(x => x is not null).Distinct())
                     game.Shuffle(owner.Value);
+                // A library is shuffled though no card goes into it: "any number of target cards" with none chosen, an empty graveyard.
+                // (Not where a card was to be picked from an empty hand: See Beyond.)
+                if (objects.Count == 0 && shuffle.Cards is not ObjectSelector { Quantifier: Quantifier.Any, Count: null } && shuffle.Library?.Owner is { } whose)
+                    foreach (var player in Resolver.Players(whose, ctx))
+                        game.Shuffle(player);
                 // "… then draw that many cards": as many as were shuffled in; "the number of cards shuffled into your library this way".
                 return ctx with
                 {
