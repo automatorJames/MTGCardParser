@@ -2485,6 +2485,17 @@ public static class Interpreter
                 var holders = from.Where(x => move.Copy || !to.Contains(x) || from.Count > 1)
                     .Select(x => game.State.Object(x) is { Zone: Zone.Battlefield } live ? (Holder: live, Live: true) : (Holder: game.State.LastKnownOf(x), Live: false))
                     .Where(x => x.Holder is not null && (x.Live || move.Copy || ctx.TriggerSubject?.Object == x.Holder.Id)).ToList();
+                // "Move a counter", "move one or more counters": of no kind said, so of which kinds is chosen as they're moved.
+                if (move.Counters is { Kind: null, Count: Fixed } && !move.Copy && holders is [(var only, true)] && only.Id != to[0])
+                {
+                    foreach (var (kind, taken) in CounterRemoval.Choose(game, ctx.Controller, only.Card.Name, only.Controller, only.CounterMap, move.Counters.Bound == "OrMore" ? int.MaxValue : count, upTo: false, only.Id, "Move", atLeast: count))
+                    {
+                        game.Emit(new CountersChanged(only.Id, kind, -taken));
+                        game.Emit(new CountersChanged(to[0], kind, taken));
+                        moved += taken;
+                    }
+                    return ctx with { LastAmount = moved };
+                }
                 foreach (var (holder, live) in holders)
                     foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key) && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
                     {
