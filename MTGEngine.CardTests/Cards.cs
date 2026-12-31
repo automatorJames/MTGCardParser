@@ -44,8 +44,24 @@ public static class Cards
         if (Environment.GetEnvironmentVariable("CARD_NAMES") is { Length: > 0 } names)
             lock (_writing)
                 File.AppendAllText(names, name + "\n");
-        return CardDefinition.From(IrJson.Deserialize<CardRules>(line));
+        return CardDefinition.From(IrJson.Deserialize<CardRules>(Muted(name, line)));
     }
+
+    /// <summary>
+    /// For tools/validate/mute.py: with CARD_MUTE set to n, the cards named in the file CARD_MUTED lose what their nth line does (counted through both
+    /// faces). A test that shows the line must then fail.
+    /// </summary>
+    static string Muted(string name, string line)
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable("CARD_MUTE"), out var muted) || muted < 0 || !_muted.Value.Contains(name))
+            return line;
+        var card = System.Text.Json.Nodes.JsonNode.Parse(line);
+        foreach (var text in new[] { card, card["Back"] }.Where(x => x is not null).SelectMany(x => x["Lines"].AsArray()).Skip(muted).Take(1))
+            text["Abilities"] = new System.Text.Json.Nodes.JsonArray();
+        return card.ToJsonString();
+    }
+
+    static readonly Lazy<HashSet<string>> _muted = new(() => new(File.ReadLines(Environment.GetEnvironmentVariable("CARD_MUTED")), StringComparer.OrdinalIgnoreCase));
 
     public static CardDefinition Vanilla(string name, string cost, int power, int toughness, params string[] subtypes) =>
         new(name, ManaCost.Parse(cost), [], ["Creature"], [.. subtypes], power, toughness, null, [], [], ManaCost.Parse(cost).Colored.Keys.ToImmutableHashSet());

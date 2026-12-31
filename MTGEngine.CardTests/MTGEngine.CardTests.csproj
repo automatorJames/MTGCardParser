@@ -6,6 +6,8 @@
     <LangVersion>14.0</LangVersion>
     <Nullable>disable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- A parcel may have a helper of its own by the name of a shared one. -->
+    <NoWarn>$(NoWarn);CS0108;CS0109</NoWarn>
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
