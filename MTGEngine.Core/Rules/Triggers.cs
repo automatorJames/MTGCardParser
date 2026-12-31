@@ -200,7 +200,12 @@ public static class Triggers
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
             var inGraveyard = inGraveyards.Contains(source.Id);
-            var traits = inGraveyard ? null : Characteristics.Of(judged, source);
+            // What left together with others had the abilities it had with them there ("as long as this creature is paired with another
+            // creature, each of those creatures has 'when this creature dies, draw cards equal to its power'": Doom Weaver).
+            var asItWas = source;
+            if (ReferenceEquals(source, leaving) && lookBack is [var (_, whole), ..] && whole.Object(source.Id) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == source.ZoneChangeCount)
+                (judged, asItWas) = (whole, there);
+            var traits = inGraveyard ? null : Characteristics.Of(judged, asItWas);
             if (traits is { Facts.Triggers: false })
                 continue;
             var abilities = inGraveyard ? source.Card.Abilities : traits.Abilities;
