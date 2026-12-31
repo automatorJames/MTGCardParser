@@ -787,8 +787,8 @@ public static class Filters
             case HasKeywords { Keywords: ["Enchant creature"] } enchants:
                 return obj.Card.Abilities.Any(x => x is EnchantAbility { Target: ObjectSelector { Filter: { Kinds: [{ Value: "Creature" }], Controller: null, Zone: null, Qualifiers: null or { Count: 0 }, With: null or { Count: 0 } } } }) != enchants.Negated;
             case HasKeywords has:
-                // "A morph ability": megamorph is one too (702.37b).
-                return has.Keywords.Any(x => traits.HasKeyword(x) || x == "Morph" && traits.HasKeyword("Megamorph")) != has.Negated;
+                // "A morph ability": megamorph is one too (702.37b). "A cycling ability": so are basic landcycling and the like (702.29e).
+                return has.Keywords.Any(x => traits.HasKeyword(x) || x == "Morph" && traits.HasKeyword("Megamorph") || x == "Cycling" && traits.HasKeyword("Typecycling")) != has.Negated;
             // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,
             // relative to whoever "you" is here (with two players, the other's turn is an opponent's).
             case CastDuring { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: var whose } } }:
