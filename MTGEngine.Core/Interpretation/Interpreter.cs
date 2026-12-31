@@ -3913,6 +3913,9 @@ public static class Interpreter
                     // "Until end of turn, …": an emblem that ceases to exist in this turn's cleanup (Game.Cleanup).
                     var expires = emblem.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }
                         ? ImmutableDictionary<string, string>.Empty.Add(Game.EmblemExpiresAfterTurn, state.Turn.ToString()) : null;
+                    // "Creatures you control of the chosen type": what its source chose, which the emblem keeps.
+                    if (abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is OfChosen) && ctx.Source is { } chooser && (state.Object(chooser) ?? state.LastKnownOf(chooser))?.Choices is { } chosen)
+                        expires = (expires ?? ImmutableDictionary<string, string>.Empty).SetItems(chosen);
                     if (emblemText is not null)
                         expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(EmblemTextKey, emblemText);
                     game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command, Choices: expires)));
