@@ -1671,6 +1671,13 @@ public static class Conditions
                 var objects = Resolver.Objects(inZone.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
                 // "If you haven't played it": a reference to nothing (the card was not found, or is gone) is not in the zone.
                 // "If this card is suspended": in exile, with suspend and a time counter on it.
+                // (And "if this creature is in your graveyard or on the battlefield" is said of what triggered, not of what it became by
+                // moving from the one to the other since: Firemane Angel. Only so where it's what the ability asks before anything else, and
+                // not of where it has itself put it: Cosima, "you may exile it; if it's exiled, …".)
+                if (inZone.Object is Self && ResolvesFor(ctx) && objects is [var thisCard]
+                    && state.Stack.First(x => x.Id == ctx.Game.ResolvingItem) is { SourceZoneChanges: >= 0 and var when, Effects: [Conditional { If: var first }, ..] } && thisCard.ZoneChangeCount != when
+                    && (ReferenceEquals(first, inZone) || first is Or { Conditions: var either } && either.Any(x => ReferenceEquals(x, inZone))))
+                    return false;
                 return objects.Count == 0 ? (inZone.Object is Reference or PinnedObjects ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
                     && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x)));
             }
