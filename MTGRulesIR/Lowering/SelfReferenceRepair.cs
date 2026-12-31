@@ -179,6 +179,9 @@ public static class SelfReferenceRepair
             // "Destroy target creature if its toughness is 2 or less": "its" is the target the effect names.
             Conditional { If: { } condition, Then: { } then } conditional when TargetOf(then) is { } target && Unbound(condition) =>
                 conditional with { If = (Condition)Rewrite(condition, x => x is CharacteristicOf { Of: Reference { Binding: null, Text: "its" or "it" or "it's" } it } of ? of with { Of = it with { Binding = target } } : x) },
+            // "As long as this creature is on the battlefield, it's a land in addition to its other types" (Awakened Skyclave): this creature.
+            StaticAbility { Effect: BecomesAspect { Objects: Reference { Binding: null, Text: "it" } } becomes, While: SelfOnBattlefield } standing =>
+                standing with { Effect = becomes with { Objects = new Self() } },
             _ => node,
         };
 
