@@ -2150,7 +2150,7 @@ public sealed partial class Game
             var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => (modal.Repeatable || !chosen.Contains(m)) && !spent.Contains(m)).ToList();
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
             // announced (Profane Command's "creature card with mana value x or less" at X 4).
-            var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x)).ToList();
+            var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x, subject)).ToList();
             // Spree: a mode whose "+ {2}" can't be paid on top of the spell and the modes chosen isn't offered (Search chose Three
             // Steps Ahead's copy and draw modes with five lands nine times, and each cast was undone).
             if (_modesPaidFor.Spell is { } paying && modal.Modes.All(m => m.Cost is PayMana))
@@ -2211,8 +2211,9 @@ public sealed partial class Game
     /// Whether a mode could be chosen: its targets there to choose, and for reconfigure's "unattach from a creature", something
     /// it's attached to.
     /// </summary>
-    bool ModePossible(Effect mode, PlayerId player, ObjectId? source, int x) =>
-        TargetsAvailable(TargetSlots.Of([mode]).ToList(), player, source, x)
+    /// <param name="about">What the trigger whose mode it is is about ("goad target creature that player controls").</param>
+    bool ModePossible(Effect mode, PlayerId player, ObjectId? source, int x, TargetRef? about = null) =>
+        TargetsAvailable(TargetSlots.Of([mode]).ToList(), player, source, x, about: about)
         && !(mode is Attach { Attachment: Self, To: null } && source is { } attached && State.Object(attached) is { AttachedTo: null });
 
     /// <summary>A loyalty ability's printed text without its own "[+1]:" (Lukka, Coppercoat Outcast's was shown "[+1] [+1]: ...").</summary>
@@ -2325,7 +2326,7 @@ public sealed partial class Game
         return most;
     }
 
-    bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, bool conditionsMet = false)
+    bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, bool conditionsMet = false, TargetRef? about = null)
     {
         // Whether some choice of targets fills every slot, in order, each slot judged with what was chosen before it. A
         // slot's candidates depend on earlier choices only where its selector reads them ("target creature that player
@@ -2339,7 +2340,7 @@ public sealed partial class Game
             if (index == slots.Count)
                 return true;
             var slot = slots[index];
-            var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen);
+            var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen, about);
             if (!slot.UpTo && slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates }
                 && predicates.Any(p => p is ShareAspect { Aspect: "Owner" })
                 && !candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Any(g => g.Count() >= slot.Count))
