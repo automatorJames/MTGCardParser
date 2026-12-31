@@ -1195,6 +1195,9 @@ public static class Filters
             // "Target spell that wasn't cast (from its owner's hand)": asked of the spell itself, whatever "it" is to the effect.
             case Satisfying { Condition: WasCast { Spell: Reference { Binding: null, Text: "it" } } wasCast }:
                 return Conditions.CastSo(obj, wasCast) != wasCast.Negated;
+            // "A spell from anywhere other than your hand" (Mm'menon): asked before it is cast, too, for the mana that may pay for it.
+            case Satisfying { Condition: Not { Condition: WasCast { Spell: Reference { Binding: null, Text: "it" } } otherwise } }:
+                return Conditions.CastSo(obj, otherwise) == otherwise.Negated;
             case Satisfying satisfying:
                 return Conditions.Evaluate(satisfying.Condition, ctx is not null
                     ? ctx with { Subject = TargetRef.Of(obj.Id) }
