@@ -1572,7 +1572,10 @@ public sealed partial class Game
                     if (modification.Spells is Self)
                         Apply(modification, own);
 
-        foreach (var source in state.Battlefield)
+        // "As long as {this} is on the stack, spells that target it cost {2} more to cast" (Kaervek's Torch): a spell's own rule, there.
+        var onStack = state.Stack.Select(x => x.Spell is { } there ? state.Object(there) : null)
+            .Where(x => x is not null && x.Card.Abilities.Any(a => a is StaticAbility { Effect: CostModification, While: IsInZone { Object: Self, Place.Zone: "Stack" } }));
+        foreach (var source in state.Battlefield.Concat(onStack))
         {
             var traits = Characteristics.Of(state, source);
             if (traits.LostAbilities)
