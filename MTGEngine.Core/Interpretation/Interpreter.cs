@@ -1599,8 +1599,11 @@ public static class Interpreter
 
             case Exile exile:
             {
-                var objects = (exile.Objects is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
-                    : Resolver.ForEffect(exile.Objects, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
+                // "Exile a card from your graveyard at random" (Storm of Memories, Sin): no one chooses it, as where the words stand by the card.
+                var exiling = exile is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } chance }
+                    ? chance with { Filter = (chance.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chance.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", false, "Manner")] } } : exile.Objects;
+                var objects = (exiling is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
+                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
