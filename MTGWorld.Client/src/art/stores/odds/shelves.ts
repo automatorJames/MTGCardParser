@@ -2,7 +2,7 @@ import { part, puffs, turned } from '../../towns/kit.ts'
 import { hex, lit, mix, type RGB } from '../../pixels.ts'
 import { hen } from '../homely.ts'
 import { candle, card, CREAM, disc, FRAMES, GOLD, INK, letters, long, PACKS, row, some } from '../kit.ts'
-import { BLUE, BONE, dragon, GREEN, mid, type Odd, PEWTER, picture, PINK, price, RED, shelves, SKIN, skull, TAU, WHITE, YELLOW } from './kit.ts'
+import { BLUE, BONE, dragon, GREEN, mid, type Odd, PEWTER, picture, PINK, price, RED, shelves, skull, TAU, WHITE, YELLOW } from './kit.ts'
 
 // What stands or hangs along the walls of the card shops: things that are for sale to somebody, food, and boards.
 
