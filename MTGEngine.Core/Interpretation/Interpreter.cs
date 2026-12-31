@@ -5474,6 +5474,10 @@ public static class Interpreter
                 if (delayed is { When: PhaseEvent { At: { Phase: "UntapStep", Next: true } }, Effect: ChangeZone { Objects: Self } } && ctx.Source is { } untapSource)
                     subject = TargetRef.Of(untapSource);
                 var later = delayed.Effect;
+                // "Whenever a player casts a spell, they may pay {1}. If the player does, they draw a card at the beginning of the next end
+                // step" (Horn of Plenty): the player who paid, who is all that was acted on; not whoever controls the spell by then.
+                if (delayed.When is PhaseEvent && bound is null && ctx.TriggerSubject is { IsObject: true } && ctx.Last is [{ IsPlayer: true } paying])
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is Reference { Binding: null, Text: "they" } ? new PinnedTargets([paying]) : node);
                 // "Return that card … if Shirei is still on the battlefield": this one, not one that left and came back (400.7).
                 if (ctx.Source is { } still && state.Object(still) is { } stillHere && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) }))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) } place ? place with { Object = new PinnedObjects([still], [stillHere.ZoneChangeCount]) } : node);
