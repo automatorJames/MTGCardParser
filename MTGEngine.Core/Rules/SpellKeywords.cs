@@ -256,6 +256,11 @@ public sealed partial class Game
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), casualtyCopy is not null && casualtyX is { } x
                 ? casualtyCopy with { StartingLoyalty = casualtyCopy.StartingLoyalty is null ? null : new Fixed(x) }
                 : new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
+        // "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
+        // creature sacrificed this way" (Plumb the Forbidden): as it's cast, not as it resolves.
+        if (spell.WasCastWith("AdditionalCost") && spell.Card.Abilities.Any(x => x is SpellAbility { Effect: WhenDone { If: null, Effect: ForEachOf { Effect: CopySpell { Spell: Self } } } })
+            && state.Stack.FirstOrDefault(x => x.Spell == spell.Id)?.Bindings?.GetValueOrDefault("#cost") is { Count: > 0 } givenUp)
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("CastWithCost"), new CopySpell(new Self(), new Fixed(givenUp.Count), NewTargets: true)), null, controller);
         // Conspire: "when you do, copy it and you may choose new targets for the copy."
         for (var conspired = spell.CastWith?.Count(x => x.StartsWith("Conspired", StringComparison.Ordinal)) ?? 0; conspired > 0; conspired--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
