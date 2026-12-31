@@ -4573,6 +4573,12 @@ public static class Interpreter
             case LetVariable { Effect: WhenDone { If: WasAffectedThisWay } reflexive } letOutside:
                 return Execute(reflexive with { Effect = letOutside with { Effect = reflexive.Effect } }, ctx);
 
+            // "Tap all untapped islands that player controls and this enchantment deals x damage to the player, where x is the number of
+            // islands tapped this way" (Monsoon): there is nothing to count before the tapping is done.
+            case LetVariable { Effect: Sequence { Steps: { Count: > 1 } acts } } counted
+                when acts[0] is Tap && MTGRulesIR.Lowering.NodeWalker.Nodes(counted.Definition).Any(x => x is Qualifier { Vocabulary: "AffectedThisWay", Quality: "TappedThisWay", Negated: false }):
+                return Execute(counted with { Effect = new Sequence([.. acts.Skip(1)]) }, Execute(acts[0], ctx));
+
             case LetVariable let:
             {
                 // "At the beginning of your upkeep, {this} deals x damage to target opponent, where x is … the number of cards in that
