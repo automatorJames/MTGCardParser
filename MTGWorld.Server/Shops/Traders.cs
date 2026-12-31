@@ -35,7 +35,7 @@ public sealed record TraderView(string Who, string Nature, string Wants, bool Do
 public sealed record TradeAnswer(PlayerView Player, TraderView Trader, string Said, int? Add = null, int? Drop = null, IReadOnlyList<int> Got = null);
 
 /// <summary>
-/// People in the card shops and the duelists' halls who have their binder with them: cards for cards, and never a coin. Who of them wants to trade
+/// People in the card shops who have their binder with them: cards for cards, and never a coin. Who of them wants to trade
 /// on a day is the client's to say (src/world/systems/traders.ts), by the id everybody has there (12/store/3); what they have, what they are after and what
 /// they agree to is settled here. Some are shrewd and some easygoing, and stay so. One trade a day with each.
 /// </summary>
@@ -81,7 +81,7 @@ public sealed partial class Traders(WorldStore store, WorldGame game, Market mar
     static (int Town, string Spot, int Nth) Need(string who) => Id().Match(who ?? "") is { Success: true } x && (x.Groups[2].Value == "store" || int.Parse(x.Groups[3].Value) <= 4)
         ? (int.Parse(x.Groups[1].Value), x.Groups[2].Value, int.Parse(x.Groups[3].Value)) : throw new RefusedException("There is nobody there who wants to trade.");
 
-    /// <summary>What one of them is like, the same each time. Whoever sits in a hall is after cards for the deck they play there.</summary>
+    /// <summary>What one of them is like, the same each time. Whoever sits at the tables is after cards for the deck they play there.</summary>
     public TradeMind Mind(int seed, string who, int released)
     {
         var (town, spot, nth) = Need(who);

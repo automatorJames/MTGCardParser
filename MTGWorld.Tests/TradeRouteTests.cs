@@ -88,7 +88,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             }
         }
 
-        /// <summary>Who wants to trade on a day in the shop and in the hall of a town: in either nobody, one of them or two (src/world/trade/traders.ts).</summary>
+        /// <summary>Who wants to trade on a day of those about in the shop of a town and of those at its tables: of either nobody, one of them or two (src/world/trade/traders.ts).</summary>
         IEnumerable<string> People(Town t) => new[] { (Spot: "store", Of: 6), (Spot: "hall", Of: 4) }.SelectMany(x => Enumerable.Range(1, x.Of).OrderBy(_ => _people.Next()).Take(_people.Next(100) switch { < 35 => 0, < 80 => 1, _ => 2 }).Select(n => $"{t.Id}/{x.Spot}/{n}"));
 
         /// <summary>Dice of their own, so that with them and without them everything else falls out alike.</summary>

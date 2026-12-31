@@ -2,7 +2,6 @@ import { bearded } from '../../art/characters.ts'
 import type { Area, Site } from '../area.ts'
 import { type Person, townsfolk, tradeOf } from '../people.ts'
 import { type Rng, rng } from '../rng.ts'
-import { LAYOUTS } from '../shops/layouts.ts'
 import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
 
 // Everybody who lives in the towns of a world, and how some of them are to each other over the hills. It is worked out from the
@@ -12,7 +11,9 @@ import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
 export type Spot = 'street' | 'inn' | 'study' | 'chapel' | 'hall' | 'smithy' | 'store'
 
 /** By the numbers of a town's doors. */
-export const SPOTS: readonly Spot[] = ['store', 'inn', 'hall', 'study', 'smithy', 'chapel']
+export const SPOTS: readonly (Spot | undefined)[] = ['store', 'inn', undefined, 'study', 'smithy', 'chapel']
+/** Who is behind one of them. In the card shop there are two sorts: those who came to look about, and at the tables those who play, with the marshal. They were in a house of their own once, and are still called after it (hall). */
+export const spotsBehind = (door: number): Spot[] => (door === 0 ? ['store', 'hall'] : [SPOTS[door]].filter(s => s !== undefined))
 
 export interface Soul {
   /** town/spot/number, as in 12/street/3. */
@@ -68,25 +69,27 @@ function inn(t: Site): Soul[] {
   const { id, region } = t, host = { name: `${HOSTS[id % HOSTS.length]} ${SURNAMES[(id * 5 + 2) % SURNAMES.length]}` }
   return [soul(t, 'inn', 0, host, 'Innkeeper', id % 2 ? 'hostess' : 'host'), ...grown(rng(5100 + id * 17), region + 2 + (id % 7)).slice(0, 4).map((o, i) => soul(t, 'inn', i + 1, o))]
 }
-/** The elder's study, the chapel and the duelists' hall: salt is what tells the dice of one from those of another, and as what the first of them is there as. */
+/** The elder's study, the chapel and the tables where people duel: salt is what tells the dice of one from those of another, and as what the first of them is there as. */
 const house = (t: Site, spot: Spot, salt: number, as: string, count: number) =>
   grown(rng(3300 + t.id * 19 + salt * 101), t.region + 3 + (t.id % 5)).slice(0, count).map((o, i) => (i ? soul(t, spot, i, o) : soul(t, spot, 0, called(o, as), as)))
 function smithy(t: Site): Soul[] {
   const one = townsfolk(rng(9100 + t.id * 17), (t.region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) === 1)
   return one ? [soul(t, 'smithy', 0, called(one, 'Smith'), 'Smith')] : []
 }
+/** How many are at the tables of a store or look about in it, by its land and its way. Everybody has ties by their number (tie), so this stays as it is however the shops are built: a shop has room for so many at least. */
+const PATRONS: readonly [number, number][] = [[7, 7], [6, 6], [2, 3], [6, 6], [5, 5], [5, 5], [5, 5], [5, 5], [4, 4]]
 /** Whoever keeps the shop, whoever helps, and those at the tables and looking about: they come from all over, so that none is out in the street as well. */
 function store(world: Area, t: Site): Soul[] {
-  const { id, region } = t, people = grown(rng(7000 + id * 13), region + 1 + (id % 8)), ways = LAYOUTS[region]
+  const { id, region } = t, people = grown(rng(7000 + id * 13), region + 1 + (id % 8)), ways = PATRONS[region]
   if (!ways) return people.slice(0, 6).map((o, i) => (i ? soul(t, 'store', i, o) : soul(t, 'store', 0, called(o, 'Shopkeeper'), 'Shopkeeper')))
-  const { way, nth } = storeOf(world, t), { hand, seats, about } = ways[way], k = KEEPERS[region][way], first = k.first[(nth >> 1) % k.first.length]
+  const { way, nth } = storeOf(world, t), hand = region === 1, k = KEEPERS[region][way], first = k.first[(nth >> 1) % k.first.length]
   // The machines are named the other way about.
   const name = k.family === 'Attendant' ? first : `${first} ${k.family}`, kept = { ...soul(t, 'store', 0, { name }, 'Shopkeeper', k.look), first }
   const helps = hand && soul(t, 'store', 1, { name: `${people.pop()?.name.split(' ')[0] ?? 'Gull'} the Auctioneer` }, 'Auctioneer', 'auctioneer')
-  return [kept, ...(helps ? [helps] : []), ...people.slice(0, seats.length + about.length).map((o, i) => soul(t, 'store', i + (helps ? 2 : 1), o))]
+  return [kept, ...(helps ? [helps] : []), ...people.slice(0, ways[way]).map((o, i) => soul(t, 'store', i + (helps ? 2 : 1), o))]
 }
 
-/** Which of its land's stores a town has: its number among the land's towns, the way it is laid out, its colors, and what it is called. */
+/** Which of its land's stores a town has: its number among the land's towns, which of the land's two families keeps it, its colors, and what it is called. */
 export function storeOf(world: Area, town: Site): { nth: number; way: 0 | 1; tone: number; name: string } {
   const nth = Math.max(0, world.sites.filter(s => s.kind === 'town' && s.region === town.region).findIndex(s => s.id === town.id)), names = STORES[town.region] ?? ['The Card Shop']
   return { nth, way: (nth % 2) as 0 | 1, tone: nth, name: names[nth % names.length] }
@@ -157,7 +160,7 @@ function tie(world: Area, towns: Map<number, Soul[]>): Tie[] {
     const outside = () => towns.get(s.id)!.filter(o => o.spot === 'street' && !free(o)).length
     for (let i = 0; i < 30 && outside() < 7; i++) { const t = near[i % Math.max(1, near.length)] ?? beyond; if (t) between(KINDS[(n * 4 + i) % KINDS.length], ...(r() < 0.5 ? [s, t] as const : [t, s] as const)) }
     if (beyond) between((['kin', 'letter', 'partners', 'game'] as const)[n % 4], s, beyond)
-    // Those who keep the inns know each other, and so do the smiths, and the marshals of the halls.
+    // Those who keep the inns know each other, and so do the smiths, and the marshals at the shops' tables.
     const next = near[n % Math.max(1, near.length)]
     if (next) for (const [spot, kind] of [['inn', 'recipe'], ['smithy', 'game'], ['hall', 'game'], ['study', 'letter'], ['store', 'debt']] as const) {
       const [a, b] = [s, next].map(t => towns.get(t.id)!.find(o => o.spot === spot && !o.nth))

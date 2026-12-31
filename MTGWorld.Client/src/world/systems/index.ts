@@ -9,6 +9,7 @@ import { collectors } from './collectors.ts'
 import { company } from './company.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
+import { kids } from './kids.ts'
 import { links } from './links.ts'
 import { drafting } from './drafting.ts'
 import { guardians } from './guardians.ts'
@@ -74,6 +75,7 @@ export const makeSystems = (): System[] => [
   company(),
   collectors(),
   traders(),
+  kids(),
   talents(),
   hill(),
   paper(),

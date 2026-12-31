@@ -92,7 +92,7 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
 }
 
 /** Which things in a town are marked on its map, and in what color: the doors one looks for most stand out. */
-const DOOR = '#d9cbb4', DOORS: Record<string, string> = { 'Card Shop': '#ffc94a', 'The Inn': '#ff8f6b', 'Duelists\u2019 Hall': '#7db4ff' }
+const DOOR = '#d9cbb4', DOORS: Record<string, string> = { 'Card Shop': '#ffc94a', 'The Inn': '#ff8f6b' }
 const inTown = (t: Site): string | null => t.kind === 'door' || t.kind === 'shopfront' ? DOORS[t.name] ?? DOOR : t.name === 'Notice Board' ? '#ffffff' : t.kind === 'toy' ? '#e2a6ff' : null
 
 /** What there is at a spot of the small map, in a word: whatever is marked there, or else a place the player has seen. */

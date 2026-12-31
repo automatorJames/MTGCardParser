@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { card, CREAM, disc, FRAMES, GOLD, INK, IRON, lantern, letters, long, PACKS, row, sides, some, upright, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { card, CREAM, disc, FRAMES, GOLD, INK, IRON, lantern, letters, long, PACKS, row, some, upright, type V3 } from './kit.ts'
 
 // The store of the blue lands: a boathouse on piles with the sea in the middle of it, its goods in boats, and an auction block that is nearly dry.
 
@@ -13,59 +14,71 @@ const paint = (seed: number) => PAINT[seed % PAINT.length]
 /** Which tiles are water, by how the store is laid out, which its width and depth tell. */
 export const pools = (h: number): [number, number, number, number][] => (h === 12 ? [[1, 4, 4, 7], [6, 4, 9, 7]] : [[4, 4, 10, 8]])
 
-export function tideShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(31), [c, trim] = paint(seed), top = 2.7, wet = pools(h), mid = Math.floor(w / 2) + 0.5
-  const isWet = (x: number, z: number) => wet.some(([a, b, d, e]) => x > a + 0.01 && x < d + 0.99 && z > b + 0.01 && z < e + 0.99)
-  // Boards, old and uneven, laid from north to south wherever there is no water, on piles that stand in the sea.
-  for (let x = 1; x < w - 1; x += 0.25) {
-    let from = 1
-    for (let z = 1; z <= h - 0.7; z += 0.05) {
-      const end = z + 0.05 > h - 0.7
-      if (isWet(x + 0.12, z) || end || z - from > 2.6 + r() * 1.2) { if (z - from > 0.1) m.box(x, -0.07 - r() * 0.012, from, 0.235, 0.075, z - from - 0.02, lit(mix(PLANK, PALE, r() * 0.7), 0.88 + r() * 0.2)); while (isWet(x + 0.12, z) && z < h) z += 0.05; from = z }
-    }
+export const tideManner = (seed: number): Manner => {
+  const [c, trim] = paint(seed)
+  return {
+    wall: c, cap: PILE, stone: PILE, lamp: hex('#ffd890'), mat: [trim, c], step: PLANK, runner: trim, top: 2.7, low: 0.42,
+    floor(m, { w, h, counter }) {
+      const r = rng(31), wet = counter ? pools(h) : []
+      const isWet = (x: number, z: number) => wet.some(([a, b, d, e]) => x > a + 0.01 && x < d + 0.99 && z > b + 0.01 && z < e + 0.99)
+      for (let x = 1; x < w - 1; x += 0.25) {
+      let from = 1
+      for (let z = 1; z <= h - 0.7; z += 0.05) {
+        const end = z + 0.05 > h - 0.7
+        if (isWet(x + 0.12, z) || end || z - from > 2.6 + r() * 1.2) { if (z - from > 0.1) m.box(x, -0.07 - r() * 0.012, from, 0.235, 0.075, z - from - 0.02, lit(mix(PLANK, PALE, r() * 0.7), 0.88 + r() * 0.2)); while (isWet(x + 0.12, z) && z < h) z += 0.05; from = z }
+      }
+      }
+      for (const [x0, z0, x1, z1] of wet) {
+      m.box(x0, -0.32, z0 - 0.06, x1 + 1 - x0, 0.3, 0.06, PILE); m.box(x0 - 0.06, -0.32, z0, 0.06, 0.3, z1 + 1 - z0, PILE); m.box(x1 + 1, -0.32, z0, 0.06, 0.3, z1 + 1 - z0, PILE)
+      for (const x of [x0, x1 + 1]) for (const z of [z0, z1 + 1]) { m.tube([x, -0.7, z], [x, 0.5, z], 0.1, 0.09, 8, PILE); m.tube([x, 0.4, z], [x, 0.44, z], 0.115, 0.115, 8, ROPE); m.tube([x, 0.5, z], [x, 0.52, z], 0.1, 0.06, 8, lit(PILE, 1.3)) }
+      // Weeds along the edge.
+      for (let i = 0; i < 14; i++) { const x = x0 + 0.2 + r() * (x1 - x0 + 0.6), z = r() < 0.5 ? z0 + 0.05 : z1 + 0.9; m.box(x, -0.3, z, 0.07, 0.12 + r() * 0.12, 0.05, lit(hex('#3f8a68'), 0.8 + r() * 0.4)) }
+      }
+    },
+    back(m, { w, h, top, counter }) {
+      const r = rng(seed + 33 + w)
+      const rows = 11
+      m.box(0, 0, 0.7, w, top, 0.2, lit(c, 0.7))
+      for (let j = 0; j < rows; j++) { const y = (j * top) / rows, base = j < 2 ? mix(c, hex('#2f5a50'), 0.55) : j === 2 ? mix(c, hex('#e8f0e0'), 0.35) : c; for (let x = 0.9; x < w - 0.9;) { const wide = Math.min(1.4 + r() * 1.6, w - 0.9 - x); m.box(x, y, 0.88 - (j % 2) * 0.005, wide - 0.015, top / rows - 0.012, 0.12, lit(base, 0.86 + r() * 0.2)); x += wide } }
+      m.box(0.7, top, 0.66, w - 1.4, 0.12, 0.42, PILE)
+      // The roof's beams, which stop short, with nets and floats slung between them.
+      const beams = w > 11 ? [0.95, w * 0.3, w * 0.52, w * 0.76, w - 0.95] : [0.95, w * 0.5, w - 0.95]
+      for (const x of beams) { m.tube([x, 0, 0.98], [x, top + 0.02, 0.98], 0.09, 0.08, 7, PILE); m.box(x - 0.07, top - 0.12, 0.98, 0.14, 0.14, 1.5, PILE) }
+      for (let b = 0; b < beams.length - 1; b++) {
+      const [x0, x1] = [beams[b], beams[b + 1]], at = (i: number, j: number): V3 => [x0 + ((x1 - x0) * i) / 9, top - 0.06 - Math.sin((i / 9) * Math.PI) * 0.34 - j * 0.14, 1.32 + Math.sin((i / 9) * Math.PI) * 0.2]
+      for (let i = 0; i < 9; i++) { m.tube(at(i, 0), at(i + 1, 0), 0.013, 0.013, 3, ROPE); for (let j = 0; j < 2; j++) { m.tube(at(i, j), at(i + 0.5, j + 1), 0.006, 0.006, 3, ROPE); m.tube(at(i + 0.5, j + 1), at(i + 1, j), 0.006, 0.006, 3, ROPE) } }
+      for (const i of [2, 5, 7]) { const p = at(i, 1); m.soft(p[0], p[1], p[2] + 0.05, 0.11, 0.11, 0.11, [hex('#7fd8c8'), hex('#f0a860'), hex('#9fd0f0')][(i + b) % 3], r) }
+      }
+      // Round windows, like a ship's, with the sea halfway up them.
+      for (const x of w > 11 ? [w * 0.15, w * 0.415, w * 0.64, w * 0.88] : [w * 0.27, w * 0.73]) {
+      if (counter && h === 13 && x > w * 0.6) continue
+      disc(m, x, 1.75, 1.03, 0.42, COPPER); disc(m, x, 1.75, 1.035, 0.33, hex('#8fc8d8'), 'glow'); disc(m, x, 1.75, 1.03, 0.08, COPPER)
+      for (let i = 0; i < 9; i++) { const u = -0.32 + i * 0.071, half = Math.sqrt(Math.max(0, 0.33 ** 2 - (u + 0.035) ** 2)), sea = 1.72 + Math.sin(i * 1.4) * 0.03; m.box(x + u, 1.75 - half, 1.036, 0.072, Math.max(0, sea - 1.75 + half), 0.004, hex('#2f86b0'), 'glow') }
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.box(x + Math.cos(a) * 0.375 - 0.02, 1.75 + Math.sin(a) * 0.375 - 0.02, 1.04, 0.04, 0.04, 0.02, GOLD) }
+      }
+    },
+    about(m, w, h, _, upper) {
+      if (upper) return
+      for (const s of [-1, 1]) {
+      const x = s < 0 ? 1.0 : w - 1.0
+      for (let j = 1; j < 6; j++) { const y = j * 0.4, end = Math.min(h - 0.8, h * (0.98 - y * 0.17)); m.box(x + (s < 0 ? 0 : -0.02), y, 1, 0.02, 0.02, end - 1, lit(c, 0.7)) }
+      // A pair of oars, and a ring to throw to whoever needs one.
+      for (const z of [2.2, 2.5]) { m.tube([x - s * 0.08, 0.2, z + 0.4], [x - s * 0.05, 2.3, z], 0.03, 0.03, 5, ROPE); m.box(x - s * 0.08 - 0.025, 2, z - 0.09, 0.05, 0.5, 0.18, trim) }
+      const zr = h * 0.45; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2; m.tube([x - s * 0.08, 1.35 + Math.sin(a) * 0.27, zr + Math.cos(a) * 0.27], [x - s * 0.08, 1.35 + Math.sin(b) * 0.27, zr + Math.cos(b) * 0.27], 0.075, 0.075, 6, i % 3 ? CREAM : hex('#e0604a')) }
+      }
+    },
+    /** On piles in the sea, with a gangway to the shore. */
+    outside(m, w, h, mid) {
+      const r = rng(37)
+      for (const x of [0.8, w * 0.33, w * 0.67, w - 0.8]) { m.tube([x, -1.2, h - 0.7], [x, 0, h - 0.7], 0.13, 0.13, 8, PILE); m.box(x - 0.2, -0.26, 0.8, 0.12, 0.18, h - 1.6, PILE) }
+      // A gangway to the shore.
+      for (let i = 0; i < 6; i++) m.box(mid - 0.5, -0.1 - i * 0.012, h - 0.68 + i * 0.32, 1, 0.05, 0.28, lit(PLANK, 0.9 + r() * 0.2))
+      for (const s of [-1, 1]) { for (const z of [h - 0.6, h + 0.5, h + 1.2]) m.tube([mid + s * 0.55, -0.6, z], [mid + s * 0.55, 0.45, z], 0.05, 0.045, 6, PILE); m.tube([mid + s * 0.55, 0.38, h - 0.6], [mid + s * 0.55, 0.28, h - 0.05], 0.02, 0.02, 4, ROPE); m.tube([mid + s * 0.55, 0.28, h - 0.05], [mid + s * 0.55, 0.38, h + 0.5], 0.02, 0.02, 4, ROPE) }
+      for (const [x, wide] of [[1, mid - 1.65], [mid + 0.65, w - mid - 1.65]]) { for (let u = 0; u <= wide; u += wide / 4) m.tube([x + u, 0, h - 0.86], [x + u, 0.48, h - 0.86], 0.05, 0.045, 6, PILE); for (let i = 0; i < 4; i++) { const a = x + (i * wide) / 4, b = x + ((i + 1) * wide) / 4; m.tube([a, 0.42, h - 0.86], [(a + b) / 2, 0.3, h - 0.86], 0.022, 0.022, 4, ROPE); m.tube([(a + b) / 2, 0.3, h - 0.86], [b, 0.42, h - 0.86], 0.022, 0.022, 4, ROPE) } }
+      for (const s of [-1, 1]) lantern(m, mid + s * 0.62, 0.72, h - 0.86, 0.95, IRON, hex('#ffe0a0'))
+      m.box(mid - 0.48, 0.005, h - 1.58, 0.96, 0.02, 0.5, trim); for (let i = 0; i < 4; i++) m.box(mid - 0.44 + i * 0.235, 0.012, h - 1.56, 0.12, 0.02, 0.46, CREAM)
+    },
   }
-  for (const [x0, z0, x1, z1] of wet) {
-    m.box(x0, -0.32, z0 - 0.06, x1 + 1 - x0, 0.3, 0.06, PILE); m.box(x0 - 0.06, -0.32, z0, 0.06, 0.3, z1 + 1 - z0, PILE); m.box(x1 + 1, -0.32, z0, 0.06, 0.3, z1 + 1 - z0, PILE)
-    for (const x of [x0, x1 + 1]) for (const z of [z0, z1 + 1]) { m.tube([x, -0.7, z], [x, 0.5, z], 0.1, 0.09, 8, PILE); m.tube([x, 0.4, z], [x, 0.44, z], 0.115, 0.115, 8, ROPE); m.tube([x, 0.5, z], [x, 0.52, z], 0.1, 0.06, 8, lit(PILE, 1.3)) }
-    // Weeds along the edge.
-    for (let i = 0; i < 14; i++) { const x = x0 + 0.2 + r() * (x1 - x0 + 0.6), z = r() < 0.5 ? z0 + 0.05 : z1 + 0.9; m.box(x, -0.3, z, 0.07, 0.12 + r() * 0.12, 0.05, lit(hex('#3f8a68'), 0.8 + r() * 0.4)) }
-  }
-  for (const x of [0.8, w * 0.33, w * 0.67, w - 0.8]) { m.tube([x, -1.2, h - 0.7], [x, 0, h - 0.7], 0.13, 0.13, 8, PILE); m.box(x - 0.2, -0.26, 0.8, 0.12, 0.18, h - 1.6, PILE) }
-  // A gangway to the shore.
-  for (let i = 0; i < 6; i++) m.box(mid - 0.5, -0.1 - i * 0.012, h - 0.68 + i * 0.32, 1, 0.05, 0.28, lit(PLANK, 0.9 + r() * 0.2))
-  for (const s of [-1, 1]) { for (const z of [h - 0.6, h + 0.5, h + 1.2]) m.tube([mid + s * 0.55, -0.6, z], [mid + s * 0.55, 0.45, z], 0.05, 0.045, 6, PILE); m.tube([mid + s * 0.55, 0.38, h - 0.6], [mid + s * 0.55, 0.28, h - 0.05], 0.02, 0.02, 4, ROPE); m.tube([mid + s * 0.55, 0.28, h - 0.05], [mid + s * 0.55, 0.38, h + 0.5], 0.02, 0.02, 4, ROPE) }
-  // Behind, boards lying one over another, painted long ago, with the tides' marks low on them.
-  const rows = 11
-  m.box(0.75, 0, 0.7, w - 1.5, top, 0.2, lit(c, 0.7))
-  for (let j = 0; j < rows; j++) { const y = (j * top) / rows, base = j < 2 ? mix(c, hex('#2f5a50'), 0.55) : j === 2 ? mix(c, hex('#e8f0e0'), 0.35) : c; for (let x = 0.9; x < w - 0.9;) { const wide = Math.min(1.4 + r() * 1.6, w - 0.9 - x); m.box(x, y, 0.88 - (j % 2) * 0.005, wide - 0.015, top / rows - 0.012, 0.12, lit(base, 0.86 + r() * 0.2)); x += wide } }
-  m.box(0.7, top, 0.66, w - 1.4, 0.12, 0.42, PILE)
-  // The roof's beams, which stop short, with nets and floats slung between them.
-  const beams = [0.95, w * 0.3, w * 0.52, w * 0.76, w - 0.95]
-  for (const x of beams) { m.tube([x, 0, 0.98], [x, top + 0.02, 0.98], 0.09, 0.08, 7, PILE); m.box(x - 0.07, top - 0.12, 0.98, 0.14, 0.14, 1.5, PILE) }
-  for (let b = 0; b < beams.length - 1; b++) {
-    const [x0, x1] = [beams[b], beams[b + 1]], at = (i: number, j: number): V3 => [x0 + ((x1 - x0) * i) / 9, top - 0.06 - Math.sin((i / 9) * Math.PI) * 0.34 - j * 0.14, 1.32 + Math.sin((i / 9) * Math.PI) * 0.2]
-    for (let i = 0; i < 9; i++) { m.tube(at(i, 0), at(i + 1, 0), 0.013, 0.013, 3, ROPE); for (let j = 0; j < 2; j++) { m.tube(at(i, j), at(i + 0.5, j + 1), 0.006, 0.006, 3, ROPE); m.tube(at(i + 0.5, j + 1), at(i + 1, j), 0.006, 0.006, 3, ROPE) } }
-    for (const i of [2, 5, 7]) { const p = at(i, 1); m.soft(p[0], p[1], p[2] + 0.05, 0.11, 0.11, 0.11, [hex('#7fd8c8'), hex('#f0a860'), hex('#9fd0f0')][(i + b) % 3], r) }
-  }
-  // Round windows, like a ship's, with the sea halfway up them.
-  for (const x of [w * 0.15, w * 0.415, w * 0.64, w * 0.88]) {
-    if (h === 13 && x > w * 0.6) continue
-    disc(m, x, 1.75, 1.03, 0.42, COPPER); disc(m, x, 1.75, 1.035, 0.33, hex('#8fc8d8'), 'glow'); disc(m, x, 1.75, 1.03, 0.08, COPPER)
-    for (let i = 0; i < 9; i++) { const u = -0.32 + i * 0.071, half = Math.sqrt(Math.max(0, 0.33 ** 2 - (u + 0.035) ** 2)), sea = 1.72 + Math.sin(i * 1.4) * 0.03; m.box(x + u, 1.75 - half, 1.036, 0.072, Math.max(0, sea - 1.75 + half), 0.004, hex('#2f86b0'), 'glow') }
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.box(x + Math.cos(a) * 0.375 - 0.02, 1.75 + Math.sin(a) * 0.375 - 0.02, 1.04, 0.04, 0.04, 0.02, GOLD) }
-  }
-  sides(m, w, h, top, c, PILE, { low: 0.42 })
-  for (const s of [-1, 1]) {
-    const x = s < 0 ? 1.0 : w - 1.0
-    for (let j = 1; j < 6; j++) { const y = j * 0.4, end = Math.min(h - 0.8, h * (0.98 - y * 0.17)); m.box(x + (s < 0 ? 0 : -0.02), y, 1, 0.02, 0.02, end - 1, lit(c, 0.7)) }
-    // A pair of oars, and a ring to throw to whoever needs one.
-    for (const z of [2.2, 2.5]) { m.tube([x - s * 0.08, 0.2, z + 0.4], [x - s * 0.05, 2.3, z], 0.03, 0.03, 5, ROPE); m.box(x - s * 0.08 - 0.025, 2, z - 0.09, 0.05, 0.5, 0.18, trim) }
-    const zr = h * 0.45; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2; m.tube([x - s * 0.08, 1.35 + Math.sin(a) * 0.27, zr + Math.cos(a) * 0.27], [x - s * 0.08, 1.35 + Math.sin(b) * 0.27, zr + Math.cos(b) * 0.27], 0.075, 0.075, 6, i % 3 ? CREAM : hex('#e0604a')) }
-  }
-  for (const [x, wide] of [[1, mid - 1.65], [mid + 0.65, w - mid - 1.65]]) { for (let u = 0; u <= wide; u += wide / 4) m.tube([x + u, 0, h - 0.86], [x + u, 0.48, h - 0.86], 0.05, 0.045, 6, PILE); for (let i = 0; i < 4; i++) { const a = x + (i * wide) / 4, b = x + ((i + 1) * wide) / 4; m.tube([a, 0.42, h - 0.86], [(a + b) / 2, 0.3, h - 0.86], 0.022, 0.022, 4, ROPE); m.tube([(a + b) / 2, 0.3, h - 0.86], [b, 0.42, h - 0.86], 0.022, 0.022, 4, ROPE) } }
-  for (const s of [-1, 1]) lantern(m, mid + s * 0.62, 0.72, h - 0.86, 0.95, IRON, hex('#ffe0a0'))
-  m.box(mid - 0.48, 0.005, h - 1.58, 0.96, 0.02, 0.5, trim); for (let i = 0; i < 4; i++) m.box(mid - 0.44 + i * 0.235, 0.012, h - 1.56, 0.12, 0.02, 0.46, CREAM)
-  return m
 }
 
 /** A boat with its bow to the east, l long and k wide, drawn about the water line. */

@@ -22,8 +22,8 @@ export const town: Place = {
 
 export function enterTown(sim: Sim, site: Site) {
   const a = makeTown(site, splendorOf(sim.world, site)), folk: Actor[] = []
-  // Past the six with a purpose, a door leads to somebody's cottage.
-  a.houses.forEach((h, i) => { const door = a.sites[i]; if (door.kind === 'door' && door.id > 5) h.owner = ownerOf(sim, site, door) })
+  // The third door, and those past the six with a purpose, lead to somebody's cottage.
+  a.houses.forEach((h, i) => { const door = a.sites[i]; if (door.kind === 'door' && (door.id === 2 || door.id > 5)) h.owner = ownerOf(sim, site, door) })
   // The same people live there each time.
   const r = rng(9000 + site.id * 31)
   const names = townsfolk(r, site.region, 12), open = trodden(a)

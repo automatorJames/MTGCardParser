@@ -269,7 +269,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
   const collects = others.slice(0, 8).flatMap(s => { const c = collectorIn(sim, s); return c ? [{ c, s }] : [] })[0]
   if (collects) add(`collector/${collects.c.key}`, 'collector', 46, { name: collects.c.name, what: collects.c.collects, town: collects.s.name })
   // Who wants to trade in this town today, for whoever isn't there themselves.
-  for (const spot of TRADING) if (spot !== me.spot) {
+  if (!TRADING.includes(me.spot)) for (const spot of TRADING) {
     const trades = tradersIn(world, home.id, spot, day).filter(o => tradersOf(sim).done.get(o.id) !== day)[0]
     if (trades) add(`trades/${trades.id}/${day}`, spot === 'store' ? 'tradesShop' : 'tradesHall', 54, { name: trades.first, shop: shopOf(sim, home) })
   }

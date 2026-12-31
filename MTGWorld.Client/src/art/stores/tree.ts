@@ -2,6 +2,7 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
+import type { Manner } from './house.ts'
 import { arch, card, CREAM, disc, FRAMES, game, GOLD, join, lantern, letters, long, some, upright, type V3 } from './kit.ts'
 
 // The store of the green lands: a platform high in a tree, with leaves for walls. Down there somewhere is the ground.
@@ -13,57 +14,48 @@ export const leaves = (seed: number) => LEAF[seed % LEAF.length]
 /** Whether the trunk comes up through the middle, with a wing of floor on either side. */
 export const winged = (w: number): boolean => w === 17
 
-/** Whether there is floor at a spot. */
-function floored(x: number, z: number, w: number, h: number): boolean {
-  const mid = Math.floor(w / 2) + 0.5
-  if (winged(w)) {
-    if (x > 6 && x < 11 && z < 6.95) return false
-    if (z >= 6.4) return ((x - mid) / (mid - 0.75)) ** 4 + ((z - 7.2) / 3.1) ** 4 < 1
-    const cx = x < mid ? 3.35 : 13.65; return ((x - cx) / 2.75) ** 4 + ((z - 4.2) / 3.35) ** 4 < 1
+/** Leaves in a heap. */
+const tufts = (m: Model, seed: number) => { const r = rng(seed + 61), [leaf, bright] = leaves(seed); return { r, tuft: (x: number, y: number, z: number, k: number, c = r() < 0.4 ? bright : leaf) => m.soft(x, y, z, k * (0.9 + r() * 0.3), k * (0.6 + r() * 0.25), k * (0.8 + r() * 0.25), lit(c, 0.82 + r() * 0.3), r, 0.12) } }
+const post = (m: Model, x: number, z: number) => { m.tube([x, -0.2, z], [x, 0.62, z], 0.06, 0.05, 6, BARK); m.soft(x, 0.65, z, 0.07, 0.05, 0.07, MOSS, () => 0.5) }
+export const treeManner = (seed: number): Manner => {
+  const [leaf, bright, light] = leaves(seed)
+  return {
+    wall: lit(BARK, 1.1), cap: DEEP, stone: DEEP, lamp: light, mat: [leaf, bright], step: PLANK, runner: MOSS, top: 2.6, low: 0.5,
+    floor(m, { w, h, counter }) {
+      const r = rng(seed + 61 + w)
+      for (let z = 1, i = 0; z < h - 0.72; z += 0.3, i++) for (let x = 0.5 - ((i * 7) % 5) * 0.45; x < w - 0.5;) { const l = 2 + r() * 1.2, a = Math.max(0.5, x), b = Math.min(w - 0.5, x + l); if (b > a) m.box(a, -0.08, z, b - a - 0.02, 0.08, Math.min(0.285, h - 0.72 - z), lit(mix(PLANK, BARK, r() * 0.35), 0.86 + r() * 0.24)); x += l }
+      // Moss between the boards, and rings of an old bough that was sawn off to make room.
+      for (let i = 0; i < w * 2; i++) { const x = 1 + r() * (w - 2), z = 1.6 + r() * (h - 3); disc(m, x, 0.005 + i * 0.0003, z, 0.1 + r() * 0.2, lit(MOSS, 0.85 + r() * 0.3), undefined, 8, 0.07 + r() * 0.1); if (r() < 0.3) disc(m, x + 0.2, 0.012 + i * 0.0003, z, 0.07, bright, undefined, 5, 0.045) }
+      if (!counter) for (let i = 0; i < 5; i++) disc(m, w / 2, 0.012 + i * 0.002, h / 2 + 0.4, 1.5 - i * 0.3, lit(HEART, i % 2 ? 0.86 : 1.02), undefined, 24, 1.2 - i * 0.24)
+    },
+    back(m, { w, top, shut, counter }) {
+      // A bank of leaves is all the wall there is, with flowers and fruit in it, and boughs with lanterns before it.
+      const { r, tuft } = tufts(m, seed + w)
+      m.box(0, 0, 0.6, w, top - 0.5, 0.2, lit(leaf, 0.6))
+      for (let x = 0.3; x < w; x += 0.42) for (let y = 0.1; y < top + 0.1; y += 0.5) if (r() < 0.94) tuft(x + (r() - 0.5) * 0.3, y + r() * 0.25, 0.72 + (r() - 0.5) * 0.2, 0.4 + r() * 0.14)
+      for (let i = 0; i < w * 2; i++) m.soft(1 + r() * (w - 2), 0.6 + r() * 1.7, 1.06 + r() * 0.08, 0.07, 0.07, 0.07, some(r, [hex('#f8f0d8'), hex('#f0a0b0'), hex('#e8503a'), GOLD]), r)
+      for (const s of [-1, 1]) { const x = w / 2 + s * (w / 2 - 1.2); m.tube([x, -0.2, 1.1], [x - s * 0.3, 1.9, 1.05], 0.2, 0.15, 8, BARK); m.tube([x - s * 0.3, 1.9, 1.05], [x - s * 1.4, top + 0.1, 1.4], 0.15, 0.07, 7, BARK); for (let i = 0; i < 6; i++) tuft(x - s * (0.2 + r() * 1.5), top + r() * 0.25, 0.9 + r() * 0.6, 0.34) }
+      for (let x = 2.4; x < w - 2; x += 2.6) lantern(m, x, 1.95, 1.45, top + 0.1, DEEP, light)
+      // Where one can't stand, it has grown in.
+      for (const [a, b, c, d] of shut) if (!(counter && d - b > 3)) for (let x = a + 0.3; x < c + 1; x += 0.42) for (let z = b + 0.3; z < d + 0.9; z += 0.45) if (z < 3 || r() < 0.6) tuft(x, 0.12 + r() * 0.3 + Math.max(0, 1.5 - z) * 0.6, z, 0.34 + r() * 0.1)
+    },
+    sides(m, w, h, top) {
+      const { r, tuft } = tufts(m, seed + 5)
+      for (const x of [0.62, w - 0.62]) for (let z = 0.8; z < h - 0.6; z += 0.36) { const high = Math.max(0.3, top * (1 - (z / h) * 1.35)); for (let y = 0; y < high; y += 0.45) tuft(x + (r() - 0.5) * 0.16, y + r() * 0.2, z, 0.34 + r() * 0.1) }
+    },
+    outside(m, w, h, mid) {
+      // Beams and boughs that carry it, the tops of other trees below, a rail of rope round the front, and the ladder.
+      const { r, tuft } = tufts(m, seed + 9)
+      m.box(0.5, -0.3, 0.6, w - 1, 0.24, h - 1.3, DEEP)
+      for (let x = 1.2; x < w - 1; x += 2.6) m.tube([x, -0.25, h - 0.9], [w / 2 + (x - w / 2) * 0.6, -2.4, h - 3.4], 0.1, 0.18, 6, BARK)
+      for (let i = 0; i < w * 5; i++) { const x = -1.5 + r() * (w + 3), z = -1 + r() * (h + 3); if ((x < 0.2 || x > w - 0.2 || z > h - 0.4) && !(Math.abs(x - mid) < 1.1 && z > h - 2)) tuft(x, -1.6 + r() * 0.5 - (z > h - 1 ? 0.35 : 0), z, 0.8 + r() * 0.6, mix(leaf, hex('#1f3a24'), 0.35 + r() * 0.2)) }
+      const z = h - 0.85
+      for (const [a, b] of [[1, mid - 0.62], [mid + 0.62, w - 1]]) { const n = Math.max(1, Math.round((b - a) / 1.3)); for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; post(m, x, z); if (i < n) for (const y of [0.52, 0.28]) m.tube([x, y, z], [x + (b - a) / n, y, z], 0.02, 0.02, 4, ROPE) } }
+      for (const s of [-1, 1]) { lantern(m, mid + s * 0.62, 0.86, z, 1.0, DEEP, light); m.tube([mid + s * 0.36, 0.32, h - 0.72], [mid + s * 0.4, -2.2, h + 0.5], 0.045, 0.045, 5, BARK) }
+      for (let i = 0; i < 7; i++) m.tube([mid - 0.4, -0.1 - i * 0.32, h - 0.5 + i * 0.155], [mid + 0.4, -0.1 - i * 0.32, h - 0.5 + i * 0.155], 0.03, 0.03, 5, PLANK)
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; disc(m, mid + Math.cos(a) * 0.26, 0.008 + i * 0.001, h - 1.6 + Math.sin(a) * 0.14, 0.24, lit(i % 2 ? leaf : bright, 0.95), undefined, 7, 0.16) }
+    },
   }
-  return ((x - mid) / (mid - 0.75)) ** 4 + ((z - (h / 2 + 0.15)) / (h / 2 - 0.75)) ** 4 < 1
-}
-
-export function treeShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 61), [leaf, bright] = leaves(seed), mid = Math.floor(w / 2) + 0.5, tuft = (x: number, y: number, z: number, k: number, c = r() < 0.4 ? bright : leaf) => m.soft(x, y, z, k * (0.9 + r() * 0.3), k * (0.6 + r() * 0.25), k * (0.8 + r() * 0.25), lit(c, 0.82 + r() * 0.3), r, 0.12)
-  // Planks from side to side, cut to the round of the platform, and beams and boughs that carry them.
-  for (let z = 0.75, i = 0; z < h - 0.65; z += 0.3, i++) {
-    let from: number | null = null
-    for (let x = 0.5; x <= w - 0.45; x += 0.1) {
-      const on = floored(x, z + 0.15, w, h)
-      if (on && from === null) from = x
-      const cut: boolean = from !== null && x - from > 2.4 + ((i * 7) % 5) * 0.4
-      if (from !== null && (!on || cut)) { m.box(from, -0.08, z, x - from - (cut ? 0.02 : 0), 0.08, 0.285, lit(mix(PLANK, BARK, r() * 0.35), 0.86 + r() * 0.24)); m.box(from, -0.2, z, x - from, 0.12, 0.285, DEEP); from = cut ? x : null }
-    }
-  }
-  if (winged(w)) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) m.tube([mid + s * 2.4, -0.18, 1.6 + i * 0.8], [mid, -1.6, 3.6], 0.09, 0.14, 6, DEEP)
-  // The tops of other trees, below and behind.
-  for (let i = 0; i < w * 5; i++) { const x = -1.5 + r() * (w + 3), z = -1.2 + r() * (h + 3.2), out = !floored(Math.max(1, Math.min(w - 1, x)), Math.max(1, Math.min(h - 1, z)), w, h) || x < 0.6 || x > w - 0.6 || z < 0.6 || z > h - 0.6; if (out && !(Math.abs(x - mid) < 1.1 && z > h - 2)) tuft(x, -1.5 + r() * 0.5 - (z > h - 1 ? 0.35 : 0), z, 0.8 + r() * 0.6, mix(leaf, hex('#1f3a24'), 0.35 + r() * 0.2)) }
-  // A bank of leaves round the back and the sides, which is all the wall there is; lower towards the front.
-  const n = w * 7
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI + (i / n) * Math.PI, u = Math.cos(a), v = Math.sin(a), k = Math.abs(u) ** 0.55 * Math.sign(u), q = Math.abs(v) ** 0.55 * Math.sign(v)
-    const x = mid + k * (mid - 0.35), back = -q, z = back > 0.1 ? h / 2 + q * (h / 2 - 0.45) : h / 2 + (1 - back * 10) * 1.0
-    for (let y = -0.4; y < 0.5 + back * 2.6; y += 0.55) if (r() < 0.9) tuft(x + (r() - 0.5) * 0.4, y + r() * 0.3, z - 0.15 + (r() - 0.5) * 0.35, 0.42 + r() * 0.22)
-  }
-  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) tuft(mid + s * (mid - 0.45), 0.15 - i * 0.04, h * 0.5 + i * 0.5, 0.4)
-  // Flowers and fruit among them.
-  for (let i = 0; i < 26; i++) { const x = 1 + r() * (w - 2); m.soft(x, 0.6 + r() * 1.8, 0.95 + r() * 0.15 + (Math.abs(x - mid) > mid - 2.5 ? 0.9 : 0), 0.07, 0.07, 0.07, some(r, [hex('#f8f0d8'), hex('#f0a0b0'), hex('#e8503a'), GOLD]), r) }
-  // Boughs that reach over from behind, with lanterns along a rope between them.
-  for (const s of [-1, 1]) { const x = mid + s * (mid - 1.2); m.tube([x, -0.6, 1.25], [x - s * 0.3, 2.2, 1.1], 0.24, 0.17, 8, BARK); m.tube([x - s * 0.3, 2.2, 1.1], [x - s * 1.5, 3.2, 1.7], 0.17, 0.08, 7, BARK); m.tube([x - s * 0.3, 2.0, 1.1], [x + s * 0.4, 3.0, 1.6], 0.13, 0.06, 6, BARK); for (let i = 0; i < 9; i++) tuft(x - s * (0.2 + r() * 1.7), 3.0 + r() * 0.5, 1.0 + r() * 0.9, 0.42) }
-  const post = (x: number, z: number) => { m.tube([x, -0.2, z], [x, 0.62, z], 0.06, 0.05, 6, BARK); m.soft(x, 0.65, z, 0.07, 0.05, 0.07, MOSS, r) }
-  // A rail of branches and rope round the front, open where the ladder comes up.
-  const rim: V3[] = []
-  for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI, u = Math.cos(a), v = Math.sin(a), x = mid - Math.sign(u) * Math.abs(u) ** 0.5 * (mid - 0.85), z = winged(w) ? 7.2 + Math.abs(v) ** 0.5 * 3.0 : h / 2 + 0.15 + Math.abs(v) ** 0.5 * (h / 2 - 0.85); if (Math.abs(x - mid) > 0.62 && z > h * 0.5) rim.push([x, 0.55, Math.min(z, h - 0.82)]) }
-  rim.forEach((p, i) => { if (i % 2 === 0 || (rim[i + 1] && Math.abs(rim[i + 1][0] - p[0]) > 1)) post(p[0], p[2]); const q = rim[i + 1]; if (q && !(p[0] < mid && q[0] > mid)) { m.tube([p[0], 0.52, p[2]], [q[0], 0.5, q[2]], 0.022, 0.022, 4, ROPE); m.tube([p[0], 0.28, p[2]], [q[0], 0.27, q[2]], 0.018, 0.018, 4, ROPE) } })
-  for (const s of [-1, 1]) { post(mid + s * 0.62, h - 0.85); lantern(m, mid + s * 0.62, 0.86, h - 0.85, 1.0, DEEP, leaves(seed)[2]) }
-  // The ladder.
-  for (const s of [-1, 1]) m.tube([mid + s * 0.36, 0.32, h - 0.72], [mid + s * 0.4, -2.2, h + 0.5], 0.045, 0.045, 5, BARK); for (let i = 0; i < 7; i++) m.tube([mid - 0.4, -0.1 - i * 0.32, h - 0.5 + i * 0.155], [mid + 0.4, -0.1 - i * 0.32, h - 0.5 + i * 0.155], 0.03, 0.03, 5, PLANK)
-  if (winged(w)) for (const s of [-1, 1]) { for (let z = 1.8; z < 6.6; z += 1.5) post(mid + s * 2.62, z); m.tube([mid + s * 2.62, 0.5, 1.8], [mid + s * 2.62, 0.5, 6.3], 0.022, 0.022, 4, ROPE) }
-  // A mat of leaves, and moss between the boards.
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; disc(m, mid + Math.cos(a) * 0.26, 0.008 + i * 0.001, h - 1.6 + Math.sin(a) * 0.14, 0.24, lit(i % 2 ? leaf : bright, 0.95), undefined, 7, 0.16) }
-  for (let i = 0; i < w * 2; i++) { const x = 1 + r() * (w - 2), z = 1.6 + r() * (h - 3); if (floored(x, z, w, h)) { disc(m, x, 0.005 + i * 0.0003, z, 0.1 + r() * 0.2, lit(MOSS, 0.85 + r() * 0.3), undefined, 8, 0.07 + r() * 0.1); if (r() < 0.3) disc(m, x + 0.2, 0.012 + i * 0.0003, z, 0.07, bright, undefined, 5, 0.045) } }
-  return m
 }
 
 /** A great trunk with roots, a hollow with a little door in it, and shelves of fungus. */

@@ -1,5 +1,5 @@
 import type { Site } from '../area.ts'
-import { makeStores, planName, storeOf } from '../shops/stores.ts'
+import { makeStores, planName } from '../shops/stores.ts'
 import { wayInto } from '../dungeons/index.ts'
 import type { Sim } from '../sim.ts'
 import { PAINTINGS } from '../paintings/canvas.ts'
@@ -9,7 +9,7 @@ import { stasis } from '../paintings/stasis.ts'
 import { cottageName, cottages, dwellingBehind } from './dwellings.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
-import { chapel, duelhalls, hallName, studies, studyName } from './homes.ts'
+import { chapel, studies, studyName } from './homes.ts'
 import { innPlan, inns } from './inn.ts'
 import { gallery } from './gallery.ts'
 import { home } from './home.ts'
@@ -28,7 +28,6 @@ const PLANS = (): Plan[] => [
   ...smithies,
   ...makeStores(),
   ...inns,
-  ...duelhalls,
   ...studies,
   chapel,
   gallery,
@@ -50,10 +49,10 @@ const LEADS: Lead[] = [
   door => door.piece === 'painting' && PAINTINGS[door.which!].plan,
   (door, sim) => !!wayInto(sim, door) && 'deep',
   door => door.kind === 'dungeon' && 'den',
-  (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && planName(door.region, storeOf(sim.world, sim.town).way),
+  (door, sim) => door.kind === 'door' && door.id === 0 && sim.town !== null && planName(door.region),
   door => door.kind === 'home' && 'home',
   door => isSmithy(door) && smithyName(door.region),
-  (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), hallName(door.region), studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),
+  (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), '', studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),
   door => door.kind === 'shopfront' && 'own shop',
   door => door.kind === 'nook' && `nook ${nookOf(door).key}`,
   (door, sim) => cottageName(dwellingBehind(sim, door)),

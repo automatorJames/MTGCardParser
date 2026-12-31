@@ -5,7 +5,7 @@ import { deckOf, type HallGame, REGULARS, soulAt } from '../../world/rooms/regul
 import { Portrait } from '../shop/Keeper.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
-/** Somebody in the Duelists' Hall would leave off their game for one with the player. */
+/** Somebody at the tables of a card shop would leave off their game for one with the player. */
 function Asked({ with: w, onClose, open, game }: ScreenProps) {
   const it = w as HallGame, r = REGULARS[it.regular], deck = deckOf(r), fared = (usePlayer()?.parts.pay as { fared: Record<string, number[]> } | undefined)?.fared[deck]
   const trades = tradersOf(game.sim).wants(soulAt(it))
@@ -16,7 +16,7 @@ function Asked({ with: w, onClose, open, game }: ScreenProps) {
   }
   return (
     <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} will duel you`}>
-      <h2>A duel in the hall</h2>
+      <h2>A duel at the table</h2>
       <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
       <blockquote><b>{it.name}</b>“{r.asks}”</blockquote>
       <p>You and {it.name} each stake a card, drawn at random from your decks. The winner keeps both.{fared ? ` You have met this deck before: won ${fared[0]}, lost ${fared[1]}.` : ''}</p>

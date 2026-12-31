@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { arch, card, candle, CREAM, disc, front, game, GOLD, IRON, letters, long, PACKS, plot, row, sides, some, tiles, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { arch, boards, candle, card, CREAM, disc, game, GOLD, IRON, letters, long, PACKS, row, some, tiles, type V3 } from './kit.ts'
 
 // The store of the white lands: a guild hall, tall and full of light, with banners, long tables and rather too many trophies.
 
@@ -30,36 +31,58 @@ function pillar(m: Model, x: number, z: number, tall: number, k = 0.2) {
   m.tube([x, tall - 0.2, z], [x, tall - 0.08, z], k * 0.9, k * 1.35, 12, BRASS); m.box(x - k * 1.5, tall - 0.08, z - k * 1.5, k * 3, 0.12, k * 3, STONE)
 }
 
-export function guildShell(region: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), [c, ink] = cloth(seed), wall = hex('#eee2c4'), top = 3.1, mid = Math.floor(w / 2) + 0.5, second = w === 17 && seed % 2 === 1
-  plot(m, region, w, h, lit(STONE, 0.86), 3)
-  tiles(m, w, h, 0.75, (i, j, r) => lit((i + j) % 2 ? hex('#e8dcc0') : hex('#c9b48c'), 0.94 + r() * 0.1))
-  // A runner from the door to the back, bordered in gold.
-  m.box(mid - 0.85, 0, 3.95, 1.7, 0.012, h - 4.9, lit(ink, 0.95)); m.box(mid - 0.75, 0.004, 3.95, 1.5, 0.014, h - 4.9, c)
-  for (let z = 4.5; z < h - 1.6; z += 0.8) m.quad([mid, 0.02, z + 0.2], [mid + 0.2, 0.02, z], [mid, 0.02, z - 0.2], [mid - 0.2, 0.02, z], ink)
-  m.box(0.75, 0, 0.72, w - 1.5, top, 0.28, wall); m.box(1, 0, 1, w - 2, 0.7, 0.05, STONE, 'brick'); m.box(1, 0.7, 1, w - 2, 0.07, 0.08, BRASS)
-  // The pediment over it, with a sun.
-  const peak = top + 1.5
-  m.tri([0.6, top, 1], [w - 0.6, top, 1], [mid, peak, 1], lit(wall, 1.02)); m.box(0.6, top - 0.06, 0.98, w - 1.2, 0.14, 0.12, STONE)
-  for (const s of [-1, 1]) {
-    const e: V3 = [mid + s * (w / 2 - 0.4), top, 0.7], f: V3 = [e[0], top, 1.16], t: V3 = [mid, peak + 0.12, 0.7], u: V3 = [mid, peak + 0.12, 1.16]
-    if (s < 0) { m.quad(f, u, t, e, BRASS); m.quad([f[0], f[1] - 0.18, 1.16], [mid, peak - 0.08, 1.16], u, f, STONE) } else { m.quad(e, t, u, f, BRASS); m.quad([mid, peak - 0.08, 1.16], [f[0], f[1] - 0.18, 1.16], f, u, STONE) }
+const TOP = 3.1
+/** How many windows a wall has that is so wide. */
+export const windows = (w: number, look: string): number => Math.max(2, Math.round((w - 2) / (look === 'quiet' ? 3.2 : 2.7)))
+export const guildManner = (seed: number): Manner => {
+  const [c, ink] = cloth(seed), wall = hex('#eee2c4')
+  return {
+    wall, cap: STONE, stone: lit(STONE, 0.86), lamp: hex('#ffe9a8'), mat: [c, ink], step: OAK, runner: c, top: TOP, low: 0.55, ground: { seed: 3 },
+    floor(m, { w, h, look, counter, door, upper }) {
+      if (look === 'play') {
+        // Oak, waxed on Saturdays, and a cloth under the table.
+        boards(m, w, h, lit(OAK, 1.12), seed + w)
+        m.box(1.5, 0, 4.2, w - 3.4, 0.012, h - 5.6, lit(ink, 0.95)); m.box(1.62, 0.004, 4.32, w - 3.64, 0.014, h - 5.84, c)
+      } else if (look === 'quiet') {
+        tiles(m, w, h, 0.62, (i, j, r) => lit((i + j) % 2 ? hex('#6f8296') : hex('#d9cfb8'), 0.92 + r() * 0.12))
+        m.box(2, 0, 2.7, w - 4.2, 0.012, 2.6, lit(c, 0.7)); m.box(2.14, 0.004, 2.84, w - 4.48, 0.014, 2.32, lit(c, 1.05))
+      } else if (look === 'high') {
+        // Marble, with a round let in where the champions sit.
+        tiles(m, w, h, 0.9, (i, j, r) => lit((i + j) % 2 ? MARBLE : hex('#dcd2bd'), 0.95 + r() * 0.07))
+        for (const [k, col, y] of [[2.9, BRASS, 0.004], [2.8, c, 0.006], [2.4, lit(c, 0.85), 0.008], [2.3, c, 0.01]] as [number, RGB, number][]) disc(m, 7.5, y, 4.4, k, col, undefined, 40, k * 0.78)
+      } else tiles(m, w, h, 0.75, (i, j, r) => lit((i + j) % 2 ? hex('#e8dcc0') : hex('#c9b48c'), 0.94 + r() * 0.1))
+      if (!counter || door === undefined || upper) return
+      // A runner from the door to the back, bordered in gold.
+      const mid = door + 0.5
+      m.box(mid - 0.85, 0, 3.95, 1.7, 0.012, h - 4.9, lit(ink, 0.95)); m.box(mid - 0.75, 0.004, 3.95, 1.5, 0.014, h - 4.9, c)
+      for (let z = 4.5; z < h - 1.6; z += 0.8) m.quad([mid, 0.02, z + 0.2], [mid + 0.2, 0.02, z], [mid, 0.02, z - 0.2], [mid - 0.2, 0.02, z], ink)
+    },
+    back(m, { w, top, open, look }) {
+      const many = windows(w, look), mid = w / 2, k = top / TOP
+      m.box(0, 0, 0.72, w, top, 0.28, wall); m.box(1, 0, 1, w - 2, 0.7, 0.05, STONE, 'brick'); m.box(1, 0.7, 1, w - 2, 0.07, 0.08, BRASS)
+      if (open && w > 11) {
+        // The pediment over it, with a sun.
+        const peak = top + 1.4, half = Math.min(w / 2 - 0.4, 7.1)
+        m.tri([mid - half + 0.2, top, 1], [mid + half - 0.2, top, 1], [mid, peak, 1], lit(wall, 1.02))
+        for (const s of [-1, 1]) {
+          const e: V3 = [mid + s * half, top, 0.7], f: V3 = [e[0], top, 1.16], t: V3 = [mid, peak + 0.12, 0.7], u: V3 = [mid, peak + 0.12, 1.16]
+          if (s < 0) { m.quad(f, u, t, e, BRASS); m.quad([f[0], f[1] - 0.18, 1.16], [mid, peak - 0.08, 1.16], u, f, STONE) } else { m.quad(e, t, u, f, BRASS); m.quad([mid, peak - 0.08, 1.16], [f[0], f[1] - 0.18, 1.16], f, u, STONE) }
+        }
+        disc(m, mid, top + 0.58, 1.03, 0.3, BRASS); disc(m, mid, top + 0.58, 1.035, 0.22, hex('#ffe9a0'), 'glow')
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = 0.1; m.tri([mid + Math.cos(a - b) * 0.36, top + 0.58 + Math.sin(a - b) * 0.36, 1.03], [mid + Math.cos(a + b) * 0.36, top + 0.58 + Math.sin(a + b) * 0.36, 1.03], [mid + Math.cos(a) * 0.52, top + 0.58 + Math.sin(a) * 0.52, 1.03], BRASS) }
+      }
+      m.box(0.4, top - 0.1, 0.96, w - 0.8, 0.16, 0.14, STONE)
+      // Tall windows of colored glass, and banners between them.
+      for (let i = 0; i < many; i++) {
+        const x = 1 + ((i + 0.5) * (w - 2)) / many, glass = [hex('#e0b85a'), hex('#4f86c0'), hex('#c8604a'), hex('#5a9a78')]
+        arch(m, x, 1.0, 1.03, 1.0, 1.85 * k, STONE); arch(m, x, 1.08, 1.045, 0.84, 1.7 * k, hex('#d8b45a'), 'glow')
+        for (let j = 0; j < 5; j++) for (const s of [-1, 1]) m.box(x + (s < 0 ? -0.4 : 0.03), 1.1 + j * 0.25 * k, 1.05, 0.37, 0.2 * k, 0.004, glass[(i + j + (s > 0 ? 1 : 0)) % 4], 'glow')
+        m.box(x - 0.02, 1.08, 1.05, 0.04, 1.66 * k, 0.02, IRON)
+      }
+      for (let i = 1; i < many; i++) banner(m, 1 + (i * (w - 2)) / many, 2.8 * k, 1.06, 0.66, 1.6 * k, i % 2 ? c : lit(mix(c, CREAM, 0.72), 1), i % 2 ? ink : c, i)
+      for (const x of [1.14, w - 1.14]) pillar(m, x, 1.3, top, 0.15)
+    },
   }
-  disc(m, mid, top + 0.62, 1.03, 0.3, BRASS); disc(m, mid, top + 0.62, 1.035, 0.22, hex('#ffe9a0'), 'glow')
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = 0.1; m.tri([mid + Math.cos(a - b) * 0.36, top + 0.62 + Math.sin(a - b) * 0.36, 1.03], [mid + Math.cos(a + b) * 0.36, top + 0.62 + Math.sin(a + b) * 0.36, 1.03], [mid + Math.cos(a) * 0.52, top + 0.62 + Math.sin(a) * 0.52, 1.03], BRASS) }
-  // Tall windows of colored glass, and banners between them.
-  const many = second ? 4 : 5
-  for (let i = 0; i < many; i++) {
-    const x = 1 + ((i + 0.5) * (w - 2)) / many, glass = [hex('#e0b85a'), hex('#4f86c0'), hex('#c8604a'), hex('#5a9a78')]
-    arch(m, x, 1.0, 1.03, 1.0, 1.95, STONE); arch(m, x, 1.08, 1.045, 0.84, 1.8, hex('#d8b45a'), 'glow')
-    for (let j = 0; j < 5; j++) for (const s of [-1, 1]) m.box(x + (s < 0 ? -0.4 : 0.03), 1.1 + j * 0.27, 1.05, 0.37, 0.22, 0.004, glass[(i + j + (s > 0 ? 1 : 0)) % 4], 'glow')
-    m.box(x - 0.02, 1.08, 1.05, 0.04, 1.76, 0.02, IRON)
-  }
-  for (let i = 0; i <= many; i++) { const x = Math.max(1.55, Math.min(w - 1.55, 1 + (i * (w - 2)) / many)); banner(m, x, 2.86, 1.06, 0.72, 1.7, i % 2 ? c : lit(mix(c, CREAM, 0.72), 1), i % 2 ? ink : c, i) }
-  sides(m, w, h, top, wall, STONE, { low: 0.55 })
-  for (const s of [-1, 1]) for (const z of [1.5, 3.4, 5.3]) pillar(m, s < 0 ? 1.12 : w - 1.12, z, z > 5 ? 2.7 : top, 0.16)
-  front(m, w, h, wall, STONE, hex('#ffe9a8'), [c, ink])
-  return m
 }
 
 function chandelier(m: Model, x: number, y: number, z: number, k: number) {

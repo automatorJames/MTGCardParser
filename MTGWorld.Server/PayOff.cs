@@ -9,7 +9,7 @@ public sealed record PayOffView(int Price, int Times);
 /// A duel met on the road can be bought off instead of played: the match is done away with, nobody's card changes hands, and it is a deed
 /// "payoff". The first of a day costs a little less than winning that duel would have paid, and each after it half of that more, so
 /// that two bought off have cost more than two won bring in. Only what one can't help meeting can be bought off: no guardian, no
-/// dungeon's creature, nor anyone a module knows by a key (bounties, the Duelists' Hall), whom one goes looking for; and where there is
+/// dungeon's creature, nor anyone a module knows by a key (bounties, the tables of a card shop), whom one goes looking for; and where there is
 /// no ante there is nothing to be let off (Fennel's cousin).
 /// </summary>
 public static class PayOff

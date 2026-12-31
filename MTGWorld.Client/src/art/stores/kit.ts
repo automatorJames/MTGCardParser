@@ -54,8 +54,8 @@ export function sign(m: Model, text: string, x: number, y: number, z: number, k:
 }
 
 /** The ground a building stands on, with what grows there, its footing, and steps up to the door. */
-export function plot(m: Model, region: number, w: number, h: number, stone: RGB, seed = 1, o: { skin?: Skin; plants?: boolean } = {}) {
-  const { ground } = MOODS[region], r = rng(seed * 7 + w), mid = Math.floor(w / 2) + 0.5
+export function plot(m: Model, region: number, w: number, h: number, stone: RGB, seed = 1, o: { skin?: Skin; plants?: boolean; mid?: number } = {}) {
+  const { ground } = MOODS[region], r = rng(seed * 7 + w), { mid = Math.floor(w / 2) + 0.5 } = o
   m.box(-0.5, -0.75, 0, w + 1, 0.25, h + 1.2, lit(ground[1], 0.95))
   if (o.plants !== false) for (let i = 0; i < w * 4; i++) {
     const x = -0.4 + r() * (w + 0.8), z = r() < 0.6 ? h - 0.3 + r() * 1.3 : r() * h
@@ -96,8 +96,7 @@ export function sides(m: Model, w: number, h: number, top: number, wall: RGB, ca
   }
 }
 /** What is left of the front wall, with two lamps at the way out and a mat before it. */
-export function front(m: Model, w: number, h: number, wall: RGB, cap: RGB, lamp: RGB, mat: [RGB, RGB], skin?: Skin) {
-  const mid = Math.floor(w / 2) + 0.5
+export function front(m: Model, w: number, h: number, wall: RGB, cap: RGB, lamp: RGB, mat: [RGB, RGB], skin?: Skin, mid = Math.floor(w / 2) + 0.5) {
   for (const [x, wide] of [[1, mid - 1.65], [mid + 0.65, w - mid - 1.65]]) { m.box(x, 0, h - 0.98, wide, 0.26, 0.2, wall, skin); m.box(x, 0.26, h - 1, wide, 0.05, 0.25, cap) }
   for (const x of [mid - 0.72, mid + 0.58]) { m.box(x, 0, h - 1.02, 0.16, 0.62, 0.28, cap); m.box(x + 0.02, 0.62, h - 0.94, 0.12, 0.14, 0.12, lamp, 'glow') }
   m.box(mid - 0.48, 0, h - 1.58, 0.96, 0.025, 0.5, mat[0]); m.box(mid - 0.42, 0.02, h - 1.53, 0.84, 0.012, 0.4, mat[1])

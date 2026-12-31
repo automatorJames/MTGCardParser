@@ -1,4 +1,4 @@
-import { type Area, groundAt, Hurdle, WATER } from './area.ts'
+import { type Area, Hurdle, rises, WATER } from './area.ts'
 
 interface Costs {
   /** The cost of stepping onto a tile, or Infinity. */
@@ -100,14 +100,22 @@ const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: num
   return true
 }
 
-/** A way for the player, who can wade, from one point to another as few straight legs, or to as near as one can get. */
-export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number): Point[] {
+/** Whether a straight leg leads past one of these closer than two can pass. */
+const brushes = (by: readonly Point[], p: Point, q: Point) => by.some(o => {
+  const u = q.x - p.x, v = q.y - p.y, k = Math.max(0, Math.min(1, ((o.x - p.x) * u + (o.y - p.y) * v) / (u * u + v * v || 1)))
+  return Math.hypot(p.x + u * k - o.x, p.y + v * k - o.y) < 0.62
+})
+
+/** A way for the player, who can wade, from one point to another as few straight legs, or to as near as one can get. Rather than past those who are in the way it leads round them, if there is a way round. */
+export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number, inWay: readonly Point[] = []): Point[] {
   const at = (x: number, y: number) =>
     Math.max(0, Math.min(a.h - 1, Math.floor(y))) * a.w + Math.max(0, Math.min(a.w - 1, Math.floor(x)))
-  const goal = at(tx, ty)
+  const goal = at(tx, ty), taken = new Set<number>()
+  // Whoever stands near the edge of a tile is in the way on the next one as well.
+  for (const o of inWay) for (const [u, v] of [[0, 0], [-0.2, 0], [0.2, 0], [0, -0.2], [0, 0.2]]) taken.add(at(o.x + u, o.y + v))
   const tiles = findTiles(a, at(sx, sy), goal, {
     // A jump costs a little more than a few steps round, and wading takes twice as long as walking.
-    enter: (k, from) => ((a.blocked[k] && a.blocked[k] !== WATER) || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : a.blocked[k] === WATER ? 2.2 : 1),
+    enter: (k, from) => ((a.blocked[k] && a.blocked[k] !== WATER) || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : rises(a, from % a.w, (from / a.w) | 0, k % a.w, (k / a.w) | 0) ? 2.5 : a.blocked[k] === WATER ? 2.2 : taken.has(k) && k !== goal ? 6 : 1),
     diagonal: true,
     least: 1,
     limit: 30000,
@@ -123,7 +131,7 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
     const wade = () => { for (let n = i; n <= j; n++) if (a.blocked[tiles[n]] === WATER) return true; return false }
     // Nor does it lead over a stone the way goes round.
     const hop = () => { for (let n = i; n <= j; n++) if (a.hurdle[tiles[n]] === Hurdle.Low) return true; return false }
-    while (j > i + 1 && !clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27, wade(), hop())) j--
+    while (j > i + 1 && (!clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27, wade(), hop()) || brushes(inWay, pts[i], pts[j]))) j--
     path.push(pts[j])
     i = j
   }

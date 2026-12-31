@@ -2,7 +2,7 @@ import { Model } from '../models.ts'
 import { hex, lit, type RGB } from '../pixels.ts'
 import { disc, INK, letters, long, type V3 } from '../stores/kit.ts'
 
-// What the makers of odd centerpieces share, out on the squares (boasts.ts) and in the halls (stores/rings.ts): parts that move, and the shapes they are made of.
+// What the makers of odd centerpieces share, out on the squares (boasts.ts) and in the shops (stores/rings.ts, stores/odds): parts that move, and the shapes they are made of.
 
 const WHITE = hex('#fbf6ea'), TAU = Math.PI * 2
 

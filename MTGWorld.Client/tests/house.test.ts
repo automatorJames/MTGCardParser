@@ -29,7 +29,7 @@ test('every door in a town leads into a room of its own, called after it or by a
     sim.visit(d)
     assert.ok(until(sim, () => sim.area.kind === 'room', 25) < 25, `${town.name}: ${d.name}`)
     // The store, the inn and the cottages have names of their own. Everybody is at home.
-    if (n > 1 && n < 6) assert.equal(sim.placeName, d.name); else assert.notEqual(sim.placeName, d.name)
+    if (n > 2 && n < 6) assert.equal(sim.placeName, d.name); else assert.notEqual(sim.placeName, d.name)
     if (d.name !== 'The Gallery') assert.ok(sim.actors.length > 0, d.name)
     until(sim, () => false, 0.5)
     // Out by walking over the threshold.

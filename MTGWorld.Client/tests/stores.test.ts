@@ -38,13 +38,13 @@ test('everything in an inn and in each sort of house can be gone up to and used'
   for (let door = 1; door < 7; door++) assert.deepEqual(unreached(inside(door % 5, 1, door)), [])
 })
 
-for (const land of LANDS) test(`everything in the inn, the duelists\u2019 hall, the elder\u2019s house and the smithy of land ${land} can be gone up to and used`, () => { for (const door of [1, 2, 3, 4]) assert.deepEqual(unreached(inside(land, 0, door)), []) })
+for (const land of LANDS) test(`everything in the inn, the house beside it, the elder\u2019s house and the smithy of land ${land} can be gone up to and used`, () => { for (const door of [1, 2, 3, 4]) assert.deepEqual(unreached(inside(land, 0, door)), []) })
 
 test('no two cottages of a town are alike, nor of a land but for one with more than there are kinds, and everything in each kind can be gone up to and used', () => {
   const seen = new Set<string>()
   for (const land of LANDS) {
     const count = towns(new Sim(7, 4, worldSeven()), land).length, here: string[] = []
-    for (let nth = 0; nth < count; nth++) for (const door of [6, 7]) {
+    for (let nth = 0; nth < count; nth++) for (const door of [2, 6, 7]) {
       const sim = inside(land, nth, door); here.push(sim.area.plan!)
       if (!seen.has(sim.area.plan!)) { seen.add(sim.area.plan!); assert.deepEqual(unreached(sim), []); assert.equal(sim.actors.length, 1) }
     }

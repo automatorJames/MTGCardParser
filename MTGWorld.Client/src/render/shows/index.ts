@@ -26,6 +26,7 @@ import { passers } from './passers.ts'
 import { nooks } from './nooks.ts'
 import { talents } from './talents.ts'
 import { towns } from './towns.ts'
+import { kids } from './kids.ts'
 import { traders } from './traders.ts'
 import { turnkeys } from './turnkeys.ts'
 
@@ -49,6 +50,7 @@ export const makeShows = (): Show[] => [
   company(),
   collectors(),
   traders(),
+  kids(),
   talents(),
   hive(),
   fishing(),

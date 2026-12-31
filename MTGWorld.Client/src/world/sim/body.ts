@@ -1,4 +1,4 @@
-import { Black, Ground, groundAt, GROWTH, Hurdle, SOLID, tileAt, WATER, wetAt } from '../area.ts'
+import { Black, Ground, groundAt, GROWTH, Hurdle, rises, SOLID, stairsAt, tileAt, WATER, wetAt } from '../area.ts'
 import { type Actor, BRUSH, GRAVITY, LEAP, LEDGE, SINK, STEP, SURFACE, turnTo } from './types.ts'
 import { stop } from './walk.ts'
 import type { Sim } from '../sim.ts'
@@ -52,7 +52,7 @@ export function drive(sim: Sim, a: Actor, vx: number, vy: number, dt: number, gr
   // Everyone but the player hops up a rise without being told.
   const v = Math.hypot(vx, vy)
   if (a !== sim.player && v > 0.3 && grounded(sim, a) && ledgeAhead(sim, a, vx / v, vy / v)) a.vz = LEAP * 0.95
-  const ox = a.x, oy = a.y, was = lift(sim, a)
+  const ox = a.x, oy = a.y, was = lift(sim, a), steps = !!sim.area.stairs && a.vz <= 0 && grounded(sim, a)
   const nx = a.x + (a.vx + a.kx) * dt
   if (free(sim, a, nx, a.y)) a.x = nx
   else if (vx) slip(sim, a, 0, Math.abs(a.vx) * dt, nx - a.x)
@@ -60,6 +60,8 @@ export function drive(sim: Sim, a: Actor, vx: number, vy: number, dt: number, gr
   if (free(sim, a, a.x, ny)) a.y = ny
   else if (vy) slip(sim, a, Math.abs(a.vy) * dt, 0, ny - a.y)
   a.z += was - lift(sim, a)
+  // Down stairs one walks, and doesn't drop from step to step.
+  if (steps && (stairsAt(sim.area, ox, oy) || stairsAt(sim.area, a.x, a.y))) a.z = floor(sim, a)
   const moved = Math.hypot(a.x - ox, a.y - oy)
   if (grounded(sim, a)) a.stride += moved
   if (Math.hypot(vx, vy) > 0.3) a.facing += turnTo(a.facing, Math.atan2(vy, vx)) * (1 - Math.exp(-16 * dt))
@@ -95,7 +97,7 @@ export function free(sim: Sim, a: Actor, x: number, y: number): boolean {
 
 /** Whether going to a point near by runs into the face of a rise that the feet aren't above. */
 export function tooHigh(sim: Sim, a: Actor, x: number, y: number, r: number): boolean {
-  const top = lift(sim, a) + 0.1, high = (u: number, v: number) => (over(sim, a, u, v) ? -SINK : groundAt(sim.area, u, v) * STEP) > top
+  const top = lift(sim, a) + (sim.area.stairs ? 0.3 : 0.1), high = (u: number, v: number) => (over(sim, a, u, v) ? -SINK : groundAt(sim.area, u, v) * STEP) > top
   if (high(x, y)) return true
   // Having stepped down off a rise the body still overlaps it, which mustn't hold it there.
   const shoulders = (u: number, v: number, pu: number, pv: number) =>
@@ -116,7 +118,7 @@ export function hurdleAhead(sim: Sim, a: Actor, dx: number, dy: number): boolean
 }
 
 export function ledgeAhead(sim: Sim, a: Actor, dx: number, dy: number): boolean {
-  return groundAt(sim.area, a.x + dx * 0.62, a.y + dy * 0.62) > groundAt(sim.area, a.x, a.y)
+  return rises(sim.area, a.x, a.y, a.x + dx * 0.62, a.y + dy * 0.62)
 }
 
 /** How high the thing is that a walker's middle is over: the top of a log or a wall can be stood on. */

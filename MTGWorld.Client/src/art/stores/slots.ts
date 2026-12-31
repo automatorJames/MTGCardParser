@@ -2,11 +2,11 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { CREAM, disc, GOLD, INK, letters, long, PACKS, some, upright } from './kit.ts'
+import { CREAM, disc, FRAMES, GOLD, INK, letters, long, PACKS, some, upright } from './kit.ts'
 
-// The five things every store has a place for (world/shops/slots.ts), made of what each land makes things of.
+// The seven things every store has a place for (world/shops/slots.ts), made of what each land makes things of.
 
-interface Make { wood: RGB; dark: RGB; metal: RGB; cloth: RGB }
+export interface Make { wood: RGB; dark: RGB; metal: RGB; cloth: RGB }
 const MAKE: Record<number, Make> = {
   0: { wood: hex('#b98a54'), dark: hex('#6b4a2e'), metal: hex('#d9a83a'), cloth: hex('#2f5fa8') },
   1: { wood: hex('#8fb0b4'), dark: hex('#3f5f6c'), metal: hex('#d8c07a'), cloth: hex('#e0604a') },
@@ -19,6 +19,7 @@ const MAKE: Record<number, Make> = {
   8: { wood: hex('#b4bcc6'), dark: hex('#5a6270'), metal: hex('#e0b040'), cloth: hex('#4ab0a8') },
 }
 const made = (region: number): Make => MAKE[region]
+export const makeOf = made
 
 export const SLOTS: PieceArt[] = [
   // An open book on a slanting stand, nine pockets to a page.
@@ -79,6 +80,32 @@ export const SLOTS: PieceArt[] = [
     for (let i = 0; i < 3; i++) { const c = PACKS[(i * 2 + region) % PACKS.length]; m.tube([-0.38, 0.68 + (i === 2 ? 0.1 : 0), 0.02 + (i % 3) * 0.12 - (i === 2 ? 0.18 : 0)], [-0.02, 0.68 + (i === 2 ? 0.1 : 0), 0.02 + (i % 3) * 0.12 - (i === 2 ? 0.18 : 0)], 0.06, 0.06, 8, c) }
     for (let i = 0; i < 3; i++) { m.box(0.08 + i * 0.12, 0.62, -0.12, 0.1, 0.16, 0.13, PACKS[(i + region + 3) % PACKS.length]); m.box(0.08 + i * 0.12, 0.73, -0.12, 0.1, 0.012, 0.132, CREAM) }
     for (let i = 0; i < 7; i++) m.box(0.08 + r() * 0.28, 0.62, 0.08 + r() * 0.14, 0.055, 0.055, 0.055, some(r, PACKS))
+    return m
+  } },
+  // The sign for the tournament: a tall board on an easel with a pediment, a bracket with its winner still to be found, and two flags.
+  { piece: 'store tourney', model: region => {
+    const m = new Model(), { wood, dark, metal, cloth } = made(region)
+    for (const s of [-1, 1]) { m.tube([s * 0.62, 0, 0.24], [s * 0.5, 2.0, -0.06], 0.045, 0.035, 6, dark); m.box(s * 0.62 - 0.09, 0, 0.12, 0.18, 0.06, 0.26, dark) } m.tube([0, 0, -0.42], [0, 1.9, -0.1], 0.04, 0.03, 5, dark); m.box(-0.66, 0.5, 0.06, 1.32, 0.07, 0.16, wood)
+    const at = (u: number, v: number, o = 0): [number, number, number] => [u, 0.57 + v * 1.5, 0.15 - v * 0.2 + o], face = (u0: number, v0: number, u1: number, v1: number, o: number, c: RGB, skin?: 'glow') => m.quad(at(u0, v0, o), at(u1, v0, o), at(u1, v1, o), at(u0, v1, o), c, skin)
+    face(-0.68, 0, 0.68, 1, 0, metal); face(-0.63, 0.03, 0.63, 0.97, 0.006, dark); face(-0.6, 0.05, 0.6, 0.72, 0.01, CREAM); face(-0.6, 0.74, 0.6, 0.95, 0.01, cloth)
+    letters(m, 'TOURNEY', -long('TOURNEY', 0.038) / 2, 1.74, 0.03, 0.038, CREAM)
+    // Eight names, four, two, and an empty place for one.
+    const ink = mix(INK, cloth, 0.3), bar = (u: number, v: number, w: number, h: number, c: RGB) => face(u, v, u + w, v + h, 0.018, c)
+    for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { const v = 0.12 + i * 0.145, x = s < 0 ? -0.55 : 0.37; bar(x, v, 0.18, 0.055, PACKS[(i * 2 + (s > 0 ? 1 : 0)) % PACKS.length]); bar(s < 0 ? -0.37 : 0.32, v + 0.022, 0.05, 0.01, ink) } for (let i = 0; i < 2; i++) { const v = 0.142 + i * 0.29; bar(s * 0.32 - 0.006, v, 0.012, 0.155, ink); bar(s < 0 ? -0.32 : 0.2, v + 0.072, 0.12, 0.01, ink) } bar(s * 0.2 - 0.006, 0.214, 0.012, 0.3, ink); bar(s < 0 ? -0.2 : 0.11, 0.36, 0.09, 0.01, ink) }
+    disc(m, 0, 1.13, 0.105, 0.105, metal, undefined, 18); disc(m, 0, 1.13, 0.112, 0.085, CREAM, undefined, 18); letters(m, '?', -0.028, 1.085, 0.12, 0.02, ink)
+    m.tri([-0.76, 2.08, 0.0], [0.76, 2.08, 0.0], [0, 2.42, -0.04], cloth); m.box(-0.78, 2.04, -0.1, 1.56, 0.07, 0.14, metal); disc(m, 0, 2.19, 0.02, 0.09, GOLD, undefined, 14); disc(m, 0, 2.19, 0.026, 0.055, hex('#fff0a8'), 'glow', 12)
+    for (const s of [-1, 1]) { m.tube([s * 0.72, 2.0, -0.06], [s * 0.8, 2.5, -0.06], 0.018, 0.014, 5, metal); for (const f of [0, 1]) m.tri(f ? [s * 0.79, 2.46, -0.05] : [s * 0.76, 2.24, -0.05], f ? [s * 0.76, 2.24, -0.05] : [s * 0.79, 2.46, -0.05], [s * 1.02, 2.36, -0.02], PACKS[s < 0 ? 0 : 1]) }
+    return m
+  } },
+  // A shelf of ready-made decks, each box with the picture of what is in it, and one open on top.
+  { piece: 'store precons', model: region => {
+    const m = new Model(), { wood, dark, metal, cloth } = made(region), r = rng(region * 11 + 4)
+    m.box(-0.47, 0, -0.28, 0.94, 0.1, 0.56, dark); m.box(-0.45, 0.1, -0.27, 0.9, 1.0, 0.06, lit(wood, 0.8)); for (const s of [-1, 1]) m.box(s * 0.44 - 0.03, 0.1, -0.27, 0.06, 1.0, 0.5, wood); for (const y of [0.1, 0.58, 1.06]) { m.box(-0.47, y, -0.28, 0.94, 0.05, 0.54, wood); m.box(-0.47, y, 0.26, 0.94, 0.06, 0.02, metal) }
+    const box = (x: number, y: number, z: number, k: number, n: number) => { const c = [...FRAMES.slice(0, 5), ...PACKS][n % 12]; m.box(x - 0.11 * k, y, z, 0.22 * k, 0.33 * k, 0.12 * k, lit(c, 0.92)); m.box(x - 0.115 * k, y + 0.27 * k, z - 0.004, 0.23 * k, 0.07 * k, 0.12 * k + 0.008, lit(c, 1.25)); m.box(x - 0.085 * k, y + 0.07 * k, z + 0.12 * k + 0.003, 0.17 * k, 0.17 * k, 0.004, mix(c, CREAM, 0.65)); disc(m, x, y + 0.155 * k, z + 0.12 * k + 0.01, 0.045 * k, mix(c, INK, 0.45), undefined, 8); m.box(x - 0.07 * k, y + 0.03 * k, z + 0.12 * k + 0.003, 0.14 * k, 0.02 * k, 0.004, CREAM) }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) for (const k of [0, 1]) box(-0.28 + i * 0.28, 0.15 + j * 0.48, -0.16 + k * 0.16, 1 + (r() - 0.5) * 0.06, i + j * 3 + region)
+    // On top, one that is open: its deck beside it, with a card out to be looked at.
+    box(-0.26, 1.11, -0.14, 1.1, region + 5); m.box(0.02, 1.11, -0.08, 0.2, 0.09, 0.27, hex('#5a3424')); m.box(0.03, 1.2, -0.07, 0.18, 0.005, 0.25, CREAM); upright(m, 0.33, 1.11, 0.04, GOLD, 1.1)
+    m.box(-0.5, 1.5, -0.25, 1.0, 0.24, 0.05, dark); m.box(-0.47, 1.1, -0.25, 0.04, 0.42, 0.04, dark); m.box(0.43, 1.1, -0.25, 0.04, 0.42, 0.04, dark); m.box(-0.46, 1.53, -0.2, 0.92, 0.18, 0.012, cloth); letters(m, 'DECKS', -long('DECKS', 0.028) / 2, 1.55, -0.184, 0.028, CREAM)
     return m
   } },
 ]

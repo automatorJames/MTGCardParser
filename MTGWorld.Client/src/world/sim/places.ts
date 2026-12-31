@@ -1,4 +1,4 @@
-import type { Area, Site } from '../area.ts'
+import { type Area, groundAt, type Site } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import { leadsTo } from '../rooms/index.ts'
 import { slipAway } from './pursuit.ts'
@@ -8,7 +8,7 @@ import { recalled } from './snapshot.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
 import { voicesOf } from '../systems/voices.ts'
 import { matterOf } from '../talk/matters.ts'
-import { soulOf, soulsIn, SPOTS } from '../talk/who.ts'
+import { soulOf, soulsIn, type Spot, spotsBehind } from '../talk/who.ts'
 import { setFree, stop } from './walk.ts'
 
 // Going into places and coming out of them, and doing things with what is there.
@@ -103,9 +103,9 @@ export function leave(sim: Sim) {
 
 /** Knows everybody in a town or a house of one for who they are. */
 function know(sim: Sim) {
-  const by = sim.trail.at(-1)?.by, spot = by?.kind === 'town' ? 'street' : by?.kind === 'door' && sim.trail.length === 2 ? SPOTS[by.id] : undefined
-  if (!spot || !sim.town) return
-  const souls = soulsIn(sim.world, sim.town.id, spot)
+  const by = sim.trail.at(-1)?.by, spots: Spot[] = by?.kind === 'town' ? ['street'] : by?.kind === 'door' && sim.trail.length === 2 ? spotsBehind(by.id) : [], { town } = sim
+  if (!town) return
+  const souls = spots.flatMap(s => soulsIn(sim.world, town.id, s))
   for (const a of sim.actors) a.soul ??= souls.find(s => s.name === a.name && s.look === a.look)?.id
 }
 
@@ -150,12 +150,15 @@ export function move(sim: Sim, area: Area, x = area.start.x, y = area.start.y, f
 export function look(sim: Sim, aim?: number) {
   const p = sim.player
   const about: Site[] = []
+  // Nobody reaches from one story to the other.
+  const { area } = sim, apart = (x: number, y: number) => !!area.stairs && Math.abs(groundAt(area, x, y) - groundAt(area, p.x, p.y)) > 2.5
   let near: Site | null = null, best = Infinity
   for (const s of sim.area.sites) {
     // A thing can be reached from all round it, and anywhere else only from in front.
     const { around, reach = 1 } = placeOf(s), d = Math.hypot((around ? s.x : s.ex) - p.x, (around ? s.y : s.ey) - p.y), far = s.reach ?? reach
-    if (d < far) about.push(s)
-    if (d < far && d < best) { near = s; best = d }
+    if (d >= far || apart(s.ex, s.ey)) continue
+    about.push(s)
+    if (d < best) { near = s; best = d }
   }
   sim.near = near
   sim.guard = sim.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + Math.max(a.size * 0.3, a.traits.girth[0] * 0.7)) ?? null
@@ -166,7 +169,7 @@ export function look(sim: Sim, aim?: number) {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
       // Whoever serves at something is dealt with there, whatever they have to say.
-      for (const o of [...sim.actors.filter(a => talks(a) && !a.serves), ...about]) {
+      for (const o of [...sim.actors.filter(a => talks(a) && !a.serves && !apart(a.x, a.y)), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue
         if (d + off < least) { found = o; least = d + off }
@@ -175,7 +178,7 @@ export function look(sim: Sim, aim?: number) {
     }
     sim.target = before(aim) ?? before(p.facing)
     const to = sim.errand
-    if (to && (isActor(to) ? Math.hypot(to.x - p.x, to.y - p.y) < TALK : !sim.path.length && about.includes(to))) {
+    if (to && (isActor(to) ? Math.hypot(to.x - p.x, to.y - p.y) < TALK && !apart(to.x, to.y) : !sim.path.length && about.includes(to))) {
       stop(sim)
       reachOut(sim, undefined, to)
       // They stay turned to it, so that it is what is in front from then on.

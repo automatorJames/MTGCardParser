@@ -32,7 +32,7 @@ function Equipment({ onClose, game }: ScreenProps) {
   }
   return (
     <div className="sheet equipment" role="dialog" aria-label="Equipment">
-      <header><h2>Equipment</h2><span className="quiet">You can wear two things at a time. In the Duelists’ Hall, against guardians and at drafts they don’t count.</span><span className="grow" /><button className="close" onClick={onClose}>Close</button></header>
+      <header><h2>Equipment</h2><span className="quiet">You can wear two things at a time. At the tables of a card shop, against guardians and at drafts they don’t count.</span><span className="grow" /><button className="close" onClick={onClose}>Close</button></header>
       <div className="fitting">
         <section className="dressed">
           <div className="stand"><Hero region={game.sim.color} figure={game.sim.player.variant} k={7} /></div>

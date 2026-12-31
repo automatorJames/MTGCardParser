@@ -7,9 +7,9 @@ import { callingModel, ELDER_ART, SMITH_ART } from './callings.ts'
 import { HOBBY_ART, hobbyModel } from './hobbies.ts'
 import { loungeModel } from './lounge.ts'
 import { ringModel } from './rings.ts'
-import { arch, boards, candle, card, CREAM, disc, FLAME, FRAMES, front, game, GOLD, INK, IRON, letters, long, PACKS, plot, row, sides, some, tiles, type V3 } from './kit.ts'
+import { arch, boards, candle, card, CREAM, disc, FLAME, FRAMES, front, game, GOLD, INK, IRON, PACKS, plot, sides, some, tiles, type V3 } from './kit.ts'
 
-// What is behind the other doors of a town: walls in the manner of each land, and what stands in an inn, a study, a smithy, a chapel and a duelists' hall.
+// What is behind the other doors of a town: walls in the manner of each land, and what stands in an inn, a study, a smithy and a chapel.
 
 const WOOD = hex('#9a6a42'), DARK = hex('#5d3d28'), PALE = hex('#c99a63'), STEEL = hex('#8e929e'), STRAW = hex('#e0c068')
 type Style = { wall: string; low: string; beam: string; cap: string; floor: 'boards' | 'tiles' | 'slabs'; of: [string, string]; pane: string; window: 'arch' | 'round' | 'lancet' | 'square'; skin?: Skin; cloth: [string, string]; stone: string }
@@ -166,19 +166,10 @@ export const HOMES: PieceArt[] = [
     const m = new Model(), r = rng(seed + region + 5), [c, ink] = cloth(region)
     for (const x of [-0.95, 0.83]) for (const z of [-0.42, 0.3]) m.box(x, 0, z, 0.12, 0.62, 0.12, DARK); m.box(-1.08, 0.62, -0.54, 2.16, 0.08, 1.08, WOOD); m.box(-0.98, 0.7, -0.46, 0.94, 0.008, 0.92, c); m.box(0.04, 0.7, -0.46, 0.94, 0.008, 0.92, lit(ink, 0.8)); game(m, 0, 0.71, 0, r, true); for (const s of [-1, 1]) stool(m, s * 1.5, 0, lit(c, 0.85))
     return m } },
-  { piece: 'hall board', model: (region, seed) => {
-    const m = new Model(), r = rng(seed + 8), [c, ink] = cloth(region)
-    m.box(-1.7, 0.7, -0.4, 3.4, 1.65, 0.07, DARK); m.box(-1.6, 0.78, -0.34, 3.2, 1.49, 0.02, hex('#2f4038')); const word = 'TODAY'; letters(m, word, -long(word, 0.04) / 2, 1.95, -0.315, 0.04, CREAM); for (let i = 0; i < 4; i++) { const y = 1.72 - i * 0.24; m.box(-1.4, y, -0.318, 0.6 + r() * 0.4, 0.05, 0.004, CREAM); m.box(0.1, y, -0.318, 0.6 + r() * 0.4, 0.05, 0.004, CREAM); for (let k = 0; k < 2; k++) for (let n = 0; n < Math.floor(r() * 4); n++) m.box(-0.22 + k * 1.42 + n * 0.06, y - 0.03, -0.318, 0.018, 0.12, 0.004, ink) }
-    for (const s of [-1, 1]) { m.quad([s * 1.95 - 0.2, 0.95, -0.36], [s * 1.95 + 0.2, 0.95, -0.36], [s * 1.95 + 0.2, 2.35, -0.36], [s * 1.95 - 0.2, 2.35, -0.36], c); m.tri([s * 1.95 - 0.2, 0.95, -0.36], [s * 1.95, 0.72, -0.36], [s * 1.95 + 0.2, 0.95, -0.36], c); disc(m, s * 1.95, 1.7, -0.35, 0.12, ink) }
-    return m } },
   { piece: 'hall dummy', model: region => {
     const m = new Model(), r = rng(4), [c, ink] = cloth(region)
     m.tube([0, 0, 0], [0, 0.07, 0], 0.4, 0.36, 10, DARK); m.tube([0, 0.05, 0], [0, 1.55, 0], 0.06, 0.05, 6, WOOD); m.tube([-0.55, 1.15, 0], [0.55, 1.15, 0], 0.045, 0.045, 6, WOOD); m.soft(0, 0.95, 0, 0.27, 0.36, 0.22, STRAW, r, 0.1); m.soft(0, 1.5, 0, 0.19, 0.2, 0.18, STRAW, r, 0.1); m.tube([0, 1.62, 0], [0, 1.7, 0], 0.24, 0.2, 10, IRON); m.soft(0, 1.7, 0, 0.19, 0.12, 0.19, IRON, r); for (const [k, col] of [[0.16, c], [0.1, ink], [0.05, c]] as [number, RGB][]) disc(m, 0, 0.98, 0.225 + (0.17 - k) * 0.06, k, col); for (const s of [-1, 1]) m.box(s * 0.07 - 0.018, 1.5, 0.17, 0.036, 0.036, 0.02, INK)
     // Somebody has left their sword in it.
     m.tube([0.1, 1.1, 0.12], [0.42, 1.42, 0.55], 0.022, 0.022, 4, STEEL); m.box(0.36, 1.34, 0.46, 0.16, 0.05, 0.16, GOLD)
-    return m } },
-  { piece: 'hall rack', model: (_, seed) => {
-    const m = new Model(), r = rng(seed + 12)
-    m.box(-0.95, 0, -0.35, 1.9, 1.5, 0.05, DARK); for (const x of [-0.95, 0.87]) m.box(x, 0, -0.35, 0.08, 1.5, 0.46, DARK); for (let j = 0; j < 3; j++) { m.box(-0.9, 0.04 + j * 0.48, -0.32, 1.8, 0.05, 0.42, WOOD); row(m, -0.82, 0.09 + j * 0.48, -0.22, 1.64, r, PACKS, 0.28, 0.32) } m.box(-1, 1.5, -0.38, 2, 0.07, 0.52, WOOD); m.tube([0, 1.57, -0.1], [0, 1.62, -0.1], 0.14, 0.1, 9, GOLD); m.tube([0, 1.62, -0.1], [0, 1.72, -0.1], 0.03, 0.03, 6, GOLD); m.tube([0, 1.72, -0.1], [0, 1.95, -0.1], 0.08, 0.18, 10, GOLD)
     return m } },
 ]

@@ -2,7 +2,7 @@ import type { Traders } from '../../world/systems/traders.ts'
 import type { Show } from './show.ts'
 import { swapSign } from './swapping.ts'
 
-/** The sign for a swap over the head of everybody in a card shop or a hall who wants to trade, until they have. */
+/** The sign for a swap over the head of everybody in a card shop who wants to trade, until they have. */
 export const traders = (): Show => {
   let clock = 0
   return {

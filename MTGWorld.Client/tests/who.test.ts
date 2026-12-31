@@ -4,24 +4,26 @@ import { makeOverworld } from '../src/world/overworld.ts'
 import { Sim } from '../src/world/sim.ts'
 import type { Actor } from '../src/world/sim/types.ts'
 import { collectorsOf } from '../src/world/systems/collectors.ts'
-import { other, soulsIn, soulsOf, type Spot, SPOTS, tiesOf } from '../src/world/talk/who.ts'
+import { other, soulsIn, soulsOf, type Spot, SPOTS, spotsBehind, tiesOf } from '../src/world/talk/who.ts'
 import { DT, until, worldSeven } from './field.ts'
 
 
 test('those who are met in every town, and in its houses, are the ones it is said live there', () => {
   const world = worldSeven(), sim = new Sim(7, 4, world)
-  const same = (met: Actor[], town: number, spot: Spot) => {
-    const said = soulsIn(world, town, spot).map(s => `${s.name} ${s.look} ${s.variant} ${s.size}`).sort()
-    assert.deepEqual(met.map(a => `${a.name} ${a.look} ${a.variant} ${a.size}`).sort(), said, `${world.sites[town].name}, ${spot}`)
+  const same = (met: Actor[], town: number, ...spots: Spot[]) => {
+    const said = spots.flatMap(s => soulsIn(world, town, s)).map(s => `${s.name} ${s.look} ${s.variant} ${s.size}`).sort()
+    assert.deepEqual(met.map(a => `${a.name} ${a.look} ${a.variant} ${a.size}`).sort(), said, `${world.sites[town].name}, ${spots.join()}`)
   }
   for (const site of world.sites.filter(s => s.kind === 'town')) {
     sim.enterTown(site)
     const collector = collectorsOf(sim).here
     same(sim.actors.filter(a => a.look === 'villager' && !(collector?.who === a && !soulsIn(world, site.id, 'street').some(s => s.name === a.name))), site.id, 'street')
-    for (const [spot, id] of SPOTS.map((s, i) => [s, i] as const)) {
+    for (const id of SPOTS.keys()) {
+      const spots = spotsBehind(id), here = spots.flatMap(s => soulsIn(world, site.id, s))
+      if (!spots.length) continue
       sim.enterHouse(sim.area.sites.find(s => s.kind === 'door' && s.id === id)!)
-      same(sim.actors.filter(a => soulsIn(world, site.id, spot).some(s => s.look === a.look)), site.id, spot)
-      for (const s of soulsIn(world, site.id, spot)) assert.equal(sim.actors.filter(a => a.soul === s.id).length, 1, s.id)
+      same(sim.actors.filter(a => a.kid === undefined && here.some(s => s.look === a.look)), site.id, ...spots)
+      for (const s of here) assert.equal(sim.actors.filter(a => a.soul === s.id).length, 1, s.id)
       sim.leave()
     }
     sim.leave()
