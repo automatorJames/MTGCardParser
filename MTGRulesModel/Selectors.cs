@@ -182,8 +182,8 @@ public sealed record Satisfying(Condition Condition) : Predicate;
 /// <summary>Objects an earlier effect acted on: "each creature put into a graveyard this way".</summary>
 public sealed record AffectedBy(Effect Effect) : Predicate;
 
-/// <summary>Cards with a name: "a card named Scion of Darkness".</summary>
-public sealed record Named(string Name) : Predicate;
+/// <summary>Cards with a name: "a card named Scion of Darkness"; or one of several ("a card named Festering Newt or Bubbling Cauldron").</summary>
+public sealed record Named(string Name, IReadOnlyList<string> Or = null) : Predicate;
 
 /// <summary>Objects differing from one another in a characteristic: "with different names".</summary>
 public sealed record Distinct(string Characteristic) : Predicate;

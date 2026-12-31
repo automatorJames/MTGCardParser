@@ -143,7 +143,8 @@ public sealed partial class Lowerer
             var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.Aspect, g.Sharing]);
             return new ObjectSelector(Quantifier.Any, filter with { Kinds = [Kind(ObjectKind.Source)], With = [.. filter.With ?? [], new ChosenBy(new PlayerSelector(PlayerKind.You))] });
         });
-        Rule<G.NamedCard>((g, ctx) => new Named((ctx.TextOf(g) ?? "").Replace("named ", "")));
+        // "A card named Festering Newt or Bubbling Cauldron" (Bogbrew Witch): one of either name.
+        Rule<G.NamedCard>((g, ctx) => (ctx.TextOf(g) ?? "").Replace("named ", "").Split(" or ") is [var name, .. var others] ? new Named(name, others.Length == 0 ? null : others) : null);
         Rule<G.ThisAbility>((g, ctx) => new SelfAbility());
         Rule<G.SpellNarrowing>((g, ctx) =>
             g.Ownership is G.SpellOwnership.NotOwned ? new OwnedByController(Negated: true)

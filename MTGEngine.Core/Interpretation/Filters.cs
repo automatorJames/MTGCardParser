@@ -1080,7 +1080,7 @@ public static class Filters
                 return each(target => Is(target, targeting.Target));
             }
             case Named named:
-                return HasName(obj, named.Name);
+                return HasName(obj, named.Name) || named.Or?.Any(x => HasName(obj, x)) == true;
             // "If it's paired with a creature, that creature also gets +2/+2": the one paired with it, while both are on the battlefield.
             case PairedWith paired:
             {
