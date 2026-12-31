@@ -502,6 +502,8 @@ public sealed class CorpusLowering
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
         abilities = abilities.Select(TokensOwn.Restore).ToList();
+        // "A card from each graveyard", "otherwise, scry 2, then draw two cards", "if this spell was cast from a graveyard, exile it" (SaidInTurn).
+        abilities = SaidInTurn.Restore(abilities, line.SourceText.FormattedText);
         var byHand = _overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written);
         // A card's own class that holds the whole line says all of it, as an override does.
         var handWritten = byHand ? written.Abilities : line.Glyphs.Where(x => x is not ClauseBreak).ToList() is [G.ICardSpecific { Means: Ability means }] ? means is AbilityGroup { Abilities: { } parts } ? parts : [means] : null;

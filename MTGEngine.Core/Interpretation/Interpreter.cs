@@ -19,7 +19,9 @@ public static class Interpreter
     /// </summary>
     /// <summary>Whether a step opens with "if you do", "if you don't" or "if you can't": it asks whether the step before it was done.</summary>
     static bool AsksWhetherDone(Effect step) =>
-        step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" })
+        step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" }
+            // "If you don't put it onto the battlefield, …" (The Creation of Avacyn).
+            or Did { Effect: ChangeZone { To.Zone: nameof(Zone.Battlefield) } })
         // "Remove that many +1/+1 counters from it. When one or more counters are removed this way, …": a reflexive trigger
         // after something done without a choice asks whether that was done.
         || step is WhenDone
@@ -4109,14 +4111,17 @@ public static class Interpreter
 
             case TurnFace turn:
             {
-                foreach (var id in Resolver.Objects(turn.Objects, ctx))
+                var turning = Resolver.Objects(turn.Objects, ctx);
+                foreach (var id in turning)
                     if (turn.Direction is "Up" or "FaceUp" && game.State.Object(id) is { Zone: Zone.Exile })
                         game.Emit(new TurnedFace(id, FaceDown: false));
                     else if (turn.Direction is "Up" or "FaceUp")
                         game.TurnUp(id, pay: false);
                     else
                         game.Emit(new TurnedFace(id, FaceDown: true));
-                return ctx;
+                // "Turn the exiled card face up. If it's a creature card, …" (The Creation of Avacyn).
+                var faced = turning.Select(TargetRef.Of).ToImmutableList();
+                return ctx with { Last = faced, Affected = faced };
             }
 
             // "You and target opponent each flip a coin. {this} deals 1 damage to each player whose coin comes up tails": each
@@ -4568,6 +4573,9 @@ public static class Interpreter
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
                     if (each.Binding is { } binding)
                         bindings[binding] = [item];
+                    // "Put a number of time counters on that card equal to its mana value" (The Parting of the Ways): "that card" is this one too.
+                    if (each.Quantifier == Quantifier.Those && item.IsObject && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [], Qualifiers: null or [], With: null or [] } }))
+                        ctx = ctx with { Affected = [item] };
                     var before = ctx.Affected;
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
                     if (item.IsPlayer && !ReferenceEquals(ctx.Affected, before))
