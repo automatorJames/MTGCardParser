@@ -1514,8 +1514,8 @@ public static class Conditions
             case ObjectIs aspect:
             {
                 // "If this creature is tapped" of what has the ability, gone as that resolves, is judged as "was" is: as it last was (rule 608.2h).
-                var past = aspect.Tense == "Was" || aspect is { Object: Self, Aspects: [{ Vocabulary: "TapState" }] }
-                    && ctx.Game is { ResolvingItem: >= 0 } resolving && state.Stack.FirstOrDefault(x => x.Id == resolving.ResolvingItem) is { Kind: StackKind.Triggered } its && its.Source == ctx.Source;
+                // (And "if this creature is enchanted": Dreampod Druid.)
+                var past = aspect.Tense == "Was" || aspect is { Object: Self, Aspects: [{ Vocabulary: "TapState" } or { Value: "Enchanted" or "Equipped" or "Fortified" }] } && ResolvesFor(ctx);
                 // (A token that was attacking, Zurgo Stormrender, is gone: as it last was.)
                 var objects = Resolver.Objects(aspect.Object, ctx).Select(x => state.Object(x) ?? (past ? state.LastKnownOf(x) : null)).Where(x => x is not null).ToList();
                 // (And a token, which has ceased to exist.)
@@ -1559,6 +1559,9 @@ public static class Conditions
                         "TapState" => term.Value == "Tapped" ? AsItWas(obj).Tapped : !AsItWas(obj).Tapped,
                         // Attacking, blocking, blocked, unblocked, attacking alone: read as a description's qualifier is.
                         "CombatState" => Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), AsItWas(obj), traits, ctx.Source, state),
+                        // "When this creature dies, if it was enchanted" (Gunner Conscript): by what was attached to it as it left.
+                        _ when term.Value is "Enchanted" or "Equipped" or "Fortified" && past && state.Object(obj.Id) is not { Zone: Zone.Battlefield } =>
+                            state.AttachedAsItLeft(obj.Id).Any(x => term.Value == "Enchanted" ? x.Card.IsAura : term.Value == "Equipped" ? x.Card.IsEquipment : x.Card.IsFortification),
                         nameof(ChosenCharacteristic) => Choices.Matches(term.Value, ctx.Source is { } ch ? state.Object(ch) : null, obj, traits) == true,
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                     }));
