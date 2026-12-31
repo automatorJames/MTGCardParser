@@ -2089,6 +2089,42 @@ public sealed class Parcel022Tests : CardPlay
         Assert.Equal((friend, self, wanted == "Friend"), (PT(game, chosen), PT(game, it), Now(game, chosen).HasKeyword("Changeling") || Now(game, chosen).Subtypes.Contains("Elf")));
     }
 
+    [Theory]
+    [InlineData("Jay", 4, "4/2")]
+    [InlineData("nobody", 0, "4/2")]
+    public void Kraul_Harpooner_fights_the_flier_chosen_and_never_itself(string wanted, int hurt, string self)
+    {
+        var game = Start(new Do(wanted, few: true));
+        var jay = Put(game, With("Flying", Creature("Jay", 1, 9)), wanted == "Jay" ? P1 : P0);
+        Dead(game, Bear);
+        var it = Cast(game, "Kraul Harpooner");
+        Assert.Equal((hurt, hurt > 0 ? 1 : 0, self), (Damage(game, jay), Damage(game, it), PT(game, it)));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Nimbus_Champion_judges_the_power_of_the_creature_it_returns(int power, bool returned)
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", power, 2), P1);
+        var it = Put(game, "Nimbus Champion");
+        Assert.Contains("Warrior", Now(game, it).Subtypes);
+        Fight(game, [it]);
+        Assert.Equal(returned ? Zone.Hand : Zone.Battlefield, In(game, foe));
+    }
+
+    [Fact]
+    public void Spawnbroker_compares_with_the_creature_given_away()
+    {
+        var (game, offers) = Watched(new Do("Mine|Foe"));
+        var (mine, foe) = (Put(game, Creature("Mine", 3, 3), P0), Put(game, Creature("Foe", 3, 3), P1));
+        Put(game, Creature("Big", 4, 4), P1);
+        Cast(game, "Spawnbroker");
+        Assert.Equal((P1, P0), (Whose(game, mine), Whose(game, foe)));
+        Assert.DoesNotContain(offers, x => x.Contains("Big"));
+    }
+
     [Fact]
     public void Kenku_Artificer_with_no_artifact_stays_what_it_is()
     {

@@ -1130,6 +1130,12 @@ public static class Resolver
         foreach (var named in new[] { ctx.Last, ctx.Chosen })
             if (named?.Where(Fits).ToImmutableList() is { Count: > 0 } others)
                 return others;
+        // "You may exchange control of target creature you control and target creature with power less than or equal to that creature's power"
+        // (Spawnbroker), "return target creature to its owner's hand if that creature's power is …" (Nimbus Champion): the first one targeted.
+        // ("That creature become a copy of another target creature" isn't about the target.)
+        foreach (var slot in ctx.TargetsBySelector.Where(x => !TargetSlots.SaysOther(x.Key)))
+            if (slot.Value.Where(Fits).ToImmutableList() is { Count: > 0 } targeted)
+                return targeted;
         return ctx.Last is { Count: 0 } || ctx.Chosen is { Count: 0 } ? [] : null;
     }
 
