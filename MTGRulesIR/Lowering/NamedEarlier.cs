@@ -149,7 +149,11 @@ public static class NamedEarlier
         if (!said.Any(x => x is Reference { Binding: null, Text: "those creatures" }))
             return abilities;
         var named = said.OfType<ObjectSelector>().Where(x => x.Binding is not null).DistinctBy(x => x.Binding).ToList();
-        if (named is not [{ Filter.Kinds: [{ Value: "Creature" }] } one]
+        // "Deals damage to each of those creatures equal to the number of attacking creatures" (Lightmine Field): what is only counted isn't meant.
+        if (said.OfType<TriggeredAbility>().Any(x => x.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }))
+            named.RemoveAll(x => said.OfType<CountOf>().Any(c => ReferenceEquals(c.Of, x)));
+        // (Also "one or more Mutants, Ninjas, and/or Turtles", Heroes in a Half Shell: creatures by the types they have.)
+        if (named is not [{ Filter.Kinds: { Count: > 0 } kinds } one] || kinds is not [{ Value: "Creature" }] && kinds.Any(x => x.Vocabulary != "CreatureType")
             || !(said.OfType<ForEachOf>().Any(x => x is { Effect: Draw, Count: CountOf { Of: ObjectSelector counted } } && counted.Binding == one.Binding)
                 || said.OfType<TriggeredAbility>().Any(x => x.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } several } && several.Binding == one.Binding)))
             return abilities;
