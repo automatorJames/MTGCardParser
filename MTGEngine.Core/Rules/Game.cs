@@ -4814,7 +4814,7 @@ public sealed partial class Game
         _enteredSinceCheck.Clear();
         var changed = false;
         foreach (var obj in State.Battlefield.Where(x => x.PairedWith is not null).ToList())
-            if (State.Object(obj.PairedWith.Value) is not { Zone: Zone.Battlefield } partner || partner.Controller != obj.Controller
+            if (State.Object(obj.PairedWith.Value) is not { Zone: Zone.Battlefield } partner || partner.PairedWith != obj.Id || partner.Controller != obj.Controller
                 || !Characteristics.Of(State, obj).IsCreature || !Characteristics.Of(State, partner).IsCreature)
             {
                 Emit(new Unpaired(obj.Id));

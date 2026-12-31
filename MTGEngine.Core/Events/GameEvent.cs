@@ -538,6 +538,8 @@ public static class Reducer
                     Attacking = false,
                     Blocking = null,
                     AlsoBlocking = null,
+                    // (Soulbond's pair is over as either leaves, though it comes right back: Deadeye Navigator.)
+                    PairedWith = null,
                     // A face-down spell becomes a face-down permanent; anything else that moves is face up.
                     // (A card manifested or cloaked enters face down too, from wherever it was.)
                     FaceDown = entering && (moved.FaceDown || moved.From is Zone.Stack or Zone.Library && obj.FaceDown),
