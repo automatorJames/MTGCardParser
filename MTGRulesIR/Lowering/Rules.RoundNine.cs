@@ -117,6 +117,9 @@ public sealed partial class Lowerer
             // "One or two targets" requires at least one (Forked Bolt).
             if (targets is ObjectSelector choice && counts.OfType<Fixed>().Select(x => x.Value).ToArray() is [1, 2] or [1, 2, 3])
                 return choice with { Count = new Special(most == 2 ? "OneOrTwo" : "OneTwoOrThree") };
+            // "Among x target creatures and/or planeswalkers" (Meteor Swarm): as many as x is.
+            if (targets is ObjectSelector sized && counts is [Variable x])
+                return sized with { Count = x };
             return targets is ObjectSelector objects && most > 0 ? objects with { Count = new Fixed(most), UpTo = counts.Count > 1 } : targets;
         });
         Rule<G.AttachedPermanents>((g, ctx) =>
