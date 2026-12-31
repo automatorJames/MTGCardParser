@@ -1850,6 +1850,52 @@ public sealed class Parcel075Tests : CardPlay
     }
 
     [Fact]
+    public void Savage_Ventmaws_mana_lasts_and_other_mana_is_spent_first()
+    {
+        var game = Start();
+        var it = Play(game, "Savage Ventmaw", "{4}{R}{G}");
+        var dragon = Put(game, "Shivan Dragon");
+        game.Emit(new SummoningSicknessCleared(P0));
+        Pool(game, "");
+        Combat(game, Step.BeginCombat, [it]);
+        Combat(game, Step.DeclareAttackers, [it]);
+        Assert.Equal("RRRGGG", Pooled(game));
+        game.Emit(new ManaAdded(P0, Color.Red, 2));
+        game.Emit(new ManaAdded(P0, Color.Blue, 1));
+        Breathe();
+        Assert.Equal(("6/5", "URRRRGGG"), (PT(game, dragon), Pooled(game)));
+        Combat(game, Step.DeclareBlockers, [it]);
+        Assert.Equal("RRRGGG", Pooled(game));
+        Breathe();
+        Combat(game, Step.End, []);
+        Assert.Equal("RRGGG", Pooled(game));
+        game.PlayTurn(P1);
+        Assert.Equal("", Pooled(game));
+
+        void Breathe()
+        {
+            game.Emit(new PriorityGiven(P0));
+            game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == dragon), P0);
+            Settle(game);
+        }
+    }
+
+    [Fact]
+    public void Frost_Breath_holds_a_creature_through_an_extra_turn()
+    {
+        var game = Start(new Do("Wall of Stone"));
+        var foe = Put(game, "Wall of Stone", P1);
+        Spend(game, "Frost Breath", "{2}{U}");
+        Assert.True(Tapped(game, foe));
+        game.PlayTurn(P0);
+        game.PlayTurn(P0);
+        game.PlayTurn(P1);
+        Assert.True(Tapped(game, foe));
+        game.PlayTurn(P1);
+        Assert.False(Tapped(game, foe));
+    }
+
+    [Fact]
     public void Zoetic_Cavern_hides_as_a_creature_too()
     {
         var game = Start();
