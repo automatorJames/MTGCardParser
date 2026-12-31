@@ -141,7 +141,8 @@ public sealed partial class Game
         // Its own escape, or one it's given there ("each nonland card in your graveyard has escape", Underworld Breach).
         if (KeywordCost(WithGranted(obj), "Escape") is { } escape && BesidesManaPayable(escape, player, obj.Id) && KeywordCastPayable(obj, player, escape))
             yield return new CastSpell(obj.Id, 0, Alternative: EscapeCast);
-        if (obj.Card.Keywords.Contains("Retrace") && CanAffordToCast(obj, player) && AdditionalPayable(_retraceCost, player, obj.Id, 0))
+        // Its own retrace, or one it's given there ("Merfolk and Druid cards in your graveyard have retrace").
+        if ((obj.Card.Keywords.Contains("Retrace") || GrantedInZone(State, obj).Any(x => x.Keyword == "Retrace")) && CanAffordToCast(obj, player) && AdditionalPayable(_retraceCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);
         // Its own jump-start, or one it's given there ("each instant and sorcery card in your graveyard that's exactly two colors has jump-start").
         if ((obj.Card.Keywords.Contains("JumpStart") || Characteristics.Of(State, obj).HasKeyword("JumpStart")) && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
