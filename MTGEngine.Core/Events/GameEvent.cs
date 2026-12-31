@@ -180,6 +180,8 @@ public sealed record TappedForMana(ObjectId Object, PlayerId Player) : GameEvent
 public sealed record ExiledWith(ExileLink Link) : GameEvent;
 public sealed record EntryRiderAdded(EntryRider Rider) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
+/// <summary>A lasting rule about a player that ends before its turn does: "their next combat phase this turn" was skipped, "your next untap step" has come.</summary>
+public sealed record PlayRestrictionEnded(PlayRestriction Restriction) : GameEvent;
 public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
 /// <summary>A player's counters of another kind (experience, rad) changing by <paramref name="Delta"/>.</summary>
 public sealed record PlayerCountersChanged(PlayerId Player, string Kind, int Delta) : GameEvent;
@@ -1002,6 +1004,9 @@ public static class Reducer
 
             case EntryRiderAdded rider:
                 return state with { EntryRiders = state.EntryRiderList.Add(rider.Rider) };
+
+            case PlayRestrictionEnded over:
+                return state with { PlayRestrictions = state.PlayRestrictionList.Remove(over.Restriction) };
 
             case PlayRestricted restricted:
                 return state with { PlayRestrictions = state.PlayRestrictionList.Add(restricted.Restriction) };

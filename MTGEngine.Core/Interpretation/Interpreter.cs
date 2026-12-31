@@ -3681,6 +3681,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Target player skips their next combat phase this turn" (Moment of Silence): of this turn only, so nothing for a player whose turn it isn't.
+            case Skip { Event: "ThisTurn" } now when Game.SkippableStep(now.Phase?.Phase) is { } skippedNow:
+            {
+                foreach (var player in now.Player is null ? [ctx.Controller] : Resolver.Players(now.Player, ctx))
+                    game.Emit(new PlayRestricted(new PlayRestriction(player, Game.SkipsThisTurn + skippedNow, null, ctx.Source, ctx.Controller, state.Turn)));
+                return ctx;
+            }
+
             case Skip skip when Game.SkippableStep(skip.Phase?.Phase) is { } skipped:
             {
                 foreach (var player in skip.Player is null ? [ctx.Controller] : Resolver.Players(skip.Player, ctx))
@@ -5722,6 +5730,15 @@ public static class Interpreter
                 else
                     foreach (var searcher in searchers)
                         game.Shuffle(searcher);
+                return ctx;
+            }
+
+            // "Lands you control don't untap during your next untap step": whatever is such then, also what came later (611.2c).
+            case DoesntUntap { If: null, Steps: null, Never: null, Step: { Next: true } untapStep, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { With: null or { Count: 0 }, Qualifiers: null or { Count: 0 }, Zone: null } held } }
+                when (held.Controller is { Negated: false } whose ? whose.Player : untapStep.Whose) is { } theirs && Resolver.Players(theirs, ctx) is { Count: > 0 } holding:
+            {
+                foreach (var player in holding)
+                    game.Emit(new PlayRestricted(new PlayRestriction(player, Game.HeldInUntapStep, new ObjectSelector(Quantifier.All, held with { Controller = null }), ctx.Source, ctx.Controller, null)));
                 return ctx;
             }
 

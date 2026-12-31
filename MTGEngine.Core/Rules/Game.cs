@@ -1019,10 +1019,13 @@ public sealed partial class Game
             _combatsSkippedIn[active] = State.Turn;
         }
         // "You skip your next untap step", or a permanent's "skip your draw step"; skipping combat skips all its steps.
-        if (State.SkipList.Contains((active, step)) || StaticallySkipped(active, step)
+        var skippedNow = State.PlayRestrictionList.FirstOrDefault(x => x.Player == active && x.Verb == SkipsThisTurn + step);
+        if (State.SkipList.Contains((active, step)) || StaticallySkipped(active, step) || skippedNow is not null
             || step == Step.BeginCombat && _combatsSkippedIn.GetValueOrDefault(active, -1) == State.Turn)
         {
             Emit(new StepSkipped(active, step));
+            if (skippedNow is not null)
+                Emit(new PlayRestrictionEnded(skippedNow));
             if (step == Step.BeginCombat)
                 _skippingCombat = true;
             // Summoning sickness is control since the turn began (302.6), not the untap step: under Stasis, creatures still
@@ -1068,6 +1071,8 @@ public sealed partial class Game
                     if (stale.UntapSteps is > 1 and var steps)
                         Emit(new TemporaryEffectAdded(stale with { UntapSteps = steps - 1 }));
                 }
+                foreach (var over in State.PlayRestrictionList.Where(x => x.Player == active && x.Verb == HeldInUntapStep).ToList())
+                    Emit(new PlayRestrictionEnded(over));
                 // "Untap all creatures you control during each other player's untap step."
                 foreach (var (effect, source) in Characteristics.ActiveStatics(State).Where(x => x.Effect is Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } }).ToList())
                 {
@@ -1251,6 +1256,12 @@ public sealed partial class Game
         return held;
     }
 
+    /// <summary>A rule about a player until their next untap step is over: what it names doesn't untap in it.</summary>
+    internal const string HeldInUntapStep = "HeldInUntapStep";
+
+    /// <summary>A rule about a player for the turn: they skip the next step of the name after this.</summary>
+    internal const string SkipsThisTurn = "SkipsThisTurn:";
+
     /// <summary>What a permanent that "can't become untapped" can't do, as a restriction on it.</summary>
     internal const string BecomeUntapped = "BecomeUntapped";
 
@@ -1260,6 +1271,7 @@ public sealed partial class Game
     /// <summary>As <see cref="DoesntUntap"/>, for a position alone: an agent judging what a tapped creature is still worth.</summary>
     public static bool StaysTapped(GameState State, GameObject obj, bool never = false) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
+        || !never && State.PlayRestrictionList.Any(x => x.Verb == HeldInUntapStep && x.Player == obj.Controller && Filters.Matches(State, ((ObjectSelector)x.What).Filter, obj, x.Controller, x.Source))
         || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
             // "Each land with an activated ability that isn't a mana ability doesn't untap": what the permanent is now, every
