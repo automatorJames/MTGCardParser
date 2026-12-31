@@ -8,6 +8,7 @@ This repository holds several projects (a generic parsing engine and its Magic: 
 |---|---|---|
 | **Overall plan (start here)** | `NEXT-STEPS.md` | The phases after coverage, in order: validate the IR, trim the overrides, playtest, train a bot. |
 | Coverage loop (paused: every card in scope plays) | `COVERAGE-LOOP.md` | Making every card executable except the excluded ones (Commander/multiplayer rules, the 17 pinned exceptions). The whole manual: goal, state, exclusions, tools in `tools/coverage/`, fix ladder, per-unit steps, parallel waves. |
+| **Every card proved in play** (under way since 31 December 2026) | `CARD-VALIDATION.md` | Agents play every card and leave a test for every distinct ability in `MTGEngine.CardTests`; the ledger in `tools/validate/ledger` says which cards are shown to work. |
 | **Playtest/bugfix loop** (paused at round 1046) | `PLAYTEST-LOOP.md` | Agents play games against the bot and file bug reports; each batch is fixed as an engine round. The file is the whole manual: current state, steps, rules, open items. Backlog in `SWEEP-BACKLOG.md`, history in `ROUND-HISTORY.md`. |
 | Grammar (Glyphotype, MTGGlyphs) | `.claude/skills/grammar/SKILL.md` | Runs through the glyphotype MCP server (the DocumentAnalysisInterface app). Model guidance in `AGENT-MODEL-EVALUATION.md`; speed in `PERFORMANCE-PLAN.md` and `PERFORMANCE-REVIEW.md`. |
 | Rules IR and engine architecture | `HANDOFF.md` (its first sections) | The three layers, their projects and metrics. Long: read the top, not the whole file. |
