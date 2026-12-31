@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ARM, paintArm, paintCharacter, SPRITE_H, SPRITE_W, type View, watched } from '../src/art/characters.ts'
-import { FIGURES, HEROES, MAN, sexOfFigure, WOMAN } from '../src/art/heroes/index.ts'
+import { FIGURES, heroOf, HEROES, MAN, sexOfFigure, WOMAN } from '../src/art/heroes/index.ts'
+import { hex, mix, type Pixels, type RGB } from '../src/art/pixels.ts'
 import { POSES } from '../src/art/legs.ts'
-import { PART, type Pen } from '../src/art/people/pen.ts'
+import { flesh, PART, type Pen, ramp } from '../src/art/people/pen.ts'
 import { FOOT } from '../src/art/people/stance.ts'
-import type { Pixels } from '../src/art/pixels.ts'
 
 const VIEWS: View[] = ['front', 'quarter', 'side', 'away', 'back'], COLORS = [0, 1, 2, 3, 4]
 const same = (p: Pixels) => Buffer.from(p.data).toString('base64')
@@ -55,6 +55,22 @@ test('nothing that is held crosses a face or touches an eye, in any look, view a
   }
   for (let trade = 0; trade < 14; trade++) for (const view of VIEWS) for (let step = 0; step < 4; step++) { const at = crossed(watched('villager', trade % 9, view, step, false, false, trade * 1000 + 100411)); if (at) bad.push(`trade ${trade}, ${view}, step ${step}: ${at}`) }
   for (const look of ['watchman', 'guildmistress', 'smith', 'cousin', 'skeleton', 'merfolk', 'goblin', 'wizard', 'elf']) for (const view of VIEWS) for (let step = 0; step < 4; step++) { const at = crossed(watched(look as never, 0, view, step)); if (at) bad.push(`${look}, ${view}, step ${step}: ${at}`) }
+  assert.deepEqual(bad, [])
+})
+
+test('no mark is right below an eye, where it would look like tears', () => {
+  const bad: string[] = []
+  for (const color of COLORS) for (const who of FIGURES) {
+    // What may be there is skin in any light, a blush, and hair that falls over it; and one pixel farther down the corner of a mouth. A mask is no tear: right below the eye it is wider than the eye.
+    const c = heroOf(color, who), skin = flesh(c.skin), plain: RGB[] = [...skin, mix(skin[2], hex('#ee6a60'), 0.3), ...ramp(c.hair)], mouth: RGB[] = [mix(skin[0], hex('#7a1f2a'), 0.45), ...(c.lips ? ramp(c.lips) : [])]
+    for (const view of ['front', 'quarter', 'side'] as View[]) for (let step = 0; step < 4; step++) {
+      const p = watched('hero', color, view, step, false, false, who), eye = (x: number, y: number) => (p.seen![y * p.w + x] & 15) === PART.eye, seen = new Set<string>()
+      const is = (x: number, y: number, of: RGB[]) => of.some(c => c.every((n, i) => Math.abs(n - p.data[(y * p.w + x) * 4 + i]) <= 2)), mark = (x: number, y: number) => p.solid(x, y) && !eye(x, y) && !is(x, y, plain)
+      const wide = (x: number, y: number) => { let a = x, b = x; while (mark(a - 1, y)) a--; while (mark(b + 1, y)) b++; return b - a + 1 }
+      for (let y = 0; y < p.h - 3; y++) for (let x = 0; x < p.w; x++) if (eye(x, y) && !eye(x, y + 1)) for (const v of [1, 2]) if (mark(x, y + v) && !(v === 2 && is(x, y + v, mouth)) && wide(x, y + 1) < 5) seen.add(`${x}, ${y + v}`)
+      if (seen.size) bad.push(`${HEROES[color][who >> 1].name} ${who}, ${view}, step ${step}: ${[...seen].join('; ')}`)
+    }
+  }
   assert.deepEqual(bad, [])
 })
 
