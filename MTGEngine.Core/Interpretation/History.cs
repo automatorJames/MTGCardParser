@@ -105,8 +105,8 @@ public static class History
             "SinceYourLastTurnEnded" => SinceLastTurnEnded(state, ctx.Controller),
             "Previously" => SinceItBecame(state, ctx.Source),
             "ThisGame" => state.GameEventList,
-            // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): since this permanent entered.
-            null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamage"] } => SinceItBecame(state, ctx.Source),
+            // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher), "as long as it hasn't dealt damage yet" (Karakyk Guardian): since this permanent entered.
+            null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamage" or "DealtDamage"] } => SinceItBecame(state, ctx.Source),
             _ => state.ThisTurnEventList,
         };
         var you = ctx.Controller;
