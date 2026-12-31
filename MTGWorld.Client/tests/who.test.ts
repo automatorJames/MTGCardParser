@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { bearded } from '../src/art/characters.ts'
 import { makeOverworld } from '../src/world/overworld.ts'
+import { MEN, sexOf } from '../src/world/people.ts'
 import { Sim } from '../src/world/sim.ts'
 import type { Actor } from '../src/world/sim/types.ts'
 import { collectorsOf } from '../src/world/systems/collectors.ts'
@@ -53,4 +55,13 @@ test('people are something to each other over the towns, the same from both ends
     }
   }
   assert.deepEqual(tiesOf(makeOverworld(11)).map(t => [t.kind, t.a.id, t.b.id, t.about]), tiesOf(makeOverworld(11)).map(t => [t.kind, t.a.id, t.b.id, t.about]))
+})
+
+test('everybody who grew up looks as their name says, and no woman has a beard', () => {
+  const w = makeOverworld(7), wrong: string[] = []
+  for (const t of w.sites.filter(s => s.kind === 'town')) for (const s of soulsIn(w, t.id)) if (s.look === 'villager' && !s.child) {
+    const man = MEN.has(s.name.split(' ')[0])
+    if (sexOf(s.variant) !== (man ? 'm' : 'f') || (!man && bearded(t.region, s.variant))) wrong.push(s.name)
+  }
+  assert.deepEqual(wrong, [])
 })

@@ -70,7 +70,7 @@ function villager(region: number, variant: number): Build {
   const made: Build = {
     skin: hex(pick(r, SKINS)), hair: hex(pick(r, old ? GREY : HAIR)), body: cloth(), trim: cloth(), legs: hex(pick(r, LEGS)), head: 'folk',
     locks: pick(r, (old ? ['none', 'long', 'bun', 'short'] : ['short', 'short', 'long', 'bun', 'curly', 'tail', 'none']) as Locks[]),
-    beard: t.build !== 'child' && r() < (old ? 0.5 : 0.28), hat: pick(r, t.hats) ?? undefined, hatColor: cloth(),
+    beard: t.build !== 'child' && r() < (old ? 0.5 : 0.28) && sexOf(variant) !== 'f', hat: pick(r, t.hats) ?? undefined, hatColor: cloth(),
     apron: t.apron ? hex(t.apron) : undefined, pack: t.pack, robe: t.robe || (t.build !== 'child' && r() < 0.22),
     cape: t.cape ? cloth() : undefined, hold: t.hold, wide: t.build === 'wide' ? 1 : 0, cut: pick(r, ['plain', 'vest', 'stripes', 'sash'] as const),
   }
