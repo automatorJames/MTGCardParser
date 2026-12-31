@@ -1462,6 +1462,9 @@ public static class TargetSlots
                 return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source, about is not null) && Proviso(opponent, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             case PlayerSelector player:
                 return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source, about is not null) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+            // "Target player, planeswalker, or sliver creature" (Cautery Sliver): what each of them could be.
+            case ObjectSelector { Filter: { With: { } listed } several } either when listed.Any(x => x is QualifiedKind { Kind: var kind } && (kind.Value == nameof(ObjectKind.Player) || kind.Vocabulary == "PlayerIdentity")):
+                return Filters.Alternatives(several).SelectMany(one => Candidates(slot with { Selector = either with { Filter = one } }, game, controller, source, x, chosen, about, amount, bound)).Distinct().ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = NamingAbilities(objects.Filter);
