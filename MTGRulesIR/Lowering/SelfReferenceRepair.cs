@@ -630,6 +630,14 @@ public static class SelfReferenceRepair
         static IrNode OfItsOwn(IrNode node) => node is PlayerDoes { Player: Reference, Effect: AddMana adding } ? adding : node;
     }
 
+    /// <summary>"Target player adds three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): theirs, and a target, which makes it no mana ability.</summary>
+    public static List<Ability> TargetPlayerAdds(List<Ability> abilities, string text)
+    {
+        if (text?.Contains("target player adds", StringComparison.OrdinalIgnoreCase) != true || abilities.SelectMany(NodeWalker.Nodes).Any(x => x is PlayerSelector { Kind: PlayerKind.TargetPlayer }))
+            return abilities;
+        return abilities.Select(ability => (Ability)Rewrite(ability, node => node is ForEachOf { Effect: AddMana } adds ? new PlayerDoes(new PlayerSelector(PlayerKind.TargetPlayer), adds) : node)).ToList();
+    }
+
     /// <summary>
     /// "Mogis deals 2 damage to that player unless they sacrifice a creature", "target player discards two cards unless they discard
     /// an artifact card": the cost's "you" is whoever the effect is against, who pays to be spared it, not the ability's controller.

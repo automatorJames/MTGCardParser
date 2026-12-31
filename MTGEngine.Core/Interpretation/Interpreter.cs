@@ -6626,6 +6626,12 @@ public static class Interpreter
                 var picked = ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 0, candidates.Count)).Targets ?? [];
                 return picked.Where(x => x.IsObject && candidates.Contains(x)).Select(x => x.Object.Value).Distinct().ToImmutableList();
             }
+            // "You may sacrifice one or more Treasures" (Swashbuckler Extraordinaire, Radiant Lotus): as many as the player likes, one at least.
+            if (objects.Count is Special { Kind: "OneOrMore" } && candidates.Count > 1)
+            {
+                var some = ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 1, candidates.Count)).Targets?.Where(candidates.Contains).Distinct().ToImmutableList() ?? [];
+                return (some.Count > 0 ? some : candidates.Take(1)).Select(x => x.Object.Value).ToImmutableList();
+            }
             var take = Math.Min(count, candidates.Count);
             // "Sacrifices all lands they control except for three" with three or fewer: none.
             if (take <= 0)

@@ -363,6 +363,7 @@ public sealed class CorpusLowering
         abilities = UnsaidSubjects.Restore(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GranterSelf(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.ThatPlayerAdds(abilities, line.SourceText.FormattedText);
+        abilities = SelfReferenceRepair.TargetPlayerAdds(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.UnlessTheyPay(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.EitherSubtype(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.UntilNextPhasePlay(abilities, line.SourceText.FormattedText);
