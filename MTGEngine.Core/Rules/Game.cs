@@ -2353,8 +2353,12 @@ public sealed partial class Game
             }
             // "Return two target creature cards from your graveyard to your hand": two different ones, or it can't be cast (601.2c).
             // (Only a spell's one slot of a fixed number: where there are several, one may be a kicked "instead" the cast needn't use.)
-            if (slots.Count == 1 && !slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var needed } } && candidates.Count < needed)
+            if (!slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var needed } } && candidates.Count < needed
+                && (slots.Count == 1 || conditionsMet || !OnCondition(source).Contains(slot.Selector)))
                 return false;
+            // "Target creature an opponent controls … another target creature that player controls": another than the one it's judged by.
+            if (reads[index] && TargetSlots.SaysOther(slot.Selector) && chosen.Count > 0)
+                candidates = candidates.Where(c => !chosen.Values.Any(x => x.Contains(c))).ToImmutableList();
             var branch = reads.Skip(index + 1).Any(later => later);
             foreach (var candidate in branch ? candidates : candidates.Take(1))
             {
@@ -2368,6 +2372,11 @@ public sealed partial class Game
         return Fits(0) && (!slots.Skip(1).Any(s => !s.UpTo && TargetSlots.SaysOther(s.Selector)) || reads.Contains(true) || ApartEnough(slots, player, source, x, conditionsMet));
     }
 
+    /// <summary>What the source's abilities do only on a condition ("if this spell was kicked, … instead").</summary>
+    HashSet<object> OnCondition(ObjectId? source) =>
+        source is { } id && State.Object(id) is { } from
+            ? from.Card.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).Where(n => n is Conditional or Instead).SelectMany(n => MTGRulesIR.Lowering.NodeWalker.Nodes(n)).ToHashSet<object>(ReferenceEqualityComparer.Instance) : [];
+
     /// <summary>
     /// Whether there are enough different objects or players for a first target and each "another target" after it (601.2c: Incremental
     /// Growth needs three creatures). One said only on a condition ("if it was kicked, another target creature …") isn't counted, unless
@@ -2375,8 +2384,7 @@ public sealed partial class Game
     /// </summary>
     bool ApartEnough(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, bool conditionsMet)
     {
-        var onCondition = !conditionsMet && source is { } id && State.Object(id) is { } from
-            ? from.Card.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).Where(n => n is Conditional or Instead).SelectMany(n => MTGRulesIR.Lowering.NodeWalker.Nodes(n)).ToHashSet(ReferenceEqualityComparer.Instance) : [];
+        HashSet<object> onCondition = conditionsMet ? [] : OnCondition(source);
         var apart = slots.Where((s, at) => !s.UpTo && s.Sized is null && s.Selector is ObjectSelector && !onCondition.Contains(s.Selector) && (at == 0 || TargetSlots.SaysOther(s.Selector))).ToList();
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
         // (A player stands in the matching under a number no object has.)
