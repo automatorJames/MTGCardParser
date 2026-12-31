@@ -74,11 +74,11 @@ public sealed class EngineRoundThirtyEightTests
         game.PlayTurn(new PlayerId(0));
         var kept = Assert.Single(game.Log.OfType<ManaKept>());
         Assert.Equal(game.State.Turn, kept.UntilTurn);
-        Assert.DoesNotContain(game.Log.SkipWhile(x => x is not ManaKept).OfType<PoolEmptied>(), x => x.Player == new PlayerId(0));
-        Assert.Equal(1, game.P0().Pool.Total);
+        var since = game.Log.SkipWhile(x => x is not ManaKept).ToList();
+        Assert.Contains(since, x => x is StepBegan { Step: Step.End });
+        Assert.DoesNotContain(since.TakeWhile(x => x is not TemporaryEffectsExpired).OfType<PoolEmptied>(), x => x.Player == new PlayerId(0));
 
-        // Next turn it empties as usual.
-        game.PlayTurn(new PlayerId(1));
+        // "Until end of turn" ends in the cleanup step (514.2), and the mana empties as that step does (500.5).
         Assert.Equal(0, game.P0().Pool.Total);
     }
 }

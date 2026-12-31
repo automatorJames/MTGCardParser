@@ -904,6 +904,9 @@ public static class Reducer
                 // A lingering stand-in for a permanent's standing rules goes as the turn's effects end.
                 foreach (var stand in state.All.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(Game.LingersUntilTurn), out var through) && through <= expired.Turn).ToList())
                     state = state with { Objects = state.Objects.Remove(stand.Id) };
+                // "Until end of turn, you don't lose this mana" ends too, and the mana goes with this step: it had lasted into the next turn's upkeep.
+                if (state.Players.Any(x => x.KeptManaList.Any(y => y.UntilTurn <= expired.Turn)))
+                    state = state with { Players = state.Players.Select(x => x with { KeptMana = x.KeptMana?.RemoveAll(y => y.UntilTurn <= expired.Turn) }).ToImmutableArray() };
                 return state with
                 {
                     Temporary = state.Temporary.RemoveAll(x => x.UntilEndOfTurn is { } until && until <= expired.Turn),
