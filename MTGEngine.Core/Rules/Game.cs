@@ -2208,6 +2208,8 @@ public sealed partial class Game
 
         if (count == "OneAtRandom" && chosen.Count > 0)
             TakesAChance(player, "modes");
+        // Whatever order they were chosen in, the modes are followed in the order printed (608.2c), and their targets chosen in it.
+        chosen.Sort();
         Emit(new ModesChosen(player, chosen.ToImmutableList(), modal.Unchosen is null ? null : source));
         castOptions?.Add(ModesChosenPrefix + chosen.Count);
         _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
