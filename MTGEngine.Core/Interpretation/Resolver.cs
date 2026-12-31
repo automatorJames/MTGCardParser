@@ -604,6 +604,10 @@ public static class Resolver
                 else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) == true
                     && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("ExiledThisWay"), out var justExiled))
                     matches = matches.Where(x => !justExiled.Contains(TargetRef.Of(x))).ToImmutableList();
+                // "1 damage to each other creature with the same controller" (Fear, Fire, Foes!): as the target's. (Of targets it's judged as they're chosen.)
+                if (selector2.Quantifier is Quantifier.All or Quantifier.Each && selector2.Filter?.With?.OfType<SharedController>().Any(x => x.Which == "WithEarlier") == true
+                    && ctx.TargetsBySelector?.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Controller).ToHashSet() is { Count: > 0 } theirs)
+                    matches = matches.Where(x => theirs.Contains(state.Object(x).Controller)).ToImmutableList();
                 // "Target player reveals a card at random from their hand", "reveals two cards at random": that many of them,
                 // taken at random rather than the first ones.
                 if (selector2.Quantifier == Quantifier.Count && ctx.Game is not null && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
