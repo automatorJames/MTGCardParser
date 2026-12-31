@@ -2081,6 +2081,9 @@ public sealed partial class Game
         var ctx = new EffectContext(this, player, spell, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
         switch (KeywordAbilities.CostOf(cost))
         {
+            // "Unless you pay {e}{e}": energy, however much mana there is.
+            case PayMana { Symbols: { Count: > 0 } energies } when energies.All(e => e.Equals("{e}", StringComparison.OrdinalIgnoreCase)):
+                return State.Player(player).Energy >= energies.Count;
             case PayMana symbols:
                 // (Waterbend {5}: what is tapped to help pays for it as part of this spell.)
                 return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)), purpose: cost is KeywordCost { Keyword.Keyword: "Waterbend" } && State.Object(spell) is { } bent ? new ManaPayment.Purpose(Spell: bent) : null);
