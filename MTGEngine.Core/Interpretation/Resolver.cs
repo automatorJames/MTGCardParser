@@ -1087,6 +1087,12 @@ public static class Resolver
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent"
             && !(reference.Text is "them" && ctx.Chosen is { Count: > 0 } && ctx.Last?.Where(x => x.IsObject).Any() == true))
             return [TargetRef.Of(acting)];
+        // "When this creature enters, counter target spell. Put x +1/+1 counters on this creature, where x is that spell's mana value"
+        // (Draining Whelk): the spell acted on or targeted, not the permanent the trigger is about.
+        if (reference is { Binding: null, Text: "ThatSpell" or "that spell" } && ctx.TriggerSubject is { IsObject: true } entered && entered.Object == ctx.Source
+            && ((ctx.Last ?? []).Where(x => x.IsObject && !x.Equals(entered)).ToImmutableList() is { Count: > 0 } itself ? itself
+                : ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToImmutableList()) is { Count: > 0 } spells)
+            return spells;
         // "The exploited creature's toughness": what the trigger saw sacrificed.
         if (reference.Text is "the exploited creature" && ctx.Binds.TryGetValue(Exploited, out var exploited))
             return exploited;
