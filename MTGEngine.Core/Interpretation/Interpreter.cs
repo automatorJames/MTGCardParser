@@ -1070,6 +1070,11 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, you may cast spells from your hand without paying their mana costs" (Chandra, Flame's Catalyst): the
+            // permission held for the turn, as where it says "this turn".
+            case Lasting { Effect: Optional { Effect: PlayCard { Free: true, From: "Hand", Duration: null, Card: ObjectSelector { Quantifier: Quantifier.All } } fromHand } freeHand, Duration: UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } } or ThisTurn }:
+                return Execute(freeHand with { Effect = fromHand with { Duration = new ThisTurn() } }, ctx);
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
