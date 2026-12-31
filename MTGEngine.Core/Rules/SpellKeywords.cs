@@ -108,6 +108,9 @@ public sealed partial class Game
         if (keyword.Cost is CompoundCost { Parts: var parts } compound && parts.Any(x => x is PayManaCostOf { Of: null or Self or Reference }))
             return _costedCompound.GetValue(keyword, _ => new()).GetOrAdd(card.NoManaCost ? "" : card.ManaCost.ToString(), _ =>
                 keyword with { Cost = compound with { Parts = parts.Select(x => x is PayManaCostOf ? CostedFor(keyword with { Cost = x }, card).Cost : x).Where(x => x is not null).ToList() } });
+        // "Each sliver creature card in your graveyard has encore {x}, where x is its mana value."
+        if (keyword is { Cost: PayMana { Symbols: ["{x}"] }, Amount: CharacteristicOf { Of: Reference, Characteristic: "ManaValue" } })
+            return _costed.GetValue(keyword, _ => new()).GetOrAdd($"{{{card.ManaCost.ManaValue}}}", text => keyword with { Cost = new PayMana([text]), Amount = null });
         if (keyword.Cost is not PayManaCostOf { Of: null or Self or Reference } its)
             return keyword;
         var mana = card.NoManaCost ? null : card.ManaCost;
