@@ -2587,7 +2587,8 @@ public static class Interpreter
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Prepared" }] } prepared:
             {
                 foreach (var id in prepared.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(prepared.Objects, ctx))
-                    if (state.Object(id) is { Zone: Zone.Battlefield })
+                    // (Only a creature with a prepare spell can become prepared, not one with an adventure.)
+                    if (state.Object(id) is { Zone: Zone.Battlefield, Card.Layout: CardLayout.Prepared })
                         game.Emit(new ChoiceRecorded(id, Game.PreparedChoice, prepared.Negated ? "false" : "true"));
                 return ctx;
             }
