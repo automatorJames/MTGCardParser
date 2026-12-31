@@ -6192,6 +6192,10 @@ public static class Interpreter
         // "Cumulative upkeep—an opponent gains 1 life": the permanent's controller pays, whoever the action names.
         if (IsCumulativeUpkeep(unless))
             return ctx.Controller;
+        // "Return that creature to its owner's hand unless its controller has you draw a card" (Decoy Gambit) with no creature chosen: it has no controller to ask.
+        if (unless.Payment.Player is PlayerSelector { Kind: PlayerKind.ControllerOf, Of: Reference { Binding: null } }
+            && unless.Effect is ChangeZone { Objects: Reference { Binding: null } moved } && Resolver.Objects(moved, ctx).Count == 0)
+            return null;
         if (unless.Payment.Player is not null && Resolver.Players(unless.Payment.Player, ctx) is [var named, ..])
             return named;
         // "Counter that spell unless its controller discards a card": whoever controls the spell is spared by paying; "you" in the
