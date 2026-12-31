@@ -2897,6 +2897,10 @@ public static class Interpreter
                     var obj = state.Object(id);
                     if (obj is null || MovedSinceTriggered(game, state, obj))
                         continue;
+                    // "You may exile it. If you do, return target Spirit permanent card from your graveyard" (Iname as One), itself the
+                    // target: it's in the graveyard no more.
+                    if (change.Objects is ObjectSelector { Quantifier: Quantifier.Target, Filter.Zone.Zone: "Graveyard" } && obj.Zone != Zone.Graveyard)
+                        continue;
                     // "Return this card from your graveyard to the battlefield" with it there already (Prized Amalgam's second
                     // delayed trigger, the first having returned it): it isn't the card that was in the graveyard, and nothing
                     // moves from the battlefield to the battlefield.
