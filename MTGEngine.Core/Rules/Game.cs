@@ -2239,7 +2239,9 @@ public sealed partial class Game
     /// </summary>
     /// <param name="about">What the trigger whose mode it is is about ("goad target creature that player controls").</param>
     bool ModePossible(Effect mode, PlayerId player, ObjectId? source, int x, TargetRef? about = null) =>
-        TargetsAvailable(TargetSlots.Of([mode]).ToList(), player, source, x, about: about)
+        TargetSlots.Of([mode]).ToList() is var slots && TargetsAvailable(slots, player, source, x, about: about)
+        // "Destroy x target artifacts and/or enchantments" (Heliod's Intervention): x of them, or the mode can't be chosen (601.2c).
+        && slots.All(s => s is not { UpTo: false, Sized: Variable, Selector: ObjectSelector { UpTo: false } } || TargetSlots.Candidates(s, this, player, source, x, about: about).Count >= x)
         && !(mode is Attach { Attachment: Self, To: null } && source is { } attached && State.Object(attached) is { AttachedTo: null });
 
     /// <summary>A loyalty ability's printed text without its own "[+1]:" (Lukka, Coppercoat Outcast's was shown "[+1] [+1]: ...").</summary>
