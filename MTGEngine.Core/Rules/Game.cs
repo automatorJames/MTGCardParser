@@ -4560,6 +4560,7 @@ public sealed partial class Game
     {
         var item = State.Stack[^1];
         Emit(new ResolutionBegan(item.Id));
+        RecallCountersRemoved(item);
 
         // A bestowed aura whose creature is gone resolves as a creature instead.
         var bestowed = item.Spell is { } bestowId && State.Object(bestowId)?.WasCastWith("Bestowed") == true;
