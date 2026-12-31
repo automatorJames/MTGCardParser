@@ -149,4 +149,12 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
             throw new RefusedException("Every set there is is out.");
         return View(Need(id));
     }
+
+    /// <summary>Puts the calendar of a player's game at another set, forward or back, for whoever is trying things out.</summary>
+    public PlayerView Turn(int id, int set)
+    {
+        Need(id);
+        store.Together(w => w.Turn(id, set));
+        return View(Need(id));
+    }
 }

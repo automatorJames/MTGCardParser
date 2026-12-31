@@ -107,6 +107,7 @@ world.MapPost("/players", (NewGame body, HttpContext http, WorldGame game) => ga
 world.MapPost("/players/{id:int}/figure", (int id, Looks body, WorldGame game) => game.Dress(id, body.Figure));
 world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
 world.MapPost("/players/{id:int}/release", (int id, WorldGame game) => game.Release(id));
+world.MapPost("/players/{id:int}/released", (int id, Turned body, WorldGame game) => game.Turn(id, body.Set));
 world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore store) => store.State(id, key) is { } json ? Results.Content(json, "application/json") : Results.NoContent());
 world.MapPut("/players/{id:int}/state/{key}", (int id, string key, JsonElement body, string page, long? nth, WorldStore store) => { store.Keep(id, key, body, page, nth ?? 0); return Results.NoContent(); });
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
@@ -115,6 +116,7 @@ world.MapPost("/players/{id:int}/duels", (int id, Challenge body, WorldStore sto
 world.MapPost("/players/{id:int}/duels/{duel:int}/leave", (int id, int duel, Duels duels) => duels.Leave(id, duel));
 world.MapPost("/players/{id:int}/duels/{duel:int}/payoff", (int id, int duel, Duels duels) => duels.BuyOff(id, duel));
 world.MapPost("/players/{id:int}/duels/{duel:int}/reroll", (int id, int duel, Roll body, Duels duels) => duels.Reroll(id, duel, body));
+world.MapPost("/players/{id:int}/duels/{duel:int}/refit", (int id, int duel, Duels duels) => duels.Refit(id, duel));
 world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(id));
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
 world.MapPost("/players/{id:int}/shops/{shop:int}/buy", (int id, int shop, Deal body, WorldGame game) => game.Buy(id, shop, body));
@@ -149,6 +151,8 @@ namespace MTGWorld.Server
     public sealed record NewGame(int Color, int Seed, int Figure = 0);
     /// <summary>What the player looks like: a man (0) or a woman (1).</summary>
     public sealed record Looks(int Figure);
+    /// <summary>Which set is to be the latest that is out, by its place in the order.</summary>
+    public sealed record Turned(int Set);
     public sealed record DeckBody(string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes);
 
     /// <summary>

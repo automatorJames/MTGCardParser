@@ -31,6 +31,26 @@ public sealed partial class WorldStore
         return Look(db => db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player }));
     }
 
+    /// <summary>The player sits down to a match: what they saw of it can't be unseen.</summary>
+    public void Sit(string match)
+    {
+        Look(db => db.Execute("update WorldAnte set Detail = json_modify(Detail, '$.sat', convert(bit, 1)) where MatchId = @match and Won is null and Detail is not null and isnull(json_value(Detail, '$.sat'), 'false') <> 'true'", new { match }));
+    }
+
+    /// <summary>
+    /// The card the player stakes in a duel that isn't over has to stay in the deck they carry: refuses what would take the last one out of it, but doesn't mind if
+    /// there was none in it before. <paramref name="keeps"/> says whether there still is one.
+    /// </summary>
+    static void Stays(Work w, int player, Func<string, bool> keeps, Func<string, string> why)
+    {
+        if (w.Single<string>("select top 1 Yours from WorldAnte where PlayerId = @player and Won is null and MatchId is not null and isnull(json_value(Detail, '$.kind'), '') <> @fun order by AnteId desc", new { player, fun = Balance.Fun }) is { } staked
+            && w.Scalar<int>("select count(*) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @player and c.Section = 0 and c.Name = @staked", new { player, staked }) > 0
+            && !keeps(staked))
+            throw new RefusedException(why(staked));
+    }
+
+    static bool Carries(Work w, int player, int deck) => w.Scalar<int?>("select DeckId from WorldPlayer with (updlock) where PlayerId = @player", new { player }) == deck;
+
     /// <summary>A place as it is written down.</summary>
     internal static string Place(string place) => place is { Length: > 100 } far ? far[..100] : place;
 

@@ -25,12 +25,24 @@ public sealed partial class WorldStore
     {
         try
         {
-            return Together(w => Write(w, player, id, name, notes, main, side));
+            return Together(w =>
+            {
+                if (id is { } old)
+                    Stays(w, player, old, main);
+                return Write(w, player, id, name, notes, main, side);
+            });
         }
         catch (SqlException ex) when (ex.Number is 2601 or 2627)
         {
             throw new RefusedException($"There\u2019s already a deck called {name}.");
         }
+    }
+
+    /// <summary>Refuses a list for the deck the player carries that hasn't got the card they stake in the duel they are in.</summary>
+    internal void Stays(Work w, int player, int deck, IReadOnlyList<DeckEntry> main)
+    {
+        if (Carries(w, player, deck))
+            Stays(w, player, staked => main.Any(x => x.Name == staked && x.Count > 0), staked => $"{staked} is your ante, so one copy of it has to stay in the main deck until this duel is over.");
     }
 
     /// <summary>Writes a deck as part of something larger.</summary>
@@ -49,13 +61,17 @@ public sealed partial class WorldStore
 
     public bool Discard(int player, int id) => Together(w =>
     {
+        if (Carries(w, player, id))
+            Stays(w, player, _ => false, staked => $"{staked} is your ante, and it is in this deck. You can delete the deck once this duel is over.");
         w.Execute("update WorldPlayer set DeckId = null where PlayerId = @player and DeckId = @id", new { player, id });
         return w.Execute("delete WorldDeck where DeckId = @id and PlayerId = @player", new { player, id }) > 0;
     });
 
     /// <summary>Takes up a deck to play with.</summary>
-    public bool Carry(int player, int id)
+    public bool Carry(int player, int id) => Together(w =>
     {
-        return Look(db => db.Execute("update WorldPlayer set DeckId = @id where PlayerId = @player and exists (select 1 from WorldDeck where DeckId = @id and PlayerId = @player)", new { player, id }) > 0);
-    }
+        if (!Carries(w, player, id))
+            Stays(w, player, staked => w.Scalar<int>("select count(*) from WorldDeckCard where DeckId = @id and Section = 0 and Name = @staked", new { id, staked }) > 0, staked => $"{staked} is your ante, and it isn\u2019t in that deck. Put one in the main deck first.");
+        return w.Execute("update WorldPlayer set DeckId = @id where PlayerId = @player and exists (select 1 from WorldDeck where DeckId = @id and PlayerId = @player)", new { player, id }) > 0;
+    });
 }

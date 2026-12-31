@@ -9,6 +9,14 @@ public sealed class StoresModule(WorldStore store, WorldGame game, Market market
 
     public string Key => "stores";
     public string Tables => Stores.Tables + Receipts.Tables;
+
+    /// <summary>With the calendar put at another set there is something else in the glass case; the shelves are empty by then and are filled as the player comes in, and the lots and the tray with them.</summary>
+    public void With(Work w, Deed deed)
+    {
+        if (deed.Kind == "turned")
+            w.Execute("update WorldTownStore set Json = json_modify(Json, '$.glass', null) where PlayerId = @Player", new { deed.Player });
+    }
+
     public object View(int player) => Stores.Slips(player) is { Count: > 0 } slips ? new { slips } : null;
 
     public void Map(RouteGroupBuilder world)

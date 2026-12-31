@@ -454,6 +454,54 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void A_deck_that_is_short_can_be_filled_up_at_the_ante_but_the_card_staked_stays_in_it()
+    {
+        var x = Begin();
+        var (deck, all) = (x.Decks[0].Id, x.Decks[0].Main);
+        var few = all.Where(c => !Starters.IsFree(c.Name)).Take(3).ToList();
+        _cards.Game.Save(x.Id, deck, new DeckBody("Few", few, [], ""));
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", "Gatekeeper", 4, 34));
+        Assert.Equal((true, "Juggernaut", 4, 13), (duel.Lands > 20, duel.Waiting.Deck, duel.Waiting.Strength, duel.Waiting.Life));
+        // Nobody has sat down yet, so the page may be loaded anew in the middle, and is at the ante again.
+        var again = _duels.Current(x.Id);
+        Assert.Equal((duel.Match, duel.Lands, duel.Copy, duel.Waiting), (again.Match, again.Lands, again.Copy, again.Waiting));
+        // Neither the list, nor another deck, nor the end of the deck gets round it.
+        var other = few.First(c => c.Name != duel.Yours);
+        string Refused(Action act) => Assert.Throws<RefusedException>(act).Message;
+        Assert.Contains("your ante", Refused(() => _cards.Game.Save(x.Id, deck, new DeckBody("Few", [other], [], ""))));
+        Assert.Contains("your ante", Refused(() => _cards.Game.Save(x.Id, deck, new DeckBody("Few", [other], [new(duel.Yours, 1)], ""))));
+        Assert.Contains("your ante", Refused(() => _cards.Store.Discard(x.Id, deck)));
+        var without = _cards.Store.Save(x.Id, null, "Without", "", [other], []);
+        Assert.Contains("your ante", Refused(() => _cards.Store.Carry(x.Id, without)));
+        // The whole deck, with that card in it: the match is made anew, with the same foe and the same stakes.
+        _cards.Game.Save(x.Id, deck, new DeckBody("All of it", all, [], ""));
+        var now = _duels.Refit(x.Id, duel.Id);
+        Assert.Equal((duel.Id, duel.Foe, duel.Yours, duel.Theirs, duel.TheirSet, duel.Copy, duel.You, duel.Them, 0), (now.Id, now.Foe, now.Yours, now.Theirs, now.TheirSet, now.Copy, now.You, now.Them, now.Lands));
+        Assert.NotEqual(duel.Match, now.Match);
+        Assert.Equal(now.Match, _duels.Refit(x.Id, duel.Id).Match);
+        Assert.Throws<HubException>(() => _matches.Get(duel.Match));
+        Assert.Equal(all.Sum(c => c.Count), _matches.Get(now.Match).Status().Seats[0].Main.Sum(c => c.Count));
+        // Another deck with the card in it does as well.
+        var with = _cards.Store.Save(x.Id, null, "With", "", [new(duel.Yours, 1), new("Forest", 39)], []);
+        Assert.True(_cards.Store.Carry(x.Id, with));
+        var last = _duels.Current(x.Id);
+        Assert.NotEqual(now.Match, last.Match);
+        // Once they have sat down it is played as it is, whatever becomes of the deck.
+        _cards.Store.Sit(last.Match);
+        Assert.Contains("has begun", Refused(() => _duels.Refit(x.Id, duel.Id)));
+        _cards.Game.Save(x.Id, with, new DeckBody("With", [new(duel.Yours, 1), new("Forest", 45)], [], ""));
+        Assert.Equal((last.Match, (WaitingView)null), _duels.Current(x.Id) is var sat ? (sat.Match, sat.Waiting) : default);
+        // It is lost out of the deck that was played with.
+        Seen(last);
+        _matches.Get(last.Match).Concede(0);
+        var had = Has(x.Id, duel.Yours);
+        var outcome = _duels.Leave(x.Id, duel.Id);
+        Assert.Equal((false, duel.Yours), (outcome.Won, outcome.Card));
+        Assert.True(_cards.Store.Discard(x.Id, with));
+        Assert.True(had >= Has(x.Id, duel.Yours));
+    }
+
+    [Fact]
     public void The_bots_guess_among_the_decks_of_this_world()
     {
         var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);

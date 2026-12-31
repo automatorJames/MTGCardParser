@@ -13,6 +13,7 @@ namespace MTGWorld.Server;
 /// <item>link, unlink: a town that is the player's friend now, or no more; town (its number on the map), how</item>
 /// <item>payoff: the creature whose duel was bought off (PayOff.cs), the count being the coins; ante, foe, strength, place</item>
 /// <item>release: the set's key; set (its place in the order)</item>
+/// <item>turned: the set the calendar was put at by hand (<see cref="Work.Turn"/>); from, set (their places in the order)</item>
 /// </list>
 /// </summary>
 public sealed record Deed(int Player, string Kind, string Subject, int Count, JsonElement? Detail, DateTime At)

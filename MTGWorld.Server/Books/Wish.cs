@@ -66,6 +66,9 @@ public sealed class WishModule(WorldStore store, WorldGame game, Calendar calend
     /// <summary>A card came. If it is the one, the pin comes out.</summary>
     public void With(Work w, Deed deed)
     {
+        // Nobody can have what isn't out yet, once the calendar has been put back.
+        if (deed.Kind == "turned" && Of(w, deed.Player) is { } pinned && calendar.IndexOf(pinned.Set) > w.Released(deed.Player))
+            w.Put(deed.Player, Pinned, "null");
         if (deed.Kind != "card" || Of(w, deed.Player) is not { } wish || wish.Name != deed.Subject || calendar.IndexOf(deed.Get<string>("set")) != calendar.IndexOf(wish.Set))
             return;
         w.Put(deed.Player, Pinned, "null");

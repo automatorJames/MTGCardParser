@@ -18,8 +18,10 @@ public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, i
 public sealed record WorldAnte(int AnteId, int PlayerId, string Rival, string Yours, string Theirs, bool? Won, string MatchId);
 
 /// <summary>What else is written down with an ante: which copies are played, which of them is staked, with which deck, against whom and where. <see cref="Set"/> is which set the other card is from. <see cref="Firm"/>
-/// says that what is staked isn't to be drawn anew, and <see cref="RolledYours"/> and <see cref="RolledTheirs"/> how often it has been.</summary>
-public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null, string Set = null, bool Firm = false, int RolledYours = 0, int RolledTheirs = 0);
+/// says that what is staked isn't to be drawn anew, and <see cref="RolledYours"/> and <see cref="RolledTheirs"/> how often it has been.
+/// <see cref="Sat"/> says that the player has sat down to it: from then on neither the stakes nor the deck can be changed. <see cref="StandIn"/> is the card that has
+/// come into the deck since for the one that was lost (<see cref="StandInModule"/>).</summary>
+public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null, string Set = null, bool Firm = false, int RolledYours = 0, int RolledTheirs = 0, bool Sat = false, string StandIn = null);
 
 /// <summary>A saved deck, as the deck builder has it.</summary>
 public sealed record WorldDeck(int DeckId, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard);

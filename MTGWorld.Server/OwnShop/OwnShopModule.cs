@@ -415,9 +415,10 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
     /// <summary>A set that comes out is the talk of the town for a while.</summary>
     public void With(Work w, Deed deed)
     {
-        if (deed.Kind != "release" || Find(w, deed.Player) is not { } shop || calendar.Sets.FirstOrDefault(x => x.Key == deed.Subject) is not { } set)
+        if (deed.Kind is not ("release" or "turned") || Find(w, deed.Player) is not { } shop || calendar.Sets.FirstOrDefault(x => x.Key == deed.Subject) is not { } set)
             return;
-        shop.Books.Rush = new(set.Code, DateTime.UtcNow + Custom.Talk);
+        // Put back to an older set, the calendar has nobody talk of one that isn't out.
+        shop.Books.Rush = deed.Get<int?>("from") > set.Index ? null : new(set.Code, DateTime.UtcNow + Custom.Talk);
         Keep(w, deed.Player, shop);
     }
 }

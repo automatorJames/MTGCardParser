@@ -38,9 +38,13 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// <see cref="Fun"/> that it is for no ante: what stands there as the stakes are two free lands, which nobody can win or lose.
 /// <see cref="PayOff"/> is what the player can pay instead of playing, where that can be done.
 /// <see cref="Rolls"/> is how often the player can still have either stake drawn anew, by what they wear, and <see cref="Gear"/> what of that is of use here, by key.
+/// <see cref="Waiting"/> is whom it is with, for as long as the player hasn't sat down to it: until then the ante is on the screen, and the deck can be changed.
 /// <see cref="Older"/> says that it isn't the duel that was asked for, but one with somebody else that the player was still in the middle of.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Fun = false, bool Older = false, PayOffView PayOff = null, RollsView Rolls = null, IReadOnlyList<string> Gear = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Fun = false, bool Older = false, PayOffView PayOff = null, RollsView Rolls = null, IReadOnlyList<string> Gear = null, WaitingView Waiting = null);
+
+/// <summary>Someone who waits for the player to sit down: whose deck they play, or the bounty they are of ("bounty/12"), how strong they are and with how much life they begin.</summary>
+public sealed record WaitingView(string Deck, int Strength, int Life);
 
 /// <summary>How often each stake can be drawn anew before the duel.</summary>
 public sealed record RollsView(int Yours, int Theirs);
@@ -145,7 +149,7 @@ public sealed class Duels
             try
             {
                 var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set, Firm: fun || with.Stake is not null || with.Risk is not null));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, fun, PayOff: _store.Together(w => PayOff.For(w, player, ante)), Rolls: _store.Together(w => Rolls(w, player, ante)), Gear: worn.Count > 0 ? [.. worn.Select(x => x.Key)] : null);
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, fun, PayOff: _store.Together(w => PayOff.For(w, player, ante)), Rolls: _store.Together(w => Rolls(w, player, ante)), Gear: worn.Count > 0 ? [.. worn.Select(x => x.Key)] : null, Waiting: new(Who(with.Key, rival.Name), with.Strength, them.Life));
             }
             catch
             {
@@ -161,8 +165,87 @@ public sealed class Duels
         return side.Count == 0 ? Lines(main) : $"{Lines(main)}\nSideboard\n{Lines(side)}";
     }
 
-    /// <summary>The duel the player is in the middle of, taken up again if it had been put by; or null.</summary>
+    /// <summary>By what the page tells whom it is with: a bounty by its number, and anyone else by whose deck they play.</summary>
+    static string Who(string key, string rival) => key?.StartsWith(BountyModule.Prefix) == true ? key : Guardians.Named(rival)?.Key ?? rival;
+
+    /// <summary>Whether the player has sat down to a duel. (One from before that was written down has begun if anything has happened in it.)</summary>
+    bool Begun(Staked staked, Match match) => staked is not { Sat: false } || _matches.Presence.Here(match.Id) || match.CurrentTurn > 1;
+
+    /// <summary>
+    /// The deck was changed before the player has sat down, with the ante on the screen: the match is made anew with the deck as it is now, and everything else is as it
+    /// was, whom it is with, both stakes and what each side begins with. Says how the duel is now, and does nothing where the deck is the same.
+    /// </summary>
+    public DuelView Refit(int player, int id)
+    {
+        lock (_beginning)
+        {
+            if (_store.Ante(player, id) is not { Won: null, MatchId: { } table } || Find(table) is not { } match)
+                throw new RefusedException("That duel is over already.");
+            if (Begun(_store.Together(w => StakedOn(w, player, id)), match))
+                throw new RefusedException("The duel has begun, so you play it with the deck you have.");
+            // (It is fitted on the way.)
+            return Current(player);
+        }
+    }
+
+    /// <summary>What is played with now that the deck may have been changed: the duel as it is written down, its match, and the deck, or null if it can't be played with as it is.</summary>
+    (WorldAnte Ante, Match Match, Staked Staked, CarriedDeck Deck) Fitted(WorldAnte ante, Match match, Staked staked)
+    {
+        if (_game.Carried(ante.PlayerId) is not { } deck)
+            return (ante, match, staked, null);
+        var seat = match.Setup.Seats[0];
+        if (Text(deck.Main, deck.Sideboard) is var text && text == seat.DeckText)
+            return (ante, match, staked, deck);
+        // The store sees to it that the card staked stays in the deck; were it gone all the same, they play with what they had.
+        if (staked.Copy is not null && match.Status().Seats[0].Main.Any(x => x.Name == ante.Yours) && deck.Main.All(x => x.Name != ante.Yours))
+            return (ante, match, staked, null);
+        // With fewer of a card in the deck than before, the one staked is still among them.
+        var copies = deck.Copies.Select(x => x.Id).ToList();
+        if (staked.Copy is { } own && !copies.Contains(own) && deck.Copies.LastOrDefault(x => x.Name == ante.Yours) is { } other)
+            copies[copies.IndexOf(other.Id)] = own;
+        Match now;
+        try
+        {
+            now = _matches.Create(match.Setup with { Seats = [seat with { DeckText = text }, .. match.Setup.Seats.Skip(1)], Seed = null });
+        }
+        catch (HubException)
+        {
+            return (ante, match, staked, null);
+        }
+        staked = staked with { Copies = copies, DeckId = deck.DeckId, DeckName = deck.Name };
+        if (_store.Together(w => w.Execute("update WorldAnte set MatchId = @now, Detail = @detail where AnteId = @AnteId and MatchId = @MatchId and Won is null", new { now = now.Id, detail = JsonSerializer.Serialize(staked, WorldStore.Json), ante.AnteId, ante.MatchId })) == 0)
+        {
+            _matches.Discard(now.Id);
+            throw new RefusedException("That duel is over already.");
+        }
+        // It is for nothing by now, so that its end has nothing to settle.
+        _matches.Discard(match.Id);
+        return (ante with { MatchId = now.Id }, now, staked, deck);
+    }
+
+    /// <summary>The duel the player is in the middle of, taken up again if it had been put by; or null. One they haven't sat down to yet is with the deck as it is now.</summary>
     public DuelView Current(int player)
+    {
+        lock (_beginning)
+        {
+            var now = Playing(player);
+            if (now is null || _store.Ante(player, now.Id)?.MatchId is not { } table || _store.Together(w => StakedOn(w, player, now.Id)) is not { } staked)
+                return now;
+            now = now with { Copy = staked.Copy, Key = staked.Key, TheirSet = staked.Set };
+            if (Find(table) is not { } match || Begun(staked, match))
+                return now;
+            var (ante, fitted, with, deck) = Fitted(_store.Ante(player, now.Id), match, staked);
+            var road = with.Kind is null or Balance.Road && !Dungeons.Inside(with.Place);
+            IReadOnlyList<Gear> worn = Gear.Works(with.Kind, with.Place) ? _store.Together(w => Gear.Worn(w, player)) : [];
+            return now with
+            {
+                Match = fitted.Id, Lands = deck?.Short ?? 0, Land = deck?.Short > 0 ? deck.Land : null, Worn = deck?.Worn, Waiting = new(Who(with.Key, ante.Rival), with.Strength, now.Them.Life),
+                Learned = road && Learned.Has(ante.Rival, _store.Released(player)), Gear = worn.Count > 0 ? [.. worn.Select(x => x.Key)] : null,
+            };
+        }
+    }
+
+    DuelView Playing(int player)
     {
         if (_store.Playing(player) is not { } ante)
             return null;
@@ -224,7 +307,7 @@ public sealed class Duels
         lock (_beginning)
         {
             var match = _store.Ante(player, id)?.MatchId;
-            if (match is not null && (_matches.Presence.Here(match) || Find(match) is { CurrentTurn: > 1 }))
+            if (match is not null && Find(match) is { } table && Begun(_store.Together(w => StakedOn(w, player, id)), table))
                 throw new RefusedException("The duel has begun, so it is too late to pay your way out of it.");
             _store.Together(w => PayOff.Settle(w, player, id));
             if (match is not null)
@@ -254,7 +337,7 @@ public sealed class Duels
             var ante = _store.Ante(player, id);
             if (ante is not { Won: null, MatchId: { } table } || Find(table) is not { } match)
                 throw new RefusedException("That duel is over already.");
-            if (_matches.Presence.Here(table) || match.CurrentTurn > 1)
+            if (Begun(_store.Together(w => StakedOn(w, player, id)), match))
                 throw new RefusedException("The duel has begun, so the ante stays as it is.");
             _store.Together(w =>
             {
