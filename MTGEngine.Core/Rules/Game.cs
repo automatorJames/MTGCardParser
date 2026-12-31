@@ -3744,6 +3744,10 @@ public sealed partial class Game
         int? removedByCost = ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removed) ? removed : null;
         if (IsManaEffect(effect) && targets.Count == 0)
         {
+            // "Add {r}. When you do, this creature deals 1 damage to each opponent" (Rubble Rouser): the mana now, the rest a trigger that waits.
+            var reflexive = effect is Sequence { Steps: { } written } ? written.OfType<WhenDone>().Where(x => x.If is null).ToList() : [];
+            if (reflexive.Count > 0)
+                effect = new Sequence([.. ((Sequence)effect).Steps.Except(reflexive)]);
             var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
             var manaStart = _log.Count;
             Emit(new ManaAbilityActivated(source, index, hasTap));
@@ -3783,6 +3787,8 @@ public sealed partial class Game
             if (index + 1 < abilities.Count && abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction })
                 RestrictRecentMana(player, restriction, source);
             Emit(new ManaAbilityResolved(source, _log.Skip(manaStart).OfType<ManaAdded>().Where(x => x.Player == player).Sum(x => x.Amount)));
+            foreach (var then in reflexive)
+                _forced.Add(new PendingTrigger(obj, new TriggeredAbility(new PlayerAction(new PlayerSelector(PlayerKind.You), "Activate"), then.Effect), TargetRef.Of(player), player));
             return;
         }
 
