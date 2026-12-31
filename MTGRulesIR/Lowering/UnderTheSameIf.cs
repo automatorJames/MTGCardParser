@@ -41,12 +41,7 @@ public static class UnderTheSameIf
         foreach (var step in steps)
             if (joined.Count > 0 && Under(joined[^1]) is { } under && GoesOn(Last(under), step))
             {
-                joined[^1] = joined[^1] switch
-                {
-                    Conditional asked => asked with { Then = Then(under, step) },
-                    WhenDone done => done with { Effect = Then(under, step) },
-                    var other => other,
-                };
+                joined[^1] = Taking(joined[^1], Then(under, step));
                 any = true;
             }
             else
@@ -57,8 +52,19 @@ public static class UnderTheSameIf
     static Effect Under(Effect step) => step switch
     {
         Conditional { Else: null } asked => asked.Then,
+        // "When you do, if it has four or more quest counters on it, put a +1/+1 counter on target creature you control. It gains trample …" (Earthbender Ascension).
+        WhenDone { Effect: Conditional { Else: null } asked } => asked.Then,
         WhenDone done => done.Effect,
         _ => null,
+    };
+
+    /// <summary>The step with <paramref name="inner"/> for what was <see cref="Under"/> it.</summary>
+    static Effect Taking(Effect step, Effect inner) => step switch
+    {
+        Conditional asked => asked with { Then = inner },
+        WhenDone { Effect: Conditional { Else: null } asked } done => done with { Effect = asked with { Then = inner } },
+        WhenDone done => done with { Effect = inner },
+        _ => step,
     };
 
     static Effect Then(Effect first, Effect then) => new Sequence([.. first is Sequence { Steps: { } steps } ? steps : [first], .. then is Sequence { Steps: { } more } ? more : [then]]);
