@@ -466,7 +466,7 @@ public sealed partial class Lowerer
                 ? new PlayerSelector(identity == G.PlayerIdentity.Opponent ? PlayerKind.EachOpponent : PlayerKind.EachPlayer)
                 : new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.With])));
         Rule<G.EachDamagedObject>((g, ctx) =>
-            new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind) with { Qualifiers = [Q("DealtDamage" + (Lower(g.When, ctx) is Term when ? when.Value : "ThisWay"), nameof(DamageHistory))] }));
+            new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind) with { Qualifiers = [Q("DealtDamage" + (Lower(g.When, ctx) is Term when ? when.Value : ctx.TextOf(g.When)?.Contains("this turn") == true ? "ThisTurn" : "ThisWay"), nameof(DamageHistory))] }));
         Rule<G.UpToPermanents>((g, ctx) => Group(g.Permanents, Quantifier.Count, ctx, count: QuantityOf(g.Count), upTo: true));
         Rule<G.CountedObjects>((g, ctx) => g.Other ? Narrow(LowerAs<Selector>(g.Objects, ctx), Q(Distinction.Other), ctx) : LowerAs<Selector>(g.Objects, ctx));
         Rule<G.IndefiniteCardInZone>((g, ctx) => new ObjectSelector(Quantifier.Any, CardFilter(g.Card, ctx, g.Qualifiers), Other: ctx.TextOf(g)?.StartsWith("another") == true));
