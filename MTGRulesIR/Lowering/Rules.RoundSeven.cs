@@ -174,7 +174,7 @@ public sealed partial class Lowerer
         // Mana.
         Rule<G.ManaInAnyCombination>((g, ctx) =>
             new ManaChoice(QuantityOf(g.Quantity), nameof(ManaChoiceKind.AnyCombination),
-                OrNull(LowerAll(g.Colors, ctx).OfType<ManaAmount>().SelectMany(x => x.Symbols).ToList())));
+                OrNull(LowerAll(g.Colors.GetResolvedValue() is G.ManaAndOr either ? new object[] { either.First, either.Second } : g.Colors, ctx).OfType<ManaAmount>().SelectMany(x => x.Symbols).ToList())));
 
         // Conditions.
         // "Your life total can't change" ("until end of turn, …" holds it for the turn).
