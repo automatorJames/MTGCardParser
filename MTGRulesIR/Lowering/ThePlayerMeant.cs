@@ -12,6 +12,7 @@ namespace MTGRulesIR.Lowering;
 /// (Fraying Sanity), "Curses attached to them" (Curse of Thirst): the enchanted player's. "That attacking player may tap or untap target
 /// permanent of their choice" (Curse of Inertia): the attacker's choice. "Unless defending player sacrifices a creature" (Ogre Marauder): theirs.
 /// "Cast this spell only during an opponent's turn. Tap target creature that player controls" (Delirium): the player whose turn it is.
+/// So too "whenever you cast your first spell during each opponent's turn, look at the top card of that player's library" (Blightwing Bandit).
 /// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
 /// (Biomantic Mastery): not the same one twice.
 /// </summary>
@@ -51,8 +52,15 @@ public static class ThePlayerMeant
         if (abilities.Count > 0 && abilities.All(x => x is SpellAbility) && _whoseTurn.IsMatch(text))
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability,
                 node => node is Reference { Binding: null, Text: "that player" or "the player" } ? new PlayerSelector(PlayerKind.ActivePlayer) : node)).ToList();
+        abilities = abilities.Select(InTheirTurn).ToList();
         return _another.IsMatch(text) ? abilities.Select(TheOther).ToList() : abilities;
     }
+
+    static Ability InTheirTurn(Ability ability) =>
+        ability is TriggeredAbility { Trigger: SpellCastEvent { Spell: ObjectSelector { Filter.Qualifiers: { } said } }, Effect: { } effect } trigger
+            && said.Any(x => x is { Vocabulary: "SpellCountPeriod", Quality: "EachOpponentsTurn" })
+            ? trigger with { Effect = (Effect)SelfReferenceRepair.Rewrite(effect, node => node is PlayerSelector { Kind: PlayerKind.ThatPlayer } ? new PlayerSelector(PlayerKind.ActivePlayer) : node) }
+            : ability;
 
     static PlayerSelector Enchanted(Ability ability) =>
         (ability as TriggeredAbility)?.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EnchantedPlayer } whose } ? whose with { Binding = null } : null;
