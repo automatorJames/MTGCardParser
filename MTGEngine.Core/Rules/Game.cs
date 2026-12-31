@@ -2671,10 +2671,15 @@ public sealed partial class Game
         // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it ("x is twice the mana
         // value of that spell": with its targets chosen).
         if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
-            && (targets is { Count: > 0 } || !XReadsTargets(effect))
-            && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
+            && (targets is { Count: > 0 } || !XReadsTargets(effect)))
+        {
+            // "x is the mana value of the exiled card", with no card exiled: an undefined cost, which can't be paid.
+            if (definition is CharacteristicOf { Of: ObjectSelector { Filter.With: [Related { Relation: Relation.ExiledWith }] } exiled } && Resolver.Objects(exiled, EffectContext.Snapshot(State, source.Controller, source.Id)).Count == 0)
+                cost = cost.WithX(1000000);
+            else if (Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
                 with { Last = targets is { Count: > 0 } ? targets : null, Affected = targets is { Count: > 0 } ? targets : null }) is { } defined)
-            cost = cost.WithX(Math.Max(0, defined));
+                cost = cost.WithX(Math.Max(0, defined));
+        }
         if (FirstEquipFree(source, effect, activator ?? source.Controller) || FirstPowerUpFree(source, effect, activator ?? source.Controller))
             cost = ManaCost.Free;
         var reduction = 0;

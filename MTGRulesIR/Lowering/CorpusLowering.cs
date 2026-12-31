@@ -115,7 +115,7 @@ public sealed class CorpusLowering
             return ability switch
             {
                 TriggeredAbility triggered => triggered with { Effect = new LetVariable(triggered.Effect, definition.Name, definition.Definition) },
-                ActivatedAbility activated => activated with { Effect = new LetVariable(activated.Effect, definition.Name, definition.Definition) },
+                ActivatedAbility activated => activated with { Effect = new LetVariable(activated.Effect, definition.Name, OfTheExiledCard(activated.Effect, definition.Definition)) },
                 LoyaltyAbility loyalty => loyalty with { Effect = new LetVariable(loyalty.Effect, definition.Name, definition.Definition) },
                 SpellAbility spell => spell with { Effect = new LetVariable(spell.Effect, definition.Name, definition.Definition) },
                 _ => null,
@@ -134,6 +134,15 @@ public sealed class CorpusLowering
             _ => null,
         };
     }
+
+    /// <summary>
+    /// "{x}, {t}: create a token that's a copy of the exiled card. x is the mana value of that card.": a cost is paid before the ability has done
+    /// anything, so "that card" is the exiled card the ability speaks of and not one it was done to.
+    /// </summary>
+    static Quantity OfTheExiledCard(Effect effect, Quantity definition) =>
+        definition is CharacteristicOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or { Count: 0 }, Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null } } } of
+            && NodeWalker.Nodes(effect).OfType<ObjectSelector>().FirstOrDefault(x => x.Filter?.With is [Related { Relation: Relation.ExiledWith }]) is { } exiled
+            ? of with { Of = exiled } : definition;
 
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(IReadOnlyList<Ability> written, string text) =>
