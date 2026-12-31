@@ -1157,7 +1157,8 @@ public static class Resolver
             return [exiledOne];
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
-            if (reference.Text is "that player" or "they" or "their" && !subject.IsPlayer)
+            // "Whenever a player casts a spell, if it's not their turn, this creature deals 4 damage to them": one spell isn't "them".
+            if ((reference.Text is "that player" or "they" or "their" || reference.Text is "them" && IsSpell(ctx.State, subject)) && !subject.IsPlayer)
             {
                 // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
                 var controller = ControllerOf(subject, ctx);
@@ -1203,6 +1204,10 @@ public static class Resolver
             return chosen;
         return ctx.Last ?? [];
     }
+
+    /// <summary>Whether a trigger's subject is a spell: on the stack, or gone from there to somewhere other than the battlefield (countered in response).</summary>
+    static bool IsSpell(GameState state, TargetRef subject) =>
+        subject.Object is { } id && state.Object(id) is { } card && (card.Zone == Zone.Stack || card.Zone != Zone.Battlefield && state.LastOnStackOf(id) is not null);
 }
 
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
