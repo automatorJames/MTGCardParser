@@ -216,6 +216,17 @@ public sealed class CorpusLowering
                             abilities[^1] = merged;
                             continue;
                         }
+                        // "Whenever {this} attacks, add x mana …. Spend this mana only to cast spells. Until end of turn, you don't lose this mana …"
+                        // (Klauth, Unrivaled Ancient; Karn, Legacy Reforged): what is said of the mana between belongs to the trigger as well.
+                        if (ability is EffectLine { Effect: ManaDoesntEmpty lasts } && abilities is [.., TriggeredAbility makes, StaticAbility { Effect: ManaRestriction only, While: null }]
+                            && reminders[^1] == reminder && reminders[^2] == reminder && Continue(Continue(makes, only), lasts) is { } kept)
+                        {
+                            ctx.Record(kept, glyph);
+                            abilities.RemoveAt(abilities.Count - 1);
+                            reminders.RemoveAt(reminders.Count - 1);
+                            abilities[^1] = kept;
+                            continue;
+                        }
                         // On an instant or sorcery the sentence reads as a spell's: after an ability on its line it continues that
                         // ability all the same (Geistblast's "{2}{u}, exile this card from your graveyard: copy target instant or
                         // sorcery spell you control. You may choose new targets for the copy" asked about a copy as it resolved).
@@ -503,6 +514,8 @@ public sealed class CorpusLowering
         if (fromReminders.Count == 0)
             // "A spell cast this way costs {2} more to cast" (ThisWay).
             abilities = ThisWay.Restore(PaidToEnd.Restore(abilities));
+        // "The exiled card's owner may cast that card" (TheirOwnCard).
+        abilities = TheirOwnCard.Restore(abilities);
         // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
