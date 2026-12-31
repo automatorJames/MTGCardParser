@@ -240,6 +240,14 @@ public sealed partial class Game
             return true;
         }
 
+        // "If a creature would die this turn, exile it instead" (Cry of the Carnarium): any that dies, also one that wasn't there yet. (Not "a creature
+        // dealt damage this way", which are those there now.)
+        if (ZoneReplacementOf(replacement) is { Event: "Die" or "Dies", Then: null, Subject: ObjectSelector { Quantifier: Quantifier.Any, Count: null, Other: false, Filter: { With: null or { Count: 0 }, Qualifiers: null or { Count: 0 } } dying } } death)
+        {
+            Emit(new ZoneReplacementCreated(new ZoneReplacement(death.Event, [], death.To, expires ?? State.Turn, dying, ctx.Controller)));
+            return true;
+        }
+
         if (ZoneReplacementOf(replacement) is { } zone)
         {
             var subjects = zone.Subject switch
