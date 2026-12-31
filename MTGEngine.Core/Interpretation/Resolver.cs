@@ -683,7 +683,8 @@ public static class Resolver
             return (ctx.Last ?? ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         // "Each creature dealt damage this way": what the damage step before hit.
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "DamageHistory" && q.Quality == "DealtDamageThisWay") == true)
-            return (ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            // (Dealt it: not where all of it was prevented, or X was 0.)
+            return (ctx.Last ?? []).Where(x => x.IsObject && ctx.Game?.DamagedWhileResolving(x) != false).Select(x => x.Object.Value).ToImmutableList();
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay" && !q.Negated) == true)
         {
             // "Sacrifice this artifact and any number of creatures: … the total power of the creatures sacrificed this way":
@@ -704,6 +705,12 @@ public static class Resolver
             if (paid is null && filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay") && !affected.Any(id => ctx.State.Object(id)?.Zone == Zone.Exile)
                 && ctx.Game?.ExiledWhileResolving() is { Count: > 0 } exiledEarlier)
                 affected = exiledEarlier.Where(id => ctx.State.Object(id)?.Zone == Zone.Exile);
+            // "For each spell countered this way" (Swift Silence): not one that can't be countered, and so is still there.
+            if (filter.Qualifiers.Any(q => q.Quality == "CounteredThisWay"))
+                affected = affected.Where(id => ctx.State.Object(id)?.Zone != Zone.Stack);
+            // "For each creature dealt damage this way" (Shellshock): not where X was 0, or all of it was prevented.
+            if (filter.Qualifiers.Any(q => q.Quality == "DealtDamageThisWay"))
+                affected = affected.Where(id => ctx.Game?.DamagedWhileResolving(TargetRef.Of(id)) != false);
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));

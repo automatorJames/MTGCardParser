@@ -523,6 +523,17 @@ public sealed partial class Game
         return 0;
     }
 
+    /// <summary>Whether what is resolving has dealt damage to <paramref name="target"/>; null where nothing is.</summary>
+    internal bool? DamagedWhileResolving(TargetRef target)
+    {
+        for (var i = _log.Count - 1; i >= 0; i--)
+            if (_log[i] is DamageDealt { Amount: > 0 } dealt && dealt.Target == target)
+                return true;
+            else if (_log[i] is ResolutionBegan began && began.StackId == _resolvingItem)
+                return false;
+        return null;
+    }
+
     /// <summary>What the item now resolving has exiled so far, in order ("puts all cards they exiled this way onto the battlefield").</summary>
     internal List<ObjectId> ExiledWhileResolving()
     {

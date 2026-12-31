@@ -617,6 +617,9 @@ public static class Filters
             // ability's source (read from the source as it is now; the event keeps no controller).
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurnByYou" => state is null || source is { } holder && state.Object(holder) is { } you
                 && state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id && x.Source is { } dealer && state.Object(dealer) is { } by && by.Controller == you.Controller),
+            // "When a creature dealt damage this way dies this turn" (Skeletonize): one the spell that says so has dealt damage.
+            "AffectedThisWay" or "DamageHistory" when qualifier.Quality == "DealtDamageThisWay" && source is { } struckBy && state?.Object(struckBy) is { Card.IsPermanentCard: false } =>
+                state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Amount > 0 && x.Source == struckBy && x.Target.IsObject && x.Target.Object == obj.Id) != qualifier.Negated,
             "AffectedThisWay" => !qualifier.Negated,
             "LeftoverCards" or "DamageHistory" or "ThisWayAction" or "Payable" => true,
             // "Each turn" in "your second spell each turn" is the period the ordinal counts over; "activated" in "activated abilities of …" is read where abilities are.
