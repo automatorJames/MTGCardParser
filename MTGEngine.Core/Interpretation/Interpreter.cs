@@ -1639,7 +1639,8 @@ public static class Interpreter
                 foreach (var id in objects)
                     game.Tap(id, tapper);
                 var tapped = objects.Select(TargetRef.Of).ToImmutableList();
-                return ctx with { Last = tapped, Affected = tapped };
+                // "Tap any number of untapped artifacts you control. When you do, this saga deals that much damage …" (Yotia Declares War).
+                return ctx with { Last = tapped, Affected = tapped, LastAmount = tap.Objects is ObjectSelector { Count: Special { Kind: "AnyNumber" } } ? tapped.Count : ctx.LastAmount };
             }
 
             case Untap untap:
