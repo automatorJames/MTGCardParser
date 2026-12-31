@@ -40,8 +40,8 @@ public sealed partial class Game
                     break;
                 case JsonValue value when value.GetValueKind() == JsonValueKind.String:
                     var text = value.GetValue<string>();
-                    if (kind == ColorWord && _colorWords.Contains(text, StringComparer.OrdinalIgnoreCase))
-                        found.Add(text);
+                    if (kind == ColorWord)
+                        found.UnionWith(ColorsListed(text));
                     else if (kind == BasicLandTypeWord && _basicLandWords.FirstOrDefault(x => text.Equals(x, StringComparison.OrdinalIgnoreCase) || text.Equals(x + "walk", StringComparison.OrdinalIgnoreCase)) is { } land)
                         found.Add(land);
                     else if (kind == CreatureTypeWord && vocabulary == "CreatureType")
@@ -75,7 +75,20 @@ public sealed partial class Game
             return Cased(to);
         if (kind == BasicLandTypeWord && text.Equals(from + "walk", StringComparison.OrdinalIgnoreCase))
             return Cased(to + "walk");
+        if (kind == ColorWord && ColorsListed(text).Contains(from, StringComparer.OrdinalIgnoreCase))
+            return System.Text.RegularExpressions.Regex.Replace(text, $@"\b{from}\b", x => char.IsLower(x.Value[0]) ? to.ToLowerInvariant() : Capitalized(to), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return null;
+    }
+
+    /// <summary>
+    /// The color words a text is made of: one of them, or several in a list, as in the "black and from red" a creature has protection
+    /// from (Auriok Champion). None for a text that says anything else, such as a name.
+    /// </summary>
+    static ImmutableList<string> ColorsListed(string text)
+    {
+        var words = text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+        return words.All(x => x is "and" or "or" or "from" || _colorWords.Contains(x, StringComparer.OrdinalIgnoreCase))
+            ? words.Where(x => _colorWords.Contains(x, StringComparer.OrdinalIgnoreCase)).ToImmutableList() : [];
     }
 
     /// <summary>The effects (or abilities) with every <paramref name="from"/> word of <paramref name="kind"/> replaced by <paramref name="to"/>.</summary>
