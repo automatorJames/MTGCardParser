@@ -496,7 +496,9 @@ public static class Resolver
             {
                 // "Return the chosen cards": what a "choose …" picked, whatever was acted on since (even none).
                 var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is not null ? ctx.Chosen : null;
-                var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+                // "Exile a face-down permanent you control face up: you may play that card this turn" (Primordial Mist): nothing done yet, what the cost took.
+                var ofCost = those.Filter is null or { Kinds: null, Qualifiers: null, With: null, Zone: null } && ctx.TriggerSubject is null ? ctx.Bindings?.GetValueOrDefault("#cost")?.Where(x => x.Object != ctx.Source) : null;
+                var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? ofCost ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
                 // "Put it onto the battlefield, then shuffle. It gains haste" (Nahiri, the Harbinger): the card acted on is still
