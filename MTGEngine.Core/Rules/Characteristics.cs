@@ -225,7 +225,7 @@ public sealed record Characteristics(
         // A static's condition is judged on characteristics without statics, so conditions can't recurse into themselves.
         withStatics &= _judgingCondition == 0;
         // Only the answers judged outside a condition are kept: inside one, the same question is asked with statics left out.
-        if (_judgingCondition > 0 || Filters.Comparing > 0 || WhereItReallyIs)
+        if (_judgingCondition > 0 || Filters.Comparing > 0 || WhereItReallyIs || _beforeKeywordReaders)
             return Compute(state, obj, withStatics);
         var known = state.Answers.Traits;
         if (known.Of(obj, withStatics) is { } cached)
@@ -294,6 +294,9 @@ public sealed record Characteristics(
 
         /// <summary>One reads types or sizes as the others leave them.</summary>
         public bool AsTheyEndUp;
+
+        /// <summary>Those that reach what has or lacks a keyword ("creatures you control with flying get +1/+1").</summary>
+        public (Effect Effect, Selector Objects, GameObject Source)[] KeywordReaders;
     }
 
     static Reach Reaching(GameState state)
@@ -306,9 +309,13 @@ public sealed record Characteristics(
             All = statics,
             Here = Array.FindAll(statics, x => !ReachesElsewhere(x.Objects)),
             Elsewhere = Array.FindAll(statics, x => NamesElsewhere(x.Objects)),
-            AsTheyEndUp = Array.Exists(statics, x => ReadsTypes(x.Objects) || x.Effect is CombatRestriction && SizeBounds(x.Objects).Count > 0),
+            AsTheyEndUp = Array.Exists(statics, x => ReadsTypes(x.Objects) || JudgedLast(x.Effect, x.Objects)),
+            KeywordReaders = Array.FindAll(statics, x => x.Effect is not CombatRestriction && ReadsKeywords(x.Objects) && TypeChangeOf(x.Effect, x.Source) is null),
         };
     }
+
+    /// <summary>Set while a permanent is worked out without the statics that reach by keyword, for them to be judged on it (<see cref="Work"/>).</summary>
+    [ThreadStatic] static bool _beforeKeywordReaders;
 
     /// <summary>Whether <see cref="AppliesElsewhere"/> can be true of any object.</summary>
     static bool NamesElsewhere(Selector objects) =>
@@ -409,9 +416,22 @@ public sealed record Characteristics(
         // judged on the types as the other changes leave them, after them (613.8).
         var dependent = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => ReadsTypes(x.Objects) && TypeChangeOf(x.Effect, x.Source) is not null).ToList() : [];
         // "Creatures with power greater than the number of cards in your hand can't attack" (Ensnaring Bridge): a restriction that
-        // reads power or toughness is judged on them as they end up (a Germ's 0/0 with Batterskull's +4/+4), after the pumps.
-        var bySize = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => x.Effect is CombatRestriction && SizeBounds(x.Objects).Count > 0).ToList() : [];
-        var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && !bySize.Contains(x) && Applies(state, x.Objects, x.Source, obj)).ToList() : [];
+        // reads power or toughness is judged on them as they end up (a Germ's 0/0 with Batterskull's +4/+4), after the pumps. So is one that
+        // reads keywords ("creatures without flying can't attack", Moat): with those other effects give, as Flight does.
+        var bySize = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => JudgedLast(x.Effect, x.Objects)).ToList() : [];
+        // "Creatures you control with flying get +1/+1" (Favorable Winds) reaches those given flying by something else (Flight), and not
+        // those that lost it (613.8): judged on what the permanent is without such statics.
+        var keywordReaders = withStatics && obj.Zone == Zone.Battlefield && !WhereItReallyIs ? Reaching(state).KeywordReaders : [];
+        Characteristics withoutReaders = null;
+        if (keywordReaders.Length > 0 && !_beforeKeywordReaders)
+        {
+            _beforeKeywordReaders = true;
+            try { withoutReaders = Work(state, obj, true); }
+            finally { _beforeKeywordReaders = false; }
+        }
+        bool Reaches((Effect Effect, Selector Objects, GameObject Source) x, GameObject on) =>
+            keywordReaders.Length > 0 && keywordReaders.Contains(x) ? withoutReaders is not null && Applies(state, x.Objects, x.Source, obj, withoutReaders) : Applies(state, x.Objects, x.Source, on);
+        var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && !bySize.Contains(x) && Reaches(x, obj)).ToList() : [];
         // 604.3: a characteristic-defining ability works in every zone — "Tarmogoyf's power is equal to …" in the hand, "Ghostfire
         // is colorless" on the stack, "this card is all colors" in the library: the card's own, unconditional, saying what it is.
         if (withStatics && obj.Zone != Zone.Battlefield)
@@ -505,13 +525,13 @@ public sealed record Characteristics(
         if (dependent.Count > 0)
         {
             var pending = dependent.OrderBy(x => x.Source.Timestamp).ToList();
-            for (var at = pending.FindIndex(Reaches); at >= 0; at = pending.FindIndex(Reaches))
+            for (var at = pending.FindIndex(ReachesByType); at >= 0; at = pending.FindIndex(ReachesByType))
             {
                 Change(TypeChangeOf(pending[at].Effect, pending[at].Source));
                 typeChangers.Add(pending[at]);
                 pending.RemoveAt(at);
             }
-            bool Reaches((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
+            bool ReachesByType((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
         }
         // No longer a creature, it has no creature types either (205.1a): Tom, Bert, and William an artifact, a Hidden Stag an
         // enchantment again, a God without its devotion. A kindred card keeps its own.
@@ -527,10 +547,10 @@ public sealed record Characteristics(
         {
             var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes, Colors = colors } };
             statics.RemoveAll(x => x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(x.Effect, x.Source) is null
-                && !SaidWithATypeChange(x.Effect, x.Objects, x.Source, typeChangers) && !Applies(state, x.Objects, x.Source, retyped));
+                && !SaidWithATypeChange(x.Effect, x.Objects, x.Source, typeChangers) && !Reaches(x, retyped));
             foreach (var late in StaticEffects(state))
                 if (late.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(late.Effect, late.Source) is null
-                    && !statics.Contains(late) && !dependent.Contains(late) && Applies(state, late.Objects, late.Source, retyped))
+                    && !statics.Contains(late) && !dependent.Contains(late) && Reaches(late, retyped))
                     statics.Add(late);
         }
         if (loseLandAbilities)
@@ -1894,6 +1914,13 @@ public sealed record Characteristics(
         objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.With: { Count: > 0 } with }
             ? with.OfType<CharacteristicBound>().Where(b => b.Characteristics.Count > 0 && b.Characteristics.All(c => c is "Power" or "Toughness") && !b.Total && b.Value is not AnyOf).ToList()
             : [];
+
+    /// <summary>Whether a static is a restriction on creatures of some power, toughness or keyword, judged once all else about them is known.</summary>
+    static bool JudgedLast(Effect effect, Selector objects) =>
+        effect is CombatRestriction && (SizeBounds(objects).Count > 0 || ReadsKeywords(objects));
+
+    static bool ReadsKeywords(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.With: { Count: > 0 } with } && with.Any(x => x is HasKeywords);
 
     internal static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj, Characteristics known = null)
     {
