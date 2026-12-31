@@ -1138,7 +1138,9 @@ public static class Filters
                 // "Shares a creature type with each creature tapped this way" (Cryptic Gateway): requires sharing with ALL others.
                 var requireAll = shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } qs } && qs.Any(q => q.Vocabulary == "ThisWayAction");
                 // "A creature that shares a creature type with a creature that convoked this spell": the convoker does, with itself.
-                var withItself = shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
+                // ("Target creature with the same name as this creature" may be this creature: Evil Twin.)
+                var withItself = shares is { With: Self, Characteristic: "Name" }
+                    || shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
                 var candidates = others.Where(other => withItself || other.Id != obj.Id).ToList();
                 bool MatchesOther(GameObject other)
                 {
