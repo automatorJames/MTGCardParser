@@ -490,7 +490,8 @@ public static class Filters
                 "Attacking" => obj.Attacking || DeclaringAttackers?.Contains(obj.Id) == true,
                 "Blocking" => obj.Blocking is not null || DeclaringBlockers?.Contains(obj.Id) == true,
                 "Blocked" => state is not null && History.WasBlocked(state, obj.Id),
-                "Unblocked" => obj.Attacking && (state is null || !History.WasBlocked(state, obj.Id)),
+                // No attacker is blocked or unblocked before blockers are declared (509.1h).
+                "Unblocked" => obj.Attacking && (state is null || state.Step >= Step.DeclareBlockers && !History.WasBlocked(state, obj.Id)),
                 // "As long as it's attacking alone": attacking, and no other creature is.
                 // "Another target creature attacking the same player or planeswalker": as the ability's source is.
                 "AttackingTheSame" => obj.Attacking && state is not null && source is { } alongside && (state.Object(alongside) is { Zone: Zone.Battlefield } beside ? beside : state.LastKnownOf(alongside)) is { Attacking: true } attacker
