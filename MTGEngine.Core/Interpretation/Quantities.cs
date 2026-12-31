@@ -1579,6 +1579,8 @@ public static class Conditions
                         // "When this creature dies, if it was enchanted" (Gunner Conscript): by what was attached to it as it left.
                         _ when term.Value is "Enchanted" or "Equipped" or "Fortified" && past && state.Object(obj.Id) is not { Zone: Zone.Battlefield } =>
                             state.AttachedAsItLeft(obj.Id).Any(x => term.Value == "Enchanted" ? x.Card.IsAura : term.Value == "Equipped" ? x.Card.IsEquipment : x.Card.IsFortification),
+                        // "If the sacrificed creature was suspected" (Agency Coroner): what made it so went with it.
+                        _ when term.Value == "Suspected" && past && state.Object(obj.Id) is not { Zone: Zone.Battlefield } => traits.Cant("Suspected"),
                         nameof(ChosenCharacteristic) => Choices.Matches(term.Value, ctx.Source is { } ch ? state.Object(ch) : null, obj, traits) == true,
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                     }));
