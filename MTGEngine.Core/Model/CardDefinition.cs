@@ -530,6 +530,7 @@ public sealed record CardDefinition(
         // (Under an ability word, "threshold — {u}, {t}, sacrifice this land: …": Cephalid Coliseum. A reminder read as an effect
         // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
         // (Under a flavor word too, "cold breath — {2}, {t}: …": the recursive Unlabeled below.)
+        GrantedNames.Note(lines, abilities, Named);
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
@@ -1157,12 +1158,16 @@ public sealed record CardDefinition(
         return _fromGranter.GetOrCreateValue(ability).GetOrAdd((granter.Value, attachedToHolder), key =>
         {
             var named = new Reference(ObjectBindingPrefix + key.Item1, "{this}");
-            return (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node => node switch
+            var its = (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node => node switch
             {
                 Reference { Binding: GranterBinding } => named,
                 ActionCost { Action: Attach { Attachment: Self, To: null } unattach } cost when key.Item2 => cost with { Action = unattach with { Attachment = named } },
                 _ => node,
             });
+            // Its words are still the card's.
+            if (ability is ActivatedAbility { Effect: var printed } && its is ActivatedAbility { Effect: var effect } && Interpreter.Printed(printed) is { } text)
+                Interpreter.AbilityText.AddOrUpdate(effect, text);
+            return its;
         });
     }
 
