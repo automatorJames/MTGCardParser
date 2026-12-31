@@ -337,6 +337,8 @@ public sealed partial class Game
 
     void OpeningHands()
     {
+        // (A sorcery's lines are its own: Providence.)
+        static Effect Said(Ability line) => line is EffectLine { Effect: var said } ? said : (line as SpellAbility)?.Effect;
         foreach (var player in State.PlayerIds)
             foreach (var id in State.Player(player).Hand.ToList())
             {
@@ -354,11 +356,15 @@ public sealed partial class Game
                 }
                 var lines = card.Card.Abilities.ToList();
                 for (var i = 0; i + 1 < lines.Count; i++)
-                    if (lines[i] is EffectLine { Effect: Optional { Effect: Reveal { What: Self } } }
-                        && lines[i + 1] is EffectLine { Effect: Conditional { If: OutcomeCondition { Result: "Did" }, Then: var then } }
+                    if (Said(lines[i]) is Optional { Effect: Reveal { What: Self } }
+                        && Said(lines[i + 1]) is Conditional { If: OutcomeCondition { Result: "Did" }, Then: var then }
                         && Decide(new YesNo(player, $"Reveal {card.Card.Name} from your opening hand?")).Yes)
                     {
                         Emit(new Note($"{card.Card.Name} revealed from the opening hand"));
+                        // "… look at the top four cards of your library. You may put one of those cards back on top of your library. Exile the rest"
+                        // (Devourer of Destiny): the sentences after it are the trigger's too.
+                        if (then is Delayed { Effect: LookAt } looking && lines.Skip(i + 2).TakeWhile(x => x is EffectLine).Select(Said).ToList() is { Count: > 0 } more)
+                            then = looking with { Effect = new Sequence([looking.Effect, .. more]) };
                         Interpreter.Execute(then, new EffectContext(this, player, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>()));
                     }
             }
