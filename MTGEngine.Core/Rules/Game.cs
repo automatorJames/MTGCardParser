@@ -568,6 +568,11 @@ public sealed partial class Game
         };
     }
 
+    /// <summary>"Draw a card at the beginning of the next turn's upkeep" (Heal), "discard three cards at the beginning of the next end step" (Ideas Unbound): about no object, whatever the spell did to one before.</summary>
+    static bool AboutPlayersAlone(Effect effect) =>
+        effect is MTGRulesIR.Model.Draw or MTGRulesIR.Model.Discard or GainLife or LoseLife
+        && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).All(x => x is not Selector || x is PlayerSelector { Kind: PlayerKind.You or PlayerKind.EachPlayer or PlayerKind.EachOpponent, Of: null });
+
     void ForgetMovedSubjects(ObjectId moved)
     {
         // "When that creature dies this turn, …", "when this aura leaves the battlefield, that creature's controller sacrifices it":
@@ -579,7 +584,7 @@ public sealed partial class Game
         {
             var named = delayed.Subject is { IsObject: true } subject && subject.Object == moved;
             var among = delayed.Subjects?.Any(x => x.IsObject && x.Object == moved) == true;
-            if (!named && !among)
+            if (!named && !among || AboutPlayersAlone(delayed.Effect))
                 continue;
             // "Destroy it and all creatures it blocked this turn" (Defiant Vanguard): the others still, though it is gone.
             if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.All }] } })
