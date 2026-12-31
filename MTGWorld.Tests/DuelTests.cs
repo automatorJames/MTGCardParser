@@ -502,6 +502,35 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_waits_at_the_ante_is_the_same_with_another_deck()
+    {
+        var guardian = Guardians.All[0];
+        foreach (var with in new[]
+        {
+            Guardians.Challenge(guardian, 0, null) with { Own = new Rival(Guardians.Prefix + guardian.Key, Guardians.At(guardian, 0).DeckName, "4 Juggernaut; 36 Swamp") },
+            new Challenge("Patient Angler", "Odo the Baker", 5, 40, Place: "hall/3/2/17"),
+            new Challenge("Juggernaut", "Gatekeeper", 4, 34, Key: "bounty/12"),
+            // As much life as was left to them in a dungeon, and with something in play.
+            new Challenge("Juggernaut", "Doorkeeper", 5, 40, Balance.Guardian, More: 5, Ahead: new SeatAhead(1, 1, ["Drudge Skeletons"]), House: ["Howling Mine"]) { Carried = 5 },
+            null,
+        })
+        {
+            var x = Begin();
+            var (deck, all) = (x.Decks[0].Id, x.Decks[0].Main);
+            _cards.Game.Save(x.Id, deck, new DeckBody("Few", all.Take(4).ToList(), [], ""));
+            // None is the cousin, with whom it is for nothing.
+            var duel = with is null ? new FirstModule(_cards.Store, _duels).Begin(x.Id, "first/cousin") : _duels.Begin(x.Id, _cards.Store.Met(x.Id, with));
+            _cards.Game.Save(x.Id, deck, new DeckBody("All of it", all, [], ""));
+            var now = _duels.Refit(x.Id, duel.Id);
+            Assert.NotEqual(duel.Match, now.Match);
+            Assert.Equal((duel.Foe, duel.DeckName, duel.Yours, duel.Theirs, duel.Key, duel.Waiting, duel.Fun), (now.Foe, now.DeckName, now.Yours, now.Theirs, now.Key, now.Waiting, now.Fun));
+            Assert.Equal((duel.You.Life, duel.You.Lands, duel.Them.Life, duel.Them.Lands, duel.Them.Cards), (now.You.Life, now.You.Lands, now.Them.Life, now.Them.Lands, now.Them.Cards));
+            Assert.Equal((duel.You.InPlay, duel.Them.InPlay, duel.House), (now.You.InPlay, now.Them.InPlay, now.House));
+            Assert.Equal(with is null ? FirstModule.Cousin.Name : with.Key?.StartsWith("bounty/") == true ? with.Key : with.Rival.StartsWith(Guardians.Prefix) ? guardian.Key : with.Rival, now.Waiting.Deck);
+        }
+    }
+
+    [Fact]
     public void The_bots_guess_among_the_decks_of_this_world()
     {
         var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);

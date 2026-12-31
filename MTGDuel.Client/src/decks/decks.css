@@ -135,3 +135,10 @@ button.small { font-size: 12px; padding: 1px 8px; }
 /* What keeps a deck from being played: quiet, not an alarm */
 .deck-issues { font-size: 12px; color: #d8b070; line-height: 1.4; }
 .deck-issues b { font-weight: 600; }
+
+/* A card of which one copy has to stay in the deck. */
+.fixed-tag { display: inline-block; padding: 0 5px; border-radius: 3px; background: #ffd98a; color: #2a1f0c; font-size: 11px; line-height: 15px; }
+.list-name .fixed-tag { margin-left: 6px; }
+.fixed-line { font-size: 12px; line-height: 1.4; color: #ffd98a; }
+.pile-slot.fixed > :first-child { outline: 2px solid #ffd98a; outline-offset: -1px; border-radius: 6px; }
+.pile-slot.fixed > .fixed-tag { position: absolute; top: 2px; right: 3px; pointer-events: none; }

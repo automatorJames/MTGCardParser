@@ -210,7 +210,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
   if (setDay !== null || !sim.released) all.push({ key: `set/${sim.released}/${fan ? 'for' : 'against'}`, lines: VERDICTS[latest][fan ? 'for' : 'against'], weight: Math.max(30, (setDay === null ? 66 : 95) - age * 5), b: {} })
   const { season } = sim
   if (season.next && season.near >= 0.6) add(`soon/${sim.released + 1}`, 'setSoon', 56 + season.near * 30, { set: season.next })
-  if (setDay !== null && age >= 2) add(`fades/${sim.released - 1}`, 'setFades', 70 - age * 4, { set: SET_NAMES[sim.released - 1], newer: latest })
+  if (setDay !== null && sim.released && age >= 2) add(`fades/${sim.released - 1}`, 'setFades', 70 - age * 4, { set: SET_NAMES[sim.released - 1], newer: latest })
   const whole = season.fours.findLastIndex(n => n >= 0.85)
   if (whole >= 0) add(`done/${whole}`, 'setDone', 50, { set: SET_NAMES[whole] })
   if (setDay !== null) beast('setRoams', 80 - (day - setDay) * 6, beasts.filter(a => a.traits!.set === latest).sort((a, b) => far(a) - far(b)).slice(0, 5), 1, { set: latest })

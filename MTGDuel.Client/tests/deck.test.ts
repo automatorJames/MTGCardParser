@@ -1,7 +1,7 @@
 // The deck builder's pure logic (src/decks/deck.ts), run with `npm test` (Node's test runner, types stripped).
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { add, applyBatch, emptyDeck, move, pips, planLands, sameCards, setPrinting, toText, withLandArt, type Deck, type DeckEntry, type LandPlan } from '../src/decks/deck.ts'
+import { add, applyBatch, countOf, emptyDeck, hold, move, pips, planLands, remove, sameCards, setPrinting, toText, withLandArt, type Deck, type DeckEntry, type LandPlan } from '../src/decks/deck.ts'
 import { parsePrintings, printingFor, printingLabel, printingUrl } from '../src/decks/printings.ts'
 import type { Pool, PoolCard } from '../src/decks/pool.ts'
 
@@ -153,4 +153,18 @@ test('a batch from the lasso: each picked copy removed or moved, one more of eac
   // Lightning Bolt is at its limit of four already: refused; Goblin Guide gets its fourth.
   assert.deepEqual(added.refused, ['Lightning Bolt'])
   assert.equal(added.deck.main.find((x) => x.name === 'Goblin Guide')?.count, 4)
+})
+
+test('one copy of a card that has to stay in the main deck stays there, whatever is done, and the rest is done', () => {
+  const deck: Deck = { ...emptyDeck(), main: [{ name: 'Lava Spike', count: 2 }, { name: 'Lightning Bolt', count: 2 }, { name: 'Goblin Guide', count: 1 }], sideboard: [{ name: 'Lightning Bolt', count: 1 }] }
+  const held = (after: Deck, before = deck) => hold(before, after, 'Lightning Bolt')
+  const one = remove(deck, 'Lightning Bolt')
+  assert.equal(held(one), one, 'one of two may go')
+  assert.equal(held(remove(one, 'Lightning Bolt'), one), one, 'and the last stays, with nothing done')
+  assert.equal(held(move(one, 'Lightning Bolt', 'main'), one), one, 'also out of the sideboard')
+  const bare = held({ ...deck, main: [{ name: 'Lava Spike', count: 4 }], sideboard: [] })
+  assert.deepEqual(bare.main, [{ name: 'Lava Spike', count: 4 }, { name: 'Lightning Bolt', count: 1 }], 'another list has it too')
+  assert.equal(countOf(bare.sideboard, 'Lightning Bolt'), 0)
+  const never = { ...deck, main: [{ name: 'Lava Spike', count: 4 }] }
+  assert.equal(held(deck, never), deck, 'where there was none nothing is held')
 })

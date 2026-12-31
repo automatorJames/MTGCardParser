@@ -72,7 +72,7 @@
 .edge .found.long { animation-duration: 6s; } .found > p { margin: 8px 0 0; }
 .found.lost .pixel-card { filter: saturate(.35) brightness(.8); }
 .ante > p { text-wrap: balance; }
-.ante { align-items: center; justify-content: center; gap: 8px; background: radial-gradient(ellipse at 50% 40%, #3a2d4dfa, #17131ffa 75%); text-align: center; overflow-y: auto; padding: 20px; }
+.ante { align-items: center; justify-content: safe center; gap: 8px; background: radial-gradient(ellipse at 50% 40%, #3a2d4dfa, #17131ffa 75%); text-align: center; overflow-y: auto; padding: 20px; }
 .ante h2 { font-size: 38px; line-height: 1; }
 .ante > p { margin: 0; font-size: 19px; }
 .ante .pips { display: flex; gap: 9px; margin: 2px 0; }
@@ -85,10 +85,10 @@
 .ante blockquote b { display: block; color: #8a4a2a; font-size: 14px; }
 .ante .learned { display: flex; align-items: center; gap: 8px; color: #bcd2ff; font-size: 17px; }
 .ante .record { color: #cfc3b4; font-size: 17px; }
-.ante .short { color: #ffd98a; } .ante .gentle { max-width: 34em; color: #bfe6a8; font-size: 17px; }
+.ante .short { color: #ffd98a; } .ante .short button { margin-left: 8px; padding: 5px 14px; } .ante .gentle { max-width: 34em; color: #bfe6a8; font-size: 17px; }
 .stakes { display: flex; gap: 46px; margin: 8px 0 4px; }
-.stakes figure { margin: 0; width: 230px; }
-.stakes figure > div { min-height: 321px; }
+.stakes figure { margin: 0; width: var(--wide, 230px); }
+.stakes figure > div { min-height: calc(var(--wide, 230px) * 1.396); }
 .stakes figure:first-child > div { animation: dealt .3s both ease-out; }
 .stakes figure:last-child > div { animation: dealt .3s .12s both ease-out; }
 .stakes figcaption { margin-bottom: 6px; font-size: 19px; }
@@ -115,7 +115,7 @@
 .duel-ui .carried { color: var(--accent); }
 .duel-ui button.on { border-color: var(--accent); color: var(--accent); }
 .duel-ui .error-text { color: var(--bad); white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; }
-.at-table { z-index: 6; }
+.at-table { z-index: 6; } .over-duel.over-duel { z-index: 7; }
 .silent { position: fixed; z-index: 30; left: 50%; top: 24px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; padding: 12px 20px; border: 2px solid #ffb48a; border-radius: 6px; background: #2a1420; font-size: 18px; }
 .silent p { margin: 0; }
 /* The table itself, of the same wood as on the screen with one's things, and dim enough for the cards to stand out. Mats are laid on it. */

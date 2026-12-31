@@ -198,7 +198,7 @@ export function bounties(): Bounties {
     },
 
     step(sim, dt) {
-      if (latest !== sim.released) { if (latest !== null) note(sim, 'set', SET_NAMES[sim.released], sim.player); latest = sim.released }
+      if (latest !== sim.released) { if (latest !== null && sim.released > latest) note(sim, 'set', SET_NAMES[sim.released], sim.player); latest = sim.released }
       if (holding && (holding.left -= dt) <= 0) { if (sim.town?.id === holding.with_.town && !sim.encounter) sim.wants.push({ kind: 'open', screen: 'bounties', with: holding.with_ }); holding = null }
       // What hangs in a town is looked up as one comes in, for whoever would speak of it.
       if (known && sim.area.kind === 'town' && sim.town && read !== `${sim.town.id}/${sim.day}`) { read = `${sim.town.id}/${sim.day}`; asker = null; sim.wants.push({ kind: 'ask', ask: 'bounty-board', with: sim.town.id }) }

@@ -1,5 +1,6 @@
 import { Ground, tileAt } from '../area.ts'
-import { type Behavior, rollMob, type Rolled, type Traits } from '../mobs.ts'
+import { type Behavior, rollMob, type Rolled, SET_NAMES, type Traits } from '../mobs.ts'
+import { FULL } from '../season.ts'
 import { placeOf } from '../places/index.ts'
 import type { Actor, Look } from './types.ts'
 import { within } from './places.ts'
@@ -51,6 +52,29 @@ export function release(sim: Sim, released: number) {
   sim.released = released
   sim.season = { ...sim.season, since: sim.day }
   turnOver(sim, 0.5)
+}
+
+/**
+ * For whoever is trying things out: another set is the latest from now on, an earlier one too, and everybody who roams is what they would be with it out for a good while.
+ * Those who are there for something stay, but are none of a set that isn't out.
+ */
+export function putAt(sim: Sim, released: number) {
+  sim.released = released
+  sim.season = { ...sim.season, since: sim.day - FULL }
+  const late = (a: Actor) => !!a.traits?.set && SET_NAMES.indexOf(a.traits.set as never) > released
+  const anew = () => {
+    for (const a of [...sim.mobs]) {
+      if (a.traits?.behavior !== 'roam' || a === sim.encounter?.foe) continue
+      const shiny = a.post?.startsWith('shiny/')
+      if (a.mind && !a.post && late(a)) { const t = rollMob('roam', a.region, a.traits.strength, sim.random, 0, released); Object.assign(a, { look: t.look, name: t.name, traits: t, size: t.size }) }
+      if (a.mind || (shiny ? !late(a) : a.post)) continue
+      sim.mobs.splice(sim.mobs.indexOf(a), 1)
+      if (!shiny) spawn(sim, 'roam', a.hx, a.hy, hardnessAt(sim, a.hx, a.hy), a.region)
+    }
+  }
+  anew()
+  // As much for those who have been sent away for now.
+  if (sim.banished) { const here = sim.mobs; sim.mobs = sim.banished; anew(); sim.banished = sim.mobs; sim.mobs = here }
 }
 
 /** Such a share of those who roam have gone, and others are in their places. Never where the player would see it, and none who are there for something. */

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { usePlayer, world } from '../cards/world.ts'
+import type { Game } from '../game.ts'
 import { debugging, FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
@@ -16,7 +17,10 @@ const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'pa
   ['motes', 'Specks drifting in the air'],
 ]
 
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
+/** What is asked of the world itself comes only with a game: the menu does without. */
+const Latest = lazy(() => import('./aids/Latest.tsx'))
+
+export function SettingsPanel({ game, onClose }: { /** The game that is being played, if one is. */ game?: Game | null; onClose: () => void }) {
   const player = usePlayer(), s = useSyncExternalStore(settings.subscribe, settings.get)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -62,6 +66,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <label><input type="checkbox" checked={s.decide} onChange={e => settings.set({ decide: e.target.checked })} />Win and Lose buttons in duels</label>
         <label><input type="checkbox" checked={s.skip} onChange={e => settings.set({ skip: e.target.checked })} />Skip button for duels</label>
         {player && <div className="row"><button onClick={() => void world.grant()}>500 coins</button></div>}
+        {player && game && <Suspense fallback={null}><Latest game={game} /></Suspense>}
         <label className="pick">Time of day
           <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
             <option value="passes">Goes by</option><option value="morning">Early morning</option><option value="noon">Noon</option><option value="evening">Evening</option><option value="night">Night</option>

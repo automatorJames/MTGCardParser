@@ -65,6 +65,16 @@ export function move(deck: Deck, name: string, from: Board): Deck {
   return { ...deck, [from]: change(deck[from], name, -1), [to]: change(deck[to], name, 1, printingIn(deck, name)) }
 }
 
+/** What a change comes to where one copy of a card has to stay in the main deck: were the last one gone from there, it stays, and only the rest is done. The deck as it was where nothing is left to do. */
+export function hold(before: Deck, after: Deck, name: string): Deck {
+  const at = before.main.findIndex((x) => x.name === name)
+  if (at < 0 || countOf(after.main, name) > 0) return after
+  // One that went to the sideboard comes back from there.
+  const sideboard = countOf(after.sideboard, name) > countOf(before.sideboard, name) ? change(after.sideboard, name, -1) : after.sideboard
+  const held = { ...after, main: [...after.main.slice(0, at), { ...before.main[at], count: 1 }, ...after.main.slice(at)], sideboard }
+  return sameCards(before, held) ? before : held
+}
+
 /** The cards over their copy limit or not in the pool, as the server would report them. */
 export function problems(deck: Deck, pool: Pool, owned?: (name: string) => number): string[] {
   const out: string[] = []

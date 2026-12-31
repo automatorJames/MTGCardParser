@@ -21,12 +21,23 @@
 .settled.picking .what { display: flex; justify-content: center; align-items: center; gap: 26px; } .settled .first { padding-left: 26px; border-left: 1px solid #55465f; }
 .settled .first { --pick-gap: 14px; --pick-margin: 14px 0 4px; --pick-wrap: nowrap; }
 .settled .oops { margin: 0; padding: 10px 20px; text-align: center; background: #5a2430; }
-.settled .what p { margin: 0; font-size: 19px; }
+/* (Not what is printed on the cards.) */
+.settled :is(.came, .first, .dropped, .stand-in) > p { margin: 0; font-size: 19px; }
 .settled .what b { color: #ffd98a; }
 .settled .sore { display: flex; gap: 14px; align-items: center; margin: 12px 0 0; padding: 10px 12px; background: #17131f; text-align: left; }
 .settled .sore > .pixel-card { flex: none; }
 .settled .next-cards { flex-wrap: nowrap; justify-content: safe center; max-width: 100%; padding: 4px 4px 8px; overflow: auto hidden; text-align: left; }
 .settled .next-cards > * { flex: none; }
 .settled .modal-buttons { justify-content: center; }
+
+/* The card lost and the one that comes into the deck for it. */
+.settled.swapping.modal { width: min(660px, 94vw); }
+.settled .instead { display: flex; justify-content: center; align-items: center; gap: 20px; }
+.settled .instead figure { margin: 0; } .settled .instead .changed { margin: 4px auto 4px; }
+.settled .instead .changed.won { animation-delay: .5s; }
+.settled .instead figcaption { margin-bottom: 8px; font-size: 15px; line-height: 1.2; color: #b3a6bb; }
+.settled .instead .into { flex: none; width: 48px; height: 36px; fill: #ffd98a; }
+.settled .stand-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.settled .stand-in > p { flex-basis: 100%; font-size: 17px; text-wrap: balance; }
 
 @media (prefers-reduced-motion: reduce) { .settled .changed.won, .settled .changed.lost { animation-duration: 1ms; animation-delay: 0s; } }

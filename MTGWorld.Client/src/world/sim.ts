@@ -21,7 +21,7 @@ import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
 import { dismiss, settle, skip } from './sim/meeting.ts'
 import { noStall } from './sim/round.ts'
-import { actor, flood, populate, release, spawn } from './sim/people.ts'
+import { actor, flood, populate, release, spawn, putAt } from './sim/people.ts'
 import { recall, recalled, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
 
 export type { Snapshot }
@@ -325,6 +325,8 @@ export class Sim {
   snapshot(): Snapshot { return snapshot(this) }
   /** Another set is out, and its creatures with it. */
   release(released: number) { release(this, released) }
+  /** For whoever is trying things out: that set is the latest from now on, be it an earlier one, and the roads are full of what is out with it. */
+  putAt(released: number) { putAt(this, released) }
   /** Whether there is a mob within reach of a blow. */
   get threatened(): boolean { return threatened(this) }
   /** Whether one of them is after the player. */
