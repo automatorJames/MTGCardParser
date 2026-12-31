@@ -859,7 +859,7 @@ public sealed record Characteristics(
                     {
                         _judgingCondition++;
                         // "Its" in the count is the pumped object ("enchanted creature gets -x/-x, where x is the number of creature cards in its controller's graveyard").
-                        try { factor *= Quantities.Evaluate(pump.PerEach, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(obj.Id) }) ?? 0; }
+                        try { factor *= Quantities.Evaluate(pump.PerEach, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(obj.Id), OtherThan = Quantities.OtherThan(pump, obj.Id) }) ?? 0; }
                         finally { _judgingCondition--; }
                     }
                     // "Gets +x/+y, where x is half the number of forests you control": an amount that is counted, judged as a count is.

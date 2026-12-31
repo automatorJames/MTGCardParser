@@ -2240,11 +2240,13 @@ public static class Interpreter
                 // "Gains haste until end of turn" changes no stats (an absent quantity elsewhere means one).
                 var power = pump.Power is null ? 0 : Quantities.Evaluate(pump.Power, ctx) ?? 0;
                 var toughness = pump.Toughness is null ? 0 : Quantities.Evaluate(pump.Toughness, ctx) ?? 0;
-                if (pump.PerEach is not null)
+                // "Attacking creatures you control get +1/+0 for each other attacking creature" (Hit): each has its own number.
+                (int Power, int Toughness) ForEach(ObjectId pumped)
                 {
-                    var factor = Quantities.Evaluate(pump.PerEach, ctx) ?? 0;
-                    power *= factor;
-                    toughness *= factor;
+                    if (pump.PerEach is null)
+                        return (power, toughness);
+                    var factor = Quantities.Evaluate(pump.PerEach, ctx with { OtherThan = Quantities.OtherThan(pump, pumped) }) ?? 0;
+                    return (power * factor, toughness * factor);
                 }
                 if (pump.Remove)
                 {
@@ -2274,8 +2276,8 @@ public static class Interpreter
                     pump.BaseStats.Power is { } bp && bp is not Fixed && Quantities.Evaluate(bp, ctx) is { } bpn ? new Fixed(bpn) : pump.BaseStats.Power,
                     pump.BaseStats.Toughness is { } bt && bt is not Fixed && Quantities.Evaluate(bt, ctx) is { } btn ? new Fixed(btn) : pump.BaseStats.Toughness);
                 // "Target creature loses flying until end of turn": the keywords taken away, in their turn among the effects that give them (Characteristics).
-                foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
+                foreach (var (id, (more, tougher)) in objects.Select(x => (x, ForEach(x))).ToList())
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, more, tougher, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
                         Abilities: granted,
                         KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList(),
                         LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null) { From = ctx.Source }, effect, ctx)));

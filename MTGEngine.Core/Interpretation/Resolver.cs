@@ -26,6 +26,9 @@ public sealed record EffectContext(
     /// </summary>
     public ImmutableList<TargetRef> AmongLeft { get; init; }
 
+    /// <summary>What "other" is other than, where that isn't the source: the creature that "gets +1/+1 for each other creature you control" (<see cref="Quantities.OtherThan"/>).</summary>
+    public ObjectId? OtherThan { get; init; }
+
     /// <summary>What a spell costs is being counted: <see cref="TriggerSubject"/> is that spell, though its card isn't on the stack yet.</summary>
     public bool Pricing { get; init; }
 

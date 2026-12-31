@@ -508,7 +508,7 @@ public static class Filters
             },
             "Distinction" => qualifier.Quality switch
             {
-                nameof(Distinction.Other) => obj.Id != source,
+                nameof(Distinction.Other) => obj.Id != (ctx?.OtherThan ?? source),
                 // "Cards named {this}".
                 nameof(Distinction.NamedThis) => source is { } named && state?.Object(named) is { } self && (SameName(obj, self) || CountsAsNamedFor(obj, self)),
                 // "The creature with the greatest toughness or tied for it": ties count already (see IsExtreme).
@@ -887,7 +887,8 @@ public static class Filters
                 // (Those a shield was made about are pinned: "creatures other than target creature", Prevention's Fix.)
                 if (related.To is PinnedTargets exempt)
                     return exempt.Refs.All(x => x.Object != obj.Id);
-                return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
+                // ("Other than enchanted creature", in a rule that stands: what the source is attached to.)
+                return ctx is null ? obj.Id != (related.To is ObjectSelector { Quantifier: Quantifier.Attached } && source is { } attached ? state?.Object(attached)?.AttachedTo : source) : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "All curses attached to you": attached to that player.
             case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
                 return obj.AttachedToPlayer is { } enchanted && (ctx is not null ? Resolver.Players(cursed, ctx) : Resolver.Players(state, cursed, you, source)).Contains(enchanted);

@@ -3,6 +3,16 @@ namespace MTGEngine.Core;
 /// <summary>Quantities as numbers in the game now; null when the engine can't evaluate one.</summary>
 public static class Quantities
 {
+    /// <summary>
+    /// What "each other" is other than in the count of a pump: the creature it's given to ("each legendary creature you control gets
+    /// +1/+1 for each other legendary creature you control", "enchanted creature gets … for each other creature you control"), or
+    /// null for its source: of itself, and of an aura or equipment that counts its own kind (Ancestral Mask).
+    /// </summary>
+    public static ObjectId? OtherThan(Pump pump, ObjectId pumped) =>
+        pump.Objects is null or Self
+        || pump is { Objects: ObjectSelector { Quantifier: Quantifier.Attached }, PerEach: CountOf { Of: ObjectSelector { Filter.Kinds: { } counted } } } && counted.Any(x => x.Value is "Enchantment" or "Artifact" or "Aura" or "Equipment")
+            ? null : pumped;
+
     /// <summary>Colors among the objects named by a selector, in color order.</summary>
     internal static IEnumerable<Color> ColorsAmong(Selector among, EffectContext ctx)
     {

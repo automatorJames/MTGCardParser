@@ -63,6 +63,8 @@ public sealed record CardDefinition(
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = LimitPlaces.Set(Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null)).ToImmutableList();
         abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());
+        if (rules.Lines.Any(x => x.Abilities.OfType<EnchantAbility>().Any()))
+            abilities = abilities.Select(OthersThanTheEnchanted.Read).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
         TriggerNames.NameTheRest(rules.Lines, abilities, rules.Name);
