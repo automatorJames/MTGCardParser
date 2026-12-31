@@ -489,6 +489,8 @@ public sealed class CorpusLowering
             abilities = ExiledPlayMana.Restore(abilities);
         // "Exile one of them, then put the rest on the bottom. You may play that card": the one exiled (OneOfThem).
         abilities = OneOfThem.Restore(abilities);
+        // "Target player looks at the top three cards of their library, puts one of them back": they choose it (PutsOneBack).
+        abilities = PutsOneBack.Restore(abilities, line.SourceText.FormattedText);
         // "Look at the top X cards, where X is the number of Forests. You may reveal a creature card from among them" (FromAmongThem).
         abilities = FromAmongThem.Restore(abilities);
         // "You may pay X life, where X is its power. If you do, draw X cards": the same X (StillX).
