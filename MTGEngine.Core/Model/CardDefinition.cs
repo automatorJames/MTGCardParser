@@ -1195,9 +1195,13 @@ public sealed record CardDefinition(
             : ability is EffectLine { Effect: var line } && (line is Optional { Effect: MayPlayFrom inner } ? inner : line as MayPlayFrom) is { Plays: { Count: > 0 } plays } may
                 && plays.All(x => x.What is Self)
                 ? new StaticAbility(may with { Duration = null }, may.Duration is While { Condition: var holds } ? holds : null)
-                // "It enters with 'this creature can attack as though it didn't have defender'" (Prison Barricade): stands as it does on a card.
-                : ability is EffectLine { Effect: CanAsThough } ? AsStatic(ability)
+                // "You may have this creature assign its combat damage as though it weren't blocked" (Proud Wildbonder), "this creature can
+                // attack as though it didn't have defender" (Prison Barricade): the static it is as printed. (Damage prevented is read as
+                // it's written: Game.Prevention.)
+                : ability is EffectLine { Effect: not PreventDamage } ? _grantedLines.GetValue(ability, x => AsStatic(x) is StaticAbility printed ? printed : x)
                 : ability;
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, Ability> _grantedLines = new();
 
     /// <summary>
     /// "Tap target creature. That creature doesn't untap during its controller's untap step for as long as this artifact

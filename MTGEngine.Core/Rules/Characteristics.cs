@@ -1213,7 +1213,7 @@ public sealed record Characteristics(
             return known;
         var found = FindStaticEffects(state).ToArray();
         // "Artifacts you control have 'equipped creature gets +1/+0'", "enchanted equipment has 'equipped creature has flying'".
-        if (found.Any(x => x.Effect is GrantAbility { Ability: StaticAbility }))
+        if (found.Any(x => x.Effect is GrantAbility { Ability: StaticAbility or EffectLine }))
             found = [.. found, .. GrantedToWearers(state, found)];
         // What a source that lost its abilities says no more.
         if (found.Any(x => x.Effect is LoseAllAbilities) || state.Temporary.Any(x => x.LosesAbilities))
@@ -1295,21 +1295,36 @@ public sealed record Characteristics(
     }
 
     /// <summary>
-    /// What a static gives another permanent to say of what it is attached to, with that permanent as the source: one level
+    /// What a static gives another permanent to say of what it is attached to, or of itself ("all sliver creatures have 'this
+    /// creature gets +1/+1 as long as you control a swamp'"), with that permanent as the source: one level
     /// deep, and matched without statics, as every static's reach is, so that this never comes back to itself.
     /// </summary>
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> GrantedToWearers(GameState state, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> found)
     {
         foreach (var (effect, objects, source) in found)
         {
-            if (effect is not GrantAbility { Ability: StaticAbility { While: null } given })
+            if (effect is not GrantAbility { Ability: StaticAbility or EffectLine } grant || CardDefinition.AsGranted(grant.Ability) is not StaticAbility given)
+                continue;
+            var stated = Continuous(given.Effect).Select(said => (Effect: said, Objects: ObjectsOf(said)))
+                .Where(said => said.Objects is Self or ObjectSelector { Quantifier: Quantifier.Attached }).ToList();
+            if (stated.Count == 0)
                 continue;
             foreach (var holder in state.Battlefield)
-                if (holder.AttachedTo is not null && Applies(state, objects, source, holder))
-                    foreach (var said in Continuous(given.Effect))
-                        if (ObjectsOf(said) is ObjectSelector { Quantifier: Quantifier.Attached } wearer)
-                            yield return (said, wearer, holder);
+                if ((holder.AttachedTo is not null || stated.Any(x => x.Objects is Self)) && Applies(state, objects, source, holder) && Holds(state, given.While, holder))
+                    foreach (var (said, about) in stated)
+                        if (about is Self || holder.AttachedTo is not null)
+                            yield return (said, about, holder);
         }
+    }
+
+    /// <summary>Whether the condition of a static given to <paramref name="holder"/> holds, judged without statics.</summary>
+    static bool Holds(GameState state, Condition condition, GameObject holder)
+    {
+        if (condition is null)
+            return true;
+        _judgingCondition++;
+        try { return Conditions.Evaluate(condition, Judging(state, holder, condition)) == true; }
+        finally { _judgingCondition--; }
     }
 
     /// <summary>The rules held for a time (<see cref="IsHeldRule"/>), each with what made it, controlled by who made it.</summary>
@@ -1719,17 +1734,8 @@ public sealed record Characteristics(
                 continue;
             foreach (var holder in state.Battlefield)
             {
-                if (!Applies(state, objects, source, holder))
+                if (!Applies(state, objects, source, holder) || !Holds(state, given.While, holder))
                     continue;
-                if (given.While is { } condition)
-                {
-                    bool? holds;
-                    _judgingCondition++;
-                    try { holds = Conditions.Evaluate(condition, Judging(state, holder, condition)); }
-                    finally { _judgingCondition--; }
-                    if (holds != true)
-                        continue;
-                }
                 foreach (var said in Flatten(given.Effect))
                     yield return (said, holder);
             }

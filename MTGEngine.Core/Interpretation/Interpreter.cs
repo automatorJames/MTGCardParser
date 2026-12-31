@@ -972,7 +972,7 @@ public static class Interpreter
                 var until = UntilTurn(lasting.Duration, state, ctx.Controller) ?? -1;
                 foreach (var id in timed.Objects is null ? (ctx.Source is { } holder ? [holder] : []) : Resolver.Objects(timed.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (timed.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), until == -1 ? null : until,
-                        Abilities: timed.Limits is null ? [timed.Ability] : [timed.Ability, timed.Limits]), lasting, ctx)));
+                        Abilities: timed.Limits is null ? [CardDefinition.AsGranted(timed.Ability)] : [CardDefinition.AsGranted(timed.Ability), timed.Limits]), lasting, ctx)));
                 return ctx;
             }
 
