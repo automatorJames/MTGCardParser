@@ -544,7 +544,7 @@ public sealed record WhenDone(Selector Player, Effect Effect, Condition If = nul
 public sealed record Regenerate(Selector Objects) : Effect;
 
 /// <summary>A permanent becoming a creature or another kind of permanent, for a time.</summary>
-public sealed record Animate(Selector Objects, Quantity Power = null, Quantity Toughness = null, IReadOnlyList<string> Colors = null, IReadOnlyList<string> Subtypes = null, IReadOnlyList<string> Types = null, StatsMod BaseStats = null, IReadOnlyList<KeywordInstance> Keywords = null, bool AllCreatureTypes = false, string Still = null, bool InAddition = false, Duration Duration = null, bool Transforms = false) : Effect;
+public sealed record Animate(Selector Objects, Quantity Power = null, Quantity Toughness = null, IReadOnlyList<string> Colors = null, IReadOnlyList<string> Subtypes = null, IReadOnlyList<string> Types = null, StatsMod BaseStats = null, IReadOnlyList<KeywordInstance> Keywords = null, bool AllCreatureTypes = false, string Still = null, bool InAddition = false, Duration Duration = null, bool Transforms = false, bool? OnlyTheseColors = null) : Effect; // OnlyTheseColors: "a white Spirit in addition to its other types", its colors not among what is kept.
 
 public sealed record DoesntUntap(Selector Objects, PhaseRef Step, Condition If = null, int? Steps = null, bool? Never = null) : Effect; // Never: "can't become untapped", by an effect either.
 
@@ -574,7 +574,7 @@ public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds 
 public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null, Condition If = null, Cost Extra = null, bool LandsEnterTapped = false, bool? OnePerCardType = null, bool? CastOnly = null) : Effect; // CastOnly: "you may cast that card", which a land never is.
 
 /// <summary>Objects becoming, or being, some aspects: a color, a type, a designation; "is a black zombie in addition to its other colors and types", "becomes white until end of turn".</summary>
-public sealed record BecomesAspect(Selector Objects, IReadOnlyList<Term> Aspects, bool InAddition = false, bool Negated = false, Duration Duration = null, string Verb = null) : Effect;
+public sealed record BecomesAspect(Selector Objects, IReadOnlyList<Term> Aspects, bool InAddition = false, bool Negated = false, Duration Duration = null, string Verb = null, bool? OnlyTheseColors = null) : Effect; // OnlyTheseColors: as of Animate.
 
 public sealed record GainControl(Selector Player, Selector Objects, Duration Duration = null) : Effect;
 

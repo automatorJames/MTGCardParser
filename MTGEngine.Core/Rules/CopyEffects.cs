@@ -138,7 +138,7 @@ public sealed partial class Game
                 // "Except it's legendary and snow in addition to its other types", "except those creatures aren't legendary".
                 case BecomesAspect { Duration: null } aspect when It(aspect.Objects)
                     && (aspect.Negated ? TypeChange.Removable(aspect.Aspects) : aspect.Aspects.All(x => x.Vocabulary is "CardType" or "Supertype" or "ManaColor" || TypeChange.SubtypeVocabularies.Contains(x.Vocabulary)))
-                    && (aspect.Negated ? TypeChange.Removal(aspect.Aspects) : TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, null)) is { } aspectChange:
+                    && (aspect.Negated ? TypeChange.Removal(aspect.Aspects) : TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, null)?.With(aspect.OnlyTheseColors)) is { } aspectChange:
                     card = Changed(card, aspectChange);
                     return;
                 // "Except it has flying", "except he has hexproof".
@@ -222,7 +222,7 @@ public sealed partial class Game
         else if (change.Subtypes is { Count: > 0 })
             subtypes = change.InAddition || change.Retains ? subtypes.Union(change.Subtypes) : change.Subtypes.ToImmutableHashSet();
         if (change.Colors is { } newColors)
-            colors = change.InAddition ? colors.Union(newColors) : newColors.ToImmutableHashSet();
+            colors = change.InAddition && !change.OnlyTheseColors ? colors.Union(newColors) : newColors.ToImmutableHashSet();
         if (change.Supertypes is { Count: > 0 } gained)
             supertypes = supertypes.Union(gained);
         if (change.Removes is { Count: > 0 } removed)

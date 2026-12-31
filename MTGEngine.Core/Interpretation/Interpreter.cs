@@ -2706,7 +2706,7 @@ public static class Interpreter
                 if (aspect.Objects is null or Self && source is not null && aspect.Aspects.Any(x => x is { Value: "ColorOfYourChoice", Vocabulary: nameof(ChosenCharacteristic) })
                     && aspects.FirstOrDefault(x => x.Vocabulary == "ManaColor") is { } became)
                     game.Emit(new ChoiceRecorded(source.Id, "Color", became.Value));
-                if (TypeChange.OfAspects(aspects, aspect.InAddition, source) is not { } change)
+                if (TypeChange.OfAspects(aspects, aspect.InAddition, source)?.With(aspect.OnlyTheseColors) is not { } change)
                     return Skipped(game, aspect, "aspect", ctx);
                 // "Return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)" (Enduring
                 // Innocence): the card the step before put back is the "it" that changes, though its creature left.

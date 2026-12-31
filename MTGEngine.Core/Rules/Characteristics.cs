@@ -466,7 +466,7 @@ public sealed record Characteristics(
                     subtypes = change.Subtypes.ToImmutableHashSet();
             }
             if (change.Colors is { } newColors)
-                colors = change.InAddition ? colors.Union(newColors) : newColors.ToImmutableHashSet();
+                colors = change.InAddition && !change.OnlyTheseColors ? colors.Union(newColors) : newColors.ToImmutableHashSet();
             if (change.Supertypes is { Count: > 0 } gainedSupertypes)
                 supertypes = supertypes.Union(gainedSupertypes);
             if (change.Removes is { Count: > 0 } removed)
@@ -1110,7 +1110,7 @@ public sealed record Characteristics(
         effect switch
         {
             BecomesAspect { Negated: true } aspect => TypeChange.Removal(aspect.Aspects),
-            BecomesAspect aspect => TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, source),
+            BecomesAspect aspect => TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, source)?.With(aspect.OnlyTheseColors),
             Animate animate => TypeChange.OfAnimate(animate),
             _ => null,
         };
@@ -1927,6 +1927,9 @@ public sealed record Characteristics(
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
     ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false, bool RemovesLandTypes = false, bool Retains = false)
 {
+    /// <summary>"It's a white Spirit in addition to its other types": the types are added, and the colors said are the ones it has (105.3).</summary>
+    public bool OnlyTheseColors { get; init; }
+
     /// <summary>The aspect "the second chosen type", of two land types chosen.</summary>
     public const string SecondChosenType = "SecondChosenType";
 
@@ -2032,6 +2035,9 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
             RemovesCreatureTypes: replacesCreatureTypes, Retains: replacesCreatureTypes && colors is not null);
     }
 
+    /// <summary>This change, its colors instead of those there were where <paramref name="only"/>.</summary>
+    public TypeChange With(bool? only) => only == true ? this with { OnlyTheseColors = true } : this;
+
     /// <summary>The type change of "becomes a 3/3 red elemental creature [that's still a land]".</summary>
     public static TypeChange OfAnimate(Animate animate)
     {
@@ -2049,6 +2055,6 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
         // creature types where it is given others; its colors are only those said.
         var artifactCreature = !keep && types.Contains("Artifact") && types.Contains("Creature");
         return new TypeChange(types, animate.Subtypes?.ToImmutableList(), colors is { Count: > 0 } || colors is [] && !keep ? colors : null, keep,
-            RemovesCreatureTypes: artifactCreature && animate.Subtypes is { Count: > 0 }, Retains: artifactCreature);
+            RemovesCreatureTypes: artifactCreature && animate.Subtypes is { Count: > 0 }, Retains: artifactCreature) { OnlyTheseColors = animate.OnlyTheseColors == true };
     }
 }

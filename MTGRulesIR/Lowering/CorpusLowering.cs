@@ -329,6 +329,8 @@ public sealed class CorpusLowering
         abilities = PassingMentions.Restore(abilities, line.SourceText.FormattedText);
         // "Except it's 1/1 and has toxic 1", "a card of an opponent's choice" (CopyExceptions).
         abilities = CopyExceptions.Restore(abilities, line.SourceText.FormattedText);
+        // "A 1/1 white Spirit in addition to its other types": no other color (OtherTypesOnly).
+        abilities = OtherTypesOnly.Restore(abilities, line.SourceText.FormattedText);
         // "Equipped creature has …, is …, and can't …" (SharedHost).
         abilities = SharedHost.Restore(abilities, line.SourceText.FormattedText);
         // "It gets +3/+1 instead as long as …": the first of the two only while that isn't so (InsteadWhile).
