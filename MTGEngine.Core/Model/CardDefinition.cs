@@ -1515,6 +1515,10 @@ public sealed record CardDefinition(
                     case Sequence { Steps: { Count: > 1 } steps } when steps[0] is Delayed { When: { } when, Effect: { } first }:
                         yield return new TriggeredAbility(when, new Sequence([first, .. steps.Skip(1)]), chosen);
                         break;
+                    // "Sultai — you may play lands from your graveyard" (Glacierwood Siege).
+                    case Optional { Effect: MayPlayFrom permission }:
+                        yield return PlayFromStatic(permission, chosen);
+                        break;
                     // "Mardu — if a creature attacking causes a triggered ability … to trigger, …" (Windcrag Siege), "dragons — spells your
                     // opponents cast that target you … cost {2} more to cast" (Monastery Siege): standing rules, asked where they matter.
                     case var effect when effect is AdditionalTriggers or CostModification || Characteristics.IsContinuous(effect):
