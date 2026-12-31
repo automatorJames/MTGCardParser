@@ -658,7 +658,7 @@ public static class Interpreter
                     if (NothingToChoose(optional.Effect, ctx, chooser))
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
+                    var asked = MayPrompt(MaySentence(MayText.TryGetValue(optional, out var ownSentence) ? ownSentence : Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
                     // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa,
                     // Grand Unifier): one question per type, each naming its type rather than repeating the whole sentence.
                     if (PerTypeAmong(optional) is { } perType)
@@ -7043,6 +7043,30 @@ public static class Interpreter
                 sentence = System.Text.RegularExpressions.Regex.Replace(sentence, $@"\b{System.Text.RegularExpressions.Regex.Escape(each)}\b", each, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
         return sentence is not null && sentence.TrimStart().StartsWith("you may ", StringComparison.OrdinalIgnoreCase) ? Recased(sentence.TrimStart()) + "?" : $"You may: {sentence}";
+    }
+
+    /// <summary>For a line that offers several choices ("you may reveal it and put it into your hand. If you don't …, you may put it into your graveyard"), the sentence of each, with what comes of it.</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Optional, string> MayText = new();
+
+    /// <summary>Notes each choice's own sentence (with what follows it up to the next one), where the line has as many that say "may" as it offers choices.</summary>
+    internal static void NoteMayTexts(IEnumerable<Optional> offered, string line)
+    {
+        var choices = offered.ToList();
+        if (choices.Count < 2 || line is null)
+            return;
+        line = System.Text.RegularExpressions.Regex.Replace(line, @"(?<=\.)\s+\([^()]*\)\s*$", "");
+        var sentences = System.Text.RegularExpressions.Regex.Split(line, @"(?<=\.)\s+(?![^(]*\))");
+        var starts = Enumerable.Range(0, sentences.Length).Where(x => System.Text.RegularExpressions.Regex.IsMatch(sentences[x], @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+        if (starts.Count != choices.Count)
+            return;
+        for (var i = 0; i < starts.Count; i++)
+        {
+            // "They may pay {2}. If they don't, you may copy that spell." (Wandering Archaic): what they pay for is said with it.
+            var end = starts[i] + 1;
+            while (end < sentences.Length && (!starts.Contains(end) || System.Text.RegularExpressions.Regex.IsMatch(sentences[end], @"^(if|when) [^,]*\b(do|does|don't|doesn't),", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                end++;
+            MayText.AddOrUpdate(choices[i], string.Join(" ", sentences[starts[i]..end]).TrimEnd('.'));
+        }
     }
 
     public static string MaySentence(string line)
