@@ -3208,7 +3208,8 @@ public sealed partial class Game
     {
         var actions = costs.OfType<ActionCost>().Select(x => x.Action).ToList();
         var could = actions.OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrifice ? SacrificeCandidates(XUnbound(sacrifice), player, source)
-            : actions.OfType<Discard>().FirstOrDefault(XInFilter) is { } discard ? Discardable(discard, player, source) : null;
+            : actions.OfType<Discard>().FirstOrDefault(XInFilter) is { } discard ? Discardable(discard, player, source)
+            : actions.OfType<Exile>().FirstOrDefault(XInFilter) is { } exile ? ExiledForX(exile, player, source) : null;
         return could?.Select(o => o.ManaValue).Distinct().Order().ToList();
     }
 
