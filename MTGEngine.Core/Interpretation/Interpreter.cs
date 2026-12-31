@@ -2733,7 +2733,7 @@ public static class Interpreter
                     return ctx;
                 }
                 var source = ctx.Source is { } sourceId ? state.Object(sourceId) : null;
-                var aspects = aspect.Aspects.Select(term => ChosenNow(term, ctx)).ToList();
+                var aspects = aspect.Aspects.SelectMany(term => term.Value == "ColorOrColorsOfYourChoice" ? ColorsChosenNow(ctx) : [ChosenNow(term, ctx)]).ToList();
                 // "This creature becomes the color of your choice and gains hexproof from that color": the color it became is
                 // what "that color" reads (Keywords.NamesChosenNow), recorded as the source's choice when it is what changes.
                 if (aspect.Objects is null or Self && source is not null && aspect.Aspects.Any(x => x is { Value: "ColorOfYourChoice", Vocabulary: nameof(ChosenCharacteristic) })
@@ -7419,6 +7419,24 @@ public static class Interpreter
     static ImmutableList<Ability> GrantedNow(IReadOnlyList<KeywordInstance> keywords) =>
         keywords.Where(x => x.Cost is not PayManaCostOf).SelectMany(Game.GrantedAbilities).ToImmutableList() is { Count: > 0 } granted ? granted : null;
 
+    /// <summary>"Becomes the color or colors of your choice" (Swirling Spriggan, Dream Coat): one color, then as many others as its controller likes.</summary>
+    static List<Term> ColorsChosenNow(EffectContext ctx)
+    {
+        const string noMore = "No other color";
+        var left = Choices.Options("Color", ctx.Controller, ctx, null);
+        List<Term> chosen = [];
+        while (left.Count > 0)
+        {
+            var options = chosen.Count == 0 ? left : left.Insert(0, noMore);
+            var picked = options[Math.Clamp(ctx.Game.Decide(new ChooseOne(ctx.Controller, chosen.Count == 0 ? Choices.Prompt("Color") : "Choose another color", options)).Index, 0, options.Count - 1)];
+            if (picked == noMore)
+                break;
+            chosen.Add(new Term(picked, "ManaColor"));
+            left = left.Remove(picked);
+        }
+        return chosen;
+    }
+
     /// <summary>"Becomes the color of your choice": the choice made now, as the aspect it names.</summary>
     static Term ChosenNow(Term aspect, EffectContext ctx)
     {
@@ -7426,7 +7444,7 @@ public static class Interpreter
             return aspect;
         var (kind, vocabulary) = aspect.Value switch
         {
-            "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" => ("Color", "ManaColor"),
+            "ColorOfYourChoice" => ("Color", "ManaColor"),
             "BasicLandTypeOfYourChoice" => ("BasicLandType", "LandType"),
             "CreatureTypeOfYourChoice" => ("CreatureType", "CreatureType"),
             _ => (null, null),
