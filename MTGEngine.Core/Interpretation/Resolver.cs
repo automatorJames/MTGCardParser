@@ -141,6 +141,12 @@ public sealed record EffectContext(
     /// </summary>
     public const string EventObjects = "#event-objects";
 
+    /// <summary>
+    /// Who controlled what a trigger is about as it left the battlefield, where the trigger names that player: "whenever a creature an opponent
+    /// controls dies, that player loses 2 life" (Massacre Wurm) isn't about the owner of the card in the graveyard.
+    /// </summary>
+    public const string SubjectController = "#subject-controller";
+
     public static EffectContext For(Game game, StackItem item, TargetRef? triggerSubject = null)
     {
         var slots = TargetSlots.Of(item.Effects).ToList();
@@ -1103,7 +1109,8 @@ public static class Resolver
 
     /// <summary>The player controlling what a reference points at: a permanent or card (its controller), or a spell or ability on the stack.</summary>
     static PlayerId? ControllerOf(TargetRef what, EffectContext ctx) =>
-        what.IsObject ? (ctx.State.Object(what.Object.Value) ?? ctx.State.LastKnownOf(what.Object.Value))?.Controller
+        what == ctx.TriggerSubject && ctx.Binds.TryGetValue(EffectContext.SubjectController, out var then) ? then[0].Player
+        : what.IsObject ? (ctx.State.Object(what.Object.Value) ?? ctx.State.LastKnownOf(what.Object.Value))?.Controller
         : what.IsAbility ? ctx.State.Stack.FirstOrDefault(x => x.Id == what.Ability.Value)?.Controller
         : what.IsPlayer ? what.Player : null;
 
