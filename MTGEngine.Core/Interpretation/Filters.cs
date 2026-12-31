@@ -208,7 +208,10 @@ public static class Filters
                 if (!IsExtreme(state, filter, extreme, obj, traits, you, source, ctx))
                     return false;
             }
-            else if (!PredicateMatches(state, predicate, obj, traits, you, source, ctx, withStatics))
+            // "The number of creatures you control that share a creature type with it" (Mana Echoes), "creatures that share a color with
+            // equipped creature" (Konda's Banner): it does with itself, unless they are "other" ones.
+            else if (!PredicateMatches(state, predicate, obj, traits, you, source, ctx, withStatics,
+                sharesWithItself: other is null && filter.Qualifiers?.Any(x => x is { Quality: nameof(Distinction.Other), Vocabulary: nameof(Distinction) }) != true))
                 return false;
 
         return true;
@@ -765,7 +768,7 @@ public static class Filters
     /// <summary>Kept on what an object last was: that an equipment, or an aura its controller controlled, was attached to it.</summary>
     public const string ModifiedAsItLeft = "ModifiedAsItLeft";
 
-    static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true)
+    static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true, bool sharesWithItself = false)
     {
         switch (predicate)
         {
@@ -1141,6 +1144,7 @@ public static class Filters
                 // "A creature that shares a creature type with a creature that convoked this spell": the convoker does, with itself.
                 // ("Target creature with the same name as this creature" may be this creature: Evil Twin.)
                 var withItself = shares is { With: Self, Characteristic: "Name" }
+                    || sharesWithItself && shares is { With: Reference or ObjectSelector { Quantifier: Quantifier.Attached }, Characteristic: "CreatureType" or "Color", Negated: false }
                     || shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
                 var candidates = others.Where(other => withItself || other.Id != obj.Id).ToList();
                 bool MatchesOther(GameObject other)
