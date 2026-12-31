@@ -1080,10 +1080,11 @@ public sealed partial class Game
                 Emit(new SummoningSicknessCleared(active));
                 var untappedBefore = State.Battlefield.Count(x => x.Controller == active && x.Tapped);
                 var held = HeldByUntapLimits(active);
-                foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList())
-                    if (!held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes)
-                        && UntapsInUntapStep(obj))
-                        Untap(obj.Id);
+                // 502.3: what will untap is settled first, and then it all untaps at once (what Kill Switch holds down stays so as it untaps itself).
+                foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList()
+                    .Where(obj => !held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes)
+                        && UntapsInUntapStep(obj)).ToList())
+                    Untap(obj.Id);
                 // "Won't untap during your next untap step" (exert): that step has come, so it ends (an expiry for the turn didn't
                 // end it, and Combat Celebrant never untapped again). Not one that lasts while something holds.
                 foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && x.While is null && x.Until is null && x.WhileSourceZoneChanges < 0 && State.Object(x.Target)?.Controller == active).ToList())
