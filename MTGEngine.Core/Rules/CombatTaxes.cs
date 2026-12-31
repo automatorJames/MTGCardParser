@@ -90,7 +90,7 @@ public sealed partial class Game
             var (mana, life) = (ManaCost.Free, 0);
             foreach (var (tax, source) in due)
             {
-                var times = tax.Payment.PerEach is not { } each || PerCreatureTax(each) ? 1 : Math.Max(0, Quantities.Evaluate(each, Context(payer, source.Id)) ?? 1);
+                var times = tax.Payment.PerEach is not { } each || PerCreatureTax(each) ? 1 : Math.Max(0, Quantities.Evaluate(each, Context(source.Controller, source.Id)) ?? 1);
                 switch (KeywordAbilities.CostOf(tax.Payment.Cost))
                 {
                     case PayMana symbols:
@@ -186,7 +186,8 @@ public sealed partial class Game
     {
         var payment = tax.Payment;
         var perCreature = PerCreatureTax(payment.PerEach);
-        var times = payment.PerEach is null ? 1 : perCreature ? covered.Count : Math.Max(0, Quantities.Evaluate(payment.PerEach, Context(payer, source.Id)) ?? 1);
+        // "Unless its controller pays {1} for each card in your hand" (Cowed by Wisdom): yours, not the payer's.
+        var times = payment.PerEach is null ? 1 : perCreature ? covered.Count : Math.Max(0, Quantities.Evaluate(payment.PerEach, Context(source.Controller, source.Id)) ?? 1);
         switch (KeywordAbilities.CostOf(payment.Cost))
         {
             case PayMana mana:
