@@ -3422,7 +3422,7 @@ public sealed partial class Game
             }
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
-            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, loyaltyX, flagbearers: true, cancelable: _takingAction);
+            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, loyaltyX, xChosen: loyalty.Change is Negated { Of: Variable }, flagbearers: true, cancelable: _takingAction);
             if (loyaltyTargets is null)
                 return;
             var loyaltyCounts = _lastTargetCounts;
