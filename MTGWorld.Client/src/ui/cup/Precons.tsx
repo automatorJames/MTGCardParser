@@ -5,7 +5,7 @@ import { useCards, useEscape, useWindow } from '../../cards/hooks.ts'
 import { Huge } from '../../cards/Huge.tsx'
 import { Coins, PixelCard, pixels } from '../../cards/PixelCard.tsx'
 import { type Entry, usePlayer, type Value, world } from '../../cards/world.ts'
-import { type At, entered, type Precon, type PreconShelf, precons } from '../../cup/api.ts'
+import { entered, placed, type Precon, type PreconShelf, precons } from '../../cup/api.ts'
 import { useFormat } from '../../cup/format.ts'
 import { CupMark } from '../../cup/Law.tsx'
 import type { ScreenProps } from '../screens/screen.ts'
@@ -42,8 +42,9 @@ function Cards({ of, pool, width }: { of: Entry[]; pool: Pool; width: number }) 
 }
 
 /** The shelf of ready made decks in a shop: every one of them may be played in a tournament as it is. */
-export default function Precons({ with: at, onClose, open, game }: ScreenProps) {
-  const { pool, values, error } = useCards(), player = usePlayer(), f = useFormat(), who = useMemo(() => entered(game.sim, at as At), [game, at])
+export default function Precons({ with: about, onClose, open, game }: ScreenProps) {
+  const at = useMemo(() => placed(game.sim, about as Parameters<typeof placed>[1]), [game, about])
+  const { pool, values, error } = useCards(), player = usePlayer(), f = useFormat(), who = useMemo(() => entered(game.sim, at), [game, at])
   const [shelf, setShelf] = useState<PreconShelf | null>(null), [name, setName] = useState<string | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [got, setGot] = useState<{ deck: number; name: string; of: string } | null>(null)
   useEscape(onClose)
   useEffect(() => { precons.shelf(who).then(setShelf, e => setTrouble((e as Error).message)) }, [who])

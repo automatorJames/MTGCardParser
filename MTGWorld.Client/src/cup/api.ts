@@ -23,6 +23,8 @@ export interface Precon { name: string; kind: 'theme' | 'tuned'; word: string; c
 export interface PreconShelf { coins: number; decks: Precon[] }
 export interface FormatChange { came: { code: string; name: string }[]; left: { code: string; name: string }[]; banned: string[]; restricted: string[]; gone: string[]; back: string[] }
 
+/** The same from what a shop says of itself (about, world/shops/uses.ts), which has the town's number as its own. */
+export const placed = (sim: Sim, w: At | { shop: number; day: number }): At => { const id = 'id' in w ? w.id : w.shop; return { id, day: w.day, town: sim.world.sites.find(s => s.id === id)?.name ?? 'the shop' } }
 /** Those who have to stay where they are. */
 const BUSY = new Set(['Innkeeper', 'Shopkeeper', 'Marshal', 'Auctioneer'])
 /** How good the shop is, and who of the town would come: grown people without a counter to stand behind. */
