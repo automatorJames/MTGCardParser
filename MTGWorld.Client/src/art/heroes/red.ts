@@ -232,13 +232,13 @@ const reaver = (c: Build): Build => {
         if (back) return
         // Soot in the hollows of the eyes, red that runs down from them, and what somebody's blade once left.
         const run = [0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0]
-        stain(k, hx, hy + 6, 18, 8, (x, y) => { const u = x - hx - turn + (side ? 1 : 0); if (side ? u < 11 || u > 15 : !((u > 1 && u < 7) || (u > 8 && u < 14))) return null; return y <= hy + 9 ? soot : y <= hy + 9 + (run[u] ?? 0) ? GORE : null })
+        stain(k, hx, hy + 6, 18, 8, (x, y) => { const u = x - hx - turn + (side ? 1 : 0); if (side ? u < 11 || u > 15 : !((u > 1 && u < 7) || (u > 8 && u < 14))) return null; return y <= hy + 9 ? soot : y <= hy + 9 + (side ? [2, 2, 1][u - 12] ?? 0 : run[u] ?? 0) ? GORE : null })
         p.part = PART.eye
         if (!s.sore) for (const [x, w] of side ? [[hx + 11, 3]] : [[hx + 3 + turn, 3], [hx + 10 + turn, half ? 2 : 3]]) { p.rect(x, hy + 8, w, 1, INK); p.rect(x, hy + 9, w, 1, FLAME); p.set(x + (x > cx + turn ? 0 : w - 1), hy + 9, SPARK) }
         p.part = PART.face
-        const u = side ? hx + 10 : hx + 12 + turn, pale = mix(t.skin[4], hex('#ffb0a0'), 0.4); for (const [a, b] of [[-1, 5], [0, 6], [0, 7], [1, 10], [1, 11], [1, 12], [0, 13]]) p.set(u + a, hy + b, pale)
+        const u = side ? hx + 9 : hx + 12 + turn, pale = mix(t.skin[4], hex('#ffb0a0'), 0.4); for (const [a, b] of [[-1, 5], [0, 6], [0, 7], [1, 10], [1, 11], [1, 12], [0, 13]]) p.set(u + a, hy + b, pale)
         // A sneer.
-        if (side) { p.rect(hx + 11, hy + 13, 5, 1, ink); p.set(hx + 11, hy + 12, ink); p.set(hx + 13, hy + 13, IVORY[4]); p.set(hx + 15, hy + 13, IVORY[4]) } else { const x = cx + turn; p.rect(x - 3, hy + 13, 6, 1, ink); p.set(x - 4, hy + 14, ink); p.set(x + 2, hy + 12, ink); p.set(x + 3, hy + 11, t.skin[0]); p.set(x + 3, hy + 12, ink); p.set(x, hy + 13, IVORY[4]); p.set(x + 1, hy + 13, IVORY[4]); p.set(x + 2, hy + 13, IVORY[4]) }
+        if (side) { p.rect(hx + 12, hy + 13, 4, 1, ink); p.set(hx + 11, hy + 14, ink); p.rect(hx + 13, hy + 13, 2, 1, IVORY[4]) } else { const x = cx + turn; p.rect(x - 3, hy + 13, 6, 1, ink); p.set(x - 4, hy + 14, ink); p.set(x + 2, hy + 12, ink); p.set(x + 3, hy + 11, t.skin[0]); p.set(x + 3, hy + 12, ink); p.set(x, hy + 13, IVORY[4]); p.set(x + 1, hy + 13, IVORY[4]); p.set(x + 2, hy + 13, IVORY[4]) }
         p.part = PART.rest
         // Two plaits from the chin, with a ring on each.
         for (const d of side ? [0] : [-1, 1]) { const x = side ? hx + 12 : cx + turn + (d < 0 ? -3 : 1); p.rect(x, hy + 15, 2, 7, (a, b) => t.hair[(b - hy) % 3 === 0 ? 0 : a === x ? 4 : 2]); p.rect(x, hy + 20, 2, 1, IVORY[4]) }
@@ -255,7 +255,7 @@ export const RED: [Calling, Calling] = [
   },
   {
     name: 'Reaver', line: 'Was asked to leave the last three towns, and took the gates along.',
-    man: reaver(dress('#b8907a', '#2c1c1e', '#3a2a30', '#8a6a5a', '#4a2f28', 'folk', { locks: 'long', cape: hex('#54505a'), wide: 1, face: { eyes: FLAME, brow: 'fierce', mouth: 'scowl', jaw: 'square', lids: 'narrow', lined: true } })),
+    man: reaver(dress('#c69c84', '#2c1c1e', '#3a2a30', '#8a6a5a', '#4a2f28', 'folk', { locks: 'long', cape: hex('#54505a'), wide: 1, face: { eyes: FLAME, brow: 'fierce', mouth: 'scowl', jaw: 'square', lids: 'narrow', lined: true } })),
     woman: reaver(dress('#dca67e', '#c8301a', '#74182a', '#e6ae3c', '#3a2a30', 'folk', { sex: 'f', cape: hex('#4a2036'), locks: 'mane', lips: hex('#7a1230'), face: { eyes: hex('#f0a020'), brow: 'fierce', mouth: 'lips', lids: 'sultry', shade: hex('#7a2f3c') } })),
   },
 ]
