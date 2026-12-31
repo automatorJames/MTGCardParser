@@ -1420,8 +1420,8 @@ public static class TargetSlots
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
                             objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable
-                            // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast.
-                            : objects.Count is Arithmetic or CountOf or Special { Kind: "TimesKicked" } ? objects.Count
+                            // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast. "Up to twice x target cards" too.
+                            : objects.Count is Arithmetic or CountOf or Special { Kind: "TimesKicked" or "TwiceX" } ? objects.Count
                             : dividedAmong.GetValueOrDefault(objects),
                             // "Target creature of an opponent's choice": that player picks.
                             choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player,
