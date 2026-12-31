@@ -810,6 +810,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent } => castItem.Controller != source.Controller,
                     // "Whenever enchanted player casts a spell": the player the curse is attached to.
                     PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => castItem.Controller == source.AttachedToPlayer,
+                    // "Whenever the chosen player casts a spell" (Sewer Nemesis).
+                    PlayerSelector { Kind: PlayerKind.Chosen } chosen => PlayerIs(chosen, castItem.Controller, source),
                     PlayerSelector => true,
                     _ => false,
                 };
