@@ -1804,7 +1804,9 @@ public static class Interpreter
                             game.Emit(new PlayerCountersChanged(player.Player.Value, kind, count));
                     return ctx with { Last = players.ToImmutableList() };
                 }
-                var objects = put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
+                // ("Put a muster counter on this enchantment" (Assemble the Legion), gone by then: a new object where it is now, which gets none.)
+                var objects = put.Objects is null or Self && ctx.Source is { } self && SourceIsAnother(game, state, self) ? []
+                    : put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
                 // "This ability can't cause the total number of +1/+0 counters on this creature to be greater than four."
                 var cap = put.Counters.Cap is { } limit ? Quantities.Evaluate(limit, ctx) : null;
                 foreach (var id in objects)
@@ -6173,6 +6175,11 @@ public static class Interpreter
         obj.Zone is Zone.Hand or Zone.Library
         && state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Source: { } source, SourceZoneChanges: >= 0 and var then }
         && source == obj.Id && obj.ZoneChangeCount != then && !game.MovedWhileResolving(obj.Id);
+
+    /// <summary>Whether <paramref name="id"/>, the resolving trigger's source, has changed zones since other than by what is resolving: another object (400.7).</summary>
+    static bool SourceIsAnother(Game game, GameState state, ObjectId id) =>
+        state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Source: { } source, SourceZoneChanges: >= 0 and var then }
+        && source == id && state.Object(id) is { } obj && obj.ZoneChangeCount != then && !game.MovedWhileResolving(id);
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
