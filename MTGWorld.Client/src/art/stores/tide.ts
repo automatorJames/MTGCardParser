@@ -2,30 +2,34 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import type { Manner } from './house.ts'
-import { card, CREAM, disc, FRAMES, GOLD, INK, IRON, lantern, letters, long, PACKS, row, some, upright, type V3 } from './kit.ts'
+import type { Manner, RoomArt } from './house.ts'
+import { card, CREAM, disc, FRAMES, GOLD, INK, IRON, lantern, letters, long, PACKS, row, some, tiles, upright, type V3 } from './kit.ts'
 
 // The store of the blue lands: a boathouse on piles with the sea in the middle of it, its goods in boats, and an auction block that is nearly dry.
 
-const PLANK = hex('#8fa39c'), PALE = hex('#c4cdbd'), PILE = hex('#4a5a5c'), ROPE = hex('#d8c08a'), COPPER = hex('#5fb0a0')
+const OAKEN = hex('#8a6a48'), PLANK = hex('#8fa39c'), PALE = hex('#c4cdbd'), PILE = hex('#4a5a5c'), ROPE = hex('#d8c08a'), COPPER = hex('#5fb0a0')
 /** What the walls and the boats are painted. */
 const PAINT: [RGB, RGB][] = [['#3f8fa8', '#e0604a'], ['#e8e4d4', '#2f6fb8'], ['#4a6fae', '#f0c050'], ['#5aa890', '#f0ead8'], ['#7a86b8', '#e88a6a']].map(([a, b]) => [hex(a), hex(b)])
 const paint = (seed: number) => PAINT[seed % PAINT.length]
-/** Which tiles are water, by how the store is laid out, which its width and depth tell. */
+/** Which tiles of the room with the counter are water, by how it is laid out, which its depth tells. */
 export const pools = (h: number): [number, number, number, number][] => (h === 12 ? [[1, 4, 4, 7], [6, 4, 9, 7]] : [[4, 4, 10, 8]])
+/** And of the room with the diving bell. */
+export const DIVE: [number, number, number, number] = [2, 4, 5, 6]
 
 export const tideManner = (seed: number): Manner => {
   const [c, trim] = paint(seed)
   return {
     wall: c, cap: PILE, stone: PILE, lamp: hex('#ffd890'), mat: [trim, c], step: PLANK, runner: trim, top: 2.7, low: 0.42,
-    floor(m, { w, h, counter }) {
-      const r = rng(31), wet = counter ? pools(h) : []
+    floor(m, a) {
+      const { w, h, counter, look } = a
+      if (FLOORS[look]) { FLOORS[look](m, a, c, trim); return }
+      const r = rng(31), wet = counter ? pools(h) : look === 'hold' && a.name === 'dive' ? [DIVE] : []
       const isWet = (x: number, z: number) => wet.some(([a, b, d, e]) => x > a + 0.01 && x < d + 0.99 && z > b + 0.01 && z < e + 0.99)
       for (let x = 1; x < w - 1; x += 0.25) {
       let from = 1
       for (let z = 1; z <= h - 0.7; z += 0.05) {
         const end = z + 0.05 > h - 0.7
-        if (isWet(x + 0.12, z) || end || z - from > 2.6 + r() * 1.2) { if (z - from > 0.1) m.box(x, -0.07 - r() * 0.012, from, 0.235, 0.075, z - from - 0.02, lit(mix(PLANK, PALE, r() * 0.7), 0.88 + r() * 0.2)); while (isWet(x + 0.12, z) && z < h) z += 0.05; from = z }
+        if (isWet(x + 0.12, z) || end || z - from > 2.6 + r() * 1.2) { if (z - from > 0.1) m.box(x, -0.07 - r() * 0.012, from, 0.235, 0.075, z - from - 0.02, lit(look === 'hold' ? mix(OAKEN, TAR, 0.2 + r() * 0.5) : mix(PLANK, PALE, r() * 0.7), 0.88 + r() * 0.2)); while (isWet(x + 0.12, z) && z < h) z += 0.05; from = z }
       }
       }
       for (const [x0, z0, x1, z1] of wet) {
@@ -35,7 +39,9 @@ export const tideManner = (seed: number): Manner => {
       for (let i = 0; i < 14; i++) { const x = x0 + 0.2 + r() * (x1 - x0 + 0.6), z = r() < 0.5 ? z0 + 0.05 : z1 + 0.9; m.box(x, -0.3, z, 0.07, 0.12 + r() * 0.12, 0.05, lit(hex('#3f8a68'), 0.8 + r() * 0.4)) }
       }
     },
-    back(m, { w, h, top, counter }) {
+    back(m, a) {
+      const { w, h, top, counter, look } = a
+      if (BACKS[look]) { BACKS[look](m, a, c, trim); return }
       const r = rng(seed + 33 + w)
       const rows = 11
       m.box(0, 0, 0.7, w, top, 0.2, lit(c, 0.7))
@@ -79,6 +85,107 @@ export const tideManner = (seed: number): Manner => {
       m.box(mid - 0.48, 0.005, h - 1.58, 0.96, 0.02, 0.5, trim); for (let i = 0; i < 4; i++) m.box(mid - 0.44 + i * 0.235, 0.012, h - 1.56, 0.12, 0.02, 0.46, CREAM)
     },
   }
+}
+
+/** The timbers and the top of a wall that isn't of clapboard, and what it is painted. */
+function bare(m: Model, w: number, top: number, c: RGB, rail: RGB = PILE) { m.box(0, 0, 0.7, w, top, 0.3, c); m.box(0.7, top, 0.66, w - 1.4, 0.12, 0.42, rail) }
+/** Boards laid as in a deck, or along the room. */
+function deck(m: Model, w: number, h: number, a: RGB, b: RGB, seed: number, wide = 0.25) { const r = rng(seed); for (let x = 1; x < w - 1; x += wide) for (let z = 1; z < h - 0.72;) { const l = Math.min(1.4 + r() * 1.8, h - 0.7 - z); m.box(x, -0.05, z, wide - 0.012, 0.05, l - 0.015, lit(mix(a, b, r()), 0.92 + r() * 0.14)); z += l } }
+/** A compass on the floor, with a point to each side. */
+function compass(m: Model, x: number, z: number, k: number, ground: RGB, ink: RGB, bright: RGB) {
+  for (const [q, c, y] of [[1, ink, 0.012], [0.95, ground, 0.014], [0.86, ink, 0.016], [0.84, ground, 0.018]] as [number, RGB, number][]) disc(m, x, y, z, k * q, c, undefined, 36, k * q)
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; m.box(x + Math.cos(a) * k * 0.9 - 0.02, 0.018, z + Math.sin(a) * k * 0.9 - 0.02, 0.04, 0.004, 0.04, ink) }
+  for (let i = 0; i < 8; i++) { const n = i < 4 ? i * 2 + 1 : (i - 4) * 2, a = (n / 8) * Math.PI * 2, far = k * (n % 2 ? 0.5 : 0.8), y = n % 2 ? 0.022 : 0.025, p = (b: number, l: number): V3 => [x + Math.cos(b) * l, y, z + Math.sin(b) * l], e = Math.PI / 8; m.tri([x, y, z], p(a, far), p(a - e, k * 0.2), n % 2 ? lit(ink, 1.3) : ink); m.tri([x, y, z], p(a + e, k * 0.2), p(a, far), n % 2 ? lit(bright, 0.85) : bright) }
+  disc(m, x, 0.028, z, k * 0.09, GOLD, undefined, 12, k * 0.09)
+}
+/** A rug with a border, from its corner. */
+const rug = (m: Model, x: number, z: number, w: number, d: number, c: RGB, rim: RGB) => { m.box(x, 0, z, w, 0.012, d, rim); m.box(x + 0.1, 0.004, z + 0.1, w - 0.2, 0.014, d - 0.2, c); m.box(x + 0.22, 0.008, z + 0.22, w - 0.44, 0.012, d - 0.44, rim); m.box(x + 0.26, 0.012, z + 0.26, w - 0.52, 0.01, d - 0.52, lit(c, 0.92)) }
+const NAVY = hex('#24466e'), WHITEWASH = hex('#eef0e6'), TAR = hex('#4a3a34'), RED = hex('#7a3f2a')
+
+type Draw = (m: Model, a: RoomArt, c: RGB, trim: RGB) => void
+/** The floors that the rooms about the counter have, by their look: where they play, and the kitchen, the hold, the aquarium, the captain's cabin, the lamp room and the children's. */
+const FLOORS: Record<string, Draw> = {
+  mess(m, { w, h }, _, trim) { deck(m, w, h, hex('#c8b48a'), hex('#b39a70'), 5); compass(m, 4, h - 3.4, 2.5, hex('#f0e6cc'), NAVY, trim) },
+  quay(m, { w, h }, c, trim) {
+    deck(m, w, h, hex('#8fa39c'), hex('#aebcb0'), 6, 0.3)
+    // A mat made of one long rope.
+    for (let i = 0; i < 11; i++) disc(m, 4, 0.01 + i * 0.002, h - 3.5, 2.55 - i * 0.22, i % 4 === 1 ? trim : i % 4 === 3 ? c : lit(ROPE, i % 2 ? 0.95 : 1.05), undefined, 34, 2.25 - i * 0.195)
+  },
+  galley(m, { w, h }, _, trim) { tiles(m, w, h, 0.5, (i, j, r) => lit((i + j) % 2 ? hex('#f2efe4') : hex('#4f7fa8'), 0.94 + r() * 0.1)); rug(m, 1.6, h - 4.9, 4.4, 2.6, trim, CREAM) },
+  nursery(m, { w, h }) {
+    deck(m, w, h, hex('#d8c498'), hex('#c8b080'), 9, 0.32)
+    // A sea of cloth with fish cut out of it.
+    disc(m, 4, 0.008, 5.6, 2.9, hex('#6fc0d0'), undefined, 30, 2.1); disc(m, 4, 0.011, 5.6, 2.7, hex('#8fd4dc'), undefined, 30, 1.9)
+    for (let i = 0; i < 7; i++) { const a = i * 0.9, x = 4 + Math.cos(a) * 2.2, z = 5.6 + Math.sin(a) * 1.5, k = 0.2, f = PACKS[(i * 3) % 7]; disc(m, x, 0.016, z, k, f, undefined, 10, k * 0.6); m.tri([x + k * 0.8, 0.017, z], [x + k * 1.7, 0.017, z + k * 0.6], [x + k * 1.7, 0.017, z - k * 0.6], lit(f, 0.85)) }
+  },
+  cabin(m, { w, h }) {
+    const r = rng(8), k = 0.42
+    for (let z = 1, j = 0; z < h - 0.72; z += k, j++) for (let x = 1, i = 0; x < w - 1.01; x += k, i++) { const c = lit(hex('#8a5638'), 0.86 + r() * 0.24), a = Math.min(k, w - 1 - x), b = Math.min(k, h - 0.7 - z); for (let n = 0; n < 2; n++) if ((i + j) % 2) m.box(x, -0.05, z + (n * b) / 2, a - 0.01, 0.05, b / 2 - 0.01, lit(c, n ? 1.06 : 1)); else m.box(x + (n * a) / 2, -0.05, z, a / 2 - 0.01, 0.05, b - 0.01, lit(c, n ? 0.94 : 1)) }
+    rug(m, 5, 2.4, 5, 3.6, hex('#2f5a88'), hex('#d8b45a')); if (w > 15) rug(m, 16, 2.6, 5, 3.4, hex('#a8443c'), hex('#e8d8a8'))
+  },
+  lantern(m, { w, h }, _, trim) { tiles(m, w, h, 0.7, (i, j, r) => lit((i + j) % 2 ? hex('#e6e8de') : hex('#a8bcc4'), 0.95 + r() * 0.08)); compass(m, 7.5, 4.7, 1.72, hex('#f2efe0'), NAVY, trim); if (w > 15) compass(m, 18.5, 4.4, 1.9, trim, CREAM, NAVY) },
+  deep(m, { w, h }) { tiles(m, w, h, 0.4, (i, j, r) => { const u = Math.sin(i * 0.5 + Math.sin(j * 0.7) * 1.2) + Math.sin(j * 0.9 - i * 0.2); return lit(u > 0.9 ? hex('#7fd0cc') : u > -0.3 ? hex('#3f94a8') : hex('#2a6a8a'), 0.9 + r() * 0.2) }) },
+}
+/** Panes let into a wall, with the sea behind them: lighter above, darker below, with weeds. */
+function sea(m: Model, x0: number, x1: number, y0: number, y1: number, r: () => number) {
+  const n = 5, k = (y1 - y0) / n; for (let i = 0; i < n; i++) m.box(x0, y0 + i * k, 1.0, x1 - x0, k, 0.012, mix(hex('#134a74'), hex('#2f86a6'), (i / (n - 1)) ** 1.3), 'glow')
+  for (let i = 0; i < (x1 - x0) * 1.6; i++) { const x = x0 + 0.1 + r() * (x1 - x0 - 0.2), t = 0.25 + r() * (y1 - y0) * 0.45, c = lit(some(r, [hex('#2f8f78'), hex('#3a7a9a'), hex('#8a4f8a')]), 0.8 + r() * 0.3); m.quad([x - 0.05, y0, 1.016], [x + 0.05, y0, 1.016], [x + 0.03, y0 + t * 0.6, 1.016], [x - 0.07, y0 + t * 0.6, 1.016], c, 'glow'); m.tri([x - 0.07, y0 + t * 0.6, 1.016], [x + 0.03, y0 + t * 0.6, 1.016], [x + 0.04, y0 + t, 1.016], c, 'glow') }
+}
+/** The walls behind, by the same names. */
+const BACKS: Record<string, Draw> = {
+  mess(m, { w, top }, c, trim) {
+    const r = rng(12 + w); bare(m, w, top, lit(CREAM, 0.94)); for (let x = 1; x < w - 1; x += 0.3) m.box(x, 0, 0.99, 0.288, 0.92, 0.05, lit(c, 0.88 + r() * 0.16)); m.box(1, 0.92, 0.98, w - 2, 0.07, 0.12, lit(PALE, 1.05)); for (let x = 1.6; x < w - 1; x += 1.2) m.box(x, 0.99, 0.99, 0.05, top - 1, 0.03, lit(CREAM, 0.82))
+    m.box(1, top - 0.42, 0.99, w - 2, 0.2, 0.05, trim); for (let i = 0; i < (w - 2) * 2; i++) m.box(1.1 + i * 0.5, top - 0.38, 1.04, 0.2, 0.12, 0.006, CREAM)
+    for (const x of [1.0, w - 1.12]) m.box(x, 0, 0.98, 0.14, top, 0.14, PILE)
+  },
+  quay(m, { w, top }, c, trim) {
+    const r = rng(14 + w), n = 9; bare(m, w, top, lit(c, 0.7)); for (let j = 0; j < n; j++) m.box(1, (j * top) / n, 0.98, w - 2, top / n - 0.02, 0.05 + (j % 2) * 0.012, lit(j < 3 ? mix(c, NAVY, 0.55) : j === 3 ? CREAM : mix(c, WHITEWASH, 0.25), 0.9 + r() * 0.16))
+    // Ribs, as if the wall were the side of somebody's boat; and an awning over it.
+    for (const x of [1.06, w - 1.06]) { m.tube([x, 0, 1.0], [x, top * 0.6, 1.02], 0.1, 0.085, 7, hex('#8a6a48')); m.tube([x, top * 0.6, 1.02], [x, top, 1.12], 0.085, 0.07, 7, hex('#8a6a48')) }
+    for (let i = 0; i < (w - 2) * 3; i++) { const x = 1 + i / 3, q = i % 2 ? CREAM : trim; m.quad([x, top - 0.3, 1.42], [x + 1 / 3, top - 0.3, 1.42], [x + 1 / 3, top, 1.0], [x, top, 1.0], q); m.tri([x, top - 0.3, 1.42], [x + 1 / 6, top - 0.42, 1.43], [x + 1 / 3, top - 0.3, 1.42], lit(q, 0.92)) }
+  },
+  galley(m, { w, top }, _, trim) {
+    const r = rng(16), k = 0.32; bare(m, w, top, hex('#f0e8d2'))
+    for (let j = 0; j < 5; j++) for (let x = 1, i = 0; x < w - 1.01; x += k, i++) { const a = Math.min(k, w - 1 - x) - 0.014, y = j * k, n = Math.floor(r() * 5), u = x + a / 2; m.box(x, y, 0.99, a, k - 0.014, 0.025, lit(hex('#f4f2ea'), 0.95 + r() * 0.05)); if (a < 0.2) continue; const ink = hex('#3f74ac'); if (n < 2) disc(m, u, y + k / 2, 1.018, 0.07, ink, undefined, 6); else if (n === 2) { m.tri([u - 0.09, y + 0.09, 1.018], [u + 0.09, y + 0.09, 1.018], [u, y + 0.23, 1.018], ink); m.box(u - 0.1, y + 0.06, 1.016, 0.2, 0.025, 0.004, ink) } else if (n === 3) for (const s of [-1, 1]) for (const q of [-1, 1]) m.box(u + s * 0.1 - 0.02, y + k / 2 + q * 0.1 - 0.025, 1.016, 0.04, 0.04, 0.004, ink) }
+    m.box(1, 1.6, 0.98, w - 2, 0.07, 0.1, trim); m.box(1, top - 0.2, 0.98, w - 2, 0.2, 0.12, OAKEN); for (let x = 1.3; x < w - 1.2; x += 1.6) m.box(x, top - 0.34, 0.98, 0.16, 0.2, 0.5, OAKEN)
+  },
+  hold(m, { w, top }) {
+    const r = rng(18 + w); bare(m, w, top, lit(TAR, 0.8)); for (let j = 0; j < 9; j++) for (let x = 1; x < w - 1;) { const l = Math.min(1.2 + r() * 1.6, w - 1 - x); m.box(x, (j * top) / 9, 0.98, l - 0.015, top / 9 - 0.018, 0.04, lit(mix(TAR, hex('#7a5a44'), r() * 0.8), 0.9 + r() * 0.2)); x += l }
+    // The ship's ribs, which come over.
+    for (let x = 1.05; x < w - 0.9; x += (w - 2.1) / Math.max(2, Math.round((w - 2) / 2.33))) { const p: V3[] = [[x, 0, 1.03], [x, top * 0.55, 1.06], [x, top * 0.86, 1.2], [x, top + 0.02, 1.5]]; for (let i = 0; i < 3; i++) m.tube(p[i], p[i + 1], 0.12 - i * 0.012, 0.11 - i * 0.012, 6, lit(hex('#6a4c3a'), 1.05)) }
+    for (let i = 0; i < 5; i++) { const x = 1.3 + r() * (w - 2.6), y = 0.2 + r() * 0.6; for (let j = 0; j < 4; j++) m.soft(x + r() * 0.24, y + r() * 0.2, 1.03, 0.045, 0.045, 0.03, hex('#c8c4b0'), r, 0, undefined, 14, 1) }
+  },
+  nursery(m, { w, top }) {
+    bare(m, w, top, hex('#a8dce4')); disc(m, w * 0.78, top - 0.62, 1.012, 0.3, hex('#ffe08a'), 'glow', 18); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; m.tri([w * 0.78 + Math.cos(a - 0.14) * 0.35, top - 0.62 + Math.sin(a - 0.14) * 0.35, 1.012], [w * 0.78 + Math.cos(a + 0.14) * 0.35, top - 0.62 + Math.sin(a + 0.14) * 0.35, 1.012], [w * 0.78 + Math.cos(a) * 0.5, top - 0.62 + Math.sin(a) * 0.5, 1.012], hex('#ffd05a')) }
+    for (const [x, y, k] of [[w * 0.24, top - 0.5, 0.2], [w * 0.5, top - 0.75, 0.16]]) for (const [u, q] of [[-1, 0.75], [0, 1.1], [1, 0.8]]) disc(m, x + u * k, y, 1.012 + q * 0.002, k * q, WHITEWASH, undefined, 12)
+    // Waves cut out of board, one row before the other.
+    for (let j = 0; j < 3; j++) { const c = [hex('#5fb8cc'), hex('#3f94b8'), hex('#2f6f9c')][j], y = 1.15 - j * 0.34, z = 1.02 + j * 0.05, k = 0.5; m.box(1, 0, z - 0.03, w - 2, y, 0.03, c); for (let x = 1 + (j % 2) * 0.12; x < w - 1.4; x += k) { m.tri([x, y - 0.01, z], [x + k, y - 0.01, z], [x + k * 0.72, y + 0.19, z], c); m.tri([x + k * 0.5, y + 0.12, z + 0.003], [x + k * 0.8, y + 0.1, z + 0.003], [x + k * 0.72, y + 0.19, z + 0.003], WHITEWASH) } }
+    for (const x of [1.0, w - 1.12]) m.box(x, 0, 0.98, 0.14, top, 0.2, hex('#e8e0c8'))
+  },
+  cabin(m, a) {
+    const { w, top, open } = a
+    const wood = RED, gilt = hex('#d8b45a'), n = Math.round((w - 2) / 1.3), k = (w - 2) / n; bare(m, w, top, lit(wood, 0.82), wood)
+    m.box(1, 0, 0.99, w - 2, 0.1, 0.09, lit(wood, 1.2)); m.box(1, 0.9, 0.99, w - 2, 0.06, 0.07, gilt); m.box(1, top - 0.16, 0.98, w - 2, 0.1, 0.12, gilt)
+    for (let i = 0; i < n; i++) for (const [y0, y1] of [[0.18, 0.8], [1.08, top - 0.28]]) { const x = 1 + i * k + 0.09; if (w > 11 && x + k > 5.4 && x < 9.8) continue; m.box(x, y0, 0.99, k - 0.18, y1 - y0, 0.035, lit(wood, 1.12)); m.box(x + 0.07, y0 + 0.07, 1.02, k - 0.32, y1 - y0 - 0.14, 0.012, y0 < 1 ? lit(wood, 0.95) : hex('#35547a')); if (y0 > 1) for (let j = 0; j < 3; j++) disc(m, x + (k - 0.18) / 2, y0 + 0.32 + j * 0.42, 1.034, 0.05, gilt, undefined, 6) }
+    if (!open || w < 11) return
+    // What is over a ship's stern: a carved board, with a lantern at either end.
+    const mid = 7.5, half = 4.2, up = (u: number) => top + 0.12 + Math.cos((u / half) * Math.PI * 0.5) * 1.0
+    for (let i = 0; i < 14; i++) { const a = -half + (i / 14) * half * 2, b = -half + ((i + 1) / 14) * half * 2; m.quad([mid + a, top + 0.1, 0.98], [mid + b, top + 0.1, 0.98], [mid + b, up(b), 0.98], [mid + a, up(a), 0.98], lit(hex('#2f5a88'), 0.95 + (i % 2) * 0.06)); m.tube([mid + a, up(a), 0.98], [mid + b, up(b), 0.98], 0.075, 0.075, 6, gilt) }
+    for (const s of [-1, 1]) { m.box(mid + s * half - 0.05, top, 0.9, 0.1, 0.7, 0.1, wood); m.box(mid + s * half - 0.14, top + 0.7, 0.84, 0.28, 0.05, 0.24, gilt); m.box(mid + s * half - 0.1, top + 0.75, 0.88, 0.2, 0.32, 0.18, hex('#ffe0a0'), 'glow'); m.spire(mid + s * half - 0.15, top + 1.07, 0.83, 0.3, 0.28, 0.22, gilt); for (let i = 0; i < 7; i++) { const a = i * 0.75, q = 0.42 - i * 0.05; m.tube([mid + s * (2.0 + Math.cos(a) * q), top + 0.52 + Math.sin(a) * q * 0.7, 1.02], [mid + s * (2.0 + Math.cos(a + 0.75) * (q - 0.05)), top + 0.52 + Math.sin(a + 0.75) * (q - 0.05) * 0.7, 1.02], 0.05, 0.045, 5, gilt) } }
+    const word = ['THE DRY SOCK', 'SEA LEGS', 'THE LATE TIDE', 'SALTY MARGARET', 'NOT MY BOAT'][a.seed % 5]; letters(m, word, mid - long(word, 0.05) / 2, top + 0.34, 1.0, 0.05, gilt)
+  },
+  lantern(m, { w, top, open }, _, trim) {
+    bare(m, w, top, hex('#e2e8e2'), trim); m.box(1, 0, 0.99, w - 2, 0.62, 0.05, lit(trim, 0.92)); m.box(1, 0.62, 0.98, w - 2, 0.07, 0.12, WHITEWASH)
+    // Windows all the way round, with the sea far down at night, and other lights on it.
+    const r = rng(21), n = Math.round((w - 2) / 1.45), k = (w - 2) / n; for (let i = 0; i < n; i++) { const x = 1 + i * k + 0.09, a = k - 0.18; m.box(x, 0.82, 1.0, a, top - 1.04, 0.012, hex('#2a3f78'), 'glow'); m.box(x, 0.82, 1.01, a, 0.55, 0.006, hex('#1f5f8c'), 'glow'); m.box(x, 1.37, 1.012, a, 0.09, 0.005, hex('#5a6ab0'), 'glow'); for (let j = 0; j < 5; j++) m.box(x + r() * (a - 0.04), 1.6 + r() * (top - 1.95), 1.014, 0.03, 0.03, 0.004, hex('#fff2c0'), 'glow'); for (let j = 0; j < 3; j++) m.box(x + r() * (a - 0.24), 0.9 + r() * 0.4, 1.017, 0.2, 0.02, 0.004, hex('#4a9ac0'), 'glow'); if (i % 3 === 1) m.box(x + a * 0.6, 1.33, 1.02, 0.05, 0.05, 0.004, hex('#ff9a5a'), 'glow'); m.box(x + a / 2 - 0.015, 0.82, 1.0, 0.03, top - 1.04, 0.03, COPPER); m.box(x, 1.62, 1.0, a, 0.03, 0.03, COPPER); for (const q of [x - 0.06, x + a]) m.box(q, 0.78, 1.0, 0.06, top - 0.96, 0.05, COPPER) }
+    if (!open || w < 11) return
+    // The ribs of a dome of glass, and a vane.
+    const mid = 7.5, half = 3.2; for (let j = 0; j < 7; j++) { const q = (j - 3) / 3, p = (t: number): V3 => [mid + q * half * Math.cos(t), top + 0.1 + Math.sin(t) * 1.35, 0.92]; for (let i = 0; i < 7; i++) m.tube(p((i / 7) * Math.PI * 0.5), p(((i + 1) / 7) * Math.PI * 0.5), 0.045, 0.045, 5, COPPER) } for (const t of [0.45, 0.95]) m.tube([mid - half * Math.cos(t), top + 0.1 + Math.sin(t) * 1.35, 0.92], [mid + half * Math.cos(t), top + 0.1 + Math.sin(t) * 1.35, 0.92], 0.03, 0.03, 5, COPPER); m.tube([mid, top + 1.4, 0.92], [mid, top + 1.9, 0.92], 0.03, 0.02, 5, GOLD)
+  },
+  deep(m, { w, top }) {
+    const r = rng(23 + w), n = Math.max(2, Math.round((w - 2) / 2.6)), k = (w - 2) / n; bare(m, w, top, hex('#2a5a74'), COPPER); sea(m, 1, w - 1, 0.42, top - 0.12, r); m.box(1, 0, 0.98, w - 2, 0.42, 0.14, hex('#2a4a5c')); m.box(1, 0.42, 0.98, w - 2, 0.06, 0.2, COPPER)
+    for (let i = 0; i <= n; i++) { const x = Math.max(1.09, Math.min(w - 1.09, 1 + i * k)); m.tube([x, 0, 1.1], [x, top, 1.1], 0.1, 0.1, 8, COPPER); for (let y = 0.6; y < top; y += 0.42) m.soft(x, y, 1.2, 0.028, 0.028, 0.02, lit(COPPER, 1.35), r, 0, undefined, 14, 1) } m.box(1, top - 0.16, 0.98, w - 2, 0.1, 0.2, COPPER)
+  },
 }
 
 /** A boat with its bow to the east, l long and k wide, drawn about the water line. */
@@ -142,6 +249,12 @@ export const TIDE: PieceArt[] = [
     for (let i = 0; i < 3; i++) { const x = -0.42 + i * 0.82; for (const s of [-1, 1]) m.tube([x + s * 0.24, 0.07, 0.16], [x + s * 0.08, 1.42, -0.18], 0.022, 0.018, 5, hex('#8a5a34')); m.tube([x, 0.07, -0.42], [x, 1.35, -0.18], 0.022, 0.018, 5, hex('#8a5a34')); m.box(x - 0.24, 0.6, 0.0, 0.48, 0.04, 0.12, hex('#8a5a34')); upright(m, x, 0.65, 0.07, FRAMES[(i * 2 + seed) % 6], 2.0); m.box(x - 0.13, 0.4, 0.05, 0.26, 0.17, 0.02, CREAM); letters(m, String(i + 1), x - 0.03, 0.43, 0.075, 0.022, INK) }
     // The desk, with a hammer.
     const d = -1.28; m.box(d - 0.34, 0.06, 0.06, 0.68, 0.74, 0.4, hex('#8a5a34')); m.box(d - 0.4, 0.8, 0.0, 0.8, 0.06, 0.52, hex('#6a4428')); m.box(d - 0.26, 0.2, 0.46, 0.52, 0.42, 0.015, trim); disc(m, d, 0.41, 0.48, 0.14, GOLD); m.tube([d + 0.1, 0.92, 0.2], [d + 0.3, 0.92, 0.2], 0.055, 0.055, 7, hex('#c98a4a')); m.tube([d + 0.2, 0.9, 0.2], [d + 0.1, 0.88, 0.42], 0.018, 0.018, 4, hex('#e0b070'))
+    return m } },
+  // What is behind the counter: lockers with a net before them, for the stock that has to stay dry.
+  { piece: 'tide lockers', model: (_, seed) => {
+    const m = new Model(), r = rng(seed + 21), [c, trim] = paint(seed); m.box(-0.93, 0, -0.38, 1.86, 1.42, 0.05, lit(PILE, 0.8)); for (const x of [-0.95, -0.03, 0.89]) m.box(x, 0, -0.38, 0.06, 1.42, 0.42, OAKEN)
+    for (const y of [0.04, 0.48, 0.92, 1.38]) { m.box(-0.95, y, -0.38, 1.9, 0.05, 0.42, OAKEN); if (y < 1.3) for (const x of [-0.87, 0.05]) { if (r() < 0.75) row(m, x, y + 0.05, -0.32, 0.8, r, PACKS, 0.24, 0.32); else for (let i = 0; i < 3; i++) m.box(x + 0.04 + i * 0.25, y + 0.05, -0.3, 0.22, 0.24, 0.26, lit(CREAM, 0.8 + r() * 0.2)) } }
+    m.box(-0.8, 1.43, -0.3, 0.5, 0.26, 0.3, mix(c, CREAM, 0.4)); m.tube([-0.82, 1.7, -0.15], [-0.28, 1.7, -0.15], 0.1, 0.1, 8, trim); m.tube([0.1, 1.43, -0.15], [0.1, 1.62, -0.15], 0.13, 0.13, 10, lit(ROPE, 0.95)); m.tube([0.1, 1.62, -0.15], [0.1, 1.68, -0.15], 0.14, 0.05, 10, lit(ROPE, 1.1)); for (let i = 0; i < 2; i++) m.box(0.42 + i * 0.05, 1.43 + i * 0.12, -0.3, 0.36, 0.11, 0.3, PACKS[(seed + i * 2) % 7])
     return m } },
   { piece: 'tide bench', model: (_, seed) => { const m = new Model(), [, trim] = paint(seed); for (const x of [-0.7, 0.6]) m.tube([x + 0.05, 0, 0], [x + 0.05, 0.34, 0], 0.13, 0.13, 8, PILE); m.box(-0.95, 0.34, -0.2, 1.9, 0.07, 0.4, PALE); m.box(-0.8, 0.41, -0.16, 0.45, 0.04, 0.32, trim); m.box(0.3, 0.41, -0.16, 0.45, 0.04, 0.32, trim); return m } },
   { piece: 'tide tank', model: () => { const m = new Model(); tank(m, 0.72, 0.85, 4); return m } },

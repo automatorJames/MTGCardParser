@@ -5,7 +5,8 @@ import { guildManner, windows } from '../../art/stores/guild.ts'
 import { UP } from '../../art/stores/house.ts'
 import { Model } from '../../art/models.ts'
 import { hex, lit, mix, Pixels } from '../../art/pixels.ts'
-import { boatModel, duckModel, fishModel, gondolaModel, pools, tideManner } from '../../art/stores/tide.ts'
+import { boatModel, DIVE, duckModel, fishModel, gondolaModel, pools, tideManner } from '../../art/stores/tide.ts'
+import { BEAM } from '../../art/stores/odds/blue.ts'
 import { leaves, treeManner } from '../../art/stores/tree.ts'
 import { card, FRAMES } from '../../art/stores/kit.ts'
 import { armModel, binsModel, carModel, cogModel, cogManner, heldModel, RAIL, WHEELS } from '../../art/stores/cog.ts'
@@ -44,7 +45,9 @@ const tide = shops(1, { light: [255, 226, 190], sky: [120, 176, 210], bright: 0.
   manner: tideManner, without: ['tide gondola'],
   more(kit, rooms) {
     const { area, shop, X, Z, h } = rooms, wet = pools(h).map(([a, b, c, d]) => [Math.min(X(a), X(c + 1)), Z(b), Math.max(X(a), X(c + 1)) - 1, Z(d)]), level = new Uint8Array(area.w * area.h).fill(1), about = { ...area, level }
-    for (const [x0, y0, x1, y1] of wet) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) level[y * area.w + x] = 0
+    // One of the other rooms may have a pool too, for the diving bell.
+    const dive = shop.rooms.find(r => r.name === 'dive'), under = dive ? [[shop.mirrored ? dive.x + dive.w - 1 - DIVE[2] : dive.x + DIVE[0], dive.y + DIVE[1], shop.mirrored ? dive.x + dive.w - 1 - DIVE[0] : dive.x + DIVE[2], dive.y + DIVE[3]]] : []
+    for (const [x0, y0, x1, y1] of [...wet, ...under]) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) level[y * area.w + x] = 0
     // And all round the ground floor, or there would be foam about nothing.
     for (let y = shop.ground; y < area.h; y++) for (let x = 0; x < area.w; x++) if (!x || x === area.w - 1 || y === area.h - 1) level[y * area.w + x] = 0
     const water = new Water(-0.24, PX)
@@ -56,8 +59,20 @@ const tide = shops(1, { light: [255, 226, 190], sky: [120, 176, 210], bright: 0.
     const duck = loose(kit, duckModel(), 0, 0, 0), [[x0, y0, x1, y1]] = wet
     const tank = area.sites.find(s => s.piece === 'tide tank' || s.piece === 'tide great tank')!, big = tank.piece === 'tide great tank'
     const fish = (big ? [[2.4, '#4a78c8'], [0.6, '#f0a040'], [0.6, '#f0a040'], [0.6, '#f07a50']] : [[0.75, '#f08a3a']]).map(([k, c]) => loose(kit, fishModel(k as number, hex(c as string)), tank.x, 1, tank.y))
+    // Shoals go by behind the panes of an aquarium, and now and then something much larger; and the beams of the lighthouse's lamp go round, with a patch of light on the floor before them.
+    const seas = shop.rooms.filter(r => r.look === 'deep').flatMap(r => [...Array.from({ length: 9 }, (_, i) => ({ k: 0.42 + (i % 3) * 0.14, c: ['#f0a040', '#f4d25a', '#f07a6a'][i % 3], y: 0.85 + hash2(i, 3, 8) * 1.35, v: (0.35 + hash2(i, 5, 8) * 0.3) * (i % 2 ? 1 : -1) })), { k: 2.6, c: '#24507a', y: 1.6, v: 0.42 }].map((o, i) => ({ ...o, r, i, fish: loose(kit, fishModel(o.k, hex(o.c)), 0, 0, r.y + 1.035) })))
+    for (const { fish: f } of seas) f.scale.z = 0.12
+    const lens = shop.furniture.find(f => f.piece === 'odd tide lens'), beams = lens ? [0, 1].map(() => { const g = new THREE.Group(), ray = (y0: number, y1: number, z: number) => shaft([[0.6, y0, 0], [0.6, y1, 0]], [[8.5, y0 - 0.9, z], [8.5, y1 + 0.4, z]], '#fff2c0'); for (const z of [-0.7, 0, 0.7]) g.add(kit.soft(ray(-0.28, 0.28, z), 0.26)); g.position.set(lens.at[0], UP + 1.2, lens.at[1]); kit.group.add(g); return g }) : []
+    const patch = lens ? beams.map(() => { const m = kit.soft(new THREE.CircleGeometry(1.15, 24).rotateX(-Math.PI / 2), 0.3), n = m.geometry.getAttribute('position').count; m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => (i ? [0, 0, 0] : [1, 0.94, 0.72])).flat(), 3)); kit.group.add(m); return m }) : [], top = lens && shop.rooms.find(r => r.y < shop.ground && lens.at[0] > r.x && lens.at[0] < r.x + r.w)!
     return (_, clock, dt) => {
       water.tick(dt)
+      for (const { fish: f, r, i, y, v, k } of seas) { const span = r.w - 2 + (k > 2 ? 14 : 1), u = ((((clock * v + i * 3.1) % span) + span) % span) - (k > 2 ? 1 : 0.5); f.visible = u > k * 0.32 && u < r.w - 2 - k * 0.32; f.position.x = r.x + 1 + u; f.position.y = (r.level > 1 ? UP : 0) + (k > 2 ? Math.sin(Math.max(0, Math.min(1, u / (r.w - 2))) * Math.PI) * y : y + Math.sin(clock * 0.8 + i) * 0.07); f.rotation.y = v > 0 ? 0 : Math.PI }
+      beams.forEach((b, i) => {
+        const a = clock * BEAM + i * Math.PI, out = Math.sin(a); b.rotation.y = -a; b.visible = out > -0.1
+        // No farther than the wall on that side.
+        const side = Math.cos(a), room = side < 0 ? lens!.at[0] - top!.x - 1 : top!.x + top!.w - 1 - lens!.at[0]; b.scale.x = Math.min(1, room / (8.5 * Math.abs(side) + 0.001))
+        const x = lens!.at[0] + Math.cos(a) * 4.6, z = lens!.at[1] + out * 3.1; patch[i].position.set(x, UP + 0.035, z); patch[i].visible = z > top!.y + 1.9 && x > top!.x + 1.6 && x < top!.x + top!.w - 1.6
+      })
       boats.forEach((b, i) => { b.position.y = -0.1 + Math.sin(clock * 1.1 + i * 2) * 0.035; b.rotation.z = Math.sin(clock * 0.8 + i) * 0.025; b.rotation.x = Math.sin(clock * 1.3 + i * 1.7) * 0.035 })
       // The duck goes round and round, close to the edge.
       const a = clock * 0.22, u = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), rx = (x1 + 1 - x0) / 2 - 0.35, ry = (y1 + 1 - y0) / 2 - 0.3, x = Math.cos(a) * Math.min(1.12, u) * rx, z = Math.sin(a) * Math.min(1.12, u) * ry
