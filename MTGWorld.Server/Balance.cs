@@ -55,7 +55,7 @@ public static class Balance
     {
         var (lands, cards, inPlay) = (with.Ahead?.Lands ?? 0, with.Ahead?.Cards ?? 0, with.Ahead?.InPlay ?? []);
         return with.Kind == Guardian
-            ? (new(TableLife, links >= LandLinks ? 1 : 0, (links >= 1 ? 1 : 0) + (links >= SecondCardLinks ? 1 : 0), []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
+            ? (new(with.Carried ?? TableLife, links >= LandLinks ? 1 : 0, (links >= 1 ? 1 : 0) + (links >= SecondCardLinks ? 1 : 0), []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
             : (new(with.Carried ?? RoadLife + Math.Clamp(links, 0, MostLinks), RoadLands, 0, []), new(CreatureLife(with.Life) + Math.Clamp(with.More, 0, 40), RoadLands + lands, cards, inPlay));
     }
 }

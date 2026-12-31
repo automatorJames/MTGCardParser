@@ -1,7 +1,7 @@
 import { Black, Blue, Colorless, Green, Red, type Site, tileAt, White } from '../area.ts'
 import { isNight } from '../day.ts'
 import { SIDES } from '../factions/words.ts'
-import { GUARDIANS, holders, lordOf, postOf } from '../guardians/index.ts'
+import { GUARDIANS, holders, lodgerOf, lordOf, postOf } from '../guardians/index.ts'
 import { CHAMPIONS, kindOf, wayInto } from '../dungeons/index.ts'
 import { OPENS } from '../dungeons/hive.ts'
 import { ROSETTE } from '../learned.ts'
@@ -151,7 +151,8 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
     else if (d.kind === 'guardian') {
       const lord = GUARDIANS.find(g => g.name === d.b.guardian)?.home === 'keep'
       add_(lord ? 'lordFell' : 'guardianFell', d.day === null ? 48 : stir(d, 104, 7), { ...d.b, years: words(3 + Math.floor(luck(3) * 17)) })
-    } else if (d.kind === 'set') { if (SET_NAMES.indexOf(d.b.set as never) === sim.released) add_('setOut', stir(d, 92, 7)) }
+    } else if (d.kind === 'lodger') add_('lodgerFell', stir(d, 90))
+    else if (d.kind === 'set') { if (SET_NAMES.indexOf(d.b.set as never) === sim.released) add_('setOut', stir(d, 92, 7)) }
     else if (d.kind === 'dungeon') add_('dungeonDone', stir(d, 90))
     else if (d.kind === 'castle') add_('castleFell', stir(d, 86))
     else if (d.kind === 'saved') add_(d.town === home.id ? 'savedHere' : 'savedThere', stir(d, d.town === home.id ? 100 : 74))
@@ -222,6 +223,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known): Fact[] {
   const gates = [...holders(world)]
   for (const [s, g] of gates.filter(([s]) => s.pass!.closed && s.pass!.joins.some(j => open.has(j))).sort(([a], [b]) => near(a, b)).slice(0, 2)) if (!sim.beaten.has(postOf(g))) add(`gate/${s.id}`, 'gateShut', far(s) < HEARD_OF ? 56 : 42, { place: mid(s.name), guardian: g.name, way: way(s) })
   for (const s of sites('keep').filter(canGo).sort(near).slice(0, 1)) { const g = lordOf(s.region); if (!sim.beaten.has(postOf(g))) add(`keep/${s.id}`, 'lordSits', 50, { place: mid(s.name), guardian: g.name, way: way(s) }) }
+  for (const s of sites('keep').filter(canGo).sort(near).slice(0, 1)) { const o = lodgerOf(s.region); if (!sim.beaten.has(postOf(o))) add(`lodger/${s.id}`, 'lodgerThere', 47, { place: mid(s.name), guardian: lordOf(s.region).name, name: o.name, way: way(s) }) }
   for (const s of sites('dungeon').filter(s => canGo(s) && far(s) < HEARD_OF && !sim.beaten.has(`dungeon/${s.id}/boss`)).sort(near).slice(0, 3)) {
     const into = wayInto(sim, s), b = { place: mid(s.name), way: way(s) }
     if (into) add(`dungeon/${s.id}`, luck(s.id) < 0.65 ? KINDS[into.land]! : 'dungeonThere', far(s) < SEEN_NEAR ? 56 : 46, b)

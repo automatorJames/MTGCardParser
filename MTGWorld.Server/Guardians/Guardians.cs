@@ -15,7 +15,9 @@ public sealed class Guardians(CardPool pool, CardCatalog catalog, DeckCatalog de
     public const int Exodus = 14;
 
     public static readonly Guardian[] All = [.. PassesGuardians.All, .. KeepsGuardians.All];
-    static readonly Dictionary<string, Guardian> ByKey = All.ToDictionary(x => x.Key);
+    /// <summary>Those who lodge in the keeps, who are none of the fourteen but are met, dueled and fitted out the same way.</summary>
+    public static readonly Guardian[] Lodgers = MTGWorld.Server.Lodgers.All;
+    static readonly Dictionary<string, Guardian> ByKey = All.Concat(Lodgers).ToDictionary(x => x.Key);
     public static Guardian Of(string key) => ByKey.GetValueOrDefault(key ?? "") ?? throw new RefusedException("Nobody of that name stands guard.");
 
     /// <summary>What a duel with one is called among a player's duels, and whose it was by that.</summary>

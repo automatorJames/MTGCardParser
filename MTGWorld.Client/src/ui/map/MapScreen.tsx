@@ -5,6 +5,7 @@ import { settings } from '../../settings.ts'
 import { LANDS, type Site, type Territory } from '../../world/area.ts'
 import { held, holder, pushOf } from '../../world/factions/board.ts'
 import { fill, midway, SIDES } from '../../world/factions/words.ts'
+import { lodgerOf, lordOf, postOf } from '../../world/guardians/index.ts'
 import { rivalsOut } from '../../world/mobs.ts'
 import { chartOf } from '../../world/systems/chart.ts'
 import { linksOf, MOST_LINKS } from '../../world/systems/links.ts'
@@ -126,11 +127,18 @@ function AboutSite({ s, sim }: { s: Site; sim: ScreenProps['game']['sim'] }) {
       <b>{s.name}</b>
       <p>{WHAT[s.kind] ?? 'A place'}{t ? `${s.kind === 'castle' || s.kind === 'keep' ? ' of' : ' in'} ${midway(t.name)}` : ' on nobody\u2019s land'}{s.pass ? (s.pass.closed ? ', barred' : ', open') : ''}.</p>
       {s.kind === 'castle' && <p>{fill('{by}’s banner flies over it.', { by: by! })}</p>}
+      {s.kind === 'keep' && <AboutKeep s={s} beaten={sim.beaten} />}
       {towns.has(s.id) && <p className="friend">{'\u2665'} A friend of yours since day {towns.get(s.id)!.since + 1}.</p>}
       {s.kind === 'town' && <p>{AFTER_DARK[gateOf(sim, s)]}</p>}
       {threat?.town === s.id && <p className="bad">The {threat.name} is at the gate.</p>}
     </>
   )
+}
+
+/** Who is still to be beaten in a keep. */
+function AboutKeep({ s, beaten }: { s: Site; beaten: ReadonlySet<string> }) {
+  const lord = lordOf(s.region), lodger = lodgerOf(s.region), won = beaten.has(postOf(lord))
+  return <p>{won ? `You have beaten ${lord.name}.` : `${lord.name} holds court at the end of it.`} {beaten.has(postOf(lodger)) ? `${lodger.name} is gone.` : `${lodger.name}, who guards a trove, is ${won ? 'still in there' : 'somewhere in there too'}.`}</p>
 }
 
 function AboutLand({ t, sim }: { t: Territory; sim: ScreenProps['game']['sim'] }) {

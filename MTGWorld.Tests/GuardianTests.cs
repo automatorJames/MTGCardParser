@@ -62,7 +62,7 @@ public sealed class GuardianTests : IDisposable
     {
         Assert.Equal(14, Guardians.All.Select(x => x.Key).Distinct().Count());
         for (var released = 0; released <= 15; released++)
-            foreach (var x in Guardians.All)
+            foreach (var x in Guardians.All.Concat(Guardians.Lodgers))
             {
                 var deck = _module.Guardians.Fitted(x, released).Deck;
                 Assert.Equal(40, deck.Sum(c => c.Count));

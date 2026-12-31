@@ -1,6 +1,7 @@
 import { beastOf } from '../art/bestiary.ts'
 import { COUSIN } from '../world/first/cast.ts'
 import { KEEPS } from '../world/guardians/keeps.ts'
+import { LODGERS } from '../world/guardians/lodgers.ts'
 import { PASSES } from '../world/guardians/passes.ts'
 import { ROSTER } from '../world/mobs.ts'
 import type { Actor } from '../world/sim/types.ts'
@@ -24,7 +25,7 @@ const seated = (): Seated | null => { try { return JSON.parse(localStorage.getIt
 export const across = (): System => ({ name: 'across', met: (_, foe: Actor) => { if (typeof localStorage !== 'undefined') seat(foe) } })
 
 const plain = (name: string) => name.replace(/^The /, '').split(', ')[0].toLowerCase()
-const GUARDIANS = new Map([...PASSES, ...KEEPS].map(g => [plain(g.name), g.look]))
+const GUARDIANS = new Map([...PASSES, ...KEEPS, ...LODGERS].map(g => [plain(g.name), g.look]))
 const LOOKS = new Map([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS].map(k => [plain(k.name), k.look]))
 
 /** The face for a duel with someone of that name. One of the townsfolk does for whoever nobody knows. */

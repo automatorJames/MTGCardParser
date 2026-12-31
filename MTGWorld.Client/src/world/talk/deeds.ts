@@ -3,7 +3,7 @@ import { ROBBERS_CAST } from '../robbers/cast.ts'
 
 // What the player has done, as far as people hear of it.
 
-export type DeedKind = 'won' | 'lost' | 'guardian' | 'set' | 'dungeon' | 'castle' | 'saved' | 'failed' | 'courier' | 'robber' | 'robbed' | 'carried' | 'fell' | 'sneezed' | 'sung' | 'found' | 'draftWon' | 'draftLost' | 'sold' | 'bought' | 'bounty'
+export type DeedKind = 'won' | 'lost' | 'guardian' | 'lodger' | 'set' | 'dungeon' | 'castle' | 'saved' | 'failed' | 'courier' | 'robber' | 'robbed' | 'carried' | 'fell' | 'sneezed' | 'sung' | 'found' | 'draftWon' | 'draftLost' | 'sold' | 'bought' | 'bounty'
 
 export interface Deed {
   id: string

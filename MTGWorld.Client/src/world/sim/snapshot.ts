@@ -1,3 +1,4 @@
+import { tileAt } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import type { Sim } from '../sim.ts'
 import { setFree, teleport } from './walk.ts'
@@ -15,6 +16,8 @@ export interface Snapshot {
   emptied: string[]
   /** Whoever is one of a kind whom the player is just now up against. */
   against?: string
+  /** Where they last stood firmly, in a dungeon. */
+  firm?: [number, number]
   /** What each inside and each system has to remember, by its name. */
   insides: Record<string, unknown>
   systems: Record<string, unknown>
@@ -26,7 +29,7 @@ export function snapshot(sim: Sim): Snapshot {
   for (const s of sim.systems) { const kept = s.save?.(sim); if (kept !== undefined) systems[s.name] = kept }
   // In the air over a hole is no place to be found in.
   const [x, y] = p.z !== 0 || p.mood === 'fallen' ? [p.safeX, p.safeY] : [p.x, p.y]
-  return { time: round(sim.time), where: sim.where, at: [round(x), round(y)], beaten: [...sim.beaten], opened: [...sim.opened], emptied: [...sim.emptied], against: sim.encounter?.foe.post ?? sim.against ?? undefined, insides, systems }
+  return { time: round(sim.time), where: sim.where, at: [round(x), round(y)], ...(sim.area.deep && { firm: [round(p.safeX), round(p.safeY)] as [number, number] }), beaten: [...sim.beaten], opened: [...sim.opened], emptied: [...sim.emptied], against: sim.encounter?.foe.post ?? sim.against ?? undefined, insides, systems }
 }
 const round = (n: number) => Math.round(n * 100) / 100
 
@@ -36,7 +39,7 @@ const round = (n: number) => Math.round(n * 100) / 100
  */
 export function settled(from: Snapshot | undefined, once: readonly string[], dueling: boolean): Snapshot | undefined {
   if (!from) return undefined
-  const deep = !!from.against && /^(dungeon|castle)\//.test(from.against) && !once.includes(from.against)
+  const deep = !!from.against && (/^(dungeon|castle|hold)\//.test(from.against) || (from.against.startsWith('guardian/') && /^keep\//.test(from.where ?? ''))) && !once.includes(from.against)
   return { ...from, beaten: [...new Set([...from.beaten ?? [], ...once])], against: dueling || deep ? from.against : undefined }
 }
 
@@ -60,7 +63,12 @@ export function resume(sim: Sim, from: Snapshot) {
     placeOf(site).enter(sim, site)
     if (sim.trail.length === deep) break
   }
-  if (sim.where === from.where) teleport(sim, ...from.at)
+  // A place that has been built anew since may have a wall there: then they stand at its door.
+  // Below ground a bridge may be gone by now: then it is where they last had firm floor under them, or the way in; unless
+  // the place has put them somewhere by itself, as on a platform that moves.
+  const holds = (at?: [number, number]) => at && !(sim.area.deep && sim.area.deep.rock[tileAt(sim.area, ...at)] !== 0), { start } = sim.area
+  const at = holds(from.at) ? from.at : holds(from.firm) && Math.hypot(p.x - start.x, p.y - start.y) < 2 ? from.firm : undefined
+  if (sim.where === from.where && at) teleport(sim, ...at)
   else if (!sim.trail.length && steps.length) {
     const first = sim.world.sites.find(s => s.kind === steps[0] && String(s.id) === steps[1])
     if (first) teleport(sim, first.ex, first.ey + 0.8)

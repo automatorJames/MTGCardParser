@@ -9,7 +9,7 @@ import type { Ask } from './index.ts'
 
 // What goes on in a dungeon that the server keeps count of (MTGWorld.Server/Dungeons): going in and out, the fountain, the chests.
 
-interface Box { card: string | null; pack: string | null; packs: number; coins: number; packName: string | null; player: Player }
+interface Box { card: string | null; pack: string | null; packs: number; coins: number; packName: string | null; player: Player; /** The other cards that were in it. */ more?: string[] | null }
 const none = Promise.resolve()
 /** One after another, for one may be at the fountain before the door has been heard of. */
 let last: Promise<unknown> = none
@@ -32,7 +32,7 @@ export const deep: Record<string, Ask> = {
       const b = await world.ask<Box>('/dungeon/open', box).catch((e: Error) => { const one = deep?.boxes.find(o => o.n === (box as { box: number }).box); if (one) one.open = false; throw new Error(`${e.message} ${STILL}`) })
       await flown
       world.has(b.player)
-      if (b.card) { sayOfChest(sim, ''); found(b.card, b.coins); return }
+      if (b.card) { sayOfChest(sim, ''); found(b.card, b.coins); for (const c of b.more ?? []) found(c, 0); return }
       const text = b.pack ? `You found ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}. ${b.packs === 1 ? 'It is' : 'They are'} yours now.` : b.coins ? `You found ${b.coins} coins. They are yours now.` : EMPTIED
       sayOfChest(sim, text); say(text)
     })

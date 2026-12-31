@@ -32,6 +32,7 @@ export const BLANKS = {
   cardWon: ['foe', 'card', 'price'],
   cardLost: ['foe', 'card', 'price'],
   guardian: ['foe', 'title', 'place'],
+  lodger: ['foe', 'title', 'place'],
   newSet: ['set'],
   newTown: [],
   chest: ['card', 'place'],
@@ -96,6 +97,11 @@ export const STORIES: Story[] = [
   { when: 'guardian', home: 'pass', headline: 'What Lies Past {place}', body: 'It’s more road. “We’d always wondered,” said a couple from {town}, who had packed for a lifetime and were home for supper. They thank {player}, and have a lot of sandwiches.' },
   { when: 'guardian', headline: '{foe} to Keep the Title', body: 'Though beaten by {player}, {foe} will go on being “{title}.” It’s on the door, the hats and the spoons, and nobody has the heart to do the spoons again.' },
   { when: 'guardian', home: 'keep', headline: 'Upset at {place}; Soup Cold', body: '{player} beat {foe} in the great hall, between the soup and the fish. The court didn’t know who was now in charge of dessert, and has eaten it.' },
+
+  { when: 'lodger', headline: '{foe} Moves Out', body: '{player} has beaten {foe}, who cheated all the way through and still lost. The room is now to let. It comes with an empty trove and a smell.' },
+  { when: 'lodger', headline: 'Who Was {foe}?', body: 'Nobody had heard of {foe}, “{title},” until {player} won. Now everybody at the inn says they always knew. The rent had not been paid in years.' },
+  { when: 'lodger', headline: 'Trove Opened at {place}', body: '{player} got past {foe} and into the trove. The court is asking how long there had been a trove. {foe} left by the back door, and has asked for the deposit.' },
+  { when: 'lodger', headline: '{foe} Demands a Rematch', body: '{foe} says {player} only won because of the cards, the luck and the playing. There will be no rematch. {foe} was last seen carrying two suitcases down the hill.' },
 
   { when: 'newSet', headline: '{set} Is Out', body: 'The crier announced it, then the shop did, and then a boy who had been told not to. It’s {player}’s doing. The shop opens at nine. The line opened at four.' },
   { when: 'newSet', headline: 'New Cards Smell Nice, Says Reader', body: '{set} has reached {town}, thanks to {player}. A reader who put her whole face in a pack reports ink, glue, and something like June. She’s been asked to buy the pack.' },

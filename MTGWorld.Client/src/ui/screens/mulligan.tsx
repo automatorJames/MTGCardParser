@@ -5,6 +5,7 @@ import { engraved } from '../../art/engraving.ts'
 import { small } from '../../cards/small.ts'
 import { usePlayer } from '../../cards/world.ts'
 import { KEEPS } from '../../world/guardians/keeps.ts'
+import { LODGERS } from '../../world/guardians/lodgers.ts'
 import { PASSES } from '../../world/guardians/passes.ts'
 import { lookArt } from '../../art/looks/index.ts'
 import { ROBBERS_CAST } from '../../world/robbers/cast.ts'
@@ -24,7 +25,7 @@ const CAPTIONS = ['as described to our artist over a wall.', 'or somebody very l
 const BOARD = ['r..k..Rr', 'pp.b.ppp', '..n.p...', '.q.pP...', 'P..P.nQ.', '.PN..P..', 'P.P.BPPP', 'B..RK...'], MEN: Record<string, string> = { k: '\u265a', q: '\u265b', r: '\u265c', b: '\u265d', n: '\u265e', p: '\u265f' }
 
 /** What somebody in a story looks like, by the name the paper has for them: a guardian, a robber, or a creature by its card, with or without its article. */
-const faceOf = (foe: string) => [...KEEPS, ...PASSES, ...ROBBERS_CAST].find(g => g.name === foe)?.look ?? lookOf(foe) ?? lookOf(foe.replace(/^(the|an?) /i, ''))
+const faceOf = (foe: string) => [...KEEPS, ...PASSES, ...LODGERS, ...ROBBERS_CAST].find(g => g.name === foe)?.look ?? lookOf(foe) ?? lookOf(foe.replace(/^(the|an?) /i, ''))
 
 /** Whom the picture on the front is of: the other one, if the first story is of one, or else the player as they are. */
 function Front({ lead, game, name, n }: { lead: Piece; game: Game; name: string; n: number }) {

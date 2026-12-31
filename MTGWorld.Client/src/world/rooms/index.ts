@@ -11,7 +11,6 @@ import { deep } from './deep.ts'
 import { den } from './den.ts'
 import { chapel, duelhalls, hallName, studies, studyName } from './homes.ts'
 import { innPlan, inns } from './inn.ts'
-import { hall } from './hall.ts'
 import { gallery } from './gallery.ts'
 import { home } from './home.ts'
 import { ownShop } from './ownshop.ts'
@@ -32,7 +31,6 @@ const PLANS = (): Plan[] => [
   ...duelhalls,
   ...studies,
   chapel,
-  hall,
   gallery,
   home,
   moat,
@@ -53,7 +51,6 @@ const LEADS: Lead[] = [
   (door, sim) => !!wayInto(sim, door) && 'deep',
   door => door.kind === 'dungeon' && 'den',
   (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && planName(door.region, storeOf(sim.world, sim.town).way),
-  door => door.kind === 'keep' && 'great hall',
   door => door.kind === 'home' && 'home',
   door => isSmithy(door) && smithyName(door.region),
   (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), hallName(door.region), studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),

@@ -5,7 +5,6 @@ import { cottages } from './cottage.ts'
 import { deep } from './dungeons/index.ts'
 import { FurnishedRoom } from './furnished.ts'
 import { HOMES } from './homes.ts'
-import { hall } from './hall.ts'
 import { home } from './home.ts'
 import type { InsideKind } from './inside.ts'
 import { smithies } from './smithy.ts'
@@ -21,7 +20,6 @@ import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 const INSIDES: InsideKind[] = [
   ...cottages,
   ...smithies,
-  hall,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },
   ...STORES,
   ...HOMES,
@@ -40,5 +38,5 @@ export function insideOf(area: Area): Required<InsideKind> | null {
   if (!area.plan) return null
   const kind = INSIDES.find(i => i.plan === area.plan) ?? { plan: area.plan, make: (a, skins) => new FurnishedRoom(a, skins) }, room = area.kind === 'room'
   // A larger room is seen from further off, so as to have it all in view.
-  return { distance: room ? 0.92 * Math.max(1, area.w / 11, area.h / 9) : 1.08, follows: !room, high: 0.75, mood: a => (room ? INDOORS : underground(a.region[0])), ...kind }
+  return { distance: room ? 0.92 * Math.max(1, area.w / 11, area.h / 9) : 1.08, follows: !room, high: 0.75, back: () => 0, mood: a => (room ? INDOORS : underground(a.region[0])), ...kind }
 }

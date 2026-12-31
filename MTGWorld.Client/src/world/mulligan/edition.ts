@@ -1,4 +1,5 @@
 import { KEEPS } from '../guardians/keeps.ts'
+import { LODGERS } from '../guardians/lodgers.ts'
 import { PASSES } from '../guardians/passes.ts'
 import { ROBBERS_CAST } from '../robbers/cast.ts'
 import { pick, rng, type Rng } from '../rng.ts'
@@ -59,7 +60,7 @@ export const FIRST = 4117
 interface Event { when: Happening; weight: number; says: Partial<Record<Blank, string | number>>; subject: string }
 
 const robberOf = (key: unknown) => ROBBERS_CAST.find(r => r.key === key)
-const guardianOf = (key: string) => [...KEEPS, ...PASSES].find(g => g.key === key)
+const guardianOf = (key: string) => [...KEEPS, ...PASSES, ...LODGERS].find(g => g.key === key)
 const text = (x: unknown): string | undefined => (typeof x === 'string' && x ? x : undefined)
 const number = (x: unknown): number | undefined => (typeof x === 'number' ? x : undefined)
 
@@ -75,7 +76,7 @@ function events({ news, since, falls, newTown, where }: Facts): Event[] {
     if (n.kind === 'duel') {
       if (typeof d.won !== 'boolean') return
       const foe = text(d.foe) ?? n.subject, card = n.card ?? undefined, by = guardianOf(n.subject)
-      if (by && d.won) add('guardian', 10 - late, { foe: by.name, title: by.title, place: (text(d.place) && where(d.place as string)) || undefined }, `guardian/${n.subject}`)
+      if (by && d.won) add(by.home === 'lodging' ? 'lodger' : 'guardian', 10 - late, { foe: by.name, title: by.title, place: (text(d.place) && where(d.place as string)) || undefined }, `guardian/${n.subject}`)
       else add(d.won ? 'duelWon' : 'duelLost', 5 - late, { foe, card, turns: number(d.turns) || undefined, life: number(d.life) }, `duel/${n.at}`)
       if (card) add(d.won ? 'cardWon' : 'cardLost', 3.5 - late + (n.price > 200 ? 3 : 0), { foe, card, price }, `card/${n.at}`)
     } else if (n.kind === 'release') add('newSet', 8 - late, { set: n.set ?? undefined }, `set/${n.subject}`)

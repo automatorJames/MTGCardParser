@@ -8,6 +8,8 @@ import type { Kit } from '../insides/inside.ts'
 import type { Show } from './show.ts'
 
 const DUST: RGB = [255, 246, 225], GOLD = hex('#ffe08a'), WHITE: RGB = [255, 255, 255]
+/** What a lodger leaves in the air: feathers and sunlight, water, what was in the spoon, steam, chips, and works. */
+const LEFT: Record<string, [RGB, RGB]> = { vesper: [hex('#a67c54'), hex('#ffd65a')], ninth: [hex('#a9d4f0'), hex('#5a63c4')], lint: [hex('#2b2530'), hex('#62c24a')], temper: [WHITE, hex('#d9d2dc')], gnaw: [hex('#f0d29a'), hex('#a8703c')], cuckoo: [hex('#d9a43c'), hex('#dfe6f0')] }
 
 /** The fall of a guardian, as far as it is light and dust; and the posters by the card shops. */
 export function guardians(): Show {
@@ -41,6 +43,8 @@ export function guardians(): Show {
       if (!f || !own || !other) return
       const { x, y } = f.site ?? f.who, half = f.site ? f.site.pass!.half + 0.5 : 2
       if (h.kind === 'felled') { over.burst(h.x, h.y, 26, GOLD, 4.5, 4.5, 7, 1.4); over.burst(h.x, h.y, 20, DUST, 3, 1.5, 8) }
+      // In a cloud from top to toe, so that one looks for them in it and they aren't there.
+      if (h.kind === 'triumph' && f.guardian.home === 'lodging') for (const u of [-0.9, 0, 0.9]) for (const up of [0.3, 1, 1.7, 2.4]) for (const [i, c] of [...(LEFT[f.guardian.key] ?? [own, other]), GOLD].entries()) over.burst(h.x + u + Math.sin(up * 5 + u) * 0.35, h.y + 0.1, i < 2 ? 11 : 2, c, 2.6 - i * 0.6, 1.2 + i * 0.6, i < 2 ? 18 - i * 6 : 7, up)
       if (h.kind === 'rumble') for (let u = -half; u <= half; u += 0.5) over.burst(x + u, y + 0.3, 4, DUST, 0.7, 0.8, 6, f.site ? 2.4 : 0.2)
       if (h.kind === 'gate') for (let u = -half; u <= half; u += 0.4) { over.burst(x + u, y + 0.4, 9, DUST, 1.8, 2.2, 9); over.burst(x + u, y + 0.4, 3, GOLD, 1.2, 4.5, 5) }
       if (h.kind === 'unveil') for (const c of [own, other, GOLD, WHITE]) { over.burst(x - half, y, 26, c, 3.4, 9, 7, 1.5); over.burst(x + half, y, 26, c, 3.4, 9, 7, 1.5) }

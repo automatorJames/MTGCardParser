@@ -7,6 +7,8 @@ import { hash2, type Rng, rng } from '../../../world/rng.ts'
 import { type Happening, type Sim, STEP } from '../../../world/sim.ts'
 import { Chest } from '../chest.ts'
 import { dress } from './castle.ts'
+import { dressKeep } from './keeps/dress.ts'
+import { noticeModel } from '../../../art/paintings.ts'
 import { burning } from '../fire.ts'
 import { type Inside, Kit, type Light, pixelated, shaft, type Skins } from '../inside.ts'
 
@@ -25,6 +27,8 @@ export interface Fit { frame(sim: Sim, clock: number, dt: number): void; happene
 
 export interface Style {
   mood: Light
+  /** Another light for a part of it, and how much of that there is where somebody stands, from 0 to 1. It is to come on by and by, not from one tile to the next. */
+  other?: { mood: Light; at(d: Deep, x: number, y: number): number }
   /** The player's own light. */
   lantern: Glow
   /** One tile of the floor, sixteen pixels square, of a dozen kinds; and which of them lies where, if not any. */
@@ -175,7 +179,7 @@ export class DeepInside implements Inside {
     group.add(this.before, this.after)
     this.floors(rock, opened, hole)
 
-    for (const o of d.stands) style.stand(stage.still, o.what, o.x, o.y, o.v, r, stage)
+    for (const o of d.stands) if (!o.what.startsWith('hall ')) style.stand(stage.still, o.what, o.x, o.y, o.v, r, stage)
     const out = area.sites.find(o => o.kind === 'exit')!
     // The fountain.
     const f = d.fountain.site
@@ -185,8 +189,11 @@ export class DeepInside implements Inside {
     this.pool.position.set(f.x, 0.4, f.y)
     group.add(this.pool)
     stage.light(f.x, 1.1, f.y + 0.5, 9, style.fountain.water, () => (d.fountain.drunk ? 0.15 : 1))
+    // What there is to be read.
+    for (const o of stage.sites('notice')) stage.put(noticeModel(), o.x, o.y, o)
     this.fit = style.fit(stage)
     if (d.castle) dress(stage, r)
+    if (d.keep) dressKeep(stage, r)
     // Gates that want a key, with a big gold lock on them, whatever the place is made of.
     for (const t of d.turnkeys) if (t.link) { const { link } = t; stage.gate(link, locked()); stage.light(link.x, 1.3, link.y + 0.8, 8, '#ffc85a', () => (link.open ? 0 : 1)) }
     this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open, seen: () => b.n !== 2 || d.secret.found }))

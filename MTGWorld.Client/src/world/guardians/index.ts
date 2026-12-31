@@ -1,5 +1,6 @@
 import { type Area, Colorless, COLORS, type Site } from '../area.ts'
 import { KEEPS } from './keeps.ts'
+import { LODGERS } from './lodgers.ts'
 import { PASSES } from './passes.ts'
 import type { Guardian } from './types.ts'
 
@@ -7,7 +8,8 @@ import type { Guardian } from './types.ts'
 
 export type { Guardian }
 export const GUARDIANS: readonly Guardian[] = [...PASSES, ...KEEPS]
-export const guardianOf = (key: string): Guardian | undefined => GUARDIANS.find(g => g.key === key)
+/** By their key, those who lodge in the keeps among them, who are none of the fourteen. */
+export const guardianOf = (key: string): Guardian | undefined => GUARDIANS.find(g => g.key === key) ?? LODGERS.find(g => g.key === key)
 
 /** What one of them is remembered by (Actor.post), and whose name it is. */
 export const postOf = (g: Guardian): string => `guardian/${g.key}`
@@ -15,6 +17,8 @@ export const heldBy = (post: string | undefined | null): Guardian | null => (pos
 
 /** The lord of the keep of a land. */
 export const lordOf = (region: number): Guardian => KEEPS.find(g => (region === Colorless ? !g.colors.length : g.colors[0] === region))!
+/** And who lodges there, of whom its lord doesn't speak. */
+export const lodgerOf = (region: number): Guardian => LODGERS.find(g => (region === Colorless ? !g.colors.length : g.colors[0] === region))!
 
 /** How ill a color suits a land: none for its own, some for an ally's, more for an enemy's. */
 const strange = (color: number, land: number) => { const d = Math.abs(color - land); return d === 0 ? 0 : d === 1 || d === COLORS - 1 ? 1 : 3 }

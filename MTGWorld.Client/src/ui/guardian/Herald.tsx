@@ -36,7 +36,7 @@ function Herald({ game, player }: WidgetProps) {
     const { sim } = game, part = partOf(player)
     // Whatever a duel or a fall has to do with it comes out in its own time.
     if (!player || !part || sim.scene || sim.encounter || sim.against) return
-    guardiansOf(sim).heed(sim, part.beaten.map(b => b.key))
+    guardiansOf(sim).heed(sim, [...part.beaten.map(b => b.key), ...(player.parts?.dungeon as { lodgers?: string[] } | undefined)?.lodgers ?? []])
     if (player.released > sim.released) out(game)
     // The prize waits until the banner has been seen, which it would lie over.
     if (asked.current || banner) return

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDuel, useNextCards } from '@duel/duel'
 import type { Things } from './copies/Worn.tsx'
 import { GUARDIANS } from '../world/guardians/index.ts'
+import { LODGERS } from '../world/guardians/lodgers.ts'
 import { bountiesOf, payOf, toldPay } from '../ui/bounties/api.ts'
 import { Three } from '../ui/bounties/Three.tsx'
 import { mended, told, wronged } from '../ui/widgets/things.tsx'
@@ -35,7 +36,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
     return () => { here = false }
   }, [duel.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const foe = `${duel.foe[0].toUpperCase()}${duel.foe.slice(1)}`, guardian = won === false ? GUARDIANS.find(g => g.name === duel.foe) : undefined
+  const foe = `${duel.foe[0].toUpperCase()}${duel.foe.slice(1)}`, guardian = won === false ? [...GUARDIANS, ...LODGERS].find(g => g.name === duel.foe) : undefined
   const [line] = useState(() => guardian?.lines.win[Math.floor(Math.random() * guardian.lines.win.length)])
   const card = (name: string, copy?: Copy) => { const c = pool?.byName.get(name); return c ? <PixelCard card={c} width={room} copy={copy} /> : null }
   const copyOf = (p: Player | null, name: string, id?: number | null) => p?.cards.find(c => c.name === name)?.copies.find(c => c.id === id)

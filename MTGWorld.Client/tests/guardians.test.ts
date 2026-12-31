@@ -5,6 +5,7 @@ import { NEWS } from '../src/world/guardians/crier.ts'
 import { GUARDIANS, guardianOf, heldBy, holders, lordOf, postOf } from '../src/world/guardians/index.ts'
 import { SET_NAMES } from '../src/world/mobs.ts'
 import { makeOverworld } from '../src/world/overworld.ts'
+import { goInside, leave } from '../src/world/sim/places.ts'
 import { Sim, type Want } from '../src/world/sim.ts'
 import { FALL, guardiansOf } from '../src/world/systems/guardians.ts'
 import { DT, until, worldSeven } from './field.ts'
@@ -127,35 +128,27 @@ test('in a game from before there were gates, only those are open that lie betwe
   assert.ok(new Sim(7, 0, worldSeven()).world.sites.every(s => !s.pass || s.pass.closed))
 })
 
-test('the lord of each keep holds court in its hall, is met at the dais, and stays there when beaten', () => {
+test('the lord of each keep holds court at the end of it, is met at the dais, and stays there when beaten', () => {
   const sim = new Sim(7, 0, worldSeven())
   for (const keep of sim.world.sites.filter(s => s.kind === 'keep')) {
     const g = lordOf(keep.region)
-    sim.teleport(keep.ex, keep.ey + 0.5)
-    sim.enterHouse(keep)
-    assert.equal(sim.area.kind, 'room')
+    goInside(sim, keep)
+    assert.ok(sim.area.deep?.keep, g.name)
     const who = sim.actors.find(a => heldBy(a.post) === g)!, dais = sim.area.sites.find(s => s.piece === 'dais')!
     sim.wants = []
-    // From a step or two off already, and by the button.
-    sim.teleport(7.5, 5.8)
+    sim.teleport(dais.ex, dais.ey)
     for (let t = 0; t < 1; t += DT) sim.step(DT, still)
-    sim.act()
-    assert.equal(sim.wants.length, 1, g.name)
-    sim.wants = []
-    sim.teleport(7.5, 10)
-    sim.visit(dais)
-    until(sim, () => sim.wants.length > 0, 8)
-    assert.deepEqual(sim.wants, [{ kind: 'open', screen: 'guardian', with: { key: g.key } }], g.name)
+    dais.act!(sim, dais)
+    assert.deepEqual(sim.wants.filter(w => w.kind === 'open'), [{ kind: 'open', screen: 'guardian', with: { key: g.key } }], g.name)
     guardiansOf(sim).challenge(sim, g.key)
     sim.duel()
     sim.dismiss(true)
     for (let t = 0; t < FALL.over + 0.5; t += DT) sim.step(DT, still)
     assert.ok(!sim.scene && sim.actors.includes(who))
-    sim.wants = []
-    sim.leave()
-    sim.enterHouse(keep)
+    leave(sim)
+    goInside(sim, keep)
     assert.ok(sim.actors.find(a => a.post === postOf(g))!.lines.length)
-    sim.leave()
+    leave(sim)
   }
   for (const s of sim.world.sites) if (s.pass) assert.ok(s.pass.closed)
 })

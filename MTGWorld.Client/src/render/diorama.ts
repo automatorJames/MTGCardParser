@@ -905,11 +905,12 @@ export class Diorama {
     const l = LOOKS[this.look]
     const watched = sim.scene, at = watched ? new THREE.Vector3(watched.x, groundAt(a, watched.x, watched.y) * STEP + watched.up, watched.y) : new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
     // In a room the whole of it is in view, and the camera only leans the player's way; down a dungeon it looks ahead.
-    if (!watched && this.inside?.as.follows) at.z -= 1.6
+    const back = watched ? 0 : this.inside?.as.back(a, me.x, me.y) ?? 0
+    if (!watched && this.inside?.as.follows) { at.z -= 1.6 + 0.5 * back; at.y += 1.1 * back }
     else if (!watched && this.inside) at.lerp(new THREE.Vector3(a.w / 2, STEP + this.inside.as.high, a.h / 2 + 0.1), 0.8)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * (watched ? 2.2 : 5)))
-    this.nearer += ((watched?.near ?? 1) - this.nearer) * (1 - Math.exp(-dt * 2.2))
+    this.nearer += ((watched?.near ?? 1 + 0.24 * back) - this.nearer) * (1 - Math.exp(-dt * 2.2))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
     const p = (this.pitch * Math.PI) / 180, d = l.far * this.distance * this.nearer
     this.camera.position.set(this.eye.x, this.eye.y + Math.sin(p) * d, this.eye.z + Math.cos(p) * d)
@@ -925,7 +926,7 @@ export class Diorama {
     this.inside?.it.frame(sim, this.clock, dt)
     this.shows.forEach((s, i) => s.frame?.(sim, this.kits[i], this.clock, dt))
     const shut = this.inside, lamp = lampAt(hour), dark = gloom(hour)
-    const m = shut ? shut.as.mood(a) : atHour(this.mood.update(a, me.x, me.y, dt), hour, lamp, a.kind === 'world')
+    const m = shut ? shut.as.mood(a, me.x, me.y) : atHour(this.mood.update(a, me.x, me.y, dt), hour, lamp, a.kind === 'world')
     if (shut) this.air.update(m, this.eye, dt, 2.7, 1.5)
     else {
       const { sun, sky } = strengths(hour, lamp, a.kind === 'world')

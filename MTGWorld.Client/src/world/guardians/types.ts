@@ -10,7 +10,8 @@ export interface Guardian {
   title: string;
   /** 0 to 4 for white, blue, black, red and green; empty for someone who plays artifacts alone. */
   colors: number[];
-  home: 'pass' | 'keep';
+  /** A lodger lives in a keep as well, but holds nothing: beating one brings no set nearer, only their trove. */
+  home: 'pass' | 'keep' | 'lodging';
   lines: {
     /** When one walks up to them. */
     greet: string[];

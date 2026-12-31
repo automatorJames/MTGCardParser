@@ -1,6 +1,5 @@
-import { rng } from '../world/rng.ts'
 import { Model } from './models.ts'
-import { BUILD, COLOR_ACCENT, MOODS } from './palette.ts'
+import { BUILD, COLOR_ACCENT } from './palette.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
 
 // The great halls of the keeps: one plan in six manners, by the land.
@@ -16,40 +15,23 @@ const manner = (region: number): Manner => {
   return { wall: mix(b.wall, b.stone, 0.55), floor, carpet, hem: region === 0 || region === 8 ? GOLD : mix(own, [255, 240, 200], 0.4), glow: b.glow }
 }
 
-/** The walls, the floor, the windows and the carpet that leads to the dais. */
-export function hallShell(region: number, w: number, h: number): Model {
-  const m = new Model(), r = rng(region * 31 + 5), { wall, floor, carpet, hem, glow } = manner(region), b = BUILD[region], mid = w / 2, x1 = w - 1
-  m.box(-0.5, -0.75, 0, w + 1, 0.25, h + 1.2, lit(MOODS[region].ground[1], 0.95))
-  m.box(0.6, -0.55, 0.6, w - 1.2, 0.5, h - 1.25, b.stone, 'brick')
-  for (let i = 0; i < 3; i++) m.box(mid - 0.9, -0.5 - i * 0.06, h - 0.55 + i * 0.5, 1.8, 0.06, 0.48, lit(b.stone, 1.05 - i * 0.05))
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < x1; x++) m.box(x, -0.05, y, 0.985, 0.05, 0.985, lit(floor[(x + y) % 2], 0.94 + r() * 0.12))
-  // The wall behind, in courses, with a plinth and a cornice.
-  m.box(0.6, 0, 0.6, w - 1.2, WALLS, 0.4, wall, 'brick')
-  m.box(0.95, 0, 0.98, w - 1.9, 0.5, 0.1, b.stone); m.box(0.95, 0.5, 0.98, w - 1.9, 0.07, 0.14, hem)
-  m.box(0.6, WALLS - 0.35, 0.95, w - 1.2, 0.35, 0.16, b.trim); m.box(0.55, WALLS, 0.55, w - 1.1, 0.12, 0.6, lit(b.trim, 0.85))
+/** The wall behind the throne, so many tiles wide, with its foot at z 1, and the carpet that leads up to the dais from as far as long says. */
+export function hallBack(region: number, w: number, long: number): Model {
+  const m = new Model(), { wall, carpet, hem, glow } = manner(region), b = BUILD[region], mid = w / 2
+  // In courses, with a plinth and a cornice.
+  m.box(0, 0, 0.6, w, WALLS, 0.4, wall, 'brick')
+  m.box(0, 0, 0.98, w, 0.5, 0.1, b.stone); m.box(0, 0.5, 0.98, w, 0.07, 0.14, hem)
+  m.box(0, WALLS - 0.35, 0.95, w, 0.35, 0.16, b.trim); m.box(-0.05, WALLS, 0.55, w + 0.1, 0.12, 0.6, lit(b.trim, 0.85))
   // Tall windows, and a round one over the throne.
-  for (const x of [3.6, 11.4]) {
+  for (const x of [mid - 3.9, mid + 3.9]) {
     m.box(x - 0.55, 1.3, 1, 1.1, 2.9, 0.06, b.trim); m.box(x - 0.42, 1.42, 1.02, 0.84, 2.6, 0.06, lit(glow, 0.93), 'glow')
     for (const u of [-0.03, -0.31, 0.25]) m.box(x + u, 1.42, 1.06, 0.05, 2.6, 0.05, b.trim); for (const y of [2.1, 2.9, 3.6]) m.box(x - 0.42, y, 1.06, 0.84, 0.05, 0.05, b.trim)
   }
   crest(m, region, mid, 4.15, 1.05)
   // Banners between them.
-  for (const x of [1.9, 5.25, 9.75, 13.1]) banner(m, x, 4.75, 1.12, 0.85, 2.5, carpet, hem)
-  // The side walls come down towards the front, so as to hide nothing.
-  for (const s of [-1, 1]) {
-    const inner = s < 0 ? 1 : x1, out = s < 0 ? 0.6 : x1 + 0.4, line: [number, number][] = [[0.6, WALLS], [h * 0.34, WALLS], [h * 0.5, 3.6], [h * 0.7, 1.7], [h - 0.75, 0.6]]
-    for (let i = 0; i < line.length - 1; i++) {
-      const [za, ha] = line[i], [zb, hb] = line[i + 1], lo = Math.min(inner, out), hi = Math.max(inner, out)
-      if (s < 0) m.quad([inner, 0, zb], [inner, 0, za], [inner, ha, za], [inner, hb, zb], wall, 'brick')
-      else m.quad([inner, 0, za], [inner, 0, zb], [inner, hb, zb], [inner, ha, za], wall, 'brick')
-      m.quad([lo, hb, zb], [hi, hb, zb], [hi, ha, za], [lo, ha, za], b.trim)
-    }
-    m.box(Math.min(inner, out), 0, h - 0.76, 0.4, 0.6, 0.02, b.trim)
-  }
-  for (const [x, wide] of [[1, mid - 2.1], [mid + 1.1, w - mid - 2.1]]) { m.box(x, 0, h - 0.98, wide, 0.3, 0.24, wall, 'brick'); m.box(x, 0.3, h - 1, wide, 0.06, 0.28, b.trim) }
-  // The carpet.
-  m.box(mid - 0.95, 0, 4, 1.9, 0.02, h - 4.9, carpet); for (const u of [-0.95, 0.83]) m.box(mid + u, 0.02, 4, 0.12, 0.01, h - 4.9, hem)
-  for (let z = 4.7; z < h - 1.4; z += 1.1) m.box(mid - 0.16, 0.02, z, 0.32, 0.01, 0.32, hem)
+  for (const x of [mid - 5.6, mid - 2.25, mid + 2.25, mid + 5.6]) banner(m, x, 4.75, 1.12, 0.85, 2.5, carpet, hem)
+  m.box(mid - 0.95, 0.01, 4, 1.9, 0.02, long - 4, carpet); for (const u of [-0.95, 0.83]) m.box(mid + u, 0.03, 4, 0.12, 0.01, long - 4, hem)
+  for (let z = 4.7; z < long - 0.5; z += 1.1) m.box(mid - 0.16, 0.03, z, 0.32, 0.01, 0.32, hem)
   return m
 }
 

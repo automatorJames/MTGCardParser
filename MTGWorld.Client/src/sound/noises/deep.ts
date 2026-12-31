@@ -30,6 +30,8 @@ export const deep: Noises = {
   yawn: s => { s.voice({ from: 82, to: 58, long: 1.7, vol: 0.5, bands: [[320, 780, 5, 1], [820, 1180, 7, 0.5]] }); s.hiss({ from: 300, to: 900, q: 1, long: 1.4, vol: 0.12, attack: 0.6 }) },
   rap: s => { for (const at of [0, 0.13]) { s.tone({ type: 'triangle', from: 260, to: 170, long: 0.075, vol: 0.32, at }); s.hiss({ from: 1100, q: 1.4, long: 0.03, vol: 0.14, at }) } },
   unbar: s => { groan(s, 110, 250, 0.7, 0.13); groan(s, 190, 140, 0.55, 0.1, 0.62); s.hiss({ from: 700, q: 0.8, long: 0.2, vol: 0.1, at: 0.7 }) },
+  // Its one word, on two small pipes with a breath in them: a third down.
+  cuckoo: s => { for (const [n, at, long] of [[9, 0, 0.2], [5, 0.3, 0.34]] as const) { s.tone({ type: 'triangle', from: note(n), long, vol: 0.2, at, attack: 0.02 }); s.tone({ from: note(n + 12), long: long * 0.7, vol: 0.05, at, attack: 0.02 }); s.hiss({ from: note(n) * 2, q: 3, long: 0.08, vol: 0.06, at }) } },
   gulp: s => { s.tone({ from: 330, to: 92, long: 0.15, vol: 0.32 }); s.tone({ from: 140, to: 230, long: 0.09, vol: 0.16, at: 0.17 }) },
   depart: s => { s.bell(note(12), 0.5, 0.08); s.tone({ type: 'triangle', from: 62, to: 150, long: 0.95, vol: 0.24, attack: 0.2, at: 0.1 }); s.hiss({ from: 240, to: 800, q: 0.7, long: 0.9, vol: 0.13, attack: 0.3, at: 0.1 }) },
   halt: s => { s.tone({ type: 'triangle', from: 150, to: 60, long: 0.35, vol: 0.24 }); thud(s, 0.3, 0.3); s.bell(note(12), 0.6, 0.08, 0.34); s.bell(note(7), 0.8, 0.08, 0.5) },

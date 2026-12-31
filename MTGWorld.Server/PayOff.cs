@@ -30,7 +30,7 @@ public static class PayOff
     {
         if (w.Single<Row>("select Rival, Detail, At from WorldAnte where AnteId = @ante and PlayerId = @player and Won is null and MatchId is not null", new { player, ante }) is not { Detail: not null } row
             || JsonSerializer.Deserialize<Staked>(row.Detail, WorldStore.Json) is not { Key: null, Kind: null or Balance.Road } staked
-            || staked.Place is { } place && (place.StartsWith("dungeon/") || place.StartsWith("castle/")))
+            || Dungeons.Inside(staked.Place))
             return null;
         var times = w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'payoff' and At > @from", new { player, from = row.At - Day });
         return new(Math.Max(1, Price(PayModule.Strength(w, player, row.Rival, null, staked.Strength), times) * (100 - Gear.On(w, player).PayOff) / 100), times);

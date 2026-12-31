@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { EFFECTS } from '../src/sound/effects.ts'
+import { NOISES } from '../src/sound/noises/index.ts'
 import { REGIONS } from '../src/world/area.ts'
 import { loudness, Seams } from '../src/sound/seams.ts'
 import { Clock, swing } from '../src/sound/clock.ts'
@@ -13,6 +16,7 @@ import { GRADES, homeOf, showdown } from '../src/sound/showdown.ts'
 import { GUARDS, AMBUSHERS, COURIERS } from '../src/world/waylayers.ts'
 import { ROSTER } from '../src/world/mobs.ts'
 import { KEEPS } from '../src/world/guardians/keeps.ts'
+import { LODGERS } from '../src/world/guardians/lodgers.ts'
 import { PASSES } from '../src/world/guardians/passes.ts'
 
 /** Everything that is played round and round: the lands' music, the quiet, and the showdowns of three keys. */
@@ -193,9 +197,17 @@ test('the bass under one who holds a place goes down by half steps, in every key
 
 test('everybody one can meet has a flourish of a kind that somebody chose', () => {
   for (const { name } of [...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS]) assert.ok(isKnown(name), name)
-  for (const { key } of [...PASSES, ...KEEPS]) assert.ok(isKnown(key), key)
+  for (const { key } of [...PASSES, ...KEEPS, ...LODGERS]) assert.ok(isKnown(key), key)
   assert.equal(kindOf('bounty/3', 'shivanDragon'), 'dragon')
   assert.equal(kindOf('nobody', undefined), 'beast')
+})
+
+test('whatever happens in a keep is to be heard', () => {
+  // (Any word will do for a happening, so nothing else notices a sound that isn't there.)
+  const keeps = new URL('../src/world/dungeons/keeps/', import.meta.url), found = new Set<string>()
+  for (const file of readdirSync(keeps)) for (const [, kind] of readFileSync(new URL(file, keeps), 'utf8').matchAll(/happen(?:At)?\('(\w+)'/g)) found.add(kind)
+  assert.ok(found.size > 10)
+  for (const kind of found) assert.ok(kind in EFFECTS || kind in NOISES, `no sound: ${kind}`)
 })
 
 test('played hard, a tune has a drum on every beat and a bass between them, on the root of whatever chord is on', () => {

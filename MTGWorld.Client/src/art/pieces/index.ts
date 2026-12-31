@@ -3,7 +3,6 @@ import { bookstand } from './bookstand.ts'
 import { DWELLINGS_ART } from '../stores/dwellings.ts'
 import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
-import { HALL } from './hall.ts'
 import { HOVEL } from './hovel.ts'
 import { GALLERY } from './gallery.ts'
 import { SMITHY } from './smithy.ts'
@@ -29,7 +28,6 @@ const PIECES = (): PieceArt[] => [
   ...SMITHY,
   ...STORES,
   PACKRACK,
-  ...HALL,
   ...HOVEL,
   ...GALLERY,
   KEPTSHELF,

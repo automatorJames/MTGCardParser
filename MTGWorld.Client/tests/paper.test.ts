@@ -41,6 +41,7 @@ test('robbers are named, with what they took, and those who were caught as well'
 test('the largest news leads, and what was in the last issue is not in the next', () => {
   const news = [duel(5, true), duel(4, true, 'quorum'), duel(3, false)], e = printed(facts({ news }), 0, 0)
   assert.equal(e.stories[0].when, 'guardian')
+  assert.equal(printed(facts({ news: [duel(4, true, 'vesper')] }), 0, 0).stories[0].when, 'lodger')
   assert.equal(e.upto, at(5))
   const next = printed(facts({ news, since: e.upto, told: e.told }), 1, 1)
   assert.deepEqual([...new Set(next.stories.map(s => s.when))], ['idle'])

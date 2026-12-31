@@ -2,17 +2,22 @@ import { type Area, Black, Blue, Colorless, Green, Hurdle, Red, type Site, SOLID
 import type { Look } from '../sim/types.ts'
 import type { Rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
+import type { Drawing } from './keeps/drawing.ts'
 
 // What every dungeon has, whatever its kind: rooms one after another with ways between them, creatures in the way, chests, a
 // fountain halfway, something hidden, and whoever is at the end of it. What sets the kinds apart is in files of their own.
 
-export type KindName = 'crypt' | 'library' | 'catacomb' | 'foundry' | 'cellar' | 'archive' | 'hive'
+export type KindName = 'crypt' | 'library' | 'catacomb' | 'foundry' | 'cellar' | 'archive' | 'hive' | KeepKind
+/** The six keeps, each a kind to itself (dungeons/keeps). */
+export type KeepKind = 'citadel' | 'spire' | 'bones' | 'cinders' | 'rootwood' | 'engine'
 
-/** trick is where the kind plays its trick; hall is only on the way; side leads nowhere. */
-export type Role = 'entry' | 'trick' | 'hall' | 'fountain' | 'side' | 'boss'
+/** trick is where the kind plays its trick; hall is only on the way; side leads nowhere. In a keep somebody lodges in one, with a trove behind it. */
+export type Role = 'entry' | 'trick' | 'hall' | 'fountain' | 'side' | 'boss' | 'lodger' | 'trove'
 export interface Room {
   id: number
   role: Role
+  /** What a drawing calls it (keeps/drawing.ts). */
+  name?: string
   /** The floor from one corner tile to the other, both included, and the middle of it. */
   x0: number; y0: number; x1: number; y1: number
   x: number; y: number
@@ -33,7 +38,7 @@ export interface Link {
   /** A way with no door in it is always open. */
   open: boolean
 }
-/** A chest: 0 and 1 lie about, 2 is hidden, 3 is what one came for, and from 4 on they are the turnkeys', one each. */
+/** A chest: 0 and 1 lie about, 2 is hidden, 3 is what one came for, and from 4 on they are the turnkeys', one each. In a keep 7 to 9 are the trove, and from 10 on more lie about. */
 export interface Box { n: number; site: Site; open: boolean }
 /**
  * Somebody with a key: until they are beaten the way on stays shut, and so does their chest. Once they are, both stay open for good,
@@ -57,6 +62,10 @@ export interface Deep {
   /** How deep and hard it is, from 1 to 5; a castle is small. */
   depth: number
   castle: boolean
+  /** What only a keep has, or null. */
+  keep: Keep | null
+  /** What whoever is at the end is remembered by (Actor.post). */
+  end: string
   /** What it is called to the game's server, and to whoever remembers what was done in it. */
   key: string
   rooms: Room[]
@@ -77,6 +86,17 @@ export interface Deep {
   /** What the kind needs for its trick. */
   trick: unknown
 }
+
+/** What a keep has besides: somebody who lodges there and is no part of the way to its lord, a trove behind them, and doors that are barred from one side. */
+export interface Keep {
+  /** Who it is (guardians/lodgers.ts), what they are remembered by, and where they stand. */
+  lodger: { key: string; post: string; room: number; x: number; y: number }
+  /** The way to the trove, which is open once they are beaten. */
+  trove: Link
+  bolts: Bolt[]
+}
+/** A door with a bolt on one side of it: from there it is opened, for as long as one is in there, and is a short way back. */
+export interface Bolt { link: Link; site: Site }
 
 /** Whoever is at the end of it. */
 export interface Boss {
@@ -101,6 +121,8 @@ export interface Kind {
   boss: Boss
   /** Who stands in the way in it, by the name of their card, if it isn't whoever roams its land. */
   brood?: string
+  /** A keep's rooms and ways, drawn by hand. */
+  drawing?: Drawing
   /** Lays it out in a way of its own, if not as the others are. */
   layout?(depth: number, r: Rng): Laid
   /** The rooms in which so many turnkeys stand, if it has something of its own that they mind, and not a gate. */
@@ -139,7 +161,8 @@ export function put(area: Area, name: string, x: number, y: number, more: Partia
 /** Whether a tile lies on the straight ways across a room from door to door, which are to be left free. */
 export const crossed = (d: Deep, room: Room, x: number, y: number): boolean => {
   const u = Math.floor(x), v = Math.floor(y), mx = Math.floor(room.x), my = Math.floor(room.y)
-  return waysOf(d, room).some(l => (l.ns ? Math.abs(u - mx) <= 1 && (l.y < room.y ? v <= my + 1 : v >= my - 1) : Math.abs(v - my) <= 1 && (l.x < room.x ? u <= mx + 1 : u >= mx - 1)))
+  // A way need not be in the middle of the wall where a room is wider than its neighbor.
+  return waysOf(d, room).some(l => (l.ns ? Math.abs(u - Math.floor(l.x)) <= 1 && (l.y < room.y ? v <= my + 1 : v >= my - 1) : Math.abs(v - Math.floor(l.y)) <= 1 && (l.x < room.x ? u <= mx + 1 : u >= mx - 1)))
 }
 
 /** Stands something in a room where it is in nobody's way. False where there is no room for it. */
@@ -163,7 +186,7 @@ export function unlock(area: Area, t: Turnkey) {
   area.sites = area.sites.filter(s => s !== t.lock)
 }
 /** Whether a turnkey has been beaten, or the one at the end, after whom nobody is left. */
-export const passed = (sim: Sim, d: Deep, t: Turnkey): boolean => sim.beaten.has(t.post) || sim.beaten.has(`${d.key}/boss`)
+export const passed = (sim: Sim, d: Deep, t: Turnkey): boolean => sim.beaten.has(t.post) || sim.beaten.has(d.end)
 /** A door opens, which is heard and felt. */
 export function openLink(sim: Sim, l: Link, how = 'gate') {
   if (l.open) return

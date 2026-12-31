@@ -31,7 +31,10 @@ export interface InsideKind {
   follows?: boolean
   /** How high over the floor the middle of the picture is, for a room with something tall in it. */
   high?: number
-  mood?(area: Area): Light
+  /** How light it is, where somebody stands. */
+  mood?(area: Area, x: number, y: number): Light
+  /** How much of a step back the camera takes there, from 0 to 1, as for somebody as tall as a house. */
+  back?(area: Area, x: number, y: number): number
 }
 
 /** What every inside is made with: it keeps track of what has to be given back. */

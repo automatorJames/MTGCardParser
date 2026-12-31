@@ -34,7 +34,7 @@ sealed partial class Climb
     /// <summary>A town stood up for, at such a pace: a life each on the road.</summary>
     public static int LinksAt(int wins) => Math.Min(Balance.MostLinks, wins / 25);
 
-    public delegate (bool? Won, int Turns) Table(Deck yours, Deck theirs, Challenge with, int links, int seed);
+    public delegate (bool? Won, int Turns, int Life) Table(Deck yours, Deck theirs, Challenge with, int links, int seed);
 
     readonly DeckCatalog _decks;
     readonly CardPool _pool;
@@ -112,8 +112,8 @@ sealed partial class Climb
 
     Deck Cards(IEnumerable<DeckEntry> deck, string name) => new(name, _decks.Cards([.. deck]));
 
-    (bool? Won, int Turns) Road(DeckEntry[] deck, Met foe, int links, int seed) => _table(Cards(deck, "You"), Cards(foe.Deck.Deck, foe.Name), new Challenge(foe.Name, foe.Name, foe.Strength, foe.Life), links, seed);
-    (bool? Won, int Turns) Guard(DeckEntry[] deck, Guardian x, int released, int links, int seed) => _table(Cards(deck, "You"), Cards(_guardians.Fitted(x, released).Deck, x.Key), Guardians.Challenge(x, released, null), links, seed);
+    (bool? Won, int Turns, int Life) Road(DeckEntry[] deck, Met foe, int links, int seed) => _table(Cards(deck, "You"), Cards(foe.Deck.Deck, foe.Name), new Challenge(foe.Name, foe.Name, foe.Strength, foe.Life), links, seed);
+    (bool? Won, int Turns, int Life) Guard(DeckEntry[] deck, Guardian x, int released, int links, int seed, int? carried = null) => _table(Cards(deck, "You"), Cards(_guardians.Fitted(x, released).Deck, x.Key), Guardians.Challenge(x, released, null) with { Carried = carried }, links, seed);
 
     // Growing.
 
@@ -342,7 +342,7 @@ sealed partial class Climb
 
     // Weighing.
 
-    sealed record Cell(string Column, Stage By, Func<int, (bool? Won, int Turns)> Play);
+    sealed record Cell(string Column, Stage By, Func<int, (bool? Won, int Turns, int Life)> Play);
 
     public void Weigh(string path, bool guardians, IReadOnlyCollection<string> only)
     {

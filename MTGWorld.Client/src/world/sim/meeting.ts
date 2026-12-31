@@ -55,7 +55,7 @@ export function skip(sim: Sim) {
   sim.shield = SHIELD + sim.kit.calm
   sim.away = true
   if (!foe || sim.systems.some(s => s.skipped?.(sim, foe))) return
-  if (!foe.post && foe.traits?.behavior !== 'guard' || sim.area.deep && foe.post && !foe.post.endsWith('/boss')) kill(sim, foe)
+  if (!foe.post && foe.traits?.behavior !== 'guard' || sim.area.deep && foe.post && !foe.post.endsWith('/boss') && !foe.post.startsWith('guardian/')) kill(sim, foe)
 }
 
 /** A game is taken up again with no duel on. If the player had been up against somebody, it was over without them seeing it end, and last says how the latest one went; or it never came to a duel. The dungeons see to theirs (systems/deep.ts). */

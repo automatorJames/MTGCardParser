@@ -123,6 +123,12 @@ export const LINES = {
     ...by('Elder', 'I never thought I’d live to see {guardian} beaten. I’ve been telling people for years that it couldn’t be done.'),
     ...by('Child', 'You beat {guardian}! Is {place} really as big inside as everybody says?'),
   ],
+  lodgerFell: [
+    'I hear you beat {guardian} in {place}, who cheats like nobody else. What was in that trove?',
+    'Somebody saw {guardian} walk out of {place} with a suitcase. That was you, wasn’t it?',
+    ...by('Elder', '{guardian} had lodged in {place} since I was small, and never lost once. How did you do it?'),
+    ...by('Innkeeper', '{guardian} stayed here on the way from {place}, and told me all about losing to you. All night.'),
+  ],
   setOut: [
     'There are new cards in the shops: {set} is out, and people say it’s because of all you’ve done. Have you opened a pack yet?',
     '{set} has come out, thanks to you! My cousin has bought six packs already.',
@@ -310,9 +316,16 @@ export const LINES = {
     ...by('Marshal', '{guardian} guards {place}, {way}. Bring a deck that can win a long duel, not only a quick one.'),
   ],
   lordSits: [
-    '{guardian} lives in {place}, {way}, and will duel anybody who dares to walk in. So far, nobody around here has won.',
-    ...by('Marshal', '{guardian}, in {place}, is one of the strongest players in the land. It’s {way}, when you feel ready.'),
-    ...by('Elder', 'I played {guardian} once, in {place}, {way}. I lost, but it was the best duel of my life.'),
+    '{guardian} sits at the far end of {place}, {way}. It’s a huge keep, and you have one life for all the duels in it.',
+    '{place} is {way}. Do it in one go: if you leave before you’ve beaten {guardian}, only the chests you opened stay open.',
+    ...by('Marshal', 'In {place}, {way}, there’s a fountain right before {guardian}. Save it until you really need it.'),
+    ...by('Elder', 'I got as far as {guardian} once, in {place}, {way}. I had two life left. It was a short duel.'),
+  ],
+  lodgerThere: [
+    '{guardian} isn’t the only one in {place}, {way}. {name} lodges there too, off the way, and has a trove of rare cards.',
+    'They say {name} cheats even worse than {guardian}. Both of them live in {place}, {way}, and they don’t speak.',
+    ...by('Traveler', 'I got lost in {place}, {way}, and ran into {name}. I lost my duel, but I saw the trove behind them.'),
+    ...by('Watch', 'If you beat {name} in {place}, {way}, they’re gone for good and their trove is yours. Nobody has yet.'),
   ],
 
   // Odd things that stand about.

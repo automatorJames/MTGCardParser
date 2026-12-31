@@ -1,5 +1,5 @@
 import { type Area, Ground, openPass, type Site, tileAt } from '../area.ts'
-import { type Guardian, guardianOf, heldBy, holders, lordOf, postOf } from '../guardians/index.ts'
+import { type Guardian, guardianOf, heldBy, holders, lodgerOf, lordOf, postOf } from '../guardians/index.ts'
 import { criers } from '../guardians/crier.ts'
 import type { Girth } from '../mobs.ts'
 import type { Sim } from '../sim.ts'
@@ -21,6 +21,8 @@ const SIGHT = 6, PACE = 2.6
 const BROAD: Girth = [1, 1, 2.4]
 
 export interface Fall { guardian: Guardian; who: Actor; site: Site | null; t: number }
+/** One who lodges in a keep makes less of it: what they say, and then they are off, for good. */
+export const DEPARTS = { said: 0.35, goes: 3.4, over: 5 }
 
 export interface Guardians extends System {
   /** Who holds which pass. */
@@ -140,7 +142,7 @@ export function guardians(): Guardians {
     fell(sim, foe) {
       const g = heldBy(foe.post)
       if (!g) return false
-      if (won(sim, g)) return true
+      if (won(sim, g)) return g.home !== 'lodging'
       yields(sim, foe, g)
       self.fall = { guardian: g, who: foe, site: siteOf(g), t: 0 }
       sim.scene = { x: (foe.x + sim.player.x) / 2, y: (foe.y + sim.player.y) / 2, up: 1.3, near: 0.86 }
@@ -164,6 +166,8 @@ export function guardians(): Guardians {
       for (const key of beaten) {
         const g = guardianOf(key)
         if (!g || won(sim, g)) continue
+        // A lodger who was beaten while the page was away is gone, as systems/deep.ts sees.
+        if (g.home === 'lodging') { sim.beaten.add(postOf(g)); sim.actors = sim.actors.filter(o => o.post !== postOf(g)); continue }
         const s = siteOf(g), a = at.get(key) ?? sim.actors.find(o => o.post === postOf(g))
         sim.beaten.add(postOf(g))
         if (s) openPass(sim.world, s.id)
@@ -173,7 +177,7 @@ export function guardians(): Guardians {
 
     talking: () => !!self.fall,
     // On to the next thing there is to see, or to the end of it.
-    hear() { const f = self.fall; if (f) f.t = f.t < FALL.look ? FALL.look - 0.001 : f.t >= FALL.last ? FALL.over : f.t },
+    hear() { const f = self.fall; if (f?.guardian.home === 'lodging') f.t = Math.max(f.t, DEPARTS.goes - 0.001); else if (f) f.t = f.t < FALL.look ? FALL.look - 0.001 : f.t >= FALL.last ? FALL.over : f.t },
     save: () => ({ free }),
     load(_, saved) { free = [...((saved as { free?: number[] }).free ?? [])] },
   }
@@ -182,6 +186,15 @@ export function guardians(): Guardians {
   function watch(sim: Sim, f: Fall, dt: number) {
     const was = f.t, { guardian: g, who, site } = f, { lines } = g, at = (t: number) => was < t && f.t >= t
     f.t += dt
+    if (g.home === 'lodging') {
+      if (at(DEPARTS.said)) say(sim, who, lines.lose[0])
+      if (at(DEPARTS.goes)) { sim.speech = null; sim.actors = sim.actors.filter(o => o !== who); sim.happenAt('triumph', { x: who.x, y: who.y, region: sim.area.region[0] }) }
+      if (f.t < DEPARTS.over) return
+      self.fall = sim.scene = null
+      sim.shield = SHIELD + sim.kit.calm
+      sim.notice = `${g.name} has packed up and gone. The door to the trove is open.`
+      return
+    }
     if (at(FALL.said)) say(sim, who, lines.lose[0])
     if (site) {
       if (at(FALL.look)) { sim.scene = { x: site.x, y: site.y, up: 1.6, near: 0.92 }; sim.happenAt('rumble', site) }
@@ -217,6 +230,22 @@ export function lord(sim: Sim, hall: Area, seat: Site): Actor {
       me.facing += turnTo(me.facing, off) * (1 - Math.exp(-6 * dt))
     },
     z: DAIS,
+  })
+}
+/** Whoever lodges in a keep, in a room of their own, on the floor like everybody else. */
+export function lodger(sim: Sim, area: Area): Actor {
+  const { land, keep } = area.deep!, g = lodgerOf(land), { x, y } = keep!.lodger, a = actor(sim, g.look, land, g.name, null, x, y)
+  const traits = { behavior: 'guard' as const, look: g.look, name: g.name, strength: 5, life: 20, size: 1, pace: 0, poise: 1, sight: 9, wind: 0, loot: 0, jumps: false, set: null, deck: g.key, girth: BROAD, grip: 1, still: false }
+  return Object.assign(a, {
+    traits, post: postOf(g), facing: Math.PI / 2, lines: [],
+    mind(sim: Sim, me: Actor, dt: number) {
+      const p = sim.player
+      // Beaten they look it; and until then they can't quite keep still. The Temper never comes down.
+      if (sim.beaten.has(me.post!)) me.pose = 4
+      else if (me.look !== 'temper') me.pose = [0, 0, 0, 1, 0, 0, 2, 0, 0, 3][Math.floor(sim.time * 2.2) % 10]
+      if (me.vz !== 0 || me.z > 0) { me.vz -= 21.7 * dt; me.z = Math.max(0, me.z + me.vz * dt); if (me.z === 0) me.vz = 0 }
+      me.facing += turnTo(me.facing, Math.hypot(p.x - me.x, p.y - me.y) < 8 ? Math.atan2(p.y - me.y, p.x - me.x) : Math.PI / 2) * (1 - Math.exp(-6 * dt))
+    },
   })
 }
 /** How high the dais stands over the floor. */

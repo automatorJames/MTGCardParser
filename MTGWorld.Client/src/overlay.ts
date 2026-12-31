@@ -252,7 +252,7 @@ export class Overlay {
     g.font = head
     w = Math.round(Math.max(w, g.measureText(of.name).width) + 28)
     const h = lines.length * high + 34
-    const x = Math.round(Math.max(8, Math.min(this.canvas.width - w - 8, at.x - w / 2))), y = Math.round(Math.max(8, at.y - h - 8))
+    const x = Math.round(Math.max(8, Math.min(this.canvas.width - w - 8, at.x - w / 2))), y = Math.round(Math.max(60, at.y - h - 8)) // (Below the bar at the top.)
     const tail = Math.round(Math.max(x + 14, Math.min(x + w - 14, at.x)))
     this.said = { x, y, w, h }
     g.fillStyle = '#1d1426'

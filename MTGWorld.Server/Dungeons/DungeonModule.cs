@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MTGDuel.Server.Cards;
 using MTGDuel.Server.Hubs;
 using MTGDuel.Server.Play;
 
@@ -7,6 +8,7 @@ namespace MTGWorld.Server;
 /// <summary>
 /// The dungeons: what is at the end of each, and the life a player has left in the one they are in, which goes along with them from duel to
 /// duel. A duel there is told by its place (<see cref="Challenge.Place"/>), dungeon/12/3 for the fourth in the way and dungeon/12/boss for the last.
+/// The keeps are the greatest of them: at their end is a guardian, who is met as one (<see cref="GuardianModule"/>), but with the life that is left.
 /// </summary>
 public sealed class DungeonModule : IWorldModule
 {
@@ -15,10 +17,11 @@ public sealed class DungeonModule : IWorldModule
     readonly Market _market;
     readonly Calendar _calendar;
     readonly MatchRegistry _matches;
+    readonly CardPool _pool;
 
-    public DungeonModule(WorldStore store, WorldGame game, Market market, Calendar calendar, MatchRegistry matches)
+    public DungeonModule(WorldStore store, WorldGame game, Market market, Calendar calendar, MatchRegistry matches, CardPool pool)
     {
-        (_store, _game, _market, _calendar, _matches) = (store, game, market, calendar, matches);
+        (_store, _game, _market, _calendar, _matches, _pool) = (store, game, market, calendar, matches, pool);
         _matches.Ended += x => Over(_matches, x);
     }
 
@@ -48,7 +51,7 @@ public sealed class DungeonModule : IWorldModule
     {
         public DungeonDoor Door => new(Key, Kind, Depth, Land);
         public DungeonPrize What => JsonSerializer.Deserialize<DungeonPrize>(Prize, WorldStore.Json);
-        public string Boss => Bosses.Of(Kind, Door.Castle, Land).Name;
+        public string Boss => Keeps.Of(Key) is { } keep ? Guardians.Of(keep.Lord).Name : Bosses.Of(Kind, Door.Castle, Land).Name;
     }
     /// <summary>Flasks is how many of theirs they have drunk.</summary>
     sealed record RunRow(string Key, int Life, int Most, bool Drunk, bool Dueling, int Flasks);
@@ -61,10 +64,30 @@ public sealed class DungeonModule : IWorldModule
     {
         Dungeons.Open(at, w.Released(player));
         if (Known(w, player, at.Key) is { } known)
-            return known;
+            return Fallen(w, player, known);
         var prize = JsonSerializer.Serialize(Dungeons.Prize(Random.Shared, at, w.Released(player), _market, _calendar), WorldStore.Json);
         w.Execute("insert WorldDungeon (PlayerId, [Key], Kind, Depth, Land, Prize) values (@player, @Key, @Kind, @Depth, @Land, @prize)", new { player, at.Key, at.Kind, at.Depth, at.Land, prize });
-        return Known(w, player, at.Key);
+        return Fallen(w, player, Known(w, player, at.Key));
+    }
+
+    /// <summary>The lord of a keep is a guardian, and may have been beaten before there was more to their keep than a hall.</summary>
+    static Row Fallen(Work w, int player, Row row) =>
+        row.Beaten is null && Keeps.Of(row.Key) is { } keep && w.Execute("update WorldDungeon set Beaten = g.At from WorldDungeon d join WorldGuardian g on g.PlayerId = d.PlayerId and g.Guardian = @Lord where d.PlayerId = @player and d.[Key] = @Key", new { player, keep.Lord, row.Key }) > 0
+            ? Known(w, player, row.Key) : row;
+
+    /// <summary>Who of those who lodge in the keeps has been beaten.</summary>
+    internal static IReadOnlyList<string> Lodgers(Work w, int player) => w.Query<string>("select distinct Subject from WorldDeed where PlayerId = @player and Kind = 'lodger'", new { player });
+
+    /// <summary>
+    /// The lord or the lodger of the keep the player is in is about to be dueled, or only looked at: the life they have left, which they sit down with. Null if they aren't in there.
+    /// </summary>
+    internal static int? Carried(Work w, int player, string guardian, bool begins)
+    {
+        if (Keeps.With(guardian) is not { } keep || Running(w, player) is not { } run || run.Key != keep.Key)
+            return null;
+        if (begins)
+            w.Execute("update WorldDungeonRun set Dueling = 1 where PlayerId = @player", new { player });
+        return run.Life;
     }
 
     static bool HasBeaten(Work w, int player, string place) =>
@@ -76,6 +99,11 @@ public sealed class DungeonModule : IWorldModule
     {
         at = Dungeons.Checked(at);
         var (row, released) = _store.Together(w => (Settled(w, player, at), w.Released(player)));
+        if (Keeps.Of(row.Key) is { } keep)
+        {
+            var lord = Guardians.Of(keep.Lord);
+            return new(row.Key, lord.Name, Guardians.At(lord, released).DeckName, Balance.Sides(Guardians.Challenge(lord, released, null), 0).Theirs, Most(row.Door, _store.Together(w => Gear.On(w, player))), row.What, Named(row.What.Pack), row.Beaten is not null);
+        }
         var with = Dungeons.Boss(row.Door, released);
         var worn = _store.Together(w => Gear.Worn(w, player));
         return new(row.Key, with.Foe, with.Own.DeckName, Gear.Dress(worn, new(0, 0, 0, []), Balance.Sides(with, 0).Theirs, true).Theirs, Most(row.Door, Gear.Sum(worn)), row.What, Named(row.What.Pack), row.Beaten is not null);
@@ -108,7 +136,7 @@ public sealed class DungeonModule : IWorldModule
     {
         if (_store.Together(w => Running(w, player)) is { } run && run.Life >= run.Most)
             throw new RefusedException("You have all your life already. Save the fountain for when you\u2019ve lost some.");
-        if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Draught })) == 0)
+        if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Drink(Running(w, player)?.Key ?? "") })) == 0)
             throw new RefusedException("You have drunk from this fountain already.");
         return _game.Now(player);
     }
@@ -136,16 +164,19 @@ public sealed class DungeonModule : IWorldModule
     /// <summary>Opens a chest in the dungeon the player is in. The great one, which is 3, is only to be had once whoever stands before it is beaten, and a turnkey's once they are.</summary>
     public DungeonBox Open(int player, DungeonBoxed what)
     {
-        if (what.Box is < 0 or >= Dungeons.FirstKeyed + Dungeons.Turnkeys)
+        var keep = Keeps.Of(what.Key);
+        if (what.Box < 0 || what.Box >= (keep is null ? Dungeons.FirstKeyed + Dungeons.Turnkeys : Dungeons.MostBoxes))
             throw new RefusedException("There is no such chest.");
         var (row, run) = _store.Together(w => (Known(w, player, what.Key ?? ""), Running(w, player)));
         if (row is null || run?.Key != row.Key)
             throw new RefusedException("You aren\u2019t in there.");
-        if (what.Box >= Dungeons.FirstKeyed && !_store.Together(w => HasBeaten(w, player, Dungeons.Turnkey(row.Key, what.Box - Dungeons.FirstKeyed))))
+        if (what.Box is >= Dungeons.FirstTrove and < Dungeons.FirstMore)
+            return Trove(player, keep, what.Box);
+        if (what.Box is >= Dungeons.FirstKeyed and < Dungeons.FirstTrove && !_store.Together(w => HasBeaten(w, player, Dungeons.Turnkey(row.Key, what.Box - Dungeons.FirstKeyed))))
             throw new RefusedException("This chest is locked. Win the duel against whoever has the key first.");
         if (what.Box != 3)
         {
-            var found = _game.Find(player, new Found(Dungeons.Rarity(what.Box, row.Depth), $"{row.Key}/box/{what.Box}", row.Door.Castle ? "a castle\u2019s chest" : "a dungeon\u2019s chest"));
+            var found = _game.Find(player, new Found(Dungeons.Rarity(what.Box, row.Depth), $"{row.Key}/box/{what.Box}", row.Door.Castle ? "a castle\u2019s chest" : row.Door.Keep ? "a keep\u2019s chest" : "a dungeon\u2019s chest"));
             return new(found.Card, null, 0, found.Coins, found.Player);
         }
         if (row.Beaten is null)
@@ -161,16 +192,41 @@ public sealed class DungeonModule : IWorldModule
                 DraftStore.AddPacks(w, player, x.Pack, x.Packs, "dungeon");
             if (x.Coins > 0)
                 w.Coins(player, x.Coins);
-            w.Deed(player, "dungeon", row.Kind, 1, new { place = row.Key, depth = row.Depth, castle = row.Door.Castle, card = x.Card, pack = x.Pack, packs = x.Packs, coins = x.Coins });
+            // A guardian is a greater deed than any dungeon, and is one already.
+            w.Deed(player, row.Door.Keep ? "hold" : "dungeon", row.Kind, 1, new { place = row.Key, depth = row.Depth, castle = row.Door.Castle, card = x.Card, pack = x.Pack, packs = x.Packs, coins = x.Coins });
             return x;
         });
         return new(prize?.Card, prize?.Pack, prize?.Packs ?? 0, prize?.Coins ?? 0, _game.Now(player), Named(prize?.Pack));
     }
 
+    /// <summary>One of the three chests of the lodger's trove, once they are beaten: worth more than anything else that is found.</summary>
+    DungeonBox Trove(int player, Keep keep, int box)
+    {
+        var lodger = Guardians.Of(keep.Lodger).Name;
+        var (cards, pack, packs, coins) = _store.Together(w =>
+        {
+            if (!Lodgers(w, player).Contains(keep.Lodger))
+                throw new RefusedException($"This belongs to {lodger}. Win the duel against them first.");
+            var place = $"{keep.Key}/trove/{box}";
+            if (w.Execute("insert WorldFound (PlayerId, Place, At) select @player, @place, sysutcdatetime() where not exists (select 1 from WorldFound with (updlock, holdlock) where PlayerId = @player and Place = @place)", new { player, place }) == 0)
+                return ([], null, 0, 0);
+            var x = Dungeons.Trove(Random.Shared, box, keep, w.Released(player), _market, _pool, _calendar);
+            foreach (var (card, foil) in x.Cards)
+                w.Gain(player, new NewCopy(card, "found", $"{lodger}\u2019s trove", Foil: foil));
+            if (x.Pack is not null)
+                DraftStore.AddPacks(w, player, x.Pack, x.Packs, "trove");
+            if (x.Coins > 0)
+                w.Coins(player, x.Coins);
+            w.Deed(player, "trove", keep.Lodger, 1, new { place, cards = x.Cards.Select(c => c.Card), pack = x.Pack, packs = x.Packs, coins = x.Coins });
+            return x;
+        });
+        return new(cards.Count > 0 ? cards[0].Card : null, pack, packs, coins, _game.Now(player), Named(pack), cards.Count > 1 ? [.. cards.Skip(1).Select(x => x.Card)] : null);
+    }
+
     /// <summary>Whoever is met in the dungeon the player is in meets them with the life they have left; and the one at the end is who the server says it is.</summary>
     public Challenge Meet(int player, Challenge with)
     {
-        if (with.Place is not { } place || !(place.StartsWith("dungeon/") || place.StartsWith("castle/")))
+        if (with.Place is not { } place || !Dungeons.Inside(place))
             return null;
         return _store.Together(w =>
         {
@@ -210,6 +266,16 @@ public sealed class DungeonModule : IWorldModule
 
     public void With(Work w, Deed deed)
     {
+        if (deed.Kind == "duel" && Guardians.Named(deed.Subject) is { } guardian && Keeps.With(guardian.Key) is { } keep)
+        {
+            if (Running(w, deed.Player) is not { } there || there.Key != keep.Key)
+                return;
+            if (deed.Get<bool?>("won") != true)
+                w.Execute("delete WorldDungeonRun where PlayerId = @Player", new { deed.Player });
+            else if (guardian.Key == keep.Lord)
+                w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, keep.Key });
+            return;
+        }
         if (deed.Kind != "duel" || deed.Get<string>("place") is not { } place || Running(w, deed.Player) is not { } run || !place.StartsWith($"{run.Key}/"))
             return;
         if (deed.Get<bool?>("won") != true)
@@ -218,5 +284,5 @@ public sealed class DungeonModule : IWorldModule
             w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, run.Key });
     }
 
-    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player) is { } x ? new DungeonRunView(x.Key, x.Life, x.Most, x.Drunk, x.Dueling, Math.Max(0, Gear.On(w, player).Flask - x.Flasks)) : null));
+    public object View(int player) => _store.Together(w => new DungeonPart(Running(w, player) is { } x ? new DungeonRunView(x.Key, x.Life, x.Most, x.Drunk, x.Dueling, Math.Max(0, Gear.On(w, player).Flask - x.Flasks)) : null, Lodgers(w, player)));
 }

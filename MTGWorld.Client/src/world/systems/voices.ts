@@ -150,7 +150,7 @@ export function voices(): Voices {
         if (!g) continue
         fallen.add(post)
         const at = sim.world.sites.find(s => (g.home === 'pass' ? s.pass && sim.mobs.find(a => a.post === post) && Math.hypot(sim.mobs.find(a => a.post === post)!.x - s.x, sim.mobs.find(a => a.post === post)!.y - s.y) < 16 : s.kind === 'keep' && (g.colors.length ? s.region === g.colors[0] : s.region === 8)))
-        done(sim, 'guardian', { guardian: g.name, place: at?.name.replace(/^The /, 'the ') }, { day: released < 0 ? null : sim.day, id: post })
+        done(sim, g.home === 'lodging' ? 'lodger' : 'guardian', { guardian: g.name, place: at?.name.replace(/^The /, 'the ') }, { day: released < 0 ? null : sim.day, id: post })
       }
       if (released < 0) released = sim.released
       if (sim.released > released) { released = sim.released; const by = deeds.findLast(d => d.kind === 'guardian' && d.day === sim.day); done(sim, 'set', { set: SET_NAMES[released], guardian: by?.b.guardian }) }

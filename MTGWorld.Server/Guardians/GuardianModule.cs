@@ -42,7 +42,7 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
         world.MapPost("/players/{id:int}/guardians/{key}/duel", (int id, string key, GuardianDuel body) => Begin(id, key, body.Place));
         world.MapPost("/players/{id:int}/guardians/{key}/choose", (int id, string key, GuardianChoice body) => Choose(id, key, body.Card));
         // For the scales (tools/world/scales): everyone's deck as it is with so many sets out.
-        world.MapGet("/guardians", (int released) => Guardians.All.Select(x => new { x.Key, x.Name, Deck = _guardians.Fitted(x, released).Deck, Guardians.At(x, released).Ahead }));
+        world.MapGet("/guardians", (int released) => Guardians.All.Concat(Guardians.Lodgers).Select(x => new { x.Key, x.Name, Deck = _guardians.Fitted(x, released).Deck, Guardians.At(x, released).Ahead }));
     }
 
     sealed record Row(string Guardian, DateTime At, int? Set, int Coins, string Offer, string Chosen)
@@ -59,25 +59,35 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
     {
         var x = Guardians.Of(key);
         var (beaten, released) = store.Together(w => (Beaten(w, player), w.Released(player)));
-        var with = Guardians.Challenge(x, released, null);
+        var with = Guardians.Challenge(x, released, null) with { Carried = store.Together(w => DungeonModule.Carried(w, player, key, false)) };
         var (you, them) = Balance.Sides(with, Links.Count(store, player));
-        return new(key, Guardians.Stage(released), Guardians.At(x, released).DeckName, you, them, with.House ?? [], Coins(beaten.Count), released + 1 < calendar.Sets.Count ? calendar.Sets[released + 1].Name : null, beaten.Any(b => b.Guardian == key));
+        return new(key, Guardians.Stage(released), Guardians.At(x, released).DeckName, you, them, with.House ?? [], Coins(beaten.Count), released + 1 < calendar.Sets.Count ? calendar.Sets[released + 1].Name : null, beaten.Any(b => b.Guardian == key) || Gone(player, key));
     }
+
+    /// <summary>Whether that is somebody who lodged in a keep, and was beaten.</summary>
+    bool Gone(int player, string key) => Guardians.Lodgers.Any(x => x.Key == key) && store.Together(w => DungeonModule.Lodgers(w, player)).Contains(key);
 
     public DuelView Begin(int player, string key, string place)
     {
         var x = Guardians.Of(key);
         var (beaten, released) = store.Together(w => (Beaten(w, player), w.Released(player)));
-        if (beaten.Any(b => b.Guardian == key))
+        if (beaten.Any(b => b.Guardian == key) || Gone(player, key))
             throw new RefusedException($"{x.Name} was beaten fair and square, and doesn\u2019t care to go through it again.");
-        return duels.Begin(player, Guardians.Challenge(x, released, place), _guardians.Fitted(x, released));
+        // Whoever is in a keep brings to its lord what life they have left. If a duel is on already, that is the one they get, and this says nothing.
+        return duels.Begin(player, Guardians.Challenge(x, released, place) with { Carried = store.Together(w => DungeonModule.Carried(w, player, key, true)) }, _guardians.Fitted(x, released));
     }
 
     /// <summary>They fall with the duel itself, and so does a set come out with whatever it still took.</summary>
     public void With(Work w, Deed deed)
     {
         if (deed.Kind == "duel" && deed.Get<bool?>("won") == true && Guardians.Named(deed.Subject) is { } guardian)
-            Fall(w, deed.Player, guardian, deed.Get<string>("place"));
+        {
+            // One who only lodges in a keep brings no set nearer: what there is for it lies behind them.
+            if (!Guardians.Lodgers.Contains(guardian))
+                Fall(w, deed.Player, guardian, deed.Get<string>("place"));
+            else if (!DungeonModule.Lodgers(w, deed.Player).Contains(guardian.Key))
+                w.Deed(deed.Player, "lodger", guardian.Key, 1, new { foe = guardian.Name, place = deed.Get<string>("place") });
+        }
         _stir.Tell(w, deed);
     }
 

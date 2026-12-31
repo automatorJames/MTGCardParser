@@ -176,7 +176,7 @@ public sealed class GearModule(WorldStore store, WorldGame game) : IWorldModule
     {
         // A draft's place is a number.
         var place = deed.Kind is "duel" or "found" ? deed.Get<string>("place") ?? "" : "";
-        var inside = place.StartsWith("dungeon/") || place.StartsWith("castle/");
+        var inside = Dungeons.Inside(place);
         return deed.Kind switch
         {
             // A guardian has a deed of their own.
@@ -184,6 +184,9 @@ public sealed class GearModule(WorldStore store, WorldGame game) : IWorldModule
                 (inside && place.Contains("/turnkey") ? Turnkey : Duel, inside ? Deep : Road, "won", deed.Get<string>("foe") ?? deed.Subject),
             "guardian" => (1, Grand, "won", deed.Get<string>("foe")),
             "dungeon" => (deed.Get<bool>("castle") ? 1 : Dungeon, deed.Get<bool>("castle") ? Grand : Deep, "found", deed.Get<bool>("castle") ? "a castle\u2019s great chest" : "a dungeon\u2019s great chest"),
+            // What is at the end of a keep, and what whoever lodges in it leaves behind.
+            "hold" => (1, Grand, "found", "a keep\u2019s great chest"),
+            "lodger" => (1, Grand, "won", deed.Get<string>("foe")),
             "found" when place.StartsWith("den/") => (Hoard, Deep, "found", "a dragon\u2019s hoard"),
             "found" when place.Length > 0 => (Chest, inside ? Deep : Road, "found", place.StartsWith("cache/") ? "a hiding place" : "a chest"),
             "dug" => (Dug, Deep, "found", "a hole in the ground, by a torn map"),
