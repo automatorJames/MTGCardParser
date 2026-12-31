@@ -472,6 +472,8 @@ public sealed class CorpusLowering
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
         // "When you play a card this way, …", "whenever you attack this turn, …": set up by the ability before it (SetUpLater).
         abilities = SetUpLater.Restore(abilities, merge: fromReminders.Count == 0);
+        // "When that creature dies this turn, you gain 3 life. Target creature you control fights that creature" (AfterItIsSetUp).
+        abilities = AfterItIsSetUp.Restore(abilities, line.SourceText.FormattedText);
         // "The token enters tapped and attacking": the one just made, not every token from then on (HowTheTokenEnters).
         abilities = HowTheTokenEnters.Restore(abilities, merge: fromReminders.Count == 0);
         // "If you do, create a token. It gains haste. Exile it …": said under the same "if" (UnderTheSameIf).
