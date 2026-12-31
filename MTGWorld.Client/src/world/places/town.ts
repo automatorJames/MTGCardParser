@@ -9,6 +9,7 @@ import { ownerOf } from '../rooms/dwellings.ts'
 import type { Actor } from '../sim/types.ts'
 import { atGate, gateOf } from '../robbers/gates.ts'
 import type { Night } from '../systems/night.ts'
+import { splendorOf } from '../shop.ts'
 import { makeTown, trodden } from '../town.ts'
 
 /** After dark whoever comes is met at the gate (robbers/gates.ts). */
@@ -20,7 +21,7 @@ export const town: Place = {
 }
 
 export function enterTown(sim: Sim, site: Site) {
-  const a = makeTown(site), folk: Actor[] = []
+  const a = makeTown(site, splendorOf(sim.world, site)), folk: Actor[] = []
   // Past the six with a purpose, a door leads to somebody's cottage.
   a.houses.forEach((h, i) => { const door = a.sites[i]; if (door.kind === 'door' && door.id > 5) h.owner = ownerOf(sim, site, door) })
   // The same people live there each time.

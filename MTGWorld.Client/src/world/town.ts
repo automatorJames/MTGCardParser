@@ -1,6 +1,7 @@
 import { type Area, Ground, type Site, SOLID, tileAt } from './area.ts'
 import { THINGS, WARES } from './people.ts'
 import { hash2, rng } from './rng.ts'
+import type { Splendor } from './shop.ts'
 import { boastOf } from './towns/boasts.ts'
 import { Pen } from './towns/pen.ts'
 import { HEIGHT, PLANS } from './towns/plans.ts'
@@ -10,7 +11,7 @@ const DOORS = ['Card Shop', 'The Inn', 'Duelists\u2019 Hall', 'Elder\u2019s Hous
 const MOVED = [0, 1, 2, 5, 7, 3, 4, 6, 8]
 
 /** The inside of one town at true scale, after the plan of its land (towns/plans.ts): its number among them (Site.which) says which way about, and what it is known for. */
-export function makeTown(site: Site): Area {
+export function makeTown(site: Site, _splendor: Splendor = 0): Area {
   const plan = PLANS[site.region], nth = site.which ?? 0, r = rng(5000 + site.id * 77), h = HEIGHT, pen = new Pen(site, plan.w, h, nth % 2 === 1, plan.off), { area } = pen, { w, ground, blocked, props, hurdle, level } = area
   plan.lie?.(pen)
   plan.ways(pen)

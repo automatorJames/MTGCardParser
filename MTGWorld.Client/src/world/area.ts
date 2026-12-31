@@ -54,6 +54,8 @@ export interface House {
   floors: number
   /** Who lives in it, if that is to be seen from outside: their calling, as in world/rooms/dwellings.ts. */
   owner?: string
+  /** How grand it is, if it is the card shop (Splendor in shop.ts). */
+  splendor?: number
 }
 
 /**
