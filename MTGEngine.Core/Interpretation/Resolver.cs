@@ -592,6 +592,11 @@ public static class Resolver
                 else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.Kinds?.Any(k => k.Vocabulary == "TokenWord") == true
                     && ctx.Last is { Count: > 0 } justMade && justMade.All(x => x.IsObject && x.Object != ctx.Source && state.Object(x.Object.Value) is { IsToken: true, Zone: Zone.Battlefield }))
                     matches = Candidates(selector2.Filter, ctx).Where(obj => !justMade.Contains(TargetRef.Of(obj.Id)) && Filters.Matches(state, selector2.Filter, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
+                // "Exile up to one other target creature until this vehicle leaves the battlefield. If a creature is put into exile this
+                // way, return each other card exiled with this vehicle" (Mysterious Limousine): other than those just exiled.
+                else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) == true
+                    && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("ExiledThisWay"), out var justExiled))
+                    matches = matches.Where(x => !justExiled.Contains(TargetRef.Of(x))).ToImmutableList();
                 // "Target player reveals a card at random from their hand", "reveals two cards at random": that many of them,
                 // taken at random rather than the first ones.
                 if (selector2.Quantifier == Quantifier.Count && ctx.Game is not null && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
