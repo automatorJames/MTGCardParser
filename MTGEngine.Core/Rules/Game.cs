@@ -2321,7 +2321,9 @@ public sealed partial class Game
                 Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } tapped } =>
                     All(tapped).Count(x => x.Zone == Zone.Battlefield && !x.Tapped && (x.Id != source.Id || !costs.Any(c => c is TapSelf))),
                 RemoveCounters { Objects: null or Self, Counters: { Kind: { } kind, Count: Variable } } => source.CountersOf(kind),
-                RemoveCounters { Objects: ObjectSelector among, Counters: { Kind: { } kind, Count: Variable } } => All(among).Sum(x => x.CountersOf(kind)),
+                // (From among them all, or from one of them: "remove x counters from an artifact or creature you control", Moxite Refinery.)
+                RemoveCounters { Objects: ObjectSelector among, Counters: { Count: Variable } removed } => All(among).Select(x => removed.Kind is { } kind ? x.CountersOf(kind) : x.CountersInAll).ToList() is var held
+                    && among.Quantifier == Quantifier.Any ? held.DefaultIfEmpty().Max() : held.Sum(),
                 Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } } sacrifice => SacrificeCandidates(sacrifice, player, source.Id).Count(),
                 Reveal { What: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } revealed } => All(revealed).Count(),
                 Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } exiled } => All(exiled).Count(),

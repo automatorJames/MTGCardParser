@@ -1922,6 +1922,21 @@ public static class Interpreter
                 var anyNumber = removeAll.Counters.Count is Special { Kind: "AnyNumber" };
                 var few = all || anyNumber ? int.MaxValue : Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1;
                 var upToFew = removeAll.Counters.Prefix == "UpTo";
+                // "Remove three counters from among creatures you control" (Tayam): of which of them is the remover's to say.
+                if (!all && !anyNumber && removeAll.Objects is ObjectSelector { Quantifier: Quantifier.All })
+                {
+                    removed = CounterRemoval.FromAmong(game, ctx.Controller, objects, null, upToFew ? 0 : few, few);
+                    objects = [];
+                }
+                // "Remove a counter from a permanent you control" (Soul Diviner), "x counters from an artifact or creature you control" (Moxite
+                // Refinery): one that has as many, which the remover says. (The first that had any lost it.)
+                if (removeAll.Objects is ObjectSelector { Quantifier: Quantifier.Any } && objects.Count > 0)
+                {
+                    var having = objects.Where(id => state.Object(id)?.CountersInAll >= (all || anyNumber || upToFew ? 1 : Math.Max(few, 1))).Select(TargetRef.Of).ToImmutableList();
+                    var one = having.Count <= 1 ? having.FirstOrDefault()
+                        : game.Decide(new ChooseTargets(ctx.Controller, few == 1 ? "Remove a counter from" : "Remove counters from", having, 1, 1)).Targets?.Where(having.Contains).ToList() is [var picked, ..] ? picked : having[0];
+                    objects = having.Count == 0 ? [] : [one.Object.Value];
+                }
                 // "Remove up to three counters from target creature": of which kinds is the remover's to say (CounterRemoval).
                 if (!all && !anyNumber)
                     foreach (var id in objects)
@@ -1968,21 +1983,12 @@ public static class Interpreter
                 return ctx with { LastAmount = removed };
             }
 
-            // "Remove up to three stun counters from among all permanents": so many in all, from which of them the remover's choice.
-            case RemoveCounters { Counters: { Kind: { } amongKind, Prefix: "UpTo", Count: { } most }, Objects: ObjectSelector { Quantifier: Quantifier.All } among }:
+            // "Remove up to three stun counters from among all permanents", "two +1/+1 counters from among creatures you control" (Hopeful Initiate),
+            // "one or more", "any number of": so many in all, from which of them the remover's choice. (Two were taken from each.)
+            case RemoveCounters { Counters: { Kind: not null } counted, Objects: ObjectSelector { Quantifier: Quantifier.All } among } when CounterRemoval.IsFromAmong(counted):
             {
-                var left = Quantities.Evaluate(most, ctx) ?? 0;
-                var taken = 0;
-                foreach (var id in Resolver.Objects(among, ctx))
-                    if (left > taken && state.Object(id)?.CountersOf(amongKind) is > 0 and var have)
-                    {
-                        var limit = Math.Min(have, left - taken);
-                        var take = Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {amongKind} counters from {state.Object(id).Card.Name}?", 0, limit, id)).Number, 0, limit);
-                        if (take == 0)
-                            continue;
-                        game.Emit(new CountersChanged(id, amongKind, -take));
-                        taken += take;
-                    }
+                var (least, most) = CounterRemoval.Bounds(counted, ctx);
+                var taken = CounterKindOf(counted.Kind, ctx) is { } amongKind ? CounterRemoval.FromAmong(game, ctx.Controller, Resolver.Objects(among, ctx), amongKind, least, most) : 0;
                 RecordRemoved(game, ctx, taken);
                 return ctx with { LastAmount = taken };
             }
@@ -7535,6 +7541,9 @@ public static class Interpreter
         // "You may remove a +1/+1 counter from each of two creatures you control" (Dyadrine) with one that has any.
         RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: var needed }, UpTo: false } countered } =>
             Resolver.Objects(countered with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count < needed,
+        // "You may remove three quest counters from among permanents you control. When you do, …" (Overseer of Vault 76) with two in all.
+        RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.All } group, Counters: { Kind: { } kind, Count: Fixed { Value: > 1 and var asked }, Prefix: not "UpTo" } } =>
+            Resolver.Objects(group, ctx with { Controller = chooser }).Sum(id => ctx.State.Object(id)?.CountersOf(kind) ?? 0) < asked,
         // "You may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand Unifier) with none of that
         // type revealed: nothing to ask.
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } with } pick }
