@@ -2,7 +2,7 @@ import type { Area } from '../area.ts'
 import { hash2 } from '../rng.ts'
 import { type Soul, type Spot, soulsIn } from '../talk/who.ts'
 
-// People in the card shops and the Duelists\u2019 Halls who have their binder with them and want to trade: cards for cards, and never a
+// People in the card shops who have their binder with them and want to trade: cards for cards, and never a
 // coin. Who of them it is on which day is settled here, and how each of them talks. What is in a binder, what they are after and what
 // they agree to is for the server to say (MTGWorld.Server/Shops/Traders.cs), and so is whether they are shrewd or easygoing.
 
@@ -12,7 +12,7 @@ export const TRADING: readonly Spot[] = ['store', 'hall']
 /** How often there is nobody in a place who wants to trade, and how often one; otherwise it is two, and never more (Traders.MostPlace). */
 export const NOBODY = 0.35, ONE = 0.45
 
-/** Those who want to trade on a day, in the shop or the hall of a town: the same ones all day. Whoever works there doesn't. */
+/** Those who want to trade on a day, of those who are about in a town's shop or of those at its tables: the same ones all day. Whoever works there doesn't. */
 export function tradersIn(world: Area, town: number, spot: Spot, day: number): Soul[] {
   const salt = TRADING.indexOf(spot), seed = (world.seed ?? 0) * 31 + salt * 977 + 5
   if (salt < 0) return []

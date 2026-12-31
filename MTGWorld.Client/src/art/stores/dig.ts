@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { arch, card, CREAM, disc, FRAMES, front, game, GOLD, INK, letters, long, PACKS, plot, row, sides, some, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { arch, card, CREAM, disc, FRAMES, game, GOLD, INK, letters, long, PACKS, row, some, type V3 } from './kit.ts'
 
 // The store of the flats: a dig that found cards and stopped looking for anything else. It is kept inside what they were digging up.
 
@@ -12,18 +13,24 @@ const CLOTHS: [RGB, RGB][] = [['#3f8f8c', '#f0e0b8'], ['#c8563a', '#f0d890'], ['
 export const cloths = (seed: number) => CLOTHS[seed % CLOTHS.length]
 const bone = (m: Model, p: V3[], k: number, thin = 0.8) => { for (let i = 1; i < p.length; i++) { m.tube(p[i - 1], p[i], k * thin ** (i - 1), k * thin ** i, 8, BONE); m.soft(...p[i], k * thin ** i * 1.08, k * thin ** i * 1.08, k * thin ** i * 1.08, BONE, () => 0.5) } }
 
-export function digShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 41), [a, b] = cloths(seed), top = 2.7
-  plot(m, 6, w, h, SAND, 6, { skin: 'plain' })
-  // Sand, with a way worn through it, and the marks of whoever goes about here at night.
-  m.box(1, -0.05, 1, w - 2, 0.05, h - 1.72, SAND); for (let i = 0; i < 90; i++) { const x = 1.1 + r() * (w - 2.5), z = 1.1 + r() * (h - 2.9); m.box(x, 0, z, 0.1 + r() * 0.35, 0.004, 0.03 + r() * 0.03, lit(SAND, r() < 0.5 ? 0.9 : 1.06)) } for (let i = 0; i < 14; i++) { const z = h - 1.6 - i * 0.24; if (z < 8.2) break; for (const s of [-1, 1]) m.box(w / 2 + 1.1 + s * 0.07 + Math.sin(i) * 0.06, 0.002, z + (s < 0 ? 0.12 : 0), 0.07, 0.006, 0.1, lit(SAND, 0.78)) }
-  m.box(0.75, 0, 0.66, w - 1.5, top, 0.34, mix(SAND, CLAY, 0.28)); for (let j = 0; j < 5; j++) for (let x = 1; x < w - 1.1; ) { const l = 0.5 + r() * 0.9, e = Math.min(w - 1, x + l); m.box(x, 0.1 + j * 0.5, 1, e - x - 0.03, 0.42 - r() * 0.12, 0.03, lit(mix(SAND, CLAY, 0.15 + j * 0.05 + r() * 0.12), 0.95)); x = e }
-  sides(m, w, h, top, mix(SAND, CLAY, 0.22), lit(SAND, 0.8), { low: 0.4 }); front(m, w, h, SAND, CLAY, hex('#c8fff0'), [a, b])
-  // Whose house it is: ribs up both walls to a backbone along the top, and between them cloth.
-  for (let i = 0; i < 4; i++) { const z = 1.35 + i * 1.35, y = top + 0.35 - i * 0.28; for (const s of [-1, 1]) { const x = s < 0 ? 1.05 : w - 1.05; bone(m, [[x, 0, z], [x + s * 0.12, y * 0.55, z], [x - s * 0.3, y * 0.95, z - 0.05], [x - s * 1.05, y * 1.12, z - 0.15]], 0.17, 0.82) } }
-  for (let i = 0; i < Math.round(w * 1.2); i++) { const x = 0.95 + i * 0.83; if (x > w - 0.8) break; m.tube([x, top + 0.12, 0.8], [x + 0.6, top + 0.12, 0.8], 0.2, 0.2, 8, BONE); m.tube([x + 0.3, top + 0.2, 0.8], [x + 0.18, top + 0.62, 0.7], 0.12, 0.03, 5, BONE); m.soft(x + 0.7, top + 0.12, 0.8, 0.14, 0.24, 0.24, lit(BONE, 0.93), () => 0.5) }
-  const n = 12, x0 = 1.3, k = (w - 2.6) / n; for (let i = 0; i < n; i++) { const c = i % 2 ? a : b, sag = (u: number) => 2.42 - Math.sin(u * Math.PI) * 0.2, p = i / n, q = (i + 1) / n; m.quad([x0 + i * k, sag(p) - 0.16, 1.72], [x0 + (i + 1) * k, sag(q) - 0.16, 1.72], [x0 + (i + 1) * k, 2.62, 1.03], [x0 + i * k, 2.62, 1.03], c); m.tri([x0 + i * k, sag(p) - 0.16, 1.725], [x0 + (i + 0.5) * k, sag((p + q) / 2) - 0.38, 1.73], [x0 + (i + 1) * k, sag(q) - 0.16, 1.725], lit(c, 0.92)) }
-  return m
+export const digManner = (seed: number): Manner => {
+  const [a, b] = cloths(seed)
+  return {
+    wall: mix(SAND, CLAY, 0.22), cap: lit(SAND, 0.8), stone: SAND, lamp: hex('#c8fff0'), mat: [a, b], step: lit(BONE, 0.82), runner: a, top: 2.7, low: 0.4, ground: { seed: 6, skin: 'plain' },
+    floor(m, { w, h }) {
+      const r = rng(seed + 41 + w)
+      m.box(1, -0.05, 1, w - 2, 0.05, h - 1.72, SAND); for (let i = 0; i < 90; i++) { const x = 1.1 + r() * (w - 2.5), z = 1.1 + r() * (h - 2.9); m.box(x, 0, z, 0.1 + r() * 0.35, 0.004, 0.03 + r() * 0.03, lit(SAND, r() < 0.5 ? 0.9 : 1.06)) } for (let i = 0; i < 14; i++) { const z = h - 1.6 - i * 0.24; if (z < 8.2) break; for (const s of [-1, 1]) m.box(w / 2 + 1.1 + s * 0.07 + Math.sin(i) * 0.06, 0.002, z + (s < 0 ? 0.12 : 0), 0.07, 0.006, 0.1, lit(SAND, 0.78)) }
+    },
+    back(m, { w, top, open }) {
+      const r = rng(seed + 41 + w)
+      m.box(0, 0, 0.66, w, top, 0.34, mix(SAND, CLAY, 0.28)); for (let j = 0; j < 5; j++) for (let x = 1; x < w - 1.1; ) { const l = 0.5 + r() * 0.9, e = Math.min(w - 1, x + l); m.box(x, 0.1 + j * 0.5, 1, e - x - 0.03, 0.42 - r() * 0.12, 0.03, lit(mix(SAND, CLAY, 0.15 + j * 0.05 + r() * 0.12), 0.95)); x = e }
+      if (open) for (let i = 0; i < Math.round(w * 1.2); i++) { const x = 0.95 + i * 0.83; if (x > w - 0.8) break; m.tube([x, top + 0.12, 0.8], [x + 0.6, top + 0.12, 0.8], 0.2, 0.2, 8, BONE); m.tube([x + 0.3, top + 0.2, 0.8], [x + 0.18, top + 0.62, 0.7], 0.12, 0.03, 5, BONE); m.soft(x + 0.7, top + 0.12, 0.8, 0.14, 0.24, 0.24, lit(BONE, 0.93), () => 0.5) }
+      const n = 12, x0 = 1.3, k = (w - 2.6) / n; for (let i = 0; i < n; i++) { const c = i % 2 ? a : b, sag = (u: number) => 2.42 - Math.sin(u * Math.PI) * 0.2, p = i / n, q = (i + 1) / n; m.quad([x0 + i * k, sag(p) - 0.16, 1.72], [x0 + (i + 1) * k, sag(q) - 0.16, 1.72], [x0 + (i + 1) * k, 2.62, 1.03], [x0 + i * k, 2.62, 1.03], c); m.tri([x0 + i * k, sag(p) - 0.16, 1.725], [x0 + (i + 0.5) * k, sag((p + q) / 2) - 0.38, 1.73], [x0 + (i + 1) * k, sag(q) - 0.16, 1.725], lit(c, 0.92)) }
+    },
+    about(m, w, _h, _seed, upper) {
+      for (let i = 0; i < (upper ? 2 : 4); i++) { const z = 1.35 + i * 1.35, y = 2.7 + 0.35 - i * 0.28; for (const s of [-1, 1]) { const x = s < 0 ? 1.05 : w - 1.05; bone(m, [[x, 0, z], [x + s * 0.12, y * 0.55, z], [x - s * 0.3, y * 0.95, z - 0.05], [x - s * 1.05, y * 1.12, z - 0.15]], 0.17, 0.82) } }
+    },
+  }
 }
 
 /** A camel's head and as much of its neck as comes in by the window. */

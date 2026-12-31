@@ -42,8 +42,8 @@ export const LINES = {
     'Each of the golden couriers on the road carries a card. A courier is quick, but it trips now and then, and that’s when to catch it.',
   ],
   tipHall: [
-    'At our Duelists’ Hall, everybody at the tables will duel you once a day. You each stake a card, and the winner keeps both.',
-    'When you’ve got a deck you like, try it at our Duelists’ Hall. The people there each stake a card, the same as creatures on the road do.',
+    'At our card shop, four people at the tables will duel you once a day each. You each stake a card, and the winner keeps both.',
+    'When you’ve got a deck you like, try it at the tables in our card shop. The people there each stake a card, the same as creatures on the road do.',
   ],
   tipSmith: [
     'If one of your cards gets creased, take it to a smith. The smith presses it flat again for a few coins, and it’s worth more afterwards.',
@@ -243,10 +243,10 @@ export const LINES = {
     '{keeper} in {town} says you bought a {card} there. I hope that it’s winning you some duels.',
   ],
   hallWon: [
-    'You beat {foe} at the Duelists’ Hall in {town}, I hear. {foe} will want to play you again.',
+    'You beat {foe} at the card shop in {town}, I hear. {foe} will want to play you again.',
   ],
   hallLost: [
-    '{foe} is telling everybody about beating you at the hall in {town}. Go back tomorrow and win.',
+    '{foe} is telling everybody about beating you at the card shop in {town}. Go back tomorrow and win.',
   ],
   bounty: [
     'You took care of a bounty in {town}, “{bounty}.” People there were very pleased about it.',
@@ -387,7 +387,7 @@ export const LINES = {
     'There’s an outfitter on the square who sells equipment. You can only wear two things at a time, so choose well.',
     'Have you been to the outfitter’s cart yet? It’s never the same four things for long.',
     ...by('Smith', 'The outfitter buys old equipment too, if you’ve something that you don’t wear. You get half of what it cost.'),
-    ...by('Watch', 'Whatever you’re wearing, it’s no use to you in the Duelists’ Hall. In there it’s only cards.'),
+    ...by('Watch', 'Whatever you’re wearing, it’s no use to you at the tables in the card shop. There it’s only cards.'),
   ],
   gearWorn: [
     'I like your {gear}! Is that from the outfitter, or is there a story to it?',
@@ -423,10 +423,10 @@ export const LINES = {
   ],
   smithThere: ['{keeper}, the smith in {town}, pressed the crease out of my best card. You’d never know that it had been bent.'],
   elderThere: ['If you want to know about the guardians, ask {keeper} in {town}. Nobody knows more about the old days.'],
-  marshalThere: ['There’s a Duelists’ Hall in {town} too, {way}, and {keeper} is in charge of it. The players there have other decks than ours.'],
+  marshalThere: ['{keeper} is the marshal at the card shop in {town}, {way}. The players there have other decks than ours.'],
   collector: ['{name} in {town} collects {what}. If you have some that you don’t need, {name} will swap you a card for a few of them.'],
   tradesShop: ['{name} is at {shop} with a binder today, and wants to trade cards. Offer some that you don’t play.', 'If you want to trade cards, look for {name} at {shop}. It has to be today.'],
-  tradesHall: ['{name} is in the Duelists’ Hall today, and wants to trade cards. Take some that you don’t play.'],
+  tradesHall: ['{name} is at the tables in our card shop today, and wants to trade cards. Take some that you don’t play.'],
   neighbor: [
     '{name}, over there, has lived here longer than I have. Have you two talked yet?',
     'Have you talked to {name}, the {trade}? {name} always hears the news before I do.',
@@ -552,7 +552,7 @@ export const LINES = {
   ],
   chapel: ['I light a candle for everybody who’s stuck without enough lands. We go through a lot of candles.', 'You’re welcome to sit here for a while. Most people who come in have just lost a duel.'],
   study: ['There are guardians at the gates between the lands, and one in each keep. Every time one of them loses, the next set of cards comes a good deal nearer.', 'I have a globe here with six lands on it. You can only get from one land to the next by beating whoever guards the gate.'],
-  hall: ['Ask anybody at these tables for a duel. You each stake a card, drawn at random from your decks, and the winner keeps both.', 'If you’d like to play without risking your own cards, try a draft. The poster by the card shop tells you when.'],
+  hall: ['Ask anybody at these tables for a duel. You each stake a card, drawn at random from your decks, and the winner keeps both.', 'If you’d like to play without risking your own cards, try a draft. The poster in the shop tells you when.'],
   nextGoal: [
     'Your next big duel is with {guardian}, at {place}, {way}. Win some smaller ones first, and put the best cards you win into your deck.',
     'Beat {guardian}, at {place}, {way}, and a whole new set of cards comes out. Go when your deck wins more often than it loses.',

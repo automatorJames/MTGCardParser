@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { card, CREAM, disc, FRAMES, front, game, GOLD, INK, letters, long, PACKS, plot, sides, some, tiles, upright, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { card, CREAM, disc, FRAMES, game, GOLD, INK, letters, long, PACKS, some, tiles, upright, type V3 } from './kit.ts'
 
 // The store of the land without a color: a machine that has eaten the shop it stood in. Enamel, steel and rows of little lights.
 
@@ -12,23 +13,31 @@ const PAINT: [RGB, RGB][] = [['#3f7f88', '#58e8e0'], ['#b85a3a', '#ffb84a'], ['#
 const paint = (seed: number) => PAINT[seed % PAINT.length]
 const PINK = hex('#e060b0'), LIME = hex('#58e088')
 
-export function vendShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 71), [c, light] = paint(seed), top = 2.8, mid = Math.floor(w / 2) + 0.5, globe = w === 13
-  plot(m, 8, w, h, lit(STEEL, 0.8), 7, { skin: 'plain' })
-  // White tiles with a colored one now and then, or plates of steel with a ring let in about the globe.
-  if (globe) { tiles(m, w, h, 1, (i, j, r) => lit(mix(STEEL, DARK, 0.35 + r() * 0.12), (i + j) % 2 ? 0.95 : 1.05), 0.03); for (const [k, col, y] of [[2.75, light, 0.006], [2.66, lit(DARK, 1.1), 0.008], [2.3, c, 0.01], [2.18, lit(DARK, 0.9), 0.012]] as [number, RGB, number][]) disc(m, 6.5, y, 4.7, k, col, col === light ? 'glow' : undefined, 36, k * 0.86) }
-  else { tiles(m, w, h, 0.5, (i, j, r) => ((i + j) % 2 ? lit(r() < 0.06 ? c : hex('#cfd6d8'), 0.86 + r() * 0.1) : lit(r() < 0.1 ? c : hex('#7f8c96'), 0.9 + r() * 0.1)), 0.012) }
-  m.box(0.75, 0, 0.68, w - 1.5, top, 0.32, lit(c, 0.75)); m.box(1, 0, 1, w - 2, 0.3, 0.05, DARK)
-  for (let x = 1; x < w - 1; x += 1.0) { m.box(x + 0.02, 0.32, 1, 0.96, 1.5, 0.03, lit(PALE, 0.78 + r() * 0.08)); m.box(x + 0.02, 1.86, 1, 0.96, 0.9, 0.03, lit(c, 0.95 + r() * 0.12)); for (const [u, v] of [[0.08, 0.4], [0.86, 0.4], [0.08, 1.7], [0.86, 1.7]]) m.box(x + u, v, 1.03, 0.04, 0.04, 0.01, STEEL) }
-  m.box(1, 1.8, 1.03, w - 2, 0.05, 0.03, light, 'glow'); m.box(0.7, top, 0.62, w - 1.4, 0.16, 0.46, STEEL)
-  // Pipes that leave the wall and think better of it.
-  for (const [x, y, wide] of [[1.5, 2.3, 1.9], [w - 3.4, 2.45, 1.9]]) { m.tube([x, y, 1.18], [x + wide, y, 1.18], 0.1, 0.1, 8, STEEL); for (const u of [x, x + wide]) { m.tube([u, y - 0.6, 1.18], [u, y + 0.06, 1.18], 0.1, 0.1, 8, STEEL); m.tube([u, y - 0.12, 1.18], [u, y - 0.04, 1.18], 0.13, 0.13, 8, PALE) } disc(m, x + wide / 2, y, 1.34, 0.15, WHITE, undefined, 12); m.tube([x + wide / 2, y, 1.27], [x + wide / 2, y, 1.335], 0.17, 0.17, 12, DARK); m.tube([x + wide / 2, y, 1.345], [x + wide / 2 + 0.07, y + 0.07, 1.345], 0.012, 0.006, 3, hex('#d8443a')) }
-  sides(m, w, h, top, lit(c, 0.8), STEEL, { low: 0.45 })
-  for (const s of [-1, 1]) { const x = s < 0 ? 1.01 : w - 1.03; m.box(x, 0, 1, 0.02, 0.3, h - 1.8, DARK); for (let z = 1.4; z < h * 0.52; z += 0.9) { m.box(x, 0.9, z, 0.02, 0.9, 0.62, PALE); for (let i = 0; i < 6; i++) m.box(x + (s < 0 ? 0.02 : -0.01), 1.5 - (i % 3) * 0.2, z + 0.1 + Math.floor(i / 3) * 0.24, 0.012, 0.09, 0.14, r() < 0.5 ? light : r() < 0.5 ? LIME : DARK, r() < 0.9 ? 'glow' : undefined) } }
-  front(m, w, h, PALE, STEEL, light, [DARK, c])
-  // Arrows on the floor from the door, for those who have never bought anything.
-  for (let i = 0; i < 3; i++) { const z = h - 2.1 - i * 0.55; if (!globe || z > 7.5) m.tri([mid - 0.24, 0.02, z], [mid + 0.24, 0.02, z], [mid, 0.02, z - 0.32], mix(light, DARK, 0.25)) }
-  return m
+export const vendManner = (seed: number): Manner => {
+  const [c, light] = paint(seed)
+  return {
+    wall: lit(c, 0.8), cap: STEEL, stone: lit(STEEL, 0.8), lamp: light, mat: [DARK, c], step: lit(STEEL, 0.9), runner: c, top: 2.8, low: 0.45, ground: { seed: 7, skin: 'plain' },
+    floor(m, { w, h, counter, door }) {
+      const globe = counter && w === 13
+      if (globe) { tiles(m, w, h, 1, (i, j, r) => lit(mix(STEEL, DARK, 0.35 + r() * 0.12), (i + j) % 2 ? 0.95 : 1.05), 0.03); for (const [k, col, y] of [[2.75, light, 0.006], [2.66, lit(DARK, 1.1), 0.008], [2.3, c, 0.01], [2.18, lit(DARK, 0.9), 0.012]] as [number, RGB, number][]) disc(m, 6.5, y, 4.7, k, col, col === light ? 'glow' : undefined, 36, k * 0.86) }
+      else { tiles(m, w, h, 0.5, (i, j, r) => ((i + j) % 2 ? lit(r() < 0.06 ? c : hex('#cfd6d8'), 0.86 + r() * 0.1) : lit(r() < 0.1 ? c : hex('#7f8c96'), 0.9 + r() * 0.1)), 0.012) }
+      // Arrows on the floor from the door, for those who have never bought anything.
+      if (door !== undefined) for (let i = 0; i < 3; i++) { const z = h - 2.1 - i * 0.55, mid = door + 0.5; if (!globe || z > 7.5) m.tri([mid - 0.24, 0.02, z], [mid + 0.24, 0.02, z], [mid, 0.02, z - 0.32], mix(light, DARK, 0.25)) }
+    },
+    back(m, { w, top }) {
+      const r = rng(seed + 71 + w)
+      m.box(0, 0, 0.68, w, top, 0.32, lit(c, 0.75)); m.box(1, 0, 1, w - 2, 0.3, 0.05, DARK)
+      for (let x = 1; x < w - 1; x += 1.0) { m.box(x + 0.02, 0.32, 1, 0.96, 1.5, 0.03, lit(PALE, 0.78 + r() * 0.08)); m.box(x + 0.02, 1.86, 1, 0.96, 0.9, 0.03, lit(c, 0.95 + r() * 0.12)); for (const [u, v] of [[0.08, 0.4], [0.86, 0.4], [0.08, 1.7], [0.86, 1.7]]) m.box(x + u, v, 1.03, 0.04, 0.04, 0.01, STEEL) }
+      m.box(1, 1.8, 1.03, w - 2, 0.05, 0.03, light, 'glow'); m.box(0.7, top, 0.62, w - 1.4, 0.16, 0.46, STEEL)
+      // Pipes that leave the wall and think better of it.
+      for (const [x, y, wide] of [[1.5, 2.3, 1.9], [w - 3.4, 2.45, 1.9]]) { m.tube([x, y, 1.18], [x + wide, y, 1.18], 0.1, 0.1, 8, STEEL); for (const u of [x, x + wide]) { m.tube([u, y - 0.6, 1.18], [u, y + 0.06, 1.18], 0.1, 0.1, 8, STEEL); m.tube([u, y - 0.12, 1.18], [u, y - 0.04, 1.18], 0.13, 0.13, 8, PALE) } disc(m, x + wide / 2, y, 1.34, 0.15, WHITE, undefined, 12); m.tube([x + wide / 2, y, 1.27], [x + wide / 2, y, 1.335], 0.17, 0.17, 12, DARK); m.tube([x + wide / 2, y, 1.345], [x + wide / 2 + 0.07, y + 0.07, 1.345], 0.012, 0.006, 3, hex('#d8443a')) }
+    },
+    about(m, w, h, _, upper) {
+      const r = rng(seed + 73)
+      if (upper) return
+      for (const s of [-1, 1]) { const x = s < 0 ? 1.01 : w - 1.03; m.box(x, 0, 1, 0.02, 0.3, h - 1.8, DARK); for (let z = 1.4; z < h * 0.52; z += 0.9) { m.box(x, 0.9, z, 0.02, 0.9, 0.62, PALE); for (let i = 0; i < 6; i++) m.box(x + (s < 0 ? 0.02 : -0.01), 1.5 - (i % 3) * 0.2, z + 0.1 + Math.floor(i / 3) * 0.24, 0.012, 0.09, 0.14, r() < 0.5 ? light : r() < 0.5 ? LIME : DARK, r() < 0.9 ? 'glow' : undefined) } }
+    },
+  }
 }
 
 /** What lies in one of the machine's cells: most often a card, sometimes something that shouldn't be there. */

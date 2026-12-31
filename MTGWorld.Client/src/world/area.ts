@@ -1,5 +1,6 @@
 import type { Den } from './dungeon.ts'
 import type { Deep } from './dungeons/deep.ts'
+import type { Shop } from './shops/house.ts'
 import type { Sim } from './sim.ts'
 
 // The data every renderer draws: an overworld or a town is the same kind of Area, a grid of tiles with things on it.
@@ -168,6 +169,10 @@ export interface Area {
   den?: Den
   /** The same for one that was laid out by chance (dungeons/), or for a castle. */
   deep?: Deep
+  /** Stairs, which are walked up and not jumped (Stairs). */
+  stairs?: Stairs[]
+  /** For the inside of a card shop, how it is built and what stands in it (shops/house.ts): no two towns have the same. */
+  shop?: Shop
   /** While something takes the player along, over what they couldn't stand on: the archive's car. */
   carried?: boolean
   /** In the overworld, for each tile: the land in whose cell it lies, what bars the way there (a Barrier value), and whose it is (a territory's id, or 0). */
@@ -179,6 +184,10 @@ export interface Area {
   /** What has come to look otherwise since the world was made (map/paint.ts), oldest first: the territory, and the tiles it lies within. Whoever has drawn it draws those again. */
   changes?: { id: number; x: number; y: number; w: number; h: number }[]
 }
+
+/** Stairs that go up northward: the tiles they take, from their top row to their foot, both included, and between which levels. There has to be something on either side of them. */
+export interface Stairs { x0: number; y0: number; x1: number; y1: number; low: number; high: number }
+export const stairsAt = (a: Area, x: number, y: number): Stairs | undefined => a.stairs?.find(s => x >= s.x0 && x < s.x1 + 1 && y >= s.y0 && y < s.y1 + 1)
 
 /** Whose land a point is in, if anyone's. */
 export const territoryAt = (a: Area, x: number, y: number): Territory | undefined => a.territories?.[(a.territory?.[tileAt(a, x, y)] ?? 0) - 1]
@@ -224,8 +233,14 @@ export const floorAt = (a: Area, i: number, j: number): number => {
   return a.ground[k] === Ground.Bridge ? 1 : a.level[k]
 }
 
-/** How high the ground is at a point, in levels. Between tiles it goes up and down by whole blocks: a rise has to be jumped. */
-export const groundAt = (a: Area, x: number, y: number): number => (gapAt(a, x, y) ? 0 : floorAt(a, Math.floor(x), Math.floor(y)))
+/** How high the ground is at a point, in levels. Between tiles it goes up and down by whole blocks, so that a rise has to be jumped; but on stairs it goes evenly. */
+export const groundAt = (a: Area, x: number, y: number): number => {
+  const s = a.stairs && stairsAt(a, x, y)
+  return s ? s.high + ((s.low - s.high) * (y - s.y0)) / (s.y1 + 1 - s.y0) : gapAt(a, x, y) ? 0 : floorAt(a, Math.floor(x), Math.floor(y))
+}
+
+/** Whether it takes a jump to get from one point to another beside it. */
+export const rises = (a: Area, x: number, y: number, tx: number, ty: number): boolean => groundAt(a, tx, ty) > groundAt(a, x, y) && !(a.stairs && (stairsAt(a, x, y) || stairsAt(a, tx, ty)))
 
 /** Whether planks are missing from a bridge here, so that there is only the water under it. */
 export const gapAt = (a: Area, x: number, y: number): boolean => { const k = tileAt(a, x, y); return a.hurdle[k] === Hurdle.Pit && a.ground[k] === Ground.Bridge }

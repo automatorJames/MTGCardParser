@@ -1,7 +1,7 @@
 import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import type { Actor } from '../sim/types.ts'
-import { soulOf, type Spot } from '../talk/who.ts'
+import { soulOf } from '../talk/who.ts'
 import { TRADING, tradersIn } from '../trade/traders.ts'
 import type { System } from './system.ts'
 
@@ -20,7 +20,7 @@ export interface Traders extends System {
 export const tradersOf = (sim: Sim): Traders => sim.system<Traders>('traders')
 export const tradingWith = (sim: Sim, a: Actor): Trading => ({ who: a.soul!, name: a.name, look: a.look, region: a.region, variant: a.variant, day: sim.day })
 
-/** Some of those in the card shops and the Duelists' Halls want to trade. In a shop one goes up to them; in a hall they also play, and are asked at their table (rooms/regulars.ts). */
+/** Some of those in the card shops want to trade. One goes up to them; or, if they are one of the four who play for ante, asks them at their table (rooms/regulars.ts). */
 export function traders(): Traders {
   let day = -1, room: Area | null = null
   /** Those who have something to say of their own while they want to trade, and what they had before. */
@@ -29,9 +29,9 @@ export function traders(): Traders {
     for (const [a, lines] of had) { a.lines = lines; a.said = 0 }
     had.clear()
     ;[day, room, me.here] = [sim.day, sim.area, []]
-    const spot = sim.actors.map(a => soulOf(sim.world, a.soul)?.spot).find(Boolean) as Spot | undefined
-    if (!sim.town || !spot || !TRADING.includes(spot)) return
-    const ids = new Set(tradersIn(sim.world, sim.town.id, spot, day).map(s => s.id))
+    const { town } = sim, spots = new Set(sim.actors.map(a => soulOf(sim.world, a.soul)?.spot))
+    if (!town) return
+    const ids = new Set(TRADING.filter(s => spots.has(s)).flatMap(s => tradersIn(sim.world, town.id, s, day)).map(s => s.id))
     me.here = sim.actors.filter(a => a.soul && ids.has(a.soul) && me.done.get(a.soul) !== day)
     for (const a of me.here) if (!a.serves) { had.set(a, a.lines); a.lines = ['Do you want to trade cards?']; a.said = 0 }
   }

@@ -5,13 +5,13 @@ import { Sim } from '../src/world/sim.ts'
 import { reachOut } from '../src/world/sim/places.ts'
 import { type Trading, tradersOf } from '../src/world/systems/traders.ts'
 import { soulAt, type HallGame } from '../src/world/rooms/regulars.ts'
-import { soulsIn, SPOTS } from '../src/world/talk/who.ts'
+import { soulsIn, spotsBehind } from '../src/world/talk/who.ts'
 import { filled, SHUT, TALK, tradersIn } from '../src/world/trade/traders.ts'
 import { DT, worldSeven } from './field.ts'
 
 const still = { x: 0, y: 0 }
 const towns = (sim: Sim) => sim.world.sites.filter(s => s.kind === 'town')
-const enter = (sim: Sim, spot: 'store' | 'hall') => sim.enterHouse(sim.area.sites.find(s => s.kind === 'door' && s.id === SPOTS.indexOf(spot))!)
+const enter = (sim: Sim, spot: 'store' | 'hall') => sim.enterHouse(sim.area.sites.find(s => s.kind === 'door' && spotsBehind(s.id).includes(spot))!)
 
 test('on some days nobody wants to trade, on others one or two, never whoever works there, and the same ones all day', () => {
   const world = worldSeven(), sim = new Sim(7, 4, world)
@@ -36,10 +36,10 @@ test('on some days nobody wants to trade, on others one or two, never whoever wo
 test('one goes up to somebody in a card shop to trade, until they have for the day', () => {
   let met = 0
   for (const t of towns(new Sim(7, 4, worldSeven())).slice(0, 14)) {
-    const sim = new Sim(7, 4, worldSeven()), want = tradersIn(sim.world, t.id, 'store', sim.day)
+    const sim = new Sim(7, 4, worldSeven()), want = tradersIn(sim.world, t.id, 'store', sim.day), all = [...want, ...tradersIn(sim.world, t.id, 'hall', sim.day)]
     sim.enterTown(t); enter(sim, 'store')
     const me = tradersOf(sim)
-    assert.deepEqual(me.here.map(a => a.soul).sort(), want.map(s => s.id).sort(), t.name)
+    assert.deepEqual(me.here.map(a => a.soul).sort(), all.map(s => s.id).sort(), t.name)
     for (const { id } of want) {
       const a = me.wants(id)!
       sim.wants.length = 0; sim.sinceReach = 5; sim.target = a
@@ -63,14 +63,14 @@ test('one goes up to somebody in a card shop to trade, until they have for the d
   assert.ok(met >= 6, `${met}`)
 })
 
-test('in a hall whoever wants to trade can still be asked for a duel', () => {
+test('whoever wants to trade of those at the tables can still be asked for a duel', () => {
   let met = 0
   for (const t of towns(new Sim(7, 4, worldSeven())).slice(0, 14)) {
-    const sim = new Sim(7, 4, worldSeven()), want = tradersIn(sim.world, t.id, 'hall', sim.day)
+    const sim = new Sim(7, 4, worldSeven()), want = tradersIn(sim.world, t.id, 'hall', sim.day), all = [...want, ...tradersIn(sim.world, t.id, 'store', sim.day)]
     sim.enterTown(t); enter(sim, 'hall')
     const me = tradersOf(sim)
-    assert.deepEqual(me.here.map(a => a.soul).sort(), want.map(s => s.id).sort(), t.name)
-    for (const a of me.here) {
+    assert.deepEqual(me.here.map(a => a.soul).sort(), all.map(s => s.id).sort(), t.name)
+    for (const a of me.here.filter(o => want.some(s => s.id === o.soul))) {
       sim.wants.length = 0; sim.target = a.serves!
       assert.equal(me.prompt!(sim), `Ask ${a.name} for a duel or a trade`)
       a.serves!.act!(sim, a.serves!)

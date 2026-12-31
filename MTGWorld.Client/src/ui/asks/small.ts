@@ -13,7 +13,7 @@ const told = new Set<string>()
 
 /** What the small things have to ask of the game's server. */
 export const SMALL_ASKS: Record<string, Ask> = {
-  /** Somebody in the Duelists' Hall is asked for a game, and has had it for today or hasn't. */
+  /** Somebody at the tables of a card shop is asked for a game, and has had it for today or hasn't. */
   hallgame(with_, { game: { sim }, open }) {
     const it = with_ as HallGame, played = current()?.parts?.hall as string[] | undefined
     if (!current()) return

@@ -35,7 +35,9 @@ export function send(sim: Sim, x: number, y: number, errand: Interest | null) {
   for (const k of posts) blocked[k] = 1
   release(sim, errand)
   sim.coast = null
-  sim.path = findPath(sim.area, sim.player.x, sim.player.y, x, y)
+  // In a shop everybody has their place, and there is not much room between them.
+  const inWay = sim.area.shop ? sim.actors.filter(a => a !== errand && !(a.kid !== undefined && sim.area.shop!.kids[a.kid]?.runs)) : []
+  sim.path = findPath(sim.area, sim.player.x, sim.player.y, x, y, inWay)
   for (const k of posts) blocked[k] = 0
   sim.errand = errand
   sim.stuck = 0

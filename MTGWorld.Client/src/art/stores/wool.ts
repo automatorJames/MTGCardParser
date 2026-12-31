@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { card, CREAM, disc, FRAMES, front, game, GOLD, INK, IRON, plot, row, sides, sign, some, tiles, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { card, CREAM, disc, FRAMES, game, GOLD, INK, IRON, row, sign, some, tiles, type V3 } from './kit.ts'
 
 // The store of the heath: a round-shouldered stone house where it is always just about to storm, full of wool. Everything in it has been knitted a cover, the cards among them.
 
@@ -21,20 +22,26 @@ export function yarn(m: Model, x: number, y: number, z: number, k: number, c: RG
   }
 }
 
-export function woolShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 31), [a, b] = wools(seed), top = 2.6, mid = w / 2
-  plot(m, 5, w, h, STONE, 5)
-  tiles(m, w, h, 0.9, (_, __, r) => lit(mix(STONE, hex('#8a7a80'), r() * 0.6), 0.82 + r() * 0.16), 0.035)
-  // One rug, made by somebody who didn't know when to stop.
-  for (let i = 0; i < 7; i++) disc(m, mid, 0.006 + i * 0.004, 6.6, 4.4 - i * 0.6, [a, b, lit(a, 0.8), CREAM, a, b, lit(a, 0.8)][i], undefined, 40, 2.95 - i * 0.4)
-  for (let i = 0; i < 40; i++) { const t = (i / 40) * 6.283; m.box(mid + Math.cos(t) * 4.45 - 0.025, 0, 6.6 + Math.sin(t) * 2.99 - 0.025, 0.05, 0.02, 0.05, b) }
-  m.box(0.75, 0, 0.66, w - 1.5, top, 0.34, mix(STONE, CREAM, 0.3), 'brick'); m.box(1, 0, 1, w - 2, 0.42, 0.06, DARK)
-  // Round windows, and what the weather is doing in them.
-  for (const [i, x] of [1.9, w - 1.9].entries()) { disc(m, x, 1.62, 1.02, 0.56, DARK, undefined, 20); disc(m, x, 1.62, 1.03, 0.47, hex('#8a78b8'), 'glow', 20); for (let j = 0; j < 3; j++) m.box(x - 0.36 + j * 0.2, 1.72 + (j % 2) * 0.1, 1.04, 0.36, 0.1, 0.005, hex('#5f5488')); m.quad([x - 0.4, 1.36, 1.042], [x + 0.4, 1.36, 1.042], [x + 0.3, 1.5, 1.042], [x - 0.3, 1.46, 1.042], hex('#b0609c')); m.box(x - 0.02, 1.15, 1.045, 0.04, 0.94, 0.02, DARK); m.box(x - 0.47, 1.6, 1.045, 0.94, 0.04, 0.02, DARK); void i }
-  // Beams, straw that comes in under them, and a line with the day's knitting.
-  m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, DARK); for (let x = 0.8; x < w - 0.8; x += 0.16) { const l = 0.12 + r() * 0.2; m.tri([x, top + 0.02, 1.12], [x + 0.17, top + 0.02, 1.12], [x + 0.08, top - l, 1.1], lit(STRAW, 0.8 + r() * 0.35)) } for (let x = 1.4; x < w; x += 2.05) m.box(x, 0.4, 1, 0.14, top - 0.4, 0.09, DARK)
-  sides(m, w, h, top, mix(STONE, CREAM, 0.22), DARK, { skin: 'brick', low: 0.5 }); front(m, w, h, STONE, DARK, hex('#ffd9a0'), [a, b], 'brick')
-  return m
+export const woolManner = (seed: number): Manner => {
+  const [a, b] = wools(seed)
+  return {
+    wall: mix(STONE, CREAM, 0.22), cap: DARK, stone: STONE, lamp: hex('#ffd9a0'), mat: [a, b], step: lit(DARK, 1.5), runner: a, skin: 'brick', top: 2.6, low: 0.5, ground: { seed: 5, skin: 'brick' },
+    floor(m, { w, h, counter }) {
+      const mid = w / 2, deep = counter ? 6.6 : h / 2 + 0.6, k = counter ? 1 : 0.62
+      tiles(m, w, h, 0.9, (_, __, r) => lit(mix(STONE, hex('#8a7a80'), r() * 0.6), 0.82 + r() * 0.16), 0.035)
+      // One rug, made by somebody who didn’t know when to stop.
+      for (let i = 0; i < 7; i++) disc(m, mid, 0.006 + i * 0.004, deep, (4.4 - i * 0.6) * k, [a, b, lit(a, 0.8), CREAM, a, b, lit(a, 0.8)][i], undefined, 40, (2.95 - i * 0.4) * k)
+      for (let i = 0; i < 40; i++) { const t = (i / 40) * 6.283; m.box(mid + Math.cos(t) * 4.45 * k - 0.025, 0, deep + Math.sin(t) * 2.99 * k - 0.025, 0.05, 0.02, 0.05, b) }
+    },
+    back(m, { w, top }) {
+      const r = rng(seed + 31 + w)
+      m.box(0, 0, 0.66, w, top, 0.34, mix(STONE, CREAM, 0.3), 'brick'); m.box(1, 0, 1, w - 2, 0.42, 0.06, DARK)
+      // Round windows, and what the weather is doing in them.
+      for (const [i, x] of [1.9, w - 1.9].entries()) { disc(m, x, 1.62, 1.02, 0.56, DARK, undefined, 20); disc(m, x, 1.62, 1.03, 0.47, hex('#8a78b8'), 'glow', 20); for (let j = 0; j < 3; j++) m.box(x - 0.36 + j * 0.2, 1.72 + (j % 2) * 0.1, 1.04, 0.36, 0.1, 0.005, hex('#5f5488')); m.quad([x - 0.4, 1.36, 1.042], [x + 0.4, 1.36, 1.042], [x + 0.3, 1.5, 1.042], [x - 0.3, 1.46, 1.042], hex('#b0609c')); m.box(x - 0.02, 1.15, 1.045, 0.04, 0.94, 0.02, DARK); m.box(x - 0.47, 1.6, 1.045, 0.94, 0.04, 0.02, DARK); void i }
+      // Beams, straw that comes in under them, and a line with the day's knitting.
+      m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, DARK); for (let x = 0.8; x < w - 0.8; x += 0.16) { const l = 0.12 + r() * 0.2; m.tri([x, top + 0.02, 1.12], [x + 0.17, top + 0.02, 1.12], [x + 0.08, top - l, 1.1], lit(STRAW, 0.8 + r() * 0.35)) } for (let x = 1.4; x < w; x += 2.05) m.box(x, 0.4, 1, 0.14, top - 0.4, 0.09, DARK)
+    },
+  }
 }
 
 /** What hangs on the wind under the roof: a kite, by its middle, with a tail. */

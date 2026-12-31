@@ -34,7 +34,7 @@ const INSIDES: InsideKind[] = [
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */
-export function insideOf(area: Area): Required<InsideKind> | null {
+export function insideOf(area: Area): Required<Omit<InsideKind, 'aim'>> & Pick<InsideKind, 'aim'> | null {
   if (!area.plan) return null
   const kind = INSIDES.find(i => i.plan === area.plan) ?? { plan: area.plan, make: (a, skins) => new FurnishedRoom(a, skins) }, room = area.kind === 'room'
   // A larger room is seen from further off, so as to have it all in view.

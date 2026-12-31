@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { arch, card, CREAM, disc, FRAMES, front, game, GOLD, INK, letters, long, PACKS, plot, row, sides, some, tiles, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { arch, card, CREAM, disc, FRAMES, game, GOLD, INK, letters, long, PACKS, row, some, tiles, type V3 } from './kit.ts'
 
 // The store of the red lands: a smithy that also sells cards, or the other way about. Everything in it is iron, brick or on fire.
 
@@ -13,44 +14,54 @@ const flag = (seed: number) => FLAG[seed % FLAG.length]
 /** Whether the lava runs through the middle of it. */
 export const channeled = (seed: number): boolean => seed % 2 === 1
 
-export function forgeShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 51), [c, ink] = flag(seed), top = 2.9, wall = mix(BRICK, c, 0.1), run = channeled(seed), mid = Math.floor(w / 2) + 0.5
-  plot(m, 3, w, h, lit(SOOT, 1.35), 6, { plants: false })
-  for (let i = 0; i < 16; i++) { const x = -0.3 + r() * (w + 0.6), z = h - 0.1 + r() * 1.1; if (Math.abs(x - mid) > 1) m.soft(x, -0.46, z, 0.1 + r() * 0.16, 0.08 + r() * 0.1, 0.1 + r() * 0.12, lit(hex('#8a5648'), 0.8 + r() * 0.3), r, 0.25) }
-  tiles(m, w, h, 0.92, (i, j, r) => (r() < 0.12 ? lit(STEEL, 0.8) : lit(mix(hex('#6a5c5c'), hex('#7e6a64'), r()), (i + j) % 2 ? 0.92 : 1.04)), 0.045)
-  if (run) {
-    // The channel: hewn edges, and rock in it for the lava to go round. The lava itself moves, and is laid in by the room.
-    m.box(1, -0.03, 5.98, w - 2, 0.034, 1.04, INK)
-    for (const z of [5.84, 7.0]) for (let x = 1; x < w - 1; x += 0.52) m.box(x, 0, z, 0.49, 0.1 + r() * 0.07, 0.17, lit(SOOT, 1.1 + r() * 0.4), 'brick')
-    for (const x of [4, 10]) { m.box(x - 0.03, 0.06, 5.78, 1.06, 0.07, 1.46, IRON); for (let i = 0; i < 7; i++) m.box(x, 0.13, 5.82 + i * 0.2, 1, 0.015, 0.1, STEEL); for (const s of [0, 1]) { for (const z of [5.8, 7.16]) m.box(x + s * 1.02 - 0.05, 0.06, z, 0.06, 0.62, 0.06, IRON); m.tube([x + s * 1.02 - 0.02, 0.62, 5.83], [x + s * 1.02 - 0.02, 0.62, 7.19], 0.022, 0.022, 4, STEEL) } }
+export const forgeManner = (seed: number): Manner => {
+  const [c, ink] = flag(seed), wall = mix(BRICK, c, 0.1), run = channeled(seed)
+  return {
+    wall, cap: IRON, stone: lit(SOOT, 1.35), lamp: hex('#ffb050'), mat: [IRON, STEEL], step: lit(STEEL, 0.8), runner: c, skin: 'brick', top: 2.9, low: 0.5, thick: 0.32, ground: { seed: 6, plants: false },
+    floor(m, { w, h, counter }) {
+      const r = rng(seed + 51 + w)
+      tiles(m, w, h, 0.92, (i, j, r) => (r() < 0.12 ? lit(STEEL, 0.8) : lit(mix(hex('#6a5c5c'), hex('#7e6a64'), r()), (i + j) % 2 ? 0.92 : 1.04)), 0.045)
+      if (!counter || !run) return
+      // The channel: hewn edges, and rock in it for the lava to go round. The lava itself moves, and is laid in by the room.
+      m.box(1, -0.03, 5.98, w - 2, 0.034, 1.04, INK)
+      for (const z of [5.84, 7.0]) for (let x = 1; x < w - 1; x += 0.52) m.box(x, 0, z, 0.49, 0.1 + r() * 0.07, 0.17, lit(SOOT, 1.1 + r() * 0.4), 'brick')
+      for (const x of [4, 10]) { m.box(x - 0.03, 0.06, 5.78, 1.06, 0.07, 1.46, IRON); for (let i = 0; i < 7; i++) m.box(x, 0.13, 5.82 + i * 0.2, 1, 0.015, 0.1, STEEL); for (const s of [0, 1]) { for (const z of [5.8, 7.16]) m.box(x + s * 1.02 - 0.05, 0.06, z, 0.06, 0.62, 0.06, IRON); m.tube([x + s * 1.02 - 0.02, 0.62, 5.83], [x + s * 1.02 - 0.02, 0.62, 7.19], 0.022, 0.022, 4, STEEL) } }
+    },
+    back(m, { w, top, counter, open }) {
+      const mid = Math.floor(w / 2) + 0.5, peak = open ? 3.9 : top
+      m.box(0, 0, 0.68, w, top, 0.32, wall, 'brick'); m.box(1, 0, 1, w - 2, 0.42, 0.08, lit(SOOT, 1.1), 'brick')
+      // Buttresses of black iron, riveted, with a girder along the top.
+      for (const x of [1, w * 0.27, w * 0.73, w - 1]) { m.box(x - 0.16, 0, 0.98, 0.32, top, 0.16, IRON); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) m.box(x + s * 0.1 - 0.025, 0.2 + i * 0.4, 1.14, 0.05, 0.05, 0.02, STEEL) }
+      m.box(0.7, top, 0.62, w - 1.4, 0.2, 0.5, IRON); for (let x = 0.9; x < w - 0.9; x += 0.4) m.box(x, top + 0.07, 1.12, 0.06, 0.06, 0.02, STEEL)
+      if (!counter) { // Flags on it, and nothing hot.
+        for (const x of w > 11 ? [w * 0.4, w * 0.6] : [w / 2]) { m.box(x - 0.5, top - 0.2, 1.02, 1, 0.06, 0.08, STEEL); m.quad([x - 0.42, 1.2, 1.08], [x + 0.42, 1.2, 1.08], [x + 0.42, top - 0.2, 1.08], [x - 0.42, top - 0.2, 1.08], c); m.tri([x - 0.26, 1.45, 1.09], [x + 0.26, 1.45, 1.09], [x, 2.3, 1.09], ink) }
+        return
+      }
+      // The mouth of the great furnace behind, with a chimney over it, or, where the lava runs, where it comes from.
+      const f = run ? 2.6 : mid
+      if (!run) {
+      m.box(f - 1.75, 0, 0.98, 3.5, 1.95, 0.42, lit(SOOT, 1.3), 'brick'); m.box(f - 1.95, 1.95, 0.94, peak, 0.16, 0.56, IRON)
+      m.quad([f - 1.6, 2.11, 1.4], [f + 1.6, 2.11, 1.4], [f + 0.8, peak, 1.1], [f - 0.8, peak, 1.1], lit(SOOT, 1.2), 'brick'); m.quad([f + 1.6, 2.11, 1.4], [f + 1.6, 2.11, 0.7], [f + 0.8, peak, 0.7], [f + 0.8, peak, 1.1], lit(SOOT, 1), 'brick'); m.quad([f - 1.6, 2.11, 0.7], [f - 1.6, 2.11, 1.4], [f - 0.8, peak, 1.1], [f - 0.8, peak, 0.7], lit(SOOT, 1), 'brick'); m.box(f - 0.9, peak, 0.66, 1.8, 0.14, 0.5, IRON)
+      arch(m, f, 0.02, 1.41, 2.5, 1.78, IRON, undefined, 12); arch(m, f, 0.1, 1.415, 2.2, 1.56, hex('#b03a14'), 'glow', 12); arch(m, f, 0.1, 1.42, 1.7, 1.2, hex('#f07020'), 'glow', 12); arch(m, f, 0.1, 1.425, 1.05, 0.75, CORE, 'glow', 12)
+      for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI; m.box(f + Math.cos(a) * 1.36 - 0.13, 0.55 + Math.sin(a) * 1.3 - 0.1, 1.4, 0.26, 0.24, 0.06, lit(BRICK, 0.9 + (i % 2) * 0.25)) }
+      // Eyes over it, so that it is a face.
+      for (const s of [-1, 1]) m.quad([f + s * 0.55 - 0.2, 2.5, 1.36], [f + s * 0.55 + 0.2, 2.5, 1.36], [f + s * 0.55 + (s < 0 ? 0.22 : 0.16), 2.62 + (s < 0 ? 0 : 0.16), 1.345], [f + s * 0.55 - (s < 0 ? 0.16 : 0.22), 2.62 + (s < 0 ? 0.16 : 0), 1.345], hex('#ffa03a'), 'glow')
+      } else {
+      for (const s of [0, 1]) { const x = s ? w - 1.02 : 1.02; m.box(x - (s ? 0.1 : 0), 0, 5.7, 0.12, 1.2, 1.6, lit(SOOT, 1.3), 'brick'); m.box(x - (s ? 0.13 : 0), 0.05, 5.98, 0.15, 0.9, 1.04, hex('#f07020'), 'glow') }
+      // Flags where the furnace would be.
+      for (const x of [w * 0.4, w * 0.6]) { m.box(x - 0.5, 2.7, 1.02, 1, 0.06, 0.08, STEEL); m.quad([x - 0.42, 1.0, 1.08], [x + 0.42, 1.0, 1.08], [x + 0.42, 2.7, 1.08], [x - 0.42, 2.7, 1.08], c); for (let i = 0; i < 4; i++) m.tri([x - 0.42 + i * 0.21, 1.0, 1.08], [x - 0.315 + i * 0.21, 0.82, 1.08], [x - 0.21 + i * 0.21, 1.0, 1.08], c); m.tri([x - 0.26, 1.35, 1.09], [x + 0.26, 1.35, 1.09], [x, 2.3, 1.09], ink); m.tri([x - 0.13, 1.35, 1.095], [x + 0.13, 1.35, 1.095], [x, 1.85, 1.095], c) }
+      }
+    },
+    about(m, w, _h, _seed, upper) {
+      if (upper) return
+      // Tools on both walls: hammers, tongs and what they have made.
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const x = s < 0 ? 1.06 : w - 1.06, z = 2 + i * 0.62, y = 1.35 + (i % 2) * 0.12
+      m.box(x - 0.03, 2.05, z - 0.04, 0.06, 0.05, 0.08, IRON)
+      if (i % 3 === 0) { m.tube([x, y, z], [x, 2.05, z], 0.022, 0.022, 5, TIMBER); m.box(x - 0.06, y - 0.1, z - 0.15, 0.12, 0.16, 0.3, STEEL) } else if (i % 3 === 1) { m.box(x - 0.015, 1.1, z - 0.05, 0.03, 0.8, 0.1, lit(STEEL, 1.35)); m.tri([x - s * 0.02, 1.1, z + 0.05], [x - s * 0.02, 1.1, z - 0.05], [x - s * 0.02, 0.95, z], lit(STEEL, 1.35)); m.box(x - 0.03, 1.9, z - 0.15, 0.06, 0.05, 0.3, GOLD) } else for (const t of [-1, 1]) m.tube([x, 2.05, z + t * 0.02], [x, 1.2, z + t * 0.1], 0.016, 0.016, 4, IRON)
+      }
+    },
   }
-  m.box(0.75, 0, 0.68, w - 1.5, top, 0.32, wall, 'brick'); m.box(1, 0, 1, w - 2, 0.42, 0.08, lit(SOOT, 1.1), 'brick')
-  // Buttresses of black iron, riveted, with a girder along the top.
-  for (const x of [1, w * 0.27, w * 0.73, w - 1]) { m.box(x - 0.16, 0, 0.98, 0.32, top, 0.16, IRON); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) m.box(x + s * 0.1 - 0.025, 0.2 + i * 0.4, 1.14, 0.05, 0.05, 0.02, STEEL) }
-  m.box(0.7, top, 0.62, w - 1.4, 0.2, 0.5, IRON); for (let x = 0.9; x < w - 0.9; x += 0.4) m.box(x, top + 0.07, 1.12, 0.06, 0.06, 0.02, STEEL)
-  // The mouth of the great furnace behind, with a chimney over it, or, where the lava runs, where it comes from.
-  const f = run ? 2.6 : mid
-  if (!run) {
-    m.box(f - 1.75, 0, 0.98, 3.5, 1.95, 0.42, lit(SOOT, 1.3), 'brick'); m.box(f - 1.95, 1.95, 0.94, 3.9, 0.16, 0.56, IRON)
-    m.quad([f - 1.6, 2.11, 1.4], [f + 1.6, 2.11, 1.4], [f + 0.8, 3.9, 1.1], [f - 0.8, 3.9, 1.1], lit(SOOT, 1.2), 'brick'); m.quad([f + 1.6, 2.11, 1.4], [f + 1.6, 2.11, 0.7], [f + 0.8, 3.9, 0.7], [f + 0.8, 3.9, 1.1], lit(SOOT, 1), 'brick'); m.quad([f - 1.6, 2.11, 0.7], [f - 1.6, 2.11, 1.4], [f - 0.8, 3.9, 1.1], [f - 0.8, 3.9, 0.7], lit(SOOT, 1), 'brick'); m.box(f - 0.9, 3.9, 0.66, 1.8, 0.14, 0.5, IRON)
-    arch(m, f, 0.02, 1.41, 2.5, 1.78, IRON, undefined, 12); arch(m, f, 0.1, 1.415, 2.2, 1.56, hex('#b03a14'), 'glow', 12); arch(m, f, 0.1, 1.42, 1.7, 1.2, hex('#f07020'), 'glow', 12); arch(m, f, 0.1, 1.425, 1.05, 0.75, CORE, 'glow', 12)
-    for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI; m.box(f + Math.cos(a) * 1.36 - 0.13, 0.55 + Math.sin(a) * 1.3 - 0.1, 1.4, 0.26, 0.24, 0.06, lit(BRICK, 0.9 + (i % 2) * 0.25)) }
-    // Eyes over it, so that it is a face.
-    for (const s of [-1, 1]) m.quad([f + s * 0.55 - 0.2, 2.5, 1.36], [f + s * 0.55 + 0.2, 2.5, 1.36], [f + s * 0.55 + (s < 0 ? 0.22 : 0.16), 2.62 + (s < 0 ? 0 : 0.16), 1.345], [f + s * 0.55 - (s < 0 ? 0.16 : 0.22), 2.62 + (s < 0 ? 0.16 : 0), 1.345], hex('#ffa03a'), 'glow')
-  } else {
-    for (const s of [0, 1]) { const x = s ? w - 1.02 : 1.02; m.box(x - (s ? 0.1 : 0), 0, 5.7, 0.12, 1.2, 1.6, lit(SOOT, 1.3), 'brick'); m.box(x - (s ? 0.13 : 0), 0.05, 5.98, 0.15, 0.9, 1.04, hex('#f07020'), 'glow') }
-    // Flags where the furnace would be.
-    for (const x of [w * 0.4, w * 0.6]) { m.box(x - 0.5, 2.7, 1.02, 1, 0.06, 0.08, STEEL); m.quad([x - 0.42, 1.0, 1.08], [x + 0.42, 1.0, 1.08], [x + 0.42, 2.7, 1.08], [x - 0.42, 2.7, 1.08], c); for (let i = 0; i < 4; i++) m.tri([x - 0.42 + i * 0.21, 1.0, 1.08], [x - 0.315 + i * 0.21, 0.82, 1.08], [x - 0.21 + i * 0.21, 1.0, 1.08], c); m.tri([x - 0.26, 1.35, 1.09], [x + 0.26, 1.35, 1.09], [x, 2.3, 1.09], ink); m.tri([x - 0.13, 1.35, 1.095], [x + 0.13, 1.35, 1.095], [x, 1.85, 1.095], c) }
-  }
-  sides(m, w, h, top, wall, IRON, { skin: 'brick', low: 0.5, thick: 0.32 })
-  // Tools on both walls: hammers, tongs and what they have made.
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
-    const x = s < 0 ? 1.06 : w - 1.06, z = 2 + i * 0.62, y = 1.35 + (i % 2) * 0.12
-    m.box(x - 0.03, 2.05, z - 0.04, 0.06, 0.05, 0.08, IRON)
-    if (i % 3 === 0) { m.tube([x, y, z], [x, 2.05, z], 0.022, 0.022, 5, TIMBER); m.box(x - 0.06, y - 0.1, z - 0.15, 0.12, 0.16, 0.3, STEEL) } else if (i % 3 === 1) { m.box(x - 0.015, 1.1, z - 0.05, 0.03, 0.8, 0.1, lit(STEEL, 1.35)); m.tri([x - s * 0.02, 1.1, z + 0.05], [x - s * 0.02, 1.1, z - 0.05], [x - s * 0.02, 0.95, z], lit(STEEL, 1.35)); m.box(x - 0.03, 1.9, z - 0.15, 0.06, 0.05, 0.3, GOLD) } else for (const t of [-1, 1]) m.tube([x, 2.05, z + t * 0.02], [x, 1.2, z + t * 0.1], 0.016, 0.016, 4, IRON)
-  }
-  front(m, w, h, wall, IRON, hex('#ffb050'), [IRON, STEEL], 'brick')
-  return m
 }
 
 const chain = (m: Model, a: V3, b: V3) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.11); for (let i = 0; i < n; i++) { const p = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; m.tube(p(i / n), p((i + 0.8) / n), i % 2 ? 0.03 : 0.018, i % 2 ? 0.03 : 0.018, 4, STEEL) } }

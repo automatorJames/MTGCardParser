@@ -24,13 +24,13 @@ const indoors = (sim: Sim, town: number, door: number) => {
   sim.enterHouse(sim.area.sites.find(s => s.kind === 'door' && s.id === door)!)
 }
 
-test('in every duelists\u2019 hall four sit down for a game, no two alike, by the names the server has their decks under', () => {
+test('in every card shop four sit down for a game, no two alike, by the names the server has their decks under', () => {
   const server = readFileSync(new URL('../../MTGWorld.Server/HallPlayers.cs', import.meta.url), 'utf8')
   for (const r of REGULARS) assert.ok(server.includes(`"${deckOf(r)}"`), r.name)
   const sim = fresh()
   for (const town of sim.world.sites.filter(s => s.kind === 'town').slice(0, 6)) {
-    indoors(sim, town.id, 2)
-    const seats = sim.area.sites.filter(s => s.prompt?.startsWith('Ask '))
+    indoors(sim, town.id, 0)
+    const seats = sim.area.sites.filter(s => typeof s.prompt === 'string' && s.prompt.startsWith('Ask '))
     assert.equal(seats.length, 4, town.name)
     sim.wants.length = 0
     for (const s of seats) s.act!(sim, s)

@@ -1,5 +1,6 @@
 import { tileAt } from '../area.ts'
 import { placeOf } from '../places/index.ts'
+import { leave } from './places.ts'
 import type { Sim } from '../sim.ts'
 import { setFree, teleport } from './walk.ts'
 
@@ -10,6 +11,8 @@ export interface Snapshot {
   /** Where the player is (Sim.where), and at what spot of it. */
   where: string
   at: [number, number]
+  /** What was behind the door they are in, by its plan (Area.plan). Games older than the card shops of several rooms don't say. */
+  plan?: string
   /** The names of the beaten, and of the insides whose chests stand open and whose are empty. */
   beaten: string[]
   opened: string[]
@@ -29,7 +32,7 @@ export function snapshot(sim: Sim): Snapshot {
   for (const s of sim.systems) { const kept = s.save?.(sim); if (kept !== undefined) systems[s.name] = kept }
   // In the air over a hole is no place to be found in.
   const [x, y] = p.z !== 0 || p.mood === 'fallen' ? [p.safeX, p.safeY] : [p.x, p.y]
-  return { time: round(sim.time), where: sim.where, at: [round(x), round(y)], ...(sim.area.deep && { firm: [round(p.safeX), round(p.safeY)] as [number, number] }), beaten: [...sim.beaten], opened: [...sim.opened], emptied: [...sim.emptied], against: sim.encounter?.foe.post ?? sim.against ?? undefined, insides, systems }
+  return { time: round(sim.time), where: sim.where, at: [round(x), round(y)], plan: sim.area.plan, ...(sim.area.deep && { firm: [round(p.safeX), round(p.safeY)] as [number, number] }), beaten: [...sim.beaten], opened: [...sim.opened], emptied: [...sim.emptied], against: sim.encounter?.foe.post ?? sim.against ?? undefined, insides, systems }
 }
 const round = (n: number) => Math.round(n * 100) / 100
 
@@ -63,12 +66,15 @@ export function resume(sim: Sim, from: Snapshot) {
     placeOf(site).enter(sim, site)
     if (sim.trail.length === deep) break
   }
+  // Behind the third door of a town was a hall once, and the card shops had one room: who was in either is before that door now, or just inside.
+  const old = from.plan === undefined && sim.where === from.where && sim.town ? sim.trail.at(-1)?.by.id : undefined
+  if (old === 2) leave(sim)
   // A place that has been built anew since may have a wall there: then they stand at its door.
   // Below ground a bridge may be gone by now: then it is where they last had firm floor under them, or the way in; unless
   // the place has put them somewhere by itself, as on a platform that moves.
   const holds = (at?: [number, number]) => at && !(sim.area.deep && sim.area.deep.rock[tileAt(sim.area, ...at)] !== 0), { start } = sim.area
   const at = holds(from.at) ? from.at : holds(from.firm) && Math.hypot(p.x - start.x, p.y - start.y) < 2 ? from.firm : undefined
-  if (sim.where === from.where && at) teleport(sim, ...at)
+  if (sim.where === from.where && at && !(old === 0 && sim.area.shop)) teleport(sim, ...at)
   else if (!sim.trail.length && steps.length) {
     const first = sim.world.sites.find(s => s.kind === steps[0] && String(s.id) === steps[1])
     if (first) teleport(sim, first.ex, first.ey + 0.8)

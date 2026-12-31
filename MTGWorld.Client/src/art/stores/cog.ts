@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { card, CREAM, disc, FRAMES, front, game, INK, PACKS, plot, row, sides, sign, some, tiles, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { card, CREAM, disc, FRAMES, game, INK, PACKS, row, sign, some, tiles, type V3 } from './kit.ts'
 
 // The store of the works: a sorting office, where a machine puts every card that comes in where it belongs, and a small train brings the packs and never stops.
 
@@ -21,18 +22,29 @@ export function cogModel(k: number, teeth: number, c: RGB): Model {
   return m
 }
 
-export function cogShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 61), c = paintOf(seed), top = 2.85
-  plot(m, 7, w, h, hex('#8f8a78'), 8)
-  tiles(m, w, h, 1, (i, j, r) => lit((i + j) % 2 ? hex('#8a8474') : hex('#9c9482'), 0.88 + r() * 0.16), 0.03); for (let i = 0; i < 26; i++) { const x = 1.2 + r() * (w - 2.6), z = 1.4 + r() * (h - 3.4); disc(m, x, 0.004, z, 0.05 + r() * 0.16, lit(OIL, 1.4), undefined, 8, 0.05 + r() * 0.1) }
-  // Danger, or at least somebody with a lot of yellow paint, about the machine.
-  for (let i = 0; i < 44; i++) { const t = (i / 44) * 6.283, q = ((i + 0.55) / 44) * 6.283, p = (a: number, k: number): V3 => [w / 2 + Math.cos(a) * k, 0.006, 6.35 + Math.sin(a) * k * 0.86]; m.quad(p(t, 2.1), p(t, 2.28), p(q, 2.28), p(q, 2.1), hex('#e8b83a')); m.quad(p(q, 2.1), p(q, 2.28), p(t, 2.28), p(t, 2.1), hex('#e8b83a')) }
-  m.box(0.75, 0, 0.66, w - 1.5, top, 0.34, BRICK, 'brick'); m.box(1, 0, 1, w - 2, 0.6, 0.06, c); m.box(1, 0.6, 1, w - 2, 0.06, 0.09, BRASS); m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, OIL); for (let x = 1.25; x < w - 1; x += 1.25) { m.box(x, 0.66, 1, 0.1, top - 0.66, 0.07, OIL); for (const y of [0.9, 1.6]) m.box(x + 0.02, y, 1.07, 0.06, 0.06, 0.02, BRASS) }
-  // The line, on brackets, from a tunnel to a tunnel.
-  m.box(1, RAIL.y - 0.1, RAIL.z - 0.24, w - 2, 0.06, 0.48, WOOD); for (const z of [-0.13, 0.13]) m.box(1, RAIL.y, RAIL.z + z - 0.015, w - 2, 0.035, 0.03, STEEL); for (let x = 1.1; x < w - 1.1; x += 0.24) m.box(x, RAIL.y - 0.045, RAIL.z - 0.2, 0.09, 0.045, 0.4, lit(WOOD, 0.75)); for (let x = 2; x < w - 1; x += 2.2) m.tube([x, RAIL.y - 0.1, RAIL.z + 0.1], [x, RAIL.y - 0.5, 1.02], 0.035, 0.035, 5, OIL)
-  sides(m, w, h, top, BRICK, OIL, { skin: 'brick', low: 0.5 }); front(m, w, h, BRICK, OIL, hex('#ffc870'), [OIL, c], 'brick')
-  for (const s of [-1, 1]) { const x = s < 0 ? 1.0 : w - 1.0; m.tube([x, RAIL.y + 0.2, RAIL.z], [x - s * 0.1, RAIL.y + 0.2, RAIL.z], 0.44, 0.44, 14, hex('#8f8a78')); m.tube([x - s * 0.09, RAIL.y + 0.2, RAIL.z], [x - s * 0.115, RAIL.y + 0.2, RAIL.z], 0.33, 0.33, 14, INK); m.tube([s < 0 ? 1.12 : w - 1.12, 0, 2.4], [s < 0 ? 1.12 : w - 1.12, 2.1, 2.4], 0.1, 0.1, 8, COPPER); m.tube([s < 0 ? 1.12 : w - 1.12, 2.1, 2.4], [s < 0 ? 1.12 : w - 1.12, 1.5, 4.4], 0.1, 0.1, 8, COPPER); m.tube([s < 0 ? 1.12 : w - 1.12, 1.5, 4.4], [s < 0 ? 1.12 : w - 1.12, 0, 4.4], 0.1, 0.1, 8, COPPER); for (const z of [2.4, 4.4]) m.tube([s < 0 ? 1.12 : w - 1.12, 0.7, z], [s < 0 ? 1.12 : w - 1.12, 0.78, z], 0.14, 0.14, 8, BRASS) }
-  return m
+export const cogManner = (seed: number): Manner => {
+  const c = paintOf(seed)
+  return {
+    wall: BRICK, cap: OIL, stone: hex('#8f8a78'), lamp: hex('#ffc870'), mat: [OIL, c], step: lit(WOOD, 1.1), runner: c, skin: 'brick', top: 2.85, low: 0.5, ground: { seed: 8 },
+    floor(m, { w, h, counter }) {
+      const r = rng(seed + 61 + w)
+      tiles(m, w, h, 1, (i, j, r) => lit((i + j) % 2 ? hex('#8a8474') : hex('#9c9482'), 0.88 + r() * 0.16), 0.03); for (let i = 0; i < 26; i++) { const x = 1.2 + r() * (w - 2.6), z = 1.4 + r() * (h - 3.4); disc(m, x, 0.004, z, 0.05 + r() * 0.16, lit(OIL, 1.4), undefined, 8, 0.05 + r() * 0.1) }
+      if (!counter) return
+      // Danger, or at least somebody with a lot of yellow paint, about the machine.
+      for (let i = 0; i < 44; i++) { const t = (i / 44) * 6.283, q = ((i + 0.55) / 44) * 6.283, p = (a: number, k: number): V3 => [w / 2 + Math.cos(a) * k, 0.006, 6.35 + Math.sin(a) * k * 0.86]; m.quad(p(t, 2.1), p(t, 2.28), p(q, 2.28), p(q, 2.1), hex('#e8b83a')); m.quad(p(q, 2.1), p(q, 2.28), p(t, 2.28), p(t, 2.1), hex('#e8b83a')) }
+    },
+    back(m, { w, top, counter }) {
+      m.box(0, 0, 0.66, w, top, 0.34, BRICK, 'brick'); m.box(1, 0, 1, w - 2, 0.6, 0.06, c); m.box(1, 0.6, 1, w - 2, 0.06, 0.09, BRASS); m.box(0.7, top, 0.6, w - 1.4, 0.16, 0.5, OIL); for (let x = 1.25; x < w - 1; x += 1.25) { m.box(x, 0.66, 1, 0.1, top - 0.66, 0.07, OIL); for (const y of [0.9, 1.6]) m.box(x + 0.02, y, 1.07, 0.06, 0.06, 0.02, BRASS) }
+      if (!counter) return
+      // The line, on brackets, from a tunnel to a tunnel.
+      m.box(1, RAIL.y - 0.1, RAIL.z - 0.24, w - 2, 0.06, 0.48, WOOD); for (const z of [-0.13, 0.13]) m.box(1, RAIL.y, RAIL.z + z - 0.015, w - 2, 0.035, 0.03, STEEL); for (let x = 1.1; x < w - 1.1; x += 0.24) m.box(x, RAIL.y - 0.045, RAIL.z - 0.2, 0.09, 0.045, 0.4, lit(WOOD, 0.75)); for (let x = 2; x < w - 1; x += 2.2) m.tube([x, RAIL.y - 0.1, RAIL.z + 0.1], [x, RAIL.y - 0.5, 1.02], 0.035, 0.035, 5, OIL)
+      for (const x of [1, w - 1]) { const s = x < 2 ? -1 : 1; m.tube([x, RAIL.y + 0.2, RAIL.z], [x - s * 0.1, RAIL.y + 0.2, RAIL.z], 0.44, 0.44, 14, hex('#8f8a78')); m.tube([x - s * 0.09, RAIL.y + 0.2, RAIL.z], [x - s * 0.115, RAIL.y + 0.2, RAIL.z], 0.33, 0.33, 14, INK) }
+    },
+    about(m, w, _h, _seed, upper) {
+      if (upper) return
+      for (const x of [1.12, w - 1.12]) { m.tube([x, 0, 2.4], [x, 2.1, 2.4], 0.1, 0.1, 8, COPPER); m.tube([x, 2.1, 2.4], [x, 1.5, 4.4], 0.1, 0.1, 8, COPPER); m.tube([x, 1.5, 4.4], [x, 0, 4.4], 0.1, 0.1, 8, COPPER); for (const z of [2.4, 4.4]) m.tube([x, 0.7, z], [x, 0.78, z], 0.14, 0.14, 8, BRASS) }
+    },
+  }
 }
 
 /** The engine and what it draws, going east, the rail at 0. */

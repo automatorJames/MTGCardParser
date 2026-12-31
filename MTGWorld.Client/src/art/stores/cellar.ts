@@ -2,7 +2,8 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
-import { arch, candle, card, CREAM, disc, FRAMES, front, GOLD, INK, IRON, lantern, letters, long, plot, row, sides, some, tiles, type V3 } from './kit.ts'
+import type { Manner } from './house.ts'
+import { arch, boards, candle, card, CREAM, disc, FRAMES, GOLD, INK, IRON, lantern, letters, long, row, some, tiles, type V3 } from './kit.ts'
 
 // The store of the black lands: a pawnbroker's cellar under a low vault, where whatever was never fetched again has been piling up.
 
@@ -20,27 +21,66 @@ function web(m: Model, x: number, y: number, z: number, s: number, k: number) {
   for (let i = 0; i <= 4; i++) m.tube([x, y, z], at(i, 1), 0.006, 0.004, 3, c); for (const d of [0.35, 0.6, 0.85]) for (let i = 0; i < 4; i++) m.tube(at(i, d), at(i + 1, d), 0.005, 0.005, 3, c)
 }
 
-export function cellarShell(_: number, w: number, h: number, seed: number): Model {
-  const m = new Model(), r = rng(seed + 41), [fire, cloth] = shade(seed), top = 2.5, wall = mix(STONE, cloth, 0.22), mid = Math.floor(w / 2) + 0.5
-  plot(m, 2, w, h, lit(STONE, 0.7), 5)
-  tiles(m, w, h, 0.62, (_, __, r) => lit(mix(hex('#6a6072'), hex('#4f4858'), r()), 0.85 + r() * 0.3), 0.035)
-  // A wall of blocks, with two blind arches in it, and ribs that spring from piers as if the vault went on.
-  m.box(0.75, 0, 0.7, w - 1.5, top, 0.3, wall, 'brick')
-  const bays = w > 11 ? 4 : 3, bay = (w - 2) / bays
-  for (let i = 0; i < bays; i++) { const x = 1 + (i + 0.5) * bay; arch(m, x, 0, 1.01, bay - 0.5, top - 0.25, lit(wall, 0.62), 'brick', 10) }
-  for (let i = 0; i <= bays; i++) {
-    const x = 1 + i * bay; m.box(x - 0.2, 0, 0.95, 0.4, 1.5, 0.3, lit(STONE, 1.05), 'brick'); m.box(x - 0.26, 1.5, 0.92, 0.52, 0.1, 0.38, lit(STONE, 1.2))
-    if (i < bays) for (let j = 0; j < 10; j++) { const a = Math.PI - (j / 10) * Math.PI, b = Math.PI - ((j + 1) / 10) * Math.PI, at = (a: number, k: number, z: number): V3 => [x + bay / 2 + Math.cos(a) * k, 1.6 + Math.sin(a) * k * 0.95, z], k = bay / 2 - 0.12, K = k + 0.24, c = lit(STONE, 0.95 + (j % 2) * 0.16); m.quad(at(b, k, 1.26), at(b, K, 1.26), at(a, K, 1.26), at(a, k, 1.26), c); m.quad(at(b, k, 0.98), at(b, k, 1.26), at(a, k, 1.26), at(a, k, 0.98), lit(c, 0.7)); m.quad(at(a, K, 1.26), at(b, K, 1.26), at(b, K, 0.98), at(a, K, 0.98), lit(c, 1.1)) }
+export const cellarManner = (seed: number): Manner => {
+  const [fire, cloth] = shade(seed), wall = mix(STONE, cloth, 0.22), DIRT = hex('#4f4858'), WOOD = hex('#5c4436')
+  const rug = (m: Model, x: number, z: number, w: number, d: number, c: RGB) => {
+    m.box(x, 0.008, z, w, 0.012, d, lit(c, 0.9)); m.box(x + 0.13, 0.012, z + 0.13, w - 0.26, 0.012, d - 0.26, lit(c, 1.35)); m.box(x + 0.27, 0.016, z + 0.26, w - 0.54, 0.012, d - 0.52, c)
+    const r = rng(seed + 9), n = Math.floor(w / 0.12); for (let i = 0; i < n; i++) for (const s of [0, 1]) if (r() < 0.8) m.box(x + 0.02 + i * 0.12, 0.006, z - 0.09 + s * (d + 0.08), 0.03, 0.01, 0.1, lit(c, 1.6))
+    for (let u = x + 0.65; u < x + w - 0.4; u += 0.7) m.quad([u, 0.034, z + d * 0.75], [u + 0.25, 0.034, z + d * 0.5], [u, 0.034, z + d * 0.25], [u - 0.25, 0.034, z + d * 0.5], lit(fire, 0.55))
   }
-  sides(m, w, h, top, wall, lit(STONE, 0.75), { skin: 'brick', low: 0.6, thick: 0.35 })
-  front(m, w, h, wall, lit(STONE, 0.75), fire, [cloth, lit(cloth, 1.5)], 'brick')
-  web(m, 1.02, 2.4, 1.3, 1, 0.7); web(m, w - 1.02, 2.4, 1.3, -1, 0.55)
-  // Damp, a drain, a rug that has seen better cellars, and candles that have been burning since before the shop.
-  for (let i = 0; i < 9; i++) disc(m, 1.4 + r() * (w - 2.8), 0.006 + i * 0.0006, 3 + r() * (h - 5), 0.16 + r() * 0.26, hex('#40384c'), undefined, 9, 0.12 + r() * 0.14)
-  m.box(mid - 1.35, 0.008, h * 0.52, 2.7, 0.012, 1.9, lit(cloth, 0.9)); m.box(mid - 1.22, 0.012, h * 0.52 + 0.13, 2.44, 0.012, 1.64, lit(cloth, 1.35)); m.box(mid - 1.08, 0.016, h * 0.52 + 0.26, 2.16, 0.012, 1.38, cloth)
-  for (let i = 0; i < 3; i++) m.quad([mid - 0.7 + i * 0.7, 0.034, h * 0.52 + 1.4], [mid - 0.45 + i * 0.7, 0.034, h * 0.52 + 0.95], [mid - 0.7 + i * 0.7, 0.034, h * 0.52 + 0.5], [mid - 0.95 + i * 0.7, 0.034, h * 0.52 + 0.95], lit(fire, 0.55)); for (let i = 0; i < 22; i++) for (const s of [0, 1]) if (r() < 0.8) m.box(mid - 1.33 + i * 0.122, 0.006, h * 0.52 - 0.09 + s * 1.98, 0.03, 0.01, 0.1, lit(cloth, 1.6))
-  for (const [x, z] of [[1.25, h - 1.35], [1.45, h - 1.2], [w - 1.3, h - 1.3], [w - 1.5, h - 1.22]]) candle(m, x, 0, z, 0.1 + r() * 0.22, WAX, fire)
-  return m
+  return {
+    wall, cap: lit(STONE, 0.75), stone: lit(STONE, 0.7), lamp: fire, mat: [cloth, lit(cloth, 1.5)], step: WOOD, runner: lit(cloth, 1.3), skin: 'brick', top: 2.6, low: 0.6, thick: 0.35, ground: { seed: 5 },
+    floor(m, { w, h, look, counter, name }) {
+      const r = rng(seed + w * 3 + (counter ? 0 : 7))
+      if (look === 'attic') {
+        // Boards that have gone gray, with a gap here and there.
+        boards(m, w, h, hex('#6e5c58'), seed + 3, 0.42); m.box(1, -0.12, 1, w - 2, 0.05, h - 1.72, hex('#1c1620'))
+        rug(m, 5.6, 2.5, 3.8, 3.6, cloth); return
+      }
+      if (look === 'parlor') { boards(m, w, h, mix(WOOD, cloth, 0.12), seed + 5, 0.33); rug(m, 1.7, name === 'sitting' ? 2.6 : 4.5, w - 3.8, name === 'sitting' ? 3.2 : 4.0, lit(cloth, 1.12)); return }
+      tiles(m, w, h, look === 'crypt' ? 1.05 : 0.62, (_, __, r) => lit(mix(hex('#6a6072'), DIRT, r()), 0.85 + r() * 0.3), 0.035)
+      // Damp, a rug that has seen better cellars, and candles that have been burning since before the shop.
+      for (let i = 0; i < w * 0.7; i++) disc(m, 1.4 + r() * (w - 2.8), 0.006 + i * 0.0006, 2.5 + r() * (h - 4.4), 0.16 + r() * 0.26, hex('#40384c'), undefined, 9, 0.12 + r() * 0.14)
+      if (counter) rug(m, 5.4, 4.9, 2.9, 1.9, cloth)
+      else { // Slabs with a name on them, worn off.
+        for (const [x, z] of [[2.3, 2.6], [5.4, 5.6]]) { m.box(x, 0, z, 0.95, 0.03, 1.7, lit(STONE, 0.95)); for (let j = 0; j < 4; j++) m.box(x + 0.16, 0.03, z + 0.3 + j * 0.22, 0.3 + r() * 0.3, 0.005, 0.05, DIRT) }
+      }
+      for (const [x, z] of [[1.25, h - 1.35], [1.45, h - 1.2], [w - 1.3, h - 1.3], [w - 1.5, h - 1.22]]) candle(m, x, 0, z, 0.1 + r() * 0.22, WAX, fire)
+    },
+    back(m, { w, h, top, look }) {
+      const r = rng(seed + w)
+      if (look === 'attic') {
+        // Under the tiles: rafters that lean in from both sides to a ridge, boards between them, and one round window with a moon.
+        const mid = 7.5, peak = 3.5, eave = 1.1, wide = w - 1.5, up = (x: number) => eave + (peak - eave) * Math.max(0, 1 - Math.abs(x - mid) / (wide / 2))
+        for (let x = 0.75; x < w - 0.76; x += 0.3) { const y = Math.min(up(x), up(x + 0.3)); m.box(x, 0, 0.74, 0.285, y, 0.26, lit(WOOD, 0.72 + r() * 0.24)) }
+        for (const s of [-1, 1]) { const e: V3 = [mid + (s * wide) / 2, eave - 0.05, 1.2], t: V3 = [mid, peak + 0.05, 1.2]; m.tube(e, t, 0.11, 0.11, 6, lit(WOOD, 0.7)); m.tube([e[0], e[1] + 0.1, 0.8], [t[0], t[1] + 0.1, 0.8], 0.16, 0.16, 6, lit(STONE, 0.6)) }
+        for (const x of [mid - 3.4, mid + 3.4]) m.box(x - 0.1, 0, 1, 0.2, up(x), 0.18, lit(WOOD, 0.7))
+        m.box(mid - 3.4, 1.86, 1.02, 6.8, 0.14, 0.14, lit(WOOD, 0.8))
+        disc(m, mid, 2.55, 1.05, 0.52, lit(STONE, 1.1), undefined, 20); disc(m, mid, 2.55, 1.06, 0.42, hex('#2c3560'), 'glow', 20); disc(m, mid + 0.1, 2.6, 1.065, 0.2, hex('#f2ecc8'), 'glow', 16); m.box(mid - 0.02, 2.13, 1.07, 0.04, 0.84, 0.02, IRON); m.box(mid - 0.42, 2.53, 1.07, 0.84, 0.04, 0.02, IRON)
+        web(m, mid - 3.2, 1.8, 1.25, 1, 0.5); web(m, mid + 3.2, 1.8, 1.25, -1, 0.6)
+        return
+      }
+      if (look === 'parlor') {
+        // Paper that was somebody's best once, wainscot, and pale places where pictures were.
+        const paper = mix(cloth, hex('#6a5a78'), 0.35); m.box(0, 0, 0.7, w, top, 0.3, paper); for (let x = 1.1; x < w - 1; x += 0.34) m.box(x, 0.86, 1, 0.1, top - 0.86, 0.012, lit(paper, 1.18))
+        m.box(1, 0, 1, w - 2, 0.8, 0.07, WOOD); for (let x = 1.2; x < w - 1.5; x += 0.8) m.box(x, 0.14, 1.07, 0.6, 0.5, 0.012, lit(WOOD, 0.8)); m.box(1, 0.8, 1, w - 2, 0.07, 0.11, lit(WOOD, 1.25)); m.box(0.7, top, 0.66, w - 1.4, 0.12, 0.42, lit(WOOD, 0.8))
+        for (const [x, y, a, b] of [[2.1, 1.35, 0.6, 0.75], [w - 2.4, 1.5, 0.8, 0.55]]) { m.box(x, y, 1.012, a, b, 0.006, lit(paper, 1.45)); m.box(x + a / 2 - 0.02, y + b + 0.08, 1.02, 0.04, 0.04, 0.03, IRON) }
+        web(m, 1.02, top - 0.1, 1.3, 1, 0.55); return
+      }
+      // A wall of blocks, with blind arches in it, and ribs that spring from piers as if the vault went on.
+      m.box(0, 0, 0.7, w, top, 0.3, wall, 'brick')
+      const bays = Math.max(2, Math.round((w - 2) / 3.25)), bay = (w - 2) / bays
+      for (let i = 0; i < bays; i++) { const x = 1 + (i + 0.5) * bay; arch(m, x, 0, 1.01, bay - 0.5, Math.min(top - 0.25, (bay - 0.5) / 2 + 1.5), lit(wall, 0.62), 'brick', 10) }
+      if (look === 'crypt') for (let i = 0; i < bays; i++) for (let j = 0; j < 3; j++) { // Niches, and those who are in no hurry.
+        const x = 1 + (i + 0.5) * bay, y = 1.05 + j * 0.42; m.box(x - 0.5, y, 1.012, 1, 0.3, 0.01, hex('#231c2c')); for (let n = 0; n < 3; n++) if (r() < 0.7) { m.soft(x - 0.3 + n * 0.3, y + 0.11, 1.05, 0.1, 0.1, 0.07, hex('#e6dcc4'), r); for (const s of [-1, 1]) m.box(x - 0.3 + n * 0.3 + s * 0.04 - 0.015, y + 0.1, 1.115, 0.03, 0.035, 0.01, INK) }
+      }
+      for (let i = 0; i <= bays; i++) {
+        const x = 1 + i * bay; m.box(x - 0.2, 0, 0.95, 0.4, 1.5, 0.3, lit(STONE, 1.05), 'brick'); m.box(x - 0.26, 1.5, 0.92, 0.52, 0.1, 0.38, lit(STONE, 1.2))
+        if (i < bays) for (let j = 0; j < 10; j++) { const a = Math.PI - (j / 10) * Math.PI, b = Math.PI - ((j + 1) / 10) * Math.PI, at = (a: number, k: number, z: number): V3 => [x + bay / 2 + Math.cos(a) * k, 1.6 + Math.sin(a) * k * 0.95, z], k = bay / 2 - 0.12, K = k + 0.24, c = lit(STONE, 0.95 + (j % 2) * 0.16); m.quad(at(b, k, 1.26), at(b, K, 1.26), at(a, K, 1.26), at(a, k, 1.26), c); m.quad(at(b, k, 0.98), at(b, k, 1.26), at(a, k, 1.26), at(a, k, 0.98), lit(c, 0.7)); m.quad(at(a, K, 1.26), at(b, K, 1.26), at(b, K, 0.98), at(a, K, 0.98), lit(c, 1.1)) }
+      }
+      web(m, 1.02, top - 0.1, 1.3, 1, 0.7); web(m, w - 1.02, top - 0.1, 1.3, -1, 0.55); if (h > 9) m.box(0.7, top, 0.66, w - 1.4, 0.1, 0.4, lit(STONE, 0.75))
+    },
+  }
 }
 
 /** The pawnbroker's sign: three balls. */

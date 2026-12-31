@@ -84,7 +84,7 @@ public sealed class StrayTests(Cards cards, ITestOutputHelper output) : IDisposa
         for (var n = 0; n < 40; n++)
         {
             Won("Craw Wurm", Balance.Guardian, n);
-            Won("somebody at the hall", Balance.Road, n);
+            Won("somebody at a table", Balance.Road, n);
         }
         Assert.Null(Last());
         var had = 0;

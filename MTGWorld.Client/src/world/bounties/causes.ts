@@ -78,7 +78,7 @@ export function whose(t: Tie, me: Soul): string {
 
 /** How a notice is signed. */
 export function signed(s: Soul): string {
-  const as = s.child ? `${['six', 'seven', 'nine', 'eight'][s.variant % 4]} years old` : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal of the hall' : s.trade.toLowerCase()
+  const as = s.child ? `${['six', 'seven', 'nine', 'eight'][s.variant % 4]} years old` : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal at the card shop' : s.trade.toLowerCase()
   return `${s.first}, ${as}${s.spot === 'inn' ? ', staying at the inn' : ''}`
 }
 

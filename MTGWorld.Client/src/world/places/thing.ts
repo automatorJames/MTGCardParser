@@ -8,5 +8,5 @@ export const chestPrompt = (s: Site, open: boolean) => `${open ? 'Look in the em
 export const thing: Place = {
   kind: 'thing', around: true, reach: 1.35, click: 0.8, tall: 2.3, near: 0,
   enter: (sim, s) => (s.act ?? (s.piece === 'chest' ? openChest : lookAt))(sim, s),
-  prompt: (sim, s) => s.piece === 'chest' ? chestPrompt(s, sim.chestOpen) : `${s.verb ?? 'Look at'} the ${s.name.toLowerCase()}`,
+  prompt: (sim, s) => s.piece === 'chest' ? chestPrompt(s, sim.chestOpen) : `${s.verb ?? 'Look at'} the ${s.name.toLowerCase().replace(/^the /, '')}`,
 }

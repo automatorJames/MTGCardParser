@@ -99,6 +99,8 @@ export interface Actor {
   waits: number
   /** Which of those who live in the towns it is (talk/who.ts), if it is one of them. */
   soul?: string
+  /** For a child at a game in a card shop, which of them it is there (shops/house.ts). */
+  kid?: number
   /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
   stays?: number
   serves?: Site

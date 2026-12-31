@@ -3,7 +3,7 @@ import type { Sim } from '../sim.ts'
 import { say } from '../sim/places.ts'
 import type { Actor } from '../sim/types.ts'
 
-// Those who sit at the tables of a Duelists' Hall. Each will leave off their game for one with the player, once a day.
+// Those who sit at the tables of a card shop and play for ante. (They had a hall of their own once, by which their games are still known to the server and in old deeds: hall/<town>/<chair>/<day>.) Each will leave off their game for one with the player, once a day.
 
 /** What sort of player one is, by the name their deck goes by at the game's server (HallPlayers.cs), and what they say: as they ask, and once they have had their game for the day. */
 export interface Regular { name: string; strength: number; asks: string; done: string }

@@ -1,4 +1,4 @@
-import { GROWTH, groundAt, Hurdle, tileAt, WATER } from '../area.ts'
+import { GROWTH, groundAt, Hurdle, rises, stairsAt, tileAt, WATER } from '../area.ts'
 import { findTiles, type Point } from '../path.ts'
 import { type Actor, turnTo } from './types.ts'
 import { barred, shut } from './body.ts'
@@ -33,9 +33,10 @@ function straight(sim: Sim, a: Actor, x: number, y: number, tx: number, ty: numb
     if (s > 1) for (const i of [-r, r]) for (const j of [-r, r]) {
       const k = tileAt(sim.area, u + i, v + j)
       if (shut(sim, a, k) || barred(sim, a, k)) return false
-      top = Math.max(top, groundAt(sim.area, u + i, v + j))
+      if (!stairsAt(sim.area, u, v)) top = Math.max(top, groundAt(sim.area, u + i, v + j))
     }
-    if (top > was) return false
+    // Stairs are no rise, on the way up them or as they are come to.
+    if (top > was + (sim.area.stairs ? 0.6 : 0)) return false
     was = groundAt(sim.area, u, v)
   }
   return true
@@ -46,7 +47,7 @@ function wayRound(sim: Sim, a: Actor, to: Point): Point[] | null {
   const { area } = sim, { w } = area, start = tileAt(area, a.x, a.y), straightOn = Math.hypot(to.x - a.x, to.y - a.y)
   const tiles = findTiles(area, start, tileAt(area, to.x, to.y), {
     enter: (k, from) => {
-      if (shut(sim, a, k) || barred(sim, a, k) || groundAt(area, k % w, (k / w) | 0) > groundAt(area, from % w, (from / w) | 0)) return Infinity
+      if (shut(sim, a, k) || barred(sim, a, k) || rises(area, from % w, (from / w) | 0, k % w, (k / w) | 0)) return Infinity
       return area.blocked[k] === WATER ? 2.2 : area.blocked[k] === GROWTH ? 1.7 : 1
     },
     diagonal: true, least: 1, limit: 1500,

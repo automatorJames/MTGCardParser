@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace MTGWorld.Server;
 
 /// <summary>
-/// The townsfolk who sit in a Duelists' Hall: what sort of player each is, and what they play. Who of a town is which, and what they
+/// The townsfolk who sit at the tables of a card shop: what sort of player each is, and what they play. Who of a town is which, and what they
 /// say, is the client's (src/world/rooms/regulars.ts), by the same names.
 /// </summary>
 public static class HallPlayers
@@ -38,7 +38,7 @@ public static class HallPlayers
 }
 
 /// <summary>
-/// A game in the Duelists' Hall of a town, for the ante as on any road. Whoever sits there plays the player once a day: their place is
+/// A game at the tables of a town's card shop, for the ante as on any road. Whoever sits there plays the player once a day: their place is
 /// hall/3/2/17, for the second chair in town 3 on day 17, and by that it is written down that it was played.
 /// </summary>
 public sealed partial class HallModule(WorldStore store) : IWorldModule

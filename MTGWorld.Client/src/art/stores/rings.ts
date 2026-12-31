@@ -4,7 +4,7 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
 
-// What goes on in the middle of a Duelists' Hall while the duelists think: each land has a contest of its own, three tiles across, which nobody has ever seen the end of. In the order of the lands: what of it
+// What the players of a land have in the middle of a room while others think: each land has a contest of its own, three tiles across, which nobody has ever seen the end of. In the order of the lands: what of it
 // keeps still, and what doesn't.
 
 const WOOD = hex('#8a5a38'), DARK = hex('#4a3026'), WHITE = hex('#fbf6ea'), RED = hex('#d0463a'), BLUE = hex('#3f76c0'), STEEL = hex('#a4acb8'), BRASS = hex('#d8a34a'), STONE = hex('#b4b0a8'), TAU = Math.PI * 2
@@ -26,7 +26,7 @@ const rope = (m: Model, a: V3, b: V3, c: RGB, k = 0.03) => m.tube(a, b, k, k, 5,
 const against = (one: (m: Model, c: RGB) => void, [a, b]: [RGB, RGB], y: number, move: (o: Parameters<Part['move']>[0], t: number, s: 1 | -1) => void): Part[] => ([[a, 1], [b, -1]] as [RGB, 1 | -1][]).map(([c, s]) => part([0, y, 0], m => one(m, c), (o, t) => { o.rotation.y = s > 0 ? 0 : Math.PI; move(o, t, s) }))
 
 const RINGS: Ring[] = [
-  { // White: a pair of scales, on which one card has been weighed against another since the hall was opened.
+  { // White: a pair of scales, on which one card has been weighed against another since the shop was opened.
     still: m => { plinth(m, 1.35, 0.22, STONE); m.tube([0, 0.28, 0], [0, 0.45, 0], 0.4, 0.2, 12, GOLD); m.tube([0, 0.45, 0], [0, 2.35, 0], 0.1, 0.07, 9, GOLD); m.soft(0, 2.42, 0, 0.13, 0.13, 0.13, GOLD, mid); m.tube([0, 2.5, 0], [0, 2.85, 0], 0.02, 0.02, 5, GOLD); for (const s of [-1, 1]) m.tri([0, 2.62, 0.01], [s * 0.42, 2.85, 0.01], [0, 2.82, 0.01], WHITE) },
     parts: () => { const tip = (t: number) => Math.sin(t * 0.6) * 0.16 + Math.sin(t * 1.7) * 0.03; return [part([0, 2.3, 0], m => { m.tube([-1.1, 0, 0], [1.1, 0, 0], 0.045, 0.045, 7, GOLD); for (const s of [-1, 1]) m.soft(s * 1.1, 0, 0, 0.08, 0.08, 0.08, GOLD, mid) }, (o, t) => { o.rotation.z = tip(t) }), ...([[-1, 0], [1, 2]] as const).map(([s, f]) => part([s * 1.1, 2.3, 0], m => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5; rope(m, [0, 0, 0], [Math.cos(a) * 0.42, -1.05, Math.sin(a) * 0.42], GOLD, 0.012) } turned(m, [[0.12, -1.24], [0.36, -1.14], [0.48, -1.02]], GOLD, 14); m.tube([0, -1.08, 0], [0, -1.05, 0], 0.4, 0.4, 14, lit(GOLD, 0.8)); m.box(-0.19, -1.04, -0.05, 0.38, 0.54, 0.04, INK); m.box(-0.165, -1.015, -0.01, 0.33, 0.49, 0.01, FRAMES[f]); m.box(-0.12, -0.79, 0.001, 0.24, 0.2, 0.01, mix(FRAMES[f], WHITE, 0.6)); m.box(-0.12, -0.97, 0.001, 0.24, 0.13, 0.01, CREAM) }, (o, t) => { o.position.y += s * Math.sin(tip(t)) * 1.1; o.position.x -= s * (1 - Math.cos(tip(t))) * 1.1; o.rotation.z = Math.sin(t * 1.1 + s) * 0.03 }))] },
   },

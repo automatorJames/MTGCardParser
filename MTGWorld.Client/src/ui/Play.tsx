@@ -66,7 +66,7 @@ export function Play({ color, figure, world: seed, onLeave }: { color: number; f
     let found = 0
     const open = (name: string, with_?: unknown) => {
       const screen = screenOf(name)
-      if (!screen) throw new Error(`There is no screen called ${name} (ui/screens).`)
+      if (!screen) { console.error(`There is no screen called ${name} (ui/screens).`); return }
       if (screen.show ? screen.show(current()) : current()) setPanel({ screen, with: with_ })
       else g.onSay('There are no cards in this game. They need the game\u2019s server, and a game begun from the menu.')
     }

@@ -224,7 +224,7 @@ export const COLLECT_WORDS = {
     { name: 'If You Can’t Beat Them', notice: 'There’s {one} on the road to {next}, and it always beats me with the same card, {card}. I’d like to have that card in my own deck. Please bring me {count} of them.', thanks: 'Into my deck they go. Now let it stop me again!' },
   ],
   hall: [
-    { name: 'From the Second Table', notice: '{player} plays in the Duelists’ Hall in {next}, and always wins with {card}. I play there on weekends, and I’d like to have that card too. Please bring me {count} of them.', thanks: 'Thank you! I’m off to the hall in {next}. {player} won’t be expecting this.' },
+    { name: 'From the Second Table', notice: '{player} plays at the card shop in {next}, and always wins with {card}. I play there on weekends, and I’d like to have that card too. Please bring me {count} of them.', thanks: 'Thank you! I’m off to the card shop in {next}. {player} won’t be expecting this.' },
   ],
   taken: [
     { name: 'New Neighbors', notice: '{by} took {patch} on {day}, and that’s not far from {town}. I’d like to be on good terms with the new neighbors. Please bring me four different {color} cards to put in my window, to welcome them.', thanks: 'They look good in the window. I hope the new neighbors like them as much as I do.' },

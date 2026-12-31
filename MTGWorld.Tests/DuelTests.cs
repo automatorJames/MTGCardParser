@@ -429,7 +429,7 @@ public sealed class DuelTests : IDisposable
         var after = _cards.Game.Open(x.Id);
         Assert.True(after.Coins > x.Coins);
         Assert.Equal(["hall/3/2/17"], (IReadOnlyList<string>)after.Parts["hall"]);
-        // The hall is no guard, who is beaten for good.
+        // A regular of the shop is no guard, who is beaten for good.
         Assert.False(after.Parts.ContainsKey("once"));
         Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair));
         Assert.Equal("hall/3/2/18", _cards.Store.Met(x.Id, chair with { Place = "hall/3/2/18" }).Key);
