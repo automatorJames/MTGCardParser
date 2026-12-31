@@ -22,4 +22,16 @@ public sealed class CardPlayTests : CardPlay
         Fight(game, [mine], (foe, mine));
         Assert.Equal((life, zone), (Life(game, P1), In(game, mine)));
     }
+
+    /// <summary>The shared decision maker picks an ability on the stack too.</summary>
+    [Fact]
+    public void An_ability_on_the_stack_can_be_a_target()
+    {
+        var game = Start();
+        var elf = Put(game, "Prodigal Sorcerer", P1);
+        game.Emit(new PriorityGiven(P1));
+        game.Take(Abilities(game, elf, P1).First(), P1);
+        Cast(game, "Stifle");
+        Assert.Equal((20, 20), (Life(game), Life(game, P1)));
+    }
 }

@@ -23,7 +23,7 @@ public abstract class CardPlay
         public ObjectId[] Attacking;
         public (ObjectId Blocker, ObjectId Attacker)[] Blocking;
 
-        static string NameOf(GameState state, TargetRef x) => x.IsPlayer ? "P" + x.Player.Value.Value : state.Object(x.Object.Value)?.Card.Name;
+        static string NameOf(GameState state, TargetRef x) => x.IsPlayer ? "P" + x.Player.Value.Value : x.IsObject ? state.Object(x.Object.Value)?.Card.Name : null;
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
