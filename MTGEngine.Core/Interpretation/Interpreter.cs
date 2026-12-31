@@ -2511,8 +2511,8 @@ public static class Interpreter
                 return ctx;
             }
 
-            // "Double its power until end of turn" is +X/+0 where X is its power; "switch its power and toughness" is the
-            // difference, each way (both as of now).
+            // "Double its power until end of turn" is +X/+0 where X is its power as of now; "switch its power and toughness" is
+            // done after all else that changes them (Characteristics).
             case DoubleStats or SwitchStats:
             {
                 var (selector, duration) = effect is DoubleStats d ? (d.Objects, d.Duration) : (((SwitchStats)effect).Objects, ((SwitchStats)effect).Duration);
@@ -2526,8 +2526,8 @@ public static class Interpreter
                     // "Triple target creature's power and toughness": twice over what it has.
                     var (power, toughness) = effect is DoubleStats { Which: var which, Factor: var times }
                         ? (which is "Power" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Toughness) : 0)
-                        : (traits.Toughness - traits.Power, traits.Power - traits.Toughness);
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until) { From = ctx.Source }, effect, ctx)));
+                        : (0, 0);
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until) { From = ctx.Source, Switches = effect is SwitchStats }, effect, ctx)));
                 }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }

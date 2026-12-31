@@ -161,6 +161,9 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
     /// <summary>Keywords it can't have while this lasts, whatever gives them ("can't have hexproof or shroud", Arcane Lighthouse).</summary>
     public ImmutableList<string> CantHaveKeywords { get; init; } = [];
 
+    /// <summary>"Switch its power and toughness": applied after everything else that changes them, whenever that began (613.4d).</summary>
+    public bool Switches { get; init; }
+
     /// <summary>What gave the power and toughness it adds, for whoever shows it: the spell or the permanent whose ability it was.</summary>
     public ObjectId? From { get; init; }
 

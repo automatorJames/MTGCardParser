@@ -974,6 +974,12 @@ public sealed record Characteristics(
                 keywords.Remove(keyword);
         // A leveler's or class's replacement under a level it hasn't reached isn't one it has.
         abilities.RemoveAll(x => !Levels.HasAtLevel(x, state, obj));
+        // Layer 7d: switched last of all (613.4d), so that what's added to its power later raises its toughness; switched twice, it is as it was.
+        if (temporary.Count(x => x.Switches) % 2 == 1)
+        {
+            changes?.Add(new(temporary.Last(x => x.Switches).From, toughness - power, power - toughness, true));
+            (power, toughness) = (toughness, power);
+        }
         if (bySize.Count > 0)
         {
             // Evaluated with the permanent's computed types and colors so animated enchantments (Starfield of Nyx),
