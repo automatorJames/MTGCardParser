@@ -19,7 +19,10 @@ public sealed partial class Lowerer
     {
         // "Whenever a player puts …", "any opponent may have you put that card into your hand": "a player" is who an event
         // is about or who is asked, not someone told to do it.
-        if (effect is null || subject is not (PlayerSelector { Kind: not (PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent) } or Reference { Text: "that player" or "that opponent" }
+        // "If they don't, they return a permanent they control to its owner's hand" (Umbilicus): "they" may be objects, so only where
+        // what is done is done to one of "their" own, which is theirs to choose.
+        var they = subject is Reference { Text: "they" };
+        if (effect is null || !they && subject is not (PlayerSelector { Kind: not (PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent) } or Reference { Text: "that player" or "that opponent" }
             // "Each opponent who has three or more poison counters exiles the top card of their library": those of them.
             or ObjectSelector { Quantifier: Quantifier.Each, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] }))
             return effect;
@@ -41,8 +44,16 @@ public sealed partial class Lowerer
                 return ByPlayer(subject, scoped) is var defined && ReferenceEquals(defined, scoped) ? effect : let with { Effect = defined };
             // "Target player adds {b}", "that player adds two mana of any one color": theirs, not the ability's controller's.
             // (The controller of a permanent tapped for mana, who gets what a trigger on that adds, is the engine's to know.)
-            case AddMana when subject is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachPlayer or PlayerKind.EachOpponent } or Reference:
+            case AddMana when !they && subject is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachPlayer or PlayerKind.EachOpponent } or Reference:
                 return new PlayerDoes(subject, effect);
+            case ChangeZone { Objects: var own } when they:
+                return OneOfTheirs(own) ? new PlayerDoes(subject, effect) : effect;
+            case Tap { Objects: var own } when they:
+                return OneOfTheirs(own) ? new PlayerDoes(subject, effect) : effect;
+            case Exile { Objects: var own } when they:
+                return OneOfTheirs(own) ? new PlayerDoes(subject, effect) : effect;
+            case not null when they:
+                return effect;
             // "Each player gets a poison counter": the players are what the effect is done to, not who does it.
             case ChangeZone or Exile or Untap or Tap or TapOrUntap or ShuffleInto or PutCounters or RemoveCounters or Destroy or Attach or KeywordAction
                 when !effect.GetType().GetProperties().Any(property => property.GetValue(effect) is Selector named && (ReferenceEquals(named, subject) || named.Equals(subject))):
@@ -51,6 +62,10 @@ public sealed partial class Lowerer
                 return effect;
         }
     }
+
+    /// <summary>"A permanent they control", "two lands they control": some of what "they" control, not all of it nor a target.</summary>
+    static bool OneOfTheirs(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Controller: { Player: Reference { Text: "they" }, Negated: false } };
 
     /// <summary>
     /// "Target creature you control explores", "whenever a creature you control enters, it explores": the keyword action
