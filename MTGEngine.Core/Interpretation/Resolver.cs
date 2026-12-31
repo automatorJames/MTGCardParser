@@ -159,7 +159,8 @@ public sealed record EffectContext(
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
         var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
-        var sourceLeft = item.Source is { } srcId && item.SourceZoneChanges >= 0 && game.State.Object(srcId)?.ZoneChangeCount != item.SourceZoneChanges;
+        var since = item.SourceZoneChanges >= 0 ? item.SourceZoneChanges : item.SourceOncePaid;
+        var sourceLeft = item.Source is { } srcId && since >= 0 && game.State.Object(srcId)?.ZoneChangeCount != since;
         return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
             Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { DamageOfTrigger = DamageSaid(item), Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft, BlinkedSource = sourceLeft && game.State.Object(item.Source.Value) is { Zone: Zone.Battlefield } ? item.Source : null } with { SpentColors = item.SpentColors };
     }
@@ -170,6 +171,11 @@ public static class Resolver
 {
     /// <summary>The binding of the creature an exploit trigger saw sacrificed ("the exploited creature").</summary>
     public const string Exploited = "#exploited";
+
+    /// <summary>Whether the source of the activated ability resolving has changed zones since its costs were paid, other than by what is resolving.</summary>
+    static bool SourceMovedSinceActivated(EffectContext ctx) =>
+        ctx is { Source: { } source, Game: { } game } && Interpreter.SourceIsAnother(game, ctx.State, source)
+        && ctx.State.Stack.First(x => x.Id == game.ResolvingItem).Kind == StackKind.Activated;
 
     /// <summary>What was chosen for a target selector: its own slot's choice, or the choice for the slot bound to the same name (the same target named again).</summary>
     public static ImmutableList<TargetRef> Chosen(IrNode selector, string binding, EffectContext ctx) =>
@@ -253,6 +259,10 @@ public static class Resolver
     /// </summary>
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
+        // "Shuffle this artifact and your graveyard into their owner's library" (Elixir of Immortality), "return this creature to its owner's
+        // hand": where the source has moved since the ability was activated, that is another object (400.7), left where it is.
+        if (selector is Self or Union && SourceMovedSinceActivated(ctx))
+            selector = selector is Union { Members: var parts } whole ? whole with { Members = [.. parts.Where(x => x is not Self)] } : null;
         // "Up to x land cards from your hand and/or graveyard" (Worldsoul's Rage): one number for the zones together, where the parts
         // differ in the zone only.
         if (selector is Union { Conjunction: Connective.AndOr, Members: [ObjectSelector { Quantifier: Quantifier.Count, Filter: { Zone: not null } } firstZone, ..] } zones && ctx.Game is not null

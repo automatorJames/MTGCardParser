@@ -3445,7 +3445,8 @@ public sealed partial class Game
             // The loyalty cost is paid as a cost, not put by an effect ("if an effect would put one or more counters …" doesn't see it).
             if (change != 0)
                 AsCost(() => { Emit(new CountersChanged(source, "loyalty", change)); return true; });
-            var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, loyaltyX, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
+            var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, loyaltyX, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts)
+                { SourceOncePaid = State.Object(source)?.ZoneChangeCount ?? -1 };
             Emit(new AbilityActivated(WithShares(loyaltyItem)));
             return;
         }
@@ -3810,7 +3811,8 @@ public sealed partial class Game
             Amount: removedByCost,
             SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null,
             // (An artifact sacrificed for mana along the way isn't among what the ability's own costs took.)
-            LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))));
+            LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))))
+            { SourceOncePaid = State.Object(source)?.ZoneChangeCount ?? -1 };
         item = WithShares(item);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {

@@ -6305,9 +6305,10 @@ public static class Interpreter
         && state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Source: { } source, SourceZoneChanges: >= 0 and var then }
         && source == obj.Id && obj.ZoneChangeCount != then && !game.MovedWhileResolving(obj.Id);
 
-    /// <summary>Whether <paramref name="id"/>, the resolving trigger's source, has changed zones since other than by what is resolving: another object (400.7).</summary>
-    static bool SourceIsAnother(Game game, GameState state, ObjectId id) =>
-        state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Source: { } source, SourceZoneChanges: >= 0 and var then }
+    /// <summary>Whether <paramref name="id"/>, the source of the resolving trigger or activated ability, has changed zones since other than by what is resolving: another object (400.7).</summary>
+    internal static bool SourceIsAnother(Game game, GameState state, ObjectId id) =>
+        state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Source: { } source } item
+        && (item.Kind == StackKind.Triggered ? item.SourceZoneChanges : item.SourceOncePaid) is >= 0 and var then
         && source == id && state.Object(id) is { } obj && obj.ZoneChangeCount != then && !game.MovedWhileResolving(id);
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
