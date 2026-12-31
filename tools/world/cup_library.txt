@@ -1,0 +1,196 @@
+# Decks for the shops' tournaments out of the deck library (tables Deck and DeckCard): number there | kind | name | how it plays | what is put for what, if anything.
+# A theme is a ready made deck of its time and for sale in every shop; a tuned one was played in tournaments. From when to when each is offered cup_decks.py finds by the rules.
+
+2029 | theme | Deep Freeze | It keeps the enemy’s creatures frozen, and wins in the air at leisure.
+2942 | theme | Flames of Rath | Everybody gets burned, but the other side more.
+2951 | theme | Slivers | Slivers share all they can do. One is nothing; four are trouble.
+2958 | theme | Swarm | Many small creatures, and spells that make all of them larger.
+1909 | theme | Call of the Kor | The Kor hand their damage to one another until nobody has any.
+2523 | theme | Migraine | Every card they throw away gives them a headache.
+2953 | theme | Sparkler | Small sparks, thrown again and again for cards you no longer need.
+2955 | theme | Spikes | Spikes hand their strength around, to whoever needs it just then.
+2074 | theme | Dominator | It takes its time, says no a good deal, and then the big ones come.
+2310 | theme | Groundbreaker | It breaks lands, and then whatever was standing on them.
+3095 | theme | White Heat | Small creatures in armor, with a fire behind them.
+3099 | theme | Widowmaker | Creatures go to the graveyard and come back with better manners.
+2828 | theme | Sleeper | Enchantments that sleep until somebody wakes them, and angels who do.
+2859 | theme | Special Delivery | Large creatures, delivered early. The bill comes with the next turn.
+2946 | theme | The Plague | Sickness for them, protection for you.
+2982 | theme | Tombstone | A deck that lives out of its graveyard.
+1986 | theme | Crusher | Early creatures that grow, and an army behind them.
+2637 | theme | Phyrexian Assault | Black creatures that hurt, red spells that hurt more.
+2692 | theme | Radiant’s Revenge | Angels and birds, and the blue spells that keep them up there.
+2974 | theme | Time Drain | It lets them have their turns, but not much in them.
+1768 | theme | Assassin | One creature after another, and never one of yours.
+1808 | theme | Battle Surge | Fast creatures, faster burn.
+2135 | theme | Enchanter | Enchantments pile up until nobody can get past them.
+2199 | theme | Fiendish Nature | Creatures that are worth more when they die.
+2031 | theme | Deepwood Menace | Creatures from the deep wood, who come out bigger than they went in.
+2063 | theme | Disrupter | Mercenaries, land destruction and bad temper.
+2720 | theme | Rebel’s Call | One rebel calls the next, and he calls another.
+2971 | theme | Tidal Mastery | Merfolk and falcons, with the tide on their side.
+1886 | theme | Breakdown | It bounces and breaks things until only its beasts are left.
+2152 | theme | Eruption | Everything goes up in smoke at once. Be the one who planned it.
+2510 | theme | Mercenaries | A small one hires a larger one, who hires a larger one.
+2746 | theme | Replicator | Creatures that make more creatures, and uses for all of them.
+2065 | theme | Distress | Rebels in front, and sorrow for whoever fights them.
+2685 | theme | Pummel | Big green creatures. There is no second part to the plan.
+2830 | theme | Slither | Quick snakes and quicker fire.
+3008 | theme | Turnaround | Fliers and tricks, for whoever likes to answer rather than ask.
+1847 | theme | Blowout | Kicked spells that take two things for the price of one.
+2062 | theme | Dismissal | Whatever they do, it is dismissed.
+2341 | theme | Heavy Duty | Heavy creatures with helpful friends.
+2864 | theme | Spectrum | All the colors that go with green, and dragons’ manners.
+1803 | theme | Barrage | A barrage of battlemages and fire.
+1953 | theme | Comeback | Creatures that come back to your hand to do it all again.
+2071 | theme | Domain | Collect all five basic lands, and every spell gets better.
+2790 | theme | Scout | Familiars make it cheap, and then it gets large.
+1902 | theme | Burial | Things are buried, dug up, and buried again.
+2624 | theme | Pandemonium | All five colors at once. It works more often than it should.
+2921 | theme | Swoop | Small fliers with something growing underneath.
+3084 | theme | Whirlpool | It stirs up their hand, their board and their mood.
+2473 | theme | Liftoff | Birds first, then larger birds.
+2604 | theme | One-Two Punch | Every spell comes twice, once out of the graveyard.
+2666 | theme | Pressure Cooker | It turns up the heat a little every turn.
+3005 | theme | Trounce-O-Matic | It fills its graveyard until its creatures reach their threshold, and then it trounces.
+2285 | theme | Grave Danger | It attacks out of the graveyard, where nobody was looking.
+2373 | theme | Insanity | Throw your cards away and cast them on the way down.
+2772 | theme | Sacrilege | Clerics who have begun to ask the wrong questions.
+3061 | theme | Waking Nightmares | Nightmares that take something away for as long as they stay.
+1711 | theme | Air Razers | Flying things and burning things, some of them both.
+2379 | theme | Inundation | White creatures in greater numbers than anybody asked for.
+2622 | theme | Painflow | Large green creatures that don’t mind a little pain.
+2863 | theme | Spectral Slam | Phantoms that take the blows and slam back.
+1798 | theme | Bait & Switch | Face down creatures. Which one is it? That one.
+1923 | theme | Celestial Assault | Birds and soldiers, from above and from below.
+2045 | theme | Devastation | Cycle it early or cast it late: the big spells never go to waste.
+2389 | theme | Ivory Doom | Clerics of both persuasions, who are at their best in company.
+2130 | theme | Elvish Rage | Elves, more elves, and what all those elves can do together.
+2558 | theme | Morph Mayhem | Nothing in it is what it looks like for long.
+2834 | theme | Sliver Shivers | The slivers are back, and they still share everything.
+3135 | theme | Zombies Unleashed | Zombies who get worse the more of them there are.
+2258 | theme | Goblin Mob | A mob of goblins. It is rude, it is loud, and it is on turn two.
+2509 | theme | Max Attax | Beasts and what follows them, all of it to the attack.
+2684 | theme | Pulverize | Large mana costs, large consequences.
+2899 | theme | Storm Surge | One spell after another, and then the storm.
+
+13921 | tuned | Hymns and Racks | It empties your hand, and then it charges you for having none.
+13927 | tuned | Archers and Elves | Elves for mana, archers who strike first, and a Lhurgoyf for later.
+13928 | tuned | Vise Red | Two vises early on, and a burn spell for every turn after.
+30496 | tuned | Dervish Burn | Whirling dervishes, and fire for what stops them.
+78150 | tuned | No Land for You | It breaks lands until burn can do the rest.
+13918 | tuned | The Counterboat | Counterspells, a ghost ship, and a djinn at the end.
+91949 | tuned | Black and Burn | Knights, specters and an Erhnam Djinn, with bolts in between.
+66321 | tuned | Sligh | A curve of small bad creatures that turn out not to be bad at all.
+78165 | tuned | Geddon Green | Get ahead on the board, and then nobody has any lands.
+78170 | tuned | The Skull | Pay life, draw cards, win before it matters. | Apocalypse Chime = Serrated Arrows
+78195 | tuned | White Weenie | Small white creatures, crusades, and Armageddon.
+30518 | tuned | The Millstone | It says no for an hour and grinds your library to dust.
+13950 | tuned | Bugbind | Insects nobody can point at, and a Stormbind for all the lands you don’t need.
+13955 | tuned | Blinking Haups | Everything blows up but the spirit that wasn’t there.
+13957 | tuned | The White Shield | Knights of the ice, well shielded and well led.
+14009 | tuned | Erhnamgeddon | An Erhnam Djinn first, and Armageddon right behind.
+14011 | tuned | Stone Rain and Djinns | It burns what moves and breaks what doesn’t.
+13998 | tuned | Necropotence | Everybody’s least favorite skull, with a disk to clean up after it.
+14015 | tuned | Lions of Leitbur | White weenies with blue behind the sideboard’s back.
+17167 | tuned | Geeba | Brass men and ironclaws, one per turn, and burn.
+13978 | tuned | Necro and Fire | Pump knights, Necropotence, and bolts to finish.
+13969 | tuned | Goblins and Shamans | Little red men who break your artifacts and your spirit.
+13975 | tuned | The Long Necro | Specters, contagions and a great deal of paid life.
+13977 | tuned | Bad Moon Rising | All the good black knights under one moon.
+13971 | tuned | Counter-Hammer | Counterspells early, fire late, and a hammer that comes back.
+14056 | tuned | Maro and Burn ’Em | River boas in front, and a Maro with a full hand behind.
+14059 | tuned | Voodoo | Askari, sandstalkers and Fireblast. It doesn’t last long.
+14063 | tuned | Efreet Tempo | An efreet that may vanish, and a hand full of ways to help it. | Wildifre Emissary = Wildfire Emissary
+14064 | tuned | Four Hammers | Lancers first, and then four Hammers of Bogardan, over and over.
+14065 | tuned | Big Blue | It counters, it bounces, and its djinns do the work.
+14060 | tuned | Three-Color Black | Nekrataals and stupors, with fire on the side.
+14086 | tuned | Señor Stompy | Elephants and winter orbs. It wins while you are still untapping.
+108048 | tuned | Deadguy Red | Twenty points of damage, dealt in the fewest possible turns.
+14071 | tuned | Buried Alive | Ghouls that are buried on purpose and don’t stay there.
+14083 | tuned | Beatdown Necro | Knights, Nekrataals and Necropotence, in that order.
+14085 | tuned | Canadian Beatdown | Man-o’-Wars and Ophidians, politely.
+14081 | tuned | Five-Color Black | The best creatures of five colors, held together by gemstones.
+14069 | tuned | Efreet Blue | Counterspells, a floodgate, and an efreet no removal can hold. | Knight of the Mist = Knight of the Mists
+14114 | tuned | Mogg Rush | Jackals and moggs, giant strength, and a scroll.
+14119 | tuned | Tradewind Dance | It sends things back to hand and makes sure they don’t stay there.
+14120 | tuned | Soltari White | Shadow creatures nobody can block. | Kinght of Dawn = Knight of Dawn
+14121 | tuned | Dauthi Black | Shadows on turn one, two and three.
+14122 | tuned | Iron City Beatdown | Slivers and armodons, straight ahead. | Trained Armadon = Trained Armodon; Bottle Gnome = Bottle Gnomes
+14107 | tuned | Cursed Sligh | Jackals, Fireblasts and four cursed scrolls.
+14148 | tuned | Empyrial White | Armor on a priest nobody can block, and a cataclysm to keep it so.
+14152 | tuned | Forbiddian | An Ophidian that draws, and spells that forbid.
+14160 | tuned | Black Weenie | Shadow creatures and one spell full of hatred.
+78245 | tuned | The Stupid Green Deck | Its makers named it. It is smarter than that.
+14165 | tuned | Hatred | One unblocked creature and one very large number.
+14167 | tuned | Sonic Sligh | Moggs, jackals and rage. | Mogg Raiders = Mogg Raider
+14168 | tuned | Five-Color Nightmare | It looks for one creature, and the graveyard does the rest.
+78270 | tuned | Trade Blossom | Walls that draw cards and a rider on the trade winds.
+14255 | tuned | Hidden Green | Enchantments that turn out to have horns.
+14216 | tuned | Crusading White | Priests, mothers and crusades.
+14222 | tuned | Suicide Black | It kills somebody quickly. Usually you.
+14293 | tuned | Stompy | Trolls, jaguars and wild dogs, each with rancor.
+14291 | tuned | Speed Red | Riders and jackals, and no lands for you.
+14284 | tuned | Survival | Any creature it needs, whenever it needs it. | Tradewind Riders = Tradewind Rider
+14250 | tuned | The Grand Evolution | Skirges with an unpleasant future.
+14258 | tuned | Sneak Attack | Something enormous, for one turn only.
+66465 | tuned | Wired Stompy | Green creatures, and a wire that ties up everybody else.
+66441 | tuned | Rebels with an Anthem | One rebel fetches the next while an anthem plays.
+78300 | tuned | Plow and Hermit | It plows your lands under and fills the table with squirrels.
+16600 | tuned | The New Rebels | Falcons and sergeants with blue spells up their sleeves.
+16602 | tuned | Dark Hunger | Victims, offerings, and a spirit that keeps coming back.
+16604 | tuned | Two-Mana Beatdown | Nothing in it costs much, and all of it bites.
+14297 | tuned | Mono-Red Burn | Goblins that hurry, and earthquakes for those who don’t.
+14307 | tuned | The Mercenaries | Mercenaries who send for their boss.
+14417 | tuned | Dryad Stompy | Free dryads, wild dogs, and a wire.
+14405 | tuned | Rising Waters | Your lands stay tapped. Its fish don’t mind.
+14304 | tuned | Rebels and Armageddon | Rebels first; then nobody has lands.
+14408 | tuned | Angry Hermit | Squirrels, riders and plows, all of them angry. | Llanowar Elf = Llanowar Elves
+30782 | tuned | Rebels on a Wave | Rebels, and a wave that sends blockers away for a while.
+66505 | tuned | Counter-Rebel | One rebel a turn, and a counterspell held up all the while.
+78355 | tuned | Fires of Yavimaya | Everything large attacks on the turn it arrives.
+78360 | tuned | No Fires | Boas and hydras, and an Armageddon where the fires used to be.
+92261 | tuned | Airship Blue | Pirates in the air and free counterspells.
+30793 | tuned | Fires with Kavu | The fires, now with a kavu that spits.
+30815 | tuned | Blue Skies | Cheap fliers, and counterspells that cost only lands.
+66529 | tuned | The Red Zone | It attacks. That is what the zone is for.
+78390 | tuned | Wurms and Rage | Mana elves, shivan wurms and Urza’s rage.
+14442 | tuned | Animal House | Panthers, kavu and a barbarian or three.
+14544 | tuned | Merfolk Opposition | A school of merfolk that taps down your whole table.
+14549 | tuned | Tournament Red | Seals, kavu and Urza’s Rage.
+14557 | tuned | Machine Head | Plague spitters, blazing specters, and a good deal of rage.
+14552 | tuned | World Fires | The fires at their hottest.
+14449 | tuned | Mage and Rebels | A mage who meddles, and rebels who don’t need help. | Ramosian Sky Marshall = Ramosian Sky Marshal
+92381 | tuned | Digger | It buries its creatures and digs them up better.
+14511 | tuned | The Solution | Small creatures that are immune to whatever is played most.
+92411 | tuned | Call of the Beats | Elephants, mongrels and burn.
+14506 | tuned | Kavu and Skizziks | Cheap mongooses, kicked titans, and lightning on legs.
+14509 | tuned | DC-10 | Two cards for one, every time.
+14514 | tuned | Mongoose and Titan | A mongoose nobody can counter, in front of a lot of kavu.
+30925 | tuned | White Braids | Braids takes something every turn, and Vindicate takes the rest.
+92435 | tuned | Four-Color Braids | Elves bring Braids on turn three. She isn’t sorry.
+92441 | tuned | Red-Green Beats | Lavamancers, rootwallas and elephants.
+92453 | tuned | Blue-Green Threshold | A small mongoose until it isn’t.
+66617 | tuned | Verdict and Braids | It judges your hand, and then your permanents.
+66609 | tuned | Squirrel Opposition | Squirrels tap your lands. You may watch.
+14558 | tuned | Madness | It throws away wurms and gets them half off.
+14589 | tuned | Madness with Wonder | The same madness, and now it flies.
+14612 | tuned | Braids and Infiltrators | Someone goes through your cards while Braids goes through your lands.
+14619 | tuned | Glorious Brushhoppers | Mongrels and hoppers that can’t be stopped twice.
+14635 | tuned | Three-Color Braids | Spiritmongers, with Braids to open the door.
+14636 | tuned | Fiery Mongrels | Everything it throws away is on fire.
+14633 | tuned | Red Zone, Second Edition | Phantoms, kavu and mongrels, all attacking.
+14617 | tuned | Quiet Screech | Birds out of the graveyard, by the flock.
+66665 | tuned | Standstill Madness | It stands still and dares you to do something.
+92543 | tuned | Beasts and Angels | Baloths below, angels above.
+31013 | tuned | Three-Color Squirrels | The squirrels have learned to discard your hand as well.
+14602 | tuned | Mongoose Madness | Werebears, mongooses and mongrels, all past their threshold.
+31035 | tuned | Mono-Black Zombies | Zombies who hire, eat and replace one another.
+92567 | tuned | Clerics of the Screech | Clerics on foot and birds overhead.
+31046 | tuned | Glory, Glory | Birds, baloths, and a glorious graveyard.
+92573 | tuned | Quiet Madness | A quiet speculation, and then wurms.
+31057 | tuned | Oversold Cemetery | Creatures by the plot, and every plot is reused.
+14646 | tuned | Topdeck Goblins | Goblins that come back all at once.
+14658 | tuned | The Muse’s Zombies | A muse who draws a card for each zombie. She draws a lot.
+14685 | tuned | Goblin Bidding | A sledge, a gang, and a bidding that returns the lot.
+78570 | tuned | Warchief Red | Piledrivers behind a warchief, on turn three. | Volcanic Hammer = Shock

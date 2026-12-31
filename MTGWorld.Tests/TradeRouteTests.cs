@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 using Xunit.Abstractions;
@@ -31,7 +32,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         public List<Lot> Lots; public List<Doubt> Tray; public Posted Sought;
     }
 
-    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null, CachesModule walks = null, Traders traders = null)
+    sealed class Trader(Cards cards, Stores stores, Collectors collectors, int seed, int coins, int released, int grade, BountyBoards boards = null, MarketModule night = null, CachesModule walks = null, Traders traders = null, CupDecks decks = null)
     {
         readonly Random _chance = new(seed * 31 + 7);
         readonly List<Town> _towns = [.. Lands.Select((land, i) => new Town { Id = 18 + i, Terms = Terms.Of(seed, 18 + i, land), Who = i is 1 or 3 or 5 or 8 ? Collectors.All[(i + seed) % Collectors.All.Count] : null })];
@@ -55,7 +56,8 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         int Counts(Town t, Held x) => Cap(t, x, Terms.Counts(Here(t, x), Likes(t, x.Name)));
         int Longs(Town t, Held x) => t.Missing == x.Name ? Cap(t, x, Market.Longs(t.Place, x.As(0))) : 0;
         /// <summary>What a town gives for it in coins, with four alike counting as such in the guild halls.</summary>
-        int Gives(Town t, Held x) => Math.Max(Longs(t, x), t.Terms.Land == Terms.Green ? 0 : Cap(t, x, Terms.Gives(Here(t, x), Likes(t, x.Name) || t.Terms.Land == Terms.White && _held.Count(h => h.Name == x.Name) >= 4)));
+        /// <param name="more">Of a card a keeper is missing they want one, and no second.</param>
+        int Gives(Town t, Held x, bool more = false) => Math.Max(more ? 0 : Longs(t, x), t.Terms.Land == Terms.Green ? 0 : Cap(t, x, Terms.Gives(Here(t, x), Likes(t, x.Name) || t.Terms.Land == Terms.White && _held.Count(h => h.Name == x.Name) >= 4)));
         int Best(Held x, Town but = null) => _towns.Where(t => t != but).Max(t => Gives(t, x));
         static Held One(Ware x) => new(x.Name, x.Set, x.Foil, x.Wear);
 
@@ -266,6 +268,16 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
                 _held.Add(got);
                 t.Shelf.Remove(x);
             }
+            // A deck ready made, if there were ever one whose cards bring more than it costs.
+            foreach (var deck in decks?.Shelf(seed, t.Id, t.Place.Day, grade, released) ?? [])
+            {
+                var (price, parts) = (decks.Price(deck), deck.Cards.Concat(deck.Beside).Where(x => !Starters.IsFree(x.Name)).SelectMany(x => Enumerable.Range(0, x.Count).Select(_ => new Held(x.Name, cards.Store.Printings.Of(x.Name, released), false, 0))).ToList());
+                if (price > Coins || parts.GroupBy(x => x.Name).Sum(x => Best(x.First(), t) + (x.Count() - 1) * _towns.Max(o => Gives(o, x.First(), true))) <= price)
+                    continue;
+                Earn("decks", -price);
+                foreach (var x in parts)
+                    Bag(x, t, price * Market.Worth(x.As(0)) / decks.Worth(deck));
+            }
         }
 
         /// <summary>Cards for a card, up in the trees: what counts for most beside what it would bring goes on the scales first.</summary>
@@ -359,9 +371,10 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
         for (var seed = 1; seed <= 4; seed++)
         foreach (var (finds, people, of) in new[] { (false, false, made), (true, false, found), (true, true, all) })
         {
-            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null, people ? traders : null);
+            var trader = new Trader(cards, stores, collectors, seed, coins, released, grade, boards, night, finds ? walks : null, people ? traders : null, cards.Services.GetRequiredService<CupDecks>());
             for (var day = 0; day < days; day++)
                 trader.Day(day);
+            Assert.False(trader.From.ContainsKey("decks"), "somebody lives by taking ready made decks apart");
             of.Add((trader.Worth - coins) / (double)days);
             output.WriteLine($"world {seed}: {coins} coins, {trader.Worth} after {days} days: {of[^1]:0} a day, {trader.Deals} deals; {string.Join(", ", trader.From.Select(x => $"{x.Key} {x.Value}"))} | binders {string.Join(", ", trader.Traded.Select(x => $"{x.Key} {x.Value}"))}");
         }

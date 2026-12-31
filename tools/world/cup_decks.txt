@@ -1,0 +1,142 @@
+# The decks of the shops' tournaments that are written by hand (cup_decks.py makes Cup/decks.json of these and of the decks picked from the library).
+# "@ kind | set it is offered from | name | how it plays", then its cards, and after "Side:" its sideboard. A theme is for sale in every shop, a tuned one is what good players bring.
+# The first sets had no ready made decks, so these are made in the manner of the later ones.
+
+@ theme | alpha | The White Banner | Small soldiers and knights, with angels to end it.
+4 Benalish Hero; 4 White Knight; 4 Mesa Pegasus; 4 Pearled Unicorn; 2 Samite Healer; 2 Northern Paladin; 3 Serra Angel; 2 Wall of Swords; 4 Holy Strength; 2 Castle; 2 Righteousness; 2 Resurrection; 1 Personal Incarnation; 24 Plains
+@ theme | alpha | Wings over Water | Fliers that few can block, and spells that say no.
+4 Merfolk of the Pearl Trident; 4 Prodigal Sorcerer; 4 Phantom Monster; 3 Air Elemental; 2 Water Elemental; 2 Mahamoti Djinn; 2 Wall of Air; 2 Phantasmal Forces; 3 Unsummon; 4 Power Sink; 2 Spell Blast; 2 Flight; 1 Clone; 25 Island
+@ theme | alpha | Bones and Candles | Skeletons hold the ground until something large and dead arrives.
+4 Drudge Skeletons; 4 Plague Rats; 4 Bog Wraith; 3 Frozen Shade; 2 Scathe Zombies; 2 Royal Assassin; 2 Sengir Vampire; 1 Nightmare; 1 Lord of the Pit; 3 Terror; 3 Unholy Strength; 2 Drain Life; 2 Pestilence; 2 Raise Dead; 1 Weakness; 24 Swamp
+@ theme | alpha | Goblins at the Gate | Attack early, burn what is in the way, and send the giants last.
+4 Mons's Goblin Raiders; 4 Goblin Balloon Brigade; 4 Ironclaw Orcs; 4 Hurloon Minotaur; 4 Uthden Troll; 2 Gray Ogre; 3 Hill Giant; 2 Dragon Whelp; 1 Shivan Dragon; 3 Disintegrate; 2 Orcish Artillery; 2 Stone Giant; 1 Orcish Oriflamme; 24 Mountain
+@ theme | alpha | The Deep Green | Bigger creatures than anybody else’s, turn after turn.
+4 Grizzly Bears; 4 Scryb Sprites; 4 Giant Spider; 3 War Mammoth; 3 Craw Wurm; 3 Ironroot Treefolk; 2 Thicket Basilisk; 2 Timber Wolves; 1 Force of Nature; 1 Cockatrice; 4 Giant Growth; 2 Hurricane; 2 Stream of Life; 1 Lure; 24 Forest
+@ theme | alpha | Dragons and Bears | Bears for the beginning, dragons for the end, and fire in between.
+4 Grizzly Bears; 4 Scryb Sprites; 4 Uthden Troll; 3 Granite Gargoyle; 3 Dragon Whelp; 2 War Mammoth; 2 Roc of Kher Ridges; 1 Shivan Dragon; 4 Giant Growth; 3 Disintegrate; 2 Firebreathing; 2 Rock Hydra; 2 Craw Wurm; 12 Forest; 12 Mountain
+@ theme | arabian | Knives in the Bazaar | Quick raiders and mean djinns, who don’t much care whose side they are on.
+4 Erg Raiders; 4 Hurr Jackal; 4 Hasran Ogress; 3 Cuombajj Witches; 3 Uthden Troll; 3 Khabál Ghoul; 2 Juzám Djinn; 2 Mijae Djinn; 2 Bird Maiden; 2 Junún Efreet; 3 Disintegrate; 3 Terror; 1 Sorceress Queen; 13 Swamp; 11 Mountain
+@ theme | arabian | The Flying Carpet | Cheap fliers with something heavy on their backs.
+4 Flying Men; 4 Giant Tortoise; 4 Ghazbán Ogre; 3 Scryb Sprites; 3 Phantom Monster; 2 Serendib Djinn; 2 Ifh-Bíff Efreet; 2 Island Fish Jasconius; 1 Old Man of the Sea; 4 Unstable Mutation; 3 Giant Growth; 2 Unsummon; 1 Dandân; 1 Flying Carpet; 13 Island; 11 Forest
+@ theme | antiquities | The Clockwork Works | A deck of machines, and an Atog that eats those who have done their part.
+4 Yotian Soldier; 4 Battering Ram; 4 Dragon Engine; 4 Atog; 3 Onulet; 3 Primal Clay; 3 Clay Statue; 2 Urza's Avenger; 2 Tetravus; 1 Colossus of Sardia; 3 Grapeshot Catapult; 2 Disintegrate; 1 Rocket Launcher; 24 Mountain
+@ theme | antiquities | Rust and Roots | Green creatures that don’t care for machines, and spells that take them apart.
+4 Argothian Pixies; 4 Citanul Druid; 4 Argothian Treefolk; 4 Grizzly Bears; 3 Giant Spider; 2 Gaea's Avenger; 2 Craw Wurm; 2 War Mammoth; 3 Crumble; 4 Giant Growth; 2 Yotian Soldier; 1 Titania's Song; 1 Force of Nature; 24 Forest
+@ theme | legends | The Little Kobolds | Kobolds that cost nothing at all. Alone they are useless; together they are many.
+4 Crimson Kobolds; 4 Crookshank Kobolds; 4 Kobolds of Kher Keep; 4 Kobold Taskmaster; 4 Kobold Drill Sergeant; 3 Kobold Overlord; 4 Blood Lust; 3 Orcish Oriflamme; 3 Disintegrate; 2 Giant Strength; 2 Raging Bull; 1 Shivan Dragon; 22 Mountain
+@ theme | legends | The Court of the Swamp King | Everybody at this court has a name of their own, and none of them is nice.
+1 Sol'kanar the Swamp King; 1 Tetsuo Umezawa; 1 Ramses Overdark; 1 Riven Turnbull; 1 Lady Orca; 1 Tor Wauki; 1 Tobias Andrion; 4 Carrion Ants; 4 Headless Horseman; 3 Zephyr Falcon; 3 Azure Drake; 2 Lost Soul; 2 Fallen Angel; 3 Terror; 2 Remove Soul; 2 Boomerang; 2 Pit Scorpion; 12 Swamp; 9 Island; 5 Mountain
+@ theme | dark | Down in the Dark | Everything in it crawls, haunts or bites.
+4 Bog Imp; 4 Murk Dwellers; 4 Carrion Ants; 3 Drudge Skeletons; 3 Headless Horseman; 2 Uncle Istvan; 2 The Fallen; 2 Banshee; 1 Rag Man; 1 Lord of the Pit; 3 Ashes to Ashes; 3 Terror; 2 Unholy Strength; 2 Drain Life; 24 Swamp
+@ theme | dark | The Goblin Digging Company | Goblins with a king, a hero, a sled and a tunnel. The tunnel is the worst of it.
+4 Goblins of the Flarg; 4 Goblin Hero; 4 Goblin Balloon Brigade; 4 Goblin Digging Team; 3 Goblin Rock Sled; 2 Goblin Wizard; 4 Mons's Goblin Raiders; 2 Brothers of Fire; 3 Disintegrate; 2 Goblin Caves; 2 Goblin Shrine; 1 Fire Drake; 2 Fissure; 1 Orc General; 22 Mountain
+@ theme | fallen | Icatia Stands | Soldiers in rows, who are better in rows than alone.
+4 Icatian Infantry; 4 Icatian Javelineers; 4 Order of Leitbur; 3 Icatian Lieutenant; 3 Icatian Phalanx; 2 Icatian Skirmishers; 2 Farrel's Zealot; 2 Icatian Priest; 2 Pikemen; 2 Hand of Justice; 2 Icatian Town; 2 Combat Medic; 2 Holy Strength; 1 Heroism; 1 Castle; 24 Plains
+@ theme | fallen | The Thrull Rising | Thrulls were bred to be sacrificed. In this deck they have begun to object.
+4 Basal Thrull; 4 Order of the Ebon Hand; 4 Mindstab Thrull; 4 Armor Thrull; 3 Initiates of the Ebon Hand; 2 Thrull Champion; 2 Derelor; 2 Necrite; 1 Ebon Praetor; 1 Thrull Wizard; 3 Breeding Pit; 3 Terror; 2 Soul Exchange; 1 Drain Life; 24 Swamp
+@ theme | fallen | Mushrooms After Rain | Thallids that grow smaller thallids. Give it time.
+4 Thallid; 4 Thorn Thallid; 3 Feral Thallid; 3 Thallid Devourer; 2 Spore Flower; 2 Elvish Farmer; 2 Thelonite Druid; 4 Grizzly Bears; 3 Giant Spider; 4 Giant Growth; 2 Fungal Bloom; 2 Night Soil; 1 Craw Wurm; 24 Forest
+@ theme | iceage | The Kjeldoran Guard | Knights of the ice, first on foot and then in the air.
+4 Kjeldoran Warrior; 4 Kjeldoran Skyknight; 4 Order of the White Shield; 3 Kjeldoran Knight; 3 Kjeldoran Elite Guard; 3 Kjeldoran Skycaptain; 2 Kjeldoran Phalanx; 2 Mercenaries; 1 Seraph; 1 Kjeldoran Royal Guard; 3 Armor of Faith; 2 Rally; 2 Sacred Boon; 2 Death Ward; 24 Plains
+@ theme | iceage | Barbarians of Balduvia | They come down from the mountains, hit hard, and hit first.
+4 Balduvian Barbarians; 4 Balduvian Bears; 4 Tinder Wall; 3 Woolly Mammoths; 3 Orcish Conscripts; 2 Sabretooth Tiger; 3 Gorilla Pack; 2 Tor Giant; 2 Goblin Mutant; 1 Karplusan Yeti; 1 Balduvian Hydra; 3 Giant Growth; 2 Lava Burst; 2 Incinerate; 13 Mountain; 11 Forest
+@ theme | iceage | The Long Winter | The dead don’t mind the cold.
+4 Kjeldoran Dead; 4 Legions of Lim-Dûl; 4 Gangrenous Zombies; 3 Moor Fiend; 2 Abyssal Specter; 2 Krovikan Vampire; 2 Hyalopterous Lemure; 1 Minion of Leshrac; 2 Foul Familiar; 4 Dark Banishing; 2 Withering Wisps; 3 Soul Burn; 2 Touch of Death; 1 Dread Wight; 16 Swamp; 8 Snow-Covered Swamp
+@ theme | iceage | Cold Tricks | Small wizards and large illusions. Pay for them in time, or they are gone.
+4 Zuran Spellcaster; 4 Mistfolk; 3 Illusionary Forces; 3 Silver Erne; 3 Wind Spirit; 2 Sea Spirit; 2 Sibilant Spirit; 2 Phantom Monster; 1 Air Elemental; 4 Power Sink; 3 Unsummon; 2 Binding Grasp; 2 Essence Flare; 1 Enervate; 24 Island
+@ theme | homelands | The Baron’s Guests | The Sengir family receives. Some of the guests stay for dinner.
+4 Sengir Bats; 3 Sengir Autocrat; 1 Ihsan's Shade; 1 Baron Sengir; 1 Grandmother Sengir; 1 Irini Sengir; 1 Veldrane of Sengir; 2 Black Carriage; 4 Legions of Lim-Dûl; 4 Kjeldoran Dead; 3 Greater Werewolf; 2 Krovikan Vampire; 3 Dark Banishing; 2 Feast of the Unicorn; 2 Terror; 2 Torture; 24 Swamp
+@ theme | homelands | Falcons over the Abbey | Falcons, gargoyles and an abbot, all of them above such things as walking.
+4 Mesa Falcon; 4 Death Speakers; 4 Kjeldoran Skyknight; 3 Serra Paladin; 2 Abbey Gargoyles; 2 Soraya the Falconer; 2 Beast Walkers; 1 Hazduhr the Abbot; 3 Mesa Pegasus; 2 Order of the White Shield; 1 Seraph; 3 Armor of Faith; 3 Holy Strength; 2 Sacred Boon; 24 Plains
+@ theme | alliances | Gorilla Season | Gorillas, ants and a very tall elf. Somebody left the gate open.
+4 Gorilla Chieftain; 4 Elvish Ranger; 3 Yavimaya Ants; 3 Fyndhorn Druid; 2 Gorilla Berserkers; 2 Deadly Insect; 1 Gargantuan Gorilla; 1 Balduvian Horde; 3 Balduvian Bears; 2 Storm Shaman; 4 Giant Growth; 3 Guerrilla Tactics; 2 Incinerate; 2 Death Spark; 14 Forest; 10 Mountain
+@ theme | alliances | The King’s Escort | The knights of Kjeldor ride again, with help from the air.
+4 Kjeldoran Escort; 4 Wild Aesthir; 3 Kjeldoran Home Guard; 3 Order of the White Shield; 3 Kjeldoran Skyknight; 3 Carrier Pigeons; 2 Ivory Gargoyle; 2 Phyrexian War Beast; 2 Mercenaries; 3 Reinforcements; 3 Reprisal; 2 Kjeldoran Pride; 2 Inheritance; 24 Plains
+@ theme | alliances | The Lost Army of Tresserhorn | Whatever Lim-Dûl left lying about when he had to go.
+4 Balduvian Dead; 4 Lim-Dûl's High Guard; 4 Insidious Bookworms; 3 Swamp Mosquito; 2 Soldevi Adnate; 2 Phantasmal Fiend; 1 Lord of Tresserhorn; 1 Keeper of Tresserhorn; 4 Storm Crow; 2 Viscerid Drone; 3 Feast or Famine; 3 Dark Banishing; 2 Arcane Denial; 14 Swamp; 9 Island; 2 Mountain
+@ theme | mirage | Knights of Zhalfir | Flanking knights: whoever blocks them is the weaker for it.
+4 Femeref Knight; 4 Zhalfirin Knight; 4 Mtenda Herder; 3 Zhalfirin Commander; 3 Teremko Griffin; 2 Mtenda Griffin; 2 Unyaro Griffin; 1 Sidar Jabari; 1 Pearl Dragon; 2 Iron Tusk Elephant; 4 Pacifism; 2 Afterlife; 2 Healing Salve; 1 Ekundu Griffin; 1 Noble Elephant; 24 Plains
+@ theme | mirage | Night in Urborg | Panthers, zombies and wraiths, and a dragon that lives below them.
+4 Urborg Panther; 4 Feral Shadow; 4 Skulking Ghost; 3 Cadaverous Knight; 3 Gravebane Zombie; 3 Crypt Cobra; 2 Dread Specter; 1 Catacomb Dragon; 1 Ravenous Vampire; 4 Dark Banishing; 3 Enfeeblement; 2 Drain Life; 2 Soul Rend; 24 Swamp
+@ theme | mirage | The Mwonvuli Jungle | Everything here is large, hungry, or both.
+4 Quirion Elves; 4 Mtenda Lion; 4 Gibbering Hyenas; 4 Nettletooth Djinn; 3 Jungle Wurm; 3 Wild Elephant; 2 Giant Mantis; 1 Maro; 1 Canopy Dragon; 1 Crash of Rhinos; 4 Giant Growth; 2 Unyaro Bee Sting; 2 Rampant Growth; 1 Uktabi Wildcats; 24 Forest
+@ theme | mirage | The Askari Ride | Red riders with quick swords and fire for whoever stops them.
+4 Burning Shield Askari; 4 Searing Spear Askari; 4 Goblin Elite Infantry; 3 Talruum Minotaur; 3 Ekundu Cyclops; 2 Viashino Warrior; 2 Wildfire Emissary; 1 Telim'Tor; 1 Volcanic Dragon; 1 Emberwilde Djinn; 4 Kaervek's Torch; 3 Spitting Earth; 2 Incinerate; 2 Volcanic Geyser; 24 Mountain
+@ theme | visions | The Suq’Ata Market | Fast lancers and askari, who are across the table before you have counted them.
+4 Suq'Ata Lancer; 4 Fallen Askari; 3 Suq'Ata Assassin; 3 Goblin Elite Infantry; 3 Talruum Minotaur; 2 Shadow Guildmage; 2 Aku Djinn; 1 Hulking Cyclops; 3 Feral Shadow; 3 Kaervek's Torch; 3 Incinerate; 3 Dark Banishing; 2 Coercion; 12 Swamp; 12 Mountain
+@ theme | visions | The Quiet River | Boas, elephants and panthers. None of them hurries.
+4 River Boa; 4 Quirion Elves; 4 Bull Elephant; 3 King Cheetah; 3 Stampeding Wildebeests; 3 Panther Warriors; 3 Giant Caterpillar; 1 Lichenthrope; 1 Maro; 2 Nettletooth Djinn; 4 Giant Growth; 2 Creeping Mold; 2 Rampant Growth; 24 Forest
+@ theme | visions | Mist and Drakes | Knights of the mist and things with wings, and a man of war to send the rest home.
+4 Cloud Elemental; 3 Man-o'-War; 4 Knight of the Mists; 4 Shrieking Drake; 3 Teferi's Drake; 2 Waterspout Djinn; 2 Kukemssa Serpent; 2 Breezekeeper; 1 Mist Dragon; 3 Boomerang; 3 Power Sink; 2 Inspiration; 2 Undo; 1 Dream Cache; 24 Island
+@ theme | weatherlight | The Benalish Watch | Infantry in front, falcons above, and armor for whoever is left.
+4 Benalish Knight; 4 Benalish Infantry; 3 Duskrider Falcon; 3 Longbow Archer; 3 Mistmoon Griffin; 3 Volunteer Reserves; 2 Southern Paladin; 2 Heavy Ballista; 1 Alabaster Dragon; 2 Ardent Militia; 4 Empyrial Armor; 3 Pacifism; 2 Guided Strike; 24 Plains
+@ theme | weatherlight | Buried Business | Bones that dance, and djinns that don’t. Your graveyard is a second hand.
+4 Fledgling Djinn; 4 Barrow Ghoul; 4 Skulking Ghost; 3 Shadow Rider; 3 Razortooth Rats; 3 Zombie Scavengers; 2 Bone Dancer; 2 Hidden Horror; 1 Gallowbraid; 1 Morinfen; 3 Dark Banishing; 2 Buried Alive; 2 Spinning Darkness; 2 Drain Life; 24 Swamp
+@ theme | weatherlight | Llanowar Stampede | Elephants, wurms and wolves, each a turn too early.
+4 Rogue Elephant; 4 Llanowar Sentinel; 4 Harvest Wurm; 3 Fallow Wurm; 3 Redwood Treefolk; 3 Llanowar Behemoth; 3 Uktabi Efreet; 2 Arctic Wolves; 1 Aboroth; 1 Maro; 4 Giant Growth; 2 Rampant Growth; 2 Creeping Mold; 24 Forest
+@ theme | weatherlight | Keld on Fire | Ogres, cyclopes and hounds, and a storm of cards to throw after them.
+4 Goblin Vandal; 4 Bloodrock Cyclops; 4 Goblin Elite Infantry; 3 Sawtooth Ogre; 3 Bogardan Firefiend; 3 Suq'Ata Lancer; 2 Lava Hounds; 1 Thundermare; 1 Maraxus of Keld; 2 Cinder Giant; 3 Thunderbolt; 3 Incinerate; 2 Kaervek's Torch; 1 Cone of Flame; 24 Mountain
+
+@ tuned | alpha | Lions and Angels | Lions on the first turn, angels on the fifth, and swords for whatever stands between.
+4 Savannah Lions; 4 White Knight; 4 Mesa Pegasus; 3 Serra Angel; 2 Northern Paladin; 2 Benalish Hero; 4 Swords to Plowshares; 4 Disenchant; 3 Crusade; 2 Armageddon; 1 Mox Pearl; 1 Sol Ring; 1 Black Lotus; 1 Jayemdae Tome; 24 Plains
+Side: 3 Circle of Protection: Red; 3 Circle of Protection: Black; 2 Wrath of God; 2 Karma; 1 Armageddon; 2 Conversion; 2 Black Ward
+@ tuned | alpha | Specter on Turn One | Dark Ritual, Hypnotic Specter, and good luck to you.
+4 Hypnotic Specter; 4 Black Knight; 4 Drudge Skeletons; 3 Sengir Vampire; 2 Royal Assassin; 4 Dark Ritual; 4 Sinkhole; 4 Terror; 2 Drain Life; 2 Bad Moon; 1 Mind Twist; 1 Demonic Tutor; 1 Mox Jet; 1 Black Lotus; 1 Sol Ring; 22 Swamp
+Side: 3 Gloom; 3 Deathgrip; 2 Paralyze; 2 Pestilence; 2 Nevinyrral's Disk; 1 Drain Life; 2 Will-o'-the-Wisp
+@ tuned | alpha | Bolt the Bird | Elves, trolls and bolts: everything it does costs little and hurts.
+4 Llanowar Elves; 4 Scryb Sprites; 4 Grizzly Bears; 4 Uthden Troll; 3 Granite Gargoyle; 1 Shivan Dragon; 4 Lightning Bolt; 4 Giant Growth; 3 Fireball; 2 Disintegrate; 1 Berserk; 1 Mox Ruby; 1 Mox Emerald; 1 Sol Ring; 1 Channel; 4 Taiga; 9 Forest; 9 Mountain
+Side: 3 Red Elemental Blast; 3 Tranquility; 3 Shatter; 2 Hurricane; 2 Tsunami; 2 Flashfires
+@ tuned | alpha | The Big Air | It counters what matters and wins in the air.
+4 Prodigal Sorcerer; 3 Phantom Monster; 4 Air Elemental; 3 Mahamoti Djinn; 4 Counterspell; 2 Power Sink; 3 Control Magic; 2 Unsummon; 2 Psionic Blast; 1 Ancestral Recall; 1 Time Walk; 1 Braingeyser; 1 Mox Sapphire; 1 Sol Ring; 1 Black Lotus; 1 Icy Manipulator; 1 Clone; 25 Island
+Side: 4 Blue Elemental Blast; 2 Steal Artifact; 2 Phantasmal Forces; 2 Water Elemental; 2 Unsummon; 3 Wall of Air
+@ tuned | alpha | Goblin King’s Guard | The king makes them all larger, and the rest is fire.
+4 Mons's Goblin Raiders; 4 Goblin Balloon Brigade; 4 Ironclaw Orcs; 4 Goblin King; 3 Uthden Troll; 2 Dragon Whelp; 4 Lightning Bolt; 4 Fireball; 3 Disintegrate; 2 Orcish Artillery; 1 Mox Ruby; 1 Sol Ring; 1 Shivan Dragon; 1 Wheel of Fortune; 22 Mountain
+Side: 4 Red Elemental Blast; 4 Shatter; 3 Stone Rain; 2 Tunnel; 2 Smoke
+@ tuned | arabian | The Zoo | A Kird Ape first, and then all that growls or burns.
+4 Kird Ape; 4 Llanowar Elves; 3 Birds of Paradise; 4 Ghazbán Ogre; 4 Uthden Troll; 2 Erhnam Djinn; 4 Lightning Bolt; 4 Giant Growth; 3 Fireball; 3 Disintegrate; 1 Berserk; 1 Mox Ruby; 1 Mox Emerald; 1 Sol Ring; 1 Wheel of Fortune; 4 Taiga; 9 Forest; 7 Mountain
+Side: 3 Red Elemental Blast; 3 Shatter; 3 Tranquility; 2 Hurricane; 2 Desert Twister; 2 Tsunami
+@ tuned | arabian | Juzám’s Bargain | A djinn for four mana, who costs you a little every turn and them a lot.
+4 Juzám Djinn; 4 Hypnotic Specter; 4 Black Knight; 4 Erg Raiders; 2 Sengir Vampire; 4 Dark Ritual; 4 Sinkhole; 3 Terror; 3 Drain Life; 2 Bad Moon; 1 Demonic Tutor; 1 Mind Twist; 1 Mox Jet; 1 Sol Ring; 22 Swamp
+Side: 3 Gloom; 3 Oubliette; 2 Cuombajj Witches; 2 Deathgrip; 2 Nevinyrral's Disk; 3 Paralyze
+@ tuned | arabian | Flying Men’s Club | Small fliers with a great weight of mutation on them, and burn for the end.
+4 Flying Men; 4 Serendib Efreet; 3 Dragon Whelp; 2 Mahamoti Djinn; 3 Prodigal Sorcerer; 4 Unstable Mutation; 4 Lightning Bolt; 4 Psionic Blast; 3 Counterspell; 2 Fireball; 1 Ancestral Recall; 1 Time Walk; 1 Mox Sapphire; 1 Mox Ruby; 1 Sol Ring; 4 Volcanic Island; 11 Island; 7 Mountain
+Side: 3 Red Elemental Blast; 3 Blue Elemental Blast; 3 Shatter; 2 Control Magic; 2 Unsummon; 2 Fireball
+@ tuned | antiquities | Robots | Machines, made quickly, that hit like carts.
+4 Juggernaut; 4 Su-Chi; 3 Triskelion; 4 Atog; 2 Tetravus; 2 Clockwork Avian; 4 Lightning Bolt; 2 Shatter; 2 Fireball; 3 Icy Manipulator; 1 Sol Ring; 1 Mox Ruby; 1 Black Lotus; 1 Wheel of Fortune; 1 Detonate; 1 Mishra's Workshop; 4 Mishra's Factory; 20 Mountain
+Side: 4 Red Elemental Blast; 3 Shatterstorm; 3 Stone Rain; 3 Detonate; 2 Fireball
+@ tuned | antiquities | Pixies and Bolts | The pixies walk past every machine at the table.
+4 Argothian Pixies; 4 Kird Ape; 4 Llanowar Elves; 3 Birds of Paradise; 2 Erhnam Djinn; 2 Citanul Druid; 4 Lightning Bolt; 4 Giant Growth; 3 Fireball; 3 Crumble; 1 Berserk; 1 Mox Emerald; 1 Mox Ruby; 1 Sol Ring; 1 Regrowth; 4 Taiga; 2 Mishra's Factory; 9 Forest; 7 Mountain
+Side: 3 Red Elemental Blast; 3 Shatter; 3 Tranquility; 2 Hurricane; 2 Desert Twister; 2 Tsunami
+@ tuned | legends | The Deck | It answers everything, and wins some time next week.
+4 Serra Angel; 4 Swords to Plowshares; 4 Disenchant; 4 Counterspell; 2 Mana Drain; 2 Moat; 2 Jayemdae Tome; 2 The Abyss; 1 Ancestral Recall; 1 Time Walk; 1 Demonic Tutor; 1 Regrowth; 1 Braingeyser; 1 Mind Twist; 1 Sol Ring; 1 Mox Pearl; 1 Mox Sapphire; 1 Mox Jet; 1 Mox Emerald; 1 Black Lotus; 1 Library of Alexandria; 4 Tundra; 3 City of Brass; 3 Underground Sea; 2 Strip Mine; 7 Island; 5 Plains
+Side: 3 Red Elemental Blast; 2 Circle of Protection: Red; 2 Divine Offering; 2 Blue Elemental Blast; 2 Control Magic; 2 Wrath of God; 2 Dust to Dust
+@ tuned | legends | Thunder and Crusade | White weenies, now with better flags.
+4 Savannah Lions; 4 White Knight; 4 Thunder Spirit; 4 Tundra Wolves; 3 Serra Angel; 2 Repentant Blacksmith; 4 Swords to Plowshares; 4 Disenchant; 4 Crusade; 2 Armageddon; 1 Mox Pearl; 1 Sol Ring; 1 Black Lotus; 22 Plains
+Side: 3 Circle of Protection: Red; 3 Divine Offering; 2 Spirit Link; 2 Karma; 2 Wrath of God; 3 Great Defender
+@ tuned | dark | Erhnam and Burn ’Em | An Erhnam Djinn, and a burn spell for each creature that wants to block it.
+4 Erhnam Djinn; 4 Kird Ape; 3 Birds of Paradise; 4 Llanowar Elves; 2 Brothers of Fire; 4 Lightning Bolt; 4 Chain Lightning; 3 Fireball; 2 Disintegrate; 2 Sylvan Library; 1 Regrowth; 1 Mox Ruby; 1 Mox Emerald; 1 Sol Ring; 1 Wheel of Fortune; 4 Taiga; 4 Mishra's Factory; 8 Forest; 7 Mountain
+Side: 3 Red Elemental Blast; 3 Shatter; 3 Whirling Dervish; 2 Hurricane; 2 Tranquility; 2 Crumble
+@ tuned | dark | Goblins of the Flarg | A whole tribe behind one king, and grenades that are still to come.
+4 Goblins of the Flarg; 4 Goblin Balloon Brigade; 4 Goblin King; 3 Goblin Hero; 2 Goblin Wizard; 2 Ball Lightning; 4 Lightning Bolt; 4 Chain Lightning; 3 Fireball; 2 Blood Moon; 2 Blood Lust; 1 Wheel of Fortune; 1 Mox Ruby; 1 Sol Ring; 1 Black Lotus; 22 Mountain
+Side: 4 Red Elemental Blast; 3 Shatter; 3 Detonate; 3 Stone Rain; 2 Inferno
+@ tuned | fallen | A Hymn for You | It takes your cards out of your hand, and then your life.
+4 Order of the Ebon Hand; 4 Hypnotic Specter; 3 Juzám Djinn; 2 Black Knight; 2 Sengir Vampire; 4 Hymn to Tourach; 4 Dark Ritual; 3 Sinkhole; 3 The Rack; 3 Terror; 2 Drain Life; 1 Demonic Tutor; 1 Mind Twist; 1 Mox Jet; 1 Sol Ring; 1 Nevinyrral's Disk; 21 Swamp
+Side: 3 Gloom; 3 Ashes to Ashes; 2 Deathgrip; 2 Nevinyrral's Disk; 3 Paralyze; 2 Drain Life
+@ tuned | fallen | The Orders of Icatia | Small white knights that no black spell can touch.
+4 Savannah Lions; 4 Order of Leitbur; 4 White Knight; 4 Icatian Javelineers; 3 Thunder Spirit; 2 Serra Angel; 4 Swords to Plowshares; 4 Disenchant; 4 Crusade; 1 Icatian Town; 2 Armageddon; 1 Mox Pearl; 1 Sol Ring; 22 Plains
+Side: 3 Circle of Protection: Red; 3 Divine Offering; 2 Spirit Link; 2 Karma; 2 Wrath of God; 3 Dust to Dust
+@ tuned | fallen | Grenades | Goblins that are thrown, once they are done attacking.
+4 Goblins of the Flarg; 4 Goblin Balloon Brigade; 4 Goblin King; 4 Brassclaw Orcs; 2 Orcish Captain; 2 Goblin Chirurgeon; 2 Ball Lightning; 4 Goblin Grenade; 4 Lightning Bolt; 4 Chain Lightning; 2 Fireball; 1 Wheel of Fortune; 1 Mox Ruby; 1 Sol Ring; 21 Mountain
+Side: 4 Red Elemental Blast; 3 Shatter; 3 Detonate; 3 Stone Rain; 2 Goblin War Drums
+@ tuned | masques | The First Rebels | A sergeant calls a lieutenant, who calls whoever is still missing.
+4 Ramosian Sergeant; 4 Ramosian Lieutenant; 2 Ramosian Sky Marshal; 4 Steadfast Guard; 4 Mother of Runes; 4 Longbow Archer; 2 Thermal Glider; 2 Nightwind Glider; 3 Crusade; 4 Glorious Anthem; 3 Disenchant; 24 Plains
+Side: 3 Worship; 3 Erase; 3 Wrath of God; 2 Ivory Mask; 2 Light of Day; 2 Circle of Protection: Red
+@ tuned | masques | Riders and Rain | It takes your lands first and you afterward.
+4 Goblin Patrol; 4 Kyren Sniper; 4 Avalanche Riders; 2 Masticore; 2 Lightning Dragon; 1 Shivan Hellkite; 4 Arc Lightning; 4 Pillage; 4 Stone Rain; 4 Shock; 3 Hammer of Bogardan; 24 Mountain
+Side: 4 Boil; 4 Meltdown; 3 Earthquake; 2 Masticore; 2 Fault Line
+@ tuned | masques | Rancor in the Woods | A one-mana creature with rancor on it, four times over.
+4 Pouncing Jaguar; 4 Wild Dogs; 4 Albino Troll; 4 Elvish Lyrist; 4 Llanowar Elves; 4 River Boa; 2 Deranged Hermit; 2 Uktabi Orangutan; 2 Rushwood Dryad; 4 Rancor; 4 Giant Growth; 22 Forest
+Side: 4 Hidden Gibbons; 3 Hurricane; 2 Uktabi Orangutan; 3 Tranquility; 3 Compost
+@ tuned | masques | Unmasked | It looks at your hand, takes the best of it, and robs you on the road.
+4 Skittering Skirge; 4 Skittering Horror; 4 Highway Robber; 4 Cateran Persuader; 3 Phyrexian Negator; 2 Bone Shredder; 4 Dark Ritual; 4 Duress; 4 Unmask; 4 Vendetta; 23 Swamp
+Side: 3 Engineered Plague; 3 Perish; 3 Dread of Night; 3 Eradicate; 3 Stromgald Cabal
