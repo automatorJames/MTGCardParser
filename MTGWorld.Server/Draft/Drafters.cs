@@ -8,7 +8,7 @@ public sealed record Temper(string Name, double Leaning = 1.2, double Commitment
 /// <summary>Someone in town who drafts. <see cref="Color"/> is numbered as everywhere, white to green; <see cref="Skill"/> is how well they play, 2 to 5.</summary>
 public sealed record Townsperson(string Name, int Color, string Temper, int Skill, string Habit);
 
-/// <summary>The seven at the table, and how they think: which card to take, and what to make of forty-five.</summary>
+/// <summary>The seven at the table, and how they think: which card to take, and what to make of what they have.</summary>
 public static class Drafters
 {
     public static readonly Temper[] Tempers =
@@ -61,7 +61,7 @@ public static class Drafters
     public static Townsperson Person(string name) => Townsfolk.FirstOrDefault(x => x.Name == name) ?? Townsfolk[0];
 
     /// <summary>What a drafter would rather have now, of a pack, given what they have: the place of the card in the pack.</summary>
-    /// <param name="made">How many picks they have made, of forty-five: what they need and what they can still change follow from it.</param>
+    /// <param name="made">How many picks they have made: what they need and what they can still change follow from it.</param>
     public static int Choose(IReadOnlyList<PackCard> pack, IReadOnlyList<PackCard> pool, Townsperson who, Ratings ratings, Random chance)
     {
         var temper = ByName[who.Temper];

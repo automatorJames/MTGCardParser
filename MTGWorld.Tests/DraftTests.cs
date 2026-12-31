@@ -18,7 +18,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     /// <summary>A draft in which the player's seat is filled as the others are.</summary>
     Draft Drafted(string set, int seed, int games = 1, Func<Draft, string> pick = null)
     {
-        var draft = Draft.Begin(Mix.Of(_calendar.Set(set), _calendar), "Testing", games, seed, cards.Market);
+        var draft = Draft.Begin(Mix.Of(_calendar.Set(set), _calendar), "Testing", games, seed);
         var chance = new Random(seed);
         while (draft.Phase == "picking")
             draft.Take(pick?.Invoke(draft) ?? draft.Hands[0][Drafters.Choose(draft.Hands[0], draft.Table[0].Pool, Drafters.Person("Sister Aldith"), Ratings, chance)].Name, Ratings);
@@ -53,17 +53,17 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     }
 
     [Fact]
-    public void Packs_go_left_right_left_and_nobody_is_dealt_a_card_twice_over()
+    public void Packs_go_left_and_right_in_turn_and_nobody_is_dealt_a_card_twice_over()
     {
-        var draft = Draft.Begin(Mix.Of(_calendar.Set("lea"), _calendar), "Testing", 1, 5, cards.Market);
-        for (var round = 0; round < 3; round++)
+        var draft = Draft.Begin(Mix.Of(_calendar.Set("lea"), _calendar), "Testing", 1, 5);
+        for (var round = 0; round < 4; round++)
         {
-            Assert.Equal((round, 0, round != 1), (draft.Round, draft.Pick, draft.Left));
+            Assert.Equal((round, 0, round is 0 or 2), (draft.Round, draft.Pick, draft.Left));
             var hands = draft.Hands.ToList();
             Assert.All(hands, x => Assert.Equal(15, x.Count));
             draft.Take(draft.Hands[0][3].Name, Ratings);
             // From the right they come when they go left.
-            var from = round == 1 ? 1 : 7;
+            var from = round is 1 or 3 ? 1 : 7;
             Assert.Subset(hands[from].Select(x => x.Name).ToHashSet(), draft.Hands[0].Select(x => x.Name).ToHashSet());
             Assert.Equal(14, draft.Hands[0].Count);
             Assert.Throws<RefusedException>(() => draft.Take("Tarmogoyf", Ratings));
@@ -71,7 +71,28 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                 draft.Take(draft.Hands[0][0].Name, Ratings);
         }
         Assert.Equal("building", draft.Phase);
-        Assert.All(draft.Table, x => Assert.Equal(45, x.Pool.Count));
+        Assert.All(draft.Table, x => Assert.Equal(60, x.Pool.Count));
+    }
+
+    [Fact]
+    public void Each_set_is_drafted_with_whole_packs_as_it_was()
+    {
+        string Of(string code) => Mix.Of(_calendar.Set(code), _calendar) is var mix ? $"{string.Join(", ", mix.Packs.Select(x => string.Join("+", x.Select(p => p.Code))))}: {mix.Cards}" : null;
+        Assert.Equal("lea, lea, lea, lea: 60", Of("lea"));
+        foreach (var code in new[] { "arn", "atq", "drk", "fem" })
+            Assert.Equal($"{code}+{code}, {code}+{code}, {code}+{code}: 48", Of(code));
+        Assert.Equal("ice, ice, hml: 38", Of("hml"));
+        Assert.Equal("ice, ice, all: 42", Of("all"));
+        Assert.Equal("tmp, sth, exo: 45", Of("exo"));
+        foreach (var set in _calendar.Sets)
+        {
+            var mix = Mix.Of(set, _calendar);
+            Assert.Equal((set.Code == "lea" ? 4 : 3, set), (mix.Packs.Count, mix.Packs[^1][^1]));
+            var draft = Draft.Begin(mix, "Testing", 1, 3);
+            // Nobody holds cards of two sets at once.
+            foreach (var (hands, packs) in draft.Sealed.Prepend(draft.Hands).Zip(mix.Packs))
+                Assert.All(hands, x => Assert.Equal((packs.Sum(p => p.Booster.Count), packs[0].Code), (x.Count, Assert.Single(x.Select(c => c.Set).Distinct()))));
+        }
     }
 
     [Fact]
@@ -105,8 +126,8 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     [Fact]
     public void A_draft_put_away_after_any_pick_goes_on_as_it_would_have()
     {
-        var (whole, broken) = (Drafted("arn", 11), Draft.Begin(Mix.Of(_calendar.Set("arn"), _calendar), "Testing", 1, 11, cards.Market));
-        for (var n = 0; n < 45; n++)
+        var (whole, broken) = (Drafted("arn", 11), Draft.Begin(Mix.Of(_calendar.Set("arn"), _calendar), "Testing", 1, 11));
+        for (var n = 0; n < 48; n++)
         {
             broken = Draft.Load(broken.Save());
             broken.Take(whole.Table[0].Pool[n].Name, Ratings);
@@ -144,7 +165,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     {
         Draft At()
         {
-            var draft = new Draft { Set = "lea", Games = 1, Phase = "building", Table = [.. Enumerable.Range(0, 8).Select(_ => new DraftSeat())] };
+            var draft = new Draft { Set = "lea", Games = 1, Phase = "building", First = 16, Table = [.. Enumerable.Range(0, 8).Select(_ => new DraftSeat())] };
             draft.Start([new("Forest", 40)]);
             return draft;
         }
@@ -153,7 +174,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
         // Before the first match there is no place to be had, and only what was picked out of the first pack.
         Assert.Equal((null, "over", false), (at.Place, at.Phase, at.Played));
         at.Table[0].Pool = [.. Enumerable.Range(0, 45).Select(x => new PackCard($"{x}", "lea", 0))];
-        Assert.Equal(at.Table[0].Pool.Take(15), at.Earned);
+        Assert.Equal(at.Table[0].Pool.Take(16), at.Earned);
         foreach (var x in lost.Now.ToList())
             lost.Settle(x, x.B, 1, 0, "played");
         lost.Leave();
@@ -184,7 +205,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                 var towns = Enumerable.Range(0, 12).Select(i => i % 6 == 5 ? 8 : i % 6).Select((land, i) => (Place: new Place(seed, 18 + i, land, 3 * seed, set.Index), Terms: Terms.Of(seed, 18 + i, land))).ToList();
                 int Best(PackCard x) => towns.Max(t => Terms.Gives(cards.Market.Here(t.Place, x.Name, x.Set, 0, x.Foil), t.Terms.Taste.Likes(cards.Pool.Card(x.Name))));
                 var pool = Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(Worth).Name).Table[0].Pool;
-                (sold, worth, early) = (sold + pool.Sum(Best), worth + pool.Sum(Worth), early + pool.Take(Mix.Cards).Sum(Best));
+                (sold, worth, early) = (sold + pool.Sum(Best), worth + pool.Sum(Worth), early + pool.Take(mix.Packs[0].Sum(p => p.Booster.Count)).Sum(Best));
                 honest += Drafted(set.Code, seed).Table[0].Pool.Sum(Worth);
                 var last = new Draft { Set = set.Code, Lent = true, Fee = lent, Place = 8, Phase = "over", Table = [new() { Pool = pool }] };
                 // Whichever they keep: what a card brings, less what is to be paid on it.

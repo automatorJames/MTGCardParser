@@ -28,7 +28,7 @@ public sealed class Draft : Bracket
 
     public string Town { get; set; }
     public string Set { get; set; }
-    /// <summary>Which of the three packs, and which pick of it, both from 0.</summary>
+    /// <summary>Which of the packs, and which pick of it, both from 0.</summary>
     public int Round { get; set; }
     public int Pick { get; set; }
     public List<DraftSeat> Table { get; set; } = [];
@@ -47,14 +47,17 @@ public sealed class Draft : Bracket
     public List<int> Aside { get; set; } = [];
     /// <summary>Whether the cards of a draft that was paid for have been handed over. Null is a draft from before they were kept back until the first match.</summary>
     public bool? Given { get; set; }
-    /// <summary>What of the pool the player may keep who goes now: all of it, or before their first match what they took out of the first pack.</summary>
-    [JsonIgnore] public IReadOnlyList<PackCard> Earned => Played ? Table[0].Pool : [.. Table[0].Pool.Take(Mix.Cards)];
-    public static Draft Begin(Mix mix, string town, int games, int seed, Market market)
+    /// <summary>What of the pool the player may keep who goes now: all of it, or before their first match what they took in the first round.</summary>
+    [JsonIgnore] public IReadOnlyList<PackCard> Earned => Played ? Table[0].Pool : [.. Table[0].Pool.Take(First)];
+    /// <summary>How many cards everyone picks in the first round.</summary>
+    public int First { get; set; }
+
+    public static Draft Begin(Mix mix, string town, int games, int seed)
     {
         var chance = new Random(seed);
-        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed, Given = false };
+        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed, Given = false, First = mix.Packs[0].Sum(x => x.Booster.Count) };
         draft.Table = [new(), .. Drafters.Company(chance).Select(x => new DraftSeat { Name = x.Name })];
-        draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => Pack.Open(x, chance, market)).ToList())];
+        draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => (IReadOnlyList<PackCard>)[.. x.SelectMany(p => Pack.Open(p, chance))]).ToList())];
         draft.Deal();
         return draft;
     }
@@ -65,8 +68,8 @@ public sealed class Draft : Bracket
         Sealed.RemoveAt(0);
     }
 
-    /// <summary>Packs go to the left first, then to the right, and to the left again.</summary>
-    [JsonIgnore] public bool Left => Round != 1;
+    /// <summary>Packs go to the left first, then to the right, and so on.</summary>
+    [JsonIgnore] public bool Left => Round % 2 == 0;
 
     /// <summary>The player takes a card, and so does everyone else, and the packs go round. After the last the seven build their decks.</summary>
     public void Take(string name, Ratings ratings)
@@ -98,7 +101,7 @@ public sealed class Draft : Bracket
             return;
         }
         Hands = [];
-        Round = Mix.Rounds - 1;
+        Round--;
         Phase = "building";
         foreach (var who in Table.Skip(1))
             who.Deck = [.. Drafters.Build([.. who.Pool.Select(x => x.Name)], ratings)];

@@ -52,9 +52,13 @@ const ink = hex('#17101f')
 /** How far down the pack its edge is torn, at a column of it. */
 const torn = (x: number) => 13 + Math.floor(hash2(x >> 1, 3, 77) * 3) + (x & 1)
 
+/** How many cards a pack of a set has, where it isn't the usual fifteen (MTGWorld.Server/Calendar/sheets.json). */
+const FEWER: Record<string, number> = { arn: 8, atq: 8, drk: 8, fem: 8, hml: 8, all: 12 }
+export const cardsIn = (set: string): number => FEWER[set] ?? 15
+
 const kept = new Map<string, Promise<HTMLCanvasElement>>()
 /** A pack's picture, painted once. art is where its painting is, if it is known. */
-export function wrapper(set: string, name: string, art: string | null, cards = 15): Promise<HTMLCanvasElement> {
+export function wrapper(set: string, name: string, art: string | null, cards = cardsIn(set)): Promise<HTMLCanvasElement> {
   const key = `${set}/${cards}/${art}`
   let p = kept.get(key)
   if (!p) kept.set(key, (p = paint(PACKS[set] ?? PLAIN, name, art, cards)))

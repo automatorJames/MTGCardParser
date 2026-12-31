@@ -42,8 +42,8 @@ public sealed record BuyPack(string Set, int Price);
 /// <summary>A pack's cards in the order they are turned over, the best last; <see cref="New"/> are the names of those the player had none of.</summary>
 public sealed record OpenedView(string Set, string Name, IReadOnlyList<PackCard> Cards, int Worth, IReadOnlyList<string> New, PacksView Packs);
 
-/// <summary>A draft one can sit down to. <see cref="Packs"/> says what each of the three packs is; <see cref="Lent"/> is the same draft with cards the shop lends.</summary>
-public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, IReadOnlyList<SplitOffer> Splits, LentOffer Lent);
+/// <summary>A draft one can sit down to. <see cref="Packs"/> says which set the packs of each round are of, <see cref="AtOnce"/> how many of them everyone opens together and <see cref="Cards"/> how many cards one picks in all; <see cref="Lent"/> is the same draft with cards the shop lends.</summary>
+public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, int AtOnce, int Cards, IReadOnlyList<SplitOffer> Splits, LentOffer Lent);
 
 /// <summary>One of the ways the packs are shared out (<see cref="Prize.Splits"/>), and what each place gets by it.</summary>
 public sealed record SplitOffer(string Name, IReadOnlyList<Prize> Prizes);
@@ -81,12 +81,12 @@ public sealed record StandingView(int Seat, string Name, bool You, int Won, int 
 
 /// <summary>
 /// A draft as it stands. <see cref="Phase"/>: "picking", "building", "playing", "over".
-/// Picking: <see cref="Round"/> (1 to 3), <see cref="Pick"/> (1 to 15), <see cref="Left"/> is which way the packs go, <see cref="Pack"/> what is in hand.
+/// Picking: <see cref="Round"/> (from 1), <see cref="Pick"/> (from 1), <see cref="Left"/> is which way the packs go, <see cref="Pack"/> what is in hand.
 /// Playing: <see cref="Foe"/> is whom the player meets in this round, <see cref="Match"/> the match they are in the middle of, if any, and
 /// <see cref="CanPlay"/> whether draft/match will do something. When the player's own table is done and others aren't, <see cref="OthersPlaying"/>.
 /// <see cref="Lent"/>: the cards are the shop's. Then <see cref="Keep"/> is there from when the player's place is settled until they have chosen.
 /// </summary>
-public sealed record DraftView(int Id, string Phase, string Town, string Set, string Name, int Games, IReadOnlyList<string> Packs,
+public sealed record DraftView(int Id, string Phase, string Town, string Set, string Name, int Games, IReadOnlyList<string> Packs, int AtOnce,
     int Round, int Pick, bool Left, IReadOnlyList<PackCard> Pack, IReadOnlyList<PackCard> Pool, IReadOnlyList<DrafterView> Table,
     IReadOnlyList<DeckEntry> Deck, IReadOnlyList<RoundView> Rounds, IReadOnlyList<StandingView> Standings,
     string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, bool Lent, KeepView Keep, IReadOnlyList<int> Aside);

@@ -381,7 +381,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
                 yours[of.Again.Value] = _chance.Next(1, 7);
             var won = Stalls.Wins(yours, theirs);
             var set = Latest(x.Released);
-            var cards = !won ? [] : (now.Prize == "pack" ? Pack.Open(set, _chance, market) : Pack.Open([(set, Handful)], _chance, market))
+            var cards = !won ? [] : (now.Prize == "pack" ? Pack.Open(set, _chance) : Pack.Open(set, Handful, _chance))
                 .Select(c => new WonCard(c.Name, c.Set, c.Foil, w.Gain(id, new NewCopy(c.Name, "won", of.Where, c.Set, c.Foil), shop))).ToList();
             w.Deed(id, "dice", now.Prize, 1, new { shop, won, stake = now.Stake });
             Keep(w, id, shop, kept with { Throw = null });
@@ -421,7 +421,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             var luck = _chance.NextDouble();
             if (luck < 0.72)
             {
-                var c = Pack.Open([(Latest(x.Released), luck < 0.45 ? new Recipe(1, 0, 0) : luck < 0.67 ? new Recipe(0, 1, 0) : new Recipe(0, 0, 1))], _chance, market)[0];
+                var c = Pack.Open(Latest(x.Released), luck < 0.45 ? new Recipe(1, 0, 0) : luck < 0.67 ? new Recipe(0, 1, 0) : new Recipe(0, 0, 1), _chance)[0];
                 var copy = w.Gain(id, new NewCopy(c.Name, "bought", deal.Where, c.Set, c.Foil), shop, -price);
                 w.Deed(id, "mystery", c.Name, 1, new { shop, coins = price });
                 return (Cards: new[] { new WonCard(c.Name, c.Set, c.Foil, copy) }, Coins: (int?)null, Odd: (string)null);

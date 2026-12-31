@@ -4,6 +4,7 @@ import { Coins } from '../../cards/PixelCard.tsx'
 import { hall, type OpenedView, type PackOffer, type PacksView } from '../../draft/api.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { Opening, type ToOpen } from './Opening.tsx'
+import { cardsIn } from '../../draft/wrapper.ts'
 import { PackPicture } from './PackPicture.tsx'
 import './packs.css'
 
@@ -14,7 +15,6 @@ export default function Packs({ with: at, onClose, game }: ScreenProps) {
   useEffect(() => { hall.packs().then(setPacks, e => setTrouble((e as Error).message)) }, [])
   if (opening) return <Opening {...opening} key={opening.key} noise={(n, f) => game.noise(n, f)} left={packs?.sealed.find(s => s.set === opening.set)?.count ?? 0}
     onOpened={o => setPacks(o.packs)} onNext={() => { const s = packs?.sealed.find(s => s.set === opening.set); if (s) setOpening({ key: `p${s.id}`, set: s.set, name: s.name, cards: opening.cards, pack: s.id }) }} onDone={() => (shop || packs?.sealed.length ? setOpening(null) : onClose())} />
-  const cardsOf = (set: string) => packs?.shelf.find(o => o.set === set)?.cards ?? 15
   return (
     <div className="sheet packs" role="dialog" aria-label="Packs">
       <header>
@@ -29,8 +29,8 @@ export default function Packs({ with: at, onClose, game }: ScreenProps) {
             <section aria-label="Yours, unopened">
               <h3>{shop ? 'Yours, unopened' : packs.sealed.length > 1 ? 'Which one first?' : 'Still shut'}</h3>
               <div className="pack-row">{packs.sealed.map(s => (
-                <button key={s.set} className="pack-one yours" onClick={() => setOpening({ key: `p${s.id}`, set: s.set, name: s.name, cards: cardsOf(s.set), pack: s.id })}>
-                  <span className="pack-heap">{Array.from({ length: Math.min(3, s.count) }, (_, i) => <PackPicture key={i} set={s.set} name={s.name} cards={cardsOf(s.set)} />)}</span>
+                <button key={s.set} className="pack-one yours" onClick={() => setOpening({ key: `p${s.id}`, set: s.set, name: s.name, cards: cardsIn(s.set), pack: s.id })}>
+                  <span className="pack-heap">{Array.from({ length: Math.min(3, s.count) }, (_, i) => <PackPicture key={i} set={s.set} name={s.name} />)}</span>
                   <b>{s.name}{s.count > 1 ? ` ×${s.count}` : ''}</b><span className="ask">Tear it open</span>
                 </button>
               ))}</div>

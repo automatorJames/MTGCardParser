@@ -66,7 +66,7 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
         {view?.phase === 'picking' ? <ClicksToggle /> : null}
         <MusicToggle />
         {!fresh ? <Coins n={view.coins} /> : null}
-        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really leave? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
+        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really leave? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what you picked in the first round') : 'Drop out'}</button> : null}
         <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>
       </header>
       {view === undefined || !pool ? <p className="trouble">{trouble ?? error ?? 'Pulling up a chair\u2026'}</p>

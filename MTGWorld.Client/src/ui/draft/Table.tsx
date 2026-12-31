@@ -47,7 +47,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
       <div className="before-them" style={{ height: folk }} aria-hidden="true">
         {SEATS.map((s, i) => <span key={i} style={{ left: `${s.x * 100}%`, top: folk * (0.68 + s.y * 0.42) }}><i key={turn} className={view.left ? 'left' : 'right'} />{view.table[i + 1].picks ? <b style={{ height: 4 + view.table[i + 1].picks * 0.8 }} /> : null}</span>)}
       </div>
-      <p className="which">{view.name}, pack {view.round} of 3 <b>pick {view.pick}</b> <span>{view.left ? '\u2190 passing left' : 'passing right \u2192'}</span></p>
+      <p className="which">{view.packs[view.round - 1]}, {view.atOnce > 1 ? `packs ${view.round * 2 - 1} and ${view.round * 2} of ${view.packs.length * 2}` : `pack ${view.round} of ${view.packs.length}`} <b>pick {view.pick}</b> <span>{view.left ? '\u2190 passing left' : 'passing right \u2192'}</span></p>
       <div key={turn} className={`fan ${view.left ? 'from-right' : 'from-left'}`} style={{ height: mid }}>
         {Array.from({ length: rows }, (_, r) => (
           <div key={r} className="fan-row" style={{ gap: 12 }}>

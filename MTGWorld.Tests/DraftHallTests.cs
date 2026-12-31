@@ -111,7 +111,9 @@ public sealed class DraftHallTests : IDisposable
         var opened = Hall.Open(x, id);
         Assert.Equal((15, 1), (opened.Cards.Count, Assert.Single(opened.Packs.Sealed).Count));
         var got = _cards.Store.Copies(x).Where(c => c.How == "pack").ToList();
-        Assert.Equal((before + 15, 15), (_cards.Store.Copies(x).Count, got.Count));
+        // Basic lands are nobody's: they are free.
+        var lands = opened.Cards.Count(c => Starters.IsFree(c.Name));
+        Assert.Equal((before + 15 - lands, 15 - lands), (_cards.Store.Copies(x).Count, got.Count));
         Assert.All(got, c => Assert.Equal(("lea", "Alpha", 0), (c.Set, c.From, c.Wear)));
         Assert.Equal(opened.Cards.Where(c => c.Foil).Select(c => c.Name).Order(), got.Where(c => c.Foil).Select(c => c.Name).Order());
         Refused(() => Hall.Open(x, id));
@@ -160,7 +162,7 @@ public sealed class DraftHallTests : IDisposable
             view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
         }
         // They are handed over once a match has been played.
-        Assert.Equal(("building", 45, before), (view.Phase, view.Pool.Count, _cards.Store.Copies(x).Count));
+        Assert.Equal(("building", 60, before), (view.Phase, view.Pool.Count, _cards.Store.Copies(x).Count));
 
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39)])));
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39), new("Tarmogoyf", 1)])));
@@ -171,18 +173,19 @@ public sealed class DraftHallTests : IDisposable
         Hall.Play(x);
         Hall.GetUp(x);
         var drafted = _cards.Store.Copies(x).Where(c => c.How == "drafted").ToList();
-        Assert.Equal((45, "Nether Wallop"), (drafted.Count, drafted[0].From));
-        Assert.Equal(view.Pool.Select(c => (c.Name, c.Set)).Order(), drafted.Select(c => (c.Name, c.Set)).Order());
+        var picked = view.Pool.Count(c => !Starters.IsFree(c.Name));
+        Assert.Equal((picked, "Nether Wallop"), (drafted.Count, drafted[0].From));
+        Assert.Equal(view.Pool.Where(c => !Starters.IsFree(c.Name)).Select(c => (c.Name, c.Set)).Order(), drafted.Select(c => (c.Name, c.Set)).Order());
         Hall.Leave(x);
         Assert.Null(Hall.Current(x));
-        Assert.Equal(45, _cards.Store.Copies(x).Count(c => c.How == "drafted"));
+        Assert.Equal(picked, _cards.Store.Copies(x).Count(c => c.How == "drafted"));
 
         // Whoever goes home before the first match keeps what they took out of the first pack, and gets no prize.
         var early = Begin();
         view = Drafted(early);
         Hall.Leave(early);
         Assert.Null(Hall.Current(early));
-        Assert.Equal(view.Pool.Take(15).Select(c => c.Name).Order(), _cards.Store.Copies(early).Where(c => c.How == "drafted").Select(c => c.Name).Order());
+        Assert.Equal(view.Pool.Take(15).Select(c => c.Name).Where(c => !Starters.IsFree(c)).Order(), _cards.Store.Copies(early).Where(c => c.How == "drafted").Select(c => c.Name).Order());
         Assert.Equal((view.Coins, 0), (_cards.Game.Open(early).Coins, _cards.Ledger.Count(early, "draft")));
     }
 
@@ -200,7 +203,7 @@ public sealed class DraftHallTests : IDisposable
             var match = _matches.Get(view.Match);
             Asked(match);
             Assert.Equal((20, view.Foe), (match.Snapshot(0).View.Players[0].Life, match.Seats[1].Name));
-            Assert.Equal(45, match.Status().Seats[0].Main.Concat(match.Status().Seats[0].Sideboard).Where(c => !Starters.IsFree(c.Name)).Sum(c => c.Count));
+            Assert.Equal(view.Pool.Count(c => !Starters.IsFree(c.Name)), match.Status().Seats[0].Main.Concat(match.Status().Seats[0].Sideboard).Where(c => !Starters.IsFree(c.Name)).Sum(c => c.Count));
             // Asked for twice, it is the same match; and the deck stays as it is while it lasts.
             Assert.Equal(view.Match, Hall.Play(x).Match);
             Refused(() => Hall.Submit(x, Hall.Suggest(x)));
@@ -325,11 +328,11 @@ public sealed class DraftHallTests : IDisposable
         Hall.GetUp(x);
         Hall.Leave(x);
         view = Hall.Current(x);
-        Assert.Equal(("over", 8, 45, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
+        Assert.Equal(("over", 8, 60, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
         Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true)));
         Refused(() => Hall.Keep(x, new KeepBody([0, 1, 2, 3])));
-        var dear = Enumerable.Range(0, 45).MaxBy(n => view.Keep.Worth[n]);
-        int[] chosen = [dear, .. Enumerable.Range(0, 45).Where(n => n != dear).Take(2)];
+        var dear = Enumerable.Range(0, 60).MaxBy(n => view.Keep.Worth[n]);
+        int[] chosen = [dear, .. Enumerable.Range(0, 60).Where(n => n != dear && !Starters.IsFree(view.Pool[n].Name)).Take(2)];
         var owed = chosen.Sum(n => Math.Max(0, view.Keep.Worth[n] - view.Keep.Free));
         var after = Hall.Keep(x, new KeepBody(chosen));
         Assert.Equal((view.Coins - owed, null), (after.Coins, after.Keep));

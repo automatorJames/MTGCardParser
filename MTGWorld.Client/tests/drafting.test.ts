@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { drafter, drafters } from '../src/draft/cast.ts'
 import { byColor, byCost, entries, landsFor, type Laid, made, size, today } from '../src/draft/piles.ts'
-import { PACKS } from '../src/draft/wrapper.ts'
+import { cardsIn, PACKS } from '../src/draft/wrapper.ts'
 
 const card = (at: number, name: string, colors = '', manaValue = 0, types = 'Creature'): Laid => ({ at, name, colors: [...colors], types: types.split(' '), manaValue })
 const POOL = [card(0, 'Hill Giant', 'R', 4), card(1, 'Lightning Bolt', 'R', 1, 'Instant'), card(2, 'Sol Ring', '', 1, 'Artifact'), card(3, 'Hill Giant', 'R', 4), card(4, 'Craw Wurm', 'G', 6), card(5, 'Badlands', '', 0, 'Land'), card(6, 'Scaled Wurm', 'G', 8), card(7, 'Fireball', 'R', 1, 'Sorcery'), card(8, 'Mox Ruby', '', 0, 'Artifact')]
@@ -65,4 +65,10 @@ test('every set has a wrapper of its own', () => {
     assert.ok(p.emblem.length === 9 && p.emblem.every(r => r.length === 9), `${code}: ${p.emblem.map(r => r.length)}`)
   }
   assert.equal(new Set(Object.values(PACKS).map(p => p.emblem.join())).size, 30)
+})
+
+test('a pack has as many cards on its wrapper as are in it', () => {
+  const sheets = JSON.parse(readFileSync(new URL('../../MTGWorld.Server/Calendar/sheets.json', import.meta.url), 'utf8')) as { code: string; pack: number[] }[]
+  assert.equal(sheets.length, 30)
+  for (const s of sheets) assert.equal(cardsIn(s.code), s.pack.reduce((a, b) => a + b), s.code)
 })

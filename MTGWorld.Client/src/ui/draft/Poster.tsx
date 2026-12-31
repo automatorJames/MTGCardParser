@@ -3,9 +3,10 @@ import { Coins } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import { type DraftView, hall, type OfferView, type Prize } from '../../draft/api.ts'
 import { today } from '../../draft/piles.ts'
+import { cardsIn } from '../../draft/wrapper.ts'
 import { PackPicture } from '../packs/PackPicture.tsx'
 
-const SMALL = new Set(['arn', 'atq', 'drk', 'fem'])
+const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
 const SPLITS: Record<string, string> = { '8-4': 'All the packs go to the two who play the final.', '4-3-2-2': 'Something for everybody in the upper half.' }
 const ORDINALS = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth']
 
@@ -26,20 +27,20 @@ export function Poster({ town, id, day, onIn }: { town: string; id: number; day:
       <div className="poster">
         <span className="pin" /><span className="pin right" />
         <h2>Draft Today</h2>
-        <p className="under">at the card shop in {town}. Eight chairs, three packs each, biscuits.</p>
+        <p className="under">at the card shop in {town}. Eight chairs, {NUMBERS[offer.packs.length * offer.atOnce]} packs each, biscuits.</p>
         <div className="poster-in">
           <div className="sets" role="radiogroup" aria-label="What to draft">
             {some.map(o => (
               <button key={o.set} role="radio" aria-checked={o === offer} onClick={() => setSet(o.set)}>
-                <PackPicture set={o.set} name={o.name} cards={SMALL.has(o.set) ? 8 : 15} scale={some.length > 1 ? 1 : 2} /><b>{o.name}</b>
+                <PackPicture set={o.set} name={o.name} scale={some.length > 1 ? 1 : 2} /><b>{o.name}</b>
               </button>
             ))}
-            {new Set(offer.packs).size > 1 || offer.packs[0] !== offer.name ? <p className="packs-are">{offer.packs.join(', then ')}</p> : null}
+            {new Set(offer.packs).size > 1 ? <p className="packs-are">{offer.packs.join(', then ')}</p> : offer.atOnce > 1 ? <p className="packs-are">{NUMBERS[cardsIn(offer.set)].replace(/^./, c => c.toUpperCase())} cards to a pack, so you open two at a time</p> : null}
           </div>
           <div className="terms">
             <div className="ways" role="radiogroup" aria-label="Whose cards">
               <button role="radio" aria-checked={lent} onClick={() => setLent(true)}><b>The shop lends the cards</b><Coins n={offer.lent.fee} /><small>Draft, play, and take home three cards of your choice. The rest go back in the box.</small></button>
-              <button role="radio" aria-checked={!lent} onClick={() => setLent(false)}><b>Buy the packs</b><Coins n={offer.fee} /><small>All forty-five cards you pick are yours, once you have played your first match.</small></button>
+              <button role="radio" aria-checked={!lent} onClick={() => setLent(false)}><b>Buy the packs</b><Coins n={offer.fee} /><small>All {offer.cards} cards you pick are yours, once you have played your first match.{offer.set === 'lea' ? ' (Basic lands are free anyway.)' : ''}</small></button>
             </div>
             <div className="ways short" role="radiogroup" aria-label="How long the matches are">
               <button role="radio" aria-checked={games === 3} onClick={() => setGames(3)}><b>Best of three</b><small>Change cards between games.</small></button>
@@ -51,7 +52,7 @@ export function Poster({ town, id, day, onIn }: { town: string; id: number; day:
               </div>
             )}
             <PrizeList prizes={prizes} lent={lent} />
-            {lent ? <p className="dearer">Fancy a dearer card? Keep it, and pay the difference.</p> : SMALL.has(offer.set) ? <p className="dearer">There are only eight cards in these packs, so there are twice as many to win.</p> : null}
+            {lent ? <p className="dearer">Fancy a dearer card? Keep it, and pay the difference.</p> : cardsIn(offer.set) === 8 ? <p className="dearer">There are only eight cards in these packs, so there are twice as many to win.</p> : null}
           </div>
         </div>
         <footer>
