@@ -4813,7 +4813,9 @@ public sealed partial class Game
     {
         for (var round = 0; round < 50; round++)
         {
+            var (before, heard) = (State, _pending.Count);
             StateBasedActions();
+            _beforeActions = ReferenceEquals(State, before) ? null : (before, heard);
             if (State.Over)
                 return;
             if (Madness())
@@ -5392,6 +5394,9 @@ public sealed partial class Game
         if (_tappedForMana.Count > 0)
             ResolveManaTriggers();
         var pending = CopiesAsAimed(_pending);
+        var heard = (_beforeActions?.Heard ?? 0) - (_pending.Count - pending.Count);
+        var beforeActions = _beforeActions?.State;
+        _beforeActions = null;
         _pending.Clear();
         var manaTriggered = _manaTriggered.ToHashSet(ReferenceEqualityComparer.Instance);
         _manaTriggered.Clear();
@@ -5467,7 +5472,8 @@ public sealed partial class Game
                 .Where(x => !KeywordSilenced(x, after)).Where(x => !manaTriggered.Contains(evt) || !ManaPayment.IsManaTrigger(x.Ability))
                 // (Sacrificed or destroyed, it is about to go to its graveyard: "put that card onto the battlefield" is the card there,
                 // It That Betrays and Tergrid, who left everything where it was.)
-                .Select(x => evt is not (Sacrificed or Destroyed) && x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x).ToList();
+                .Select(x => evt is not (Sacrificed or Destroyed) && x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x)
+                .Where(x => at >= heard || HeldAsItTriggered(x, beforeActions)).ToList();
             var extra = AdditionalTriggersFor(evt, fromEvent, after, lookBack is null ? [] : before.Object((evt as ZoneMoved)?.Object ?? default) is { } itself ? lookBack.Append((itself, before)) : lookBack);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
