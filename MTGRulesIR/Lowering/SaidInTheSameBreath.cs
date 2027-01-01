@@ -17,7 +17,8 @@ namespace MTGRulesIR.Lowering;
 /// each creature destroyed this way, its controller creates a … token" (The Curse of Fenric): the controller of each in turn. "Return up to
 /// one target … card … to the battlefield …. It's a 1/1 Spirit creature" (Excava, the Risen Past): the card returned, not the one attacking.
 /// "For each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked" (Zilortha,
-/// Apex of Ikoria): each of them. "You may discard your hand, then draw cards equal to …" (Clive, Ifrit's Dominant): the cards are for the hand.
+/// Apex of Ikoria): each of them. "Target creature gets +3/+3, up to one other target creature gets +2/+2, and up to one other target creature
+/// gets +1/+1. Those creatures gain vigilance" (Arm the Cathars): all of them. "You may discard your hand, then draw cards equal to …" (Clive, Ifrit's Dominant): the cards are for the hand.
 /// </summary>
 public static class SaidInTheSameBreath
 {
@@ -28,6 +29,8 @@ public static class SaidInTheSameBreath
 
     static readonly Regex _handForCards = new(@"\bmay discard (?:your|their) hand, then draws? cards\b", RegexOptions.IgnoreCase);
 
+    static readonly Regex _eachGets = new(@"\btarget creature gets [^.]* target creature gets [^.]*\. those creatures gain\b", RegexOptions.IgnoreCase);
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         text ??= "";
@@ -37,6 +40,8 @@ public static class SaidInTheSameBreath
         // Several targets named one after another, by the name any later word gives to one of them.
         var together = abilities.SelectMany(NodeWalker.Nodes).OfType<Union>().Where(x => x.Conjunction == Connective.And && x.Members.Count > 1 && x.Members.All(m => m is ObjectSelector { Quantifier: Quantifier.Target, Binding: not null }))
             .Select(x => x.Members.Select(m => ((ObjectSelector)m).Binding).Distinct().ToList()).Where(x => x.Count > 1).ToList();
+        if (_eachGets.IsMatch(text))
+            together.Add(abilities.SelectMany(NodeWalker.Nodes).OfType<Pump>().Select(x => x.Objects).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Binding: not null }).Select(x => x.Binding).Distinct().ToList());
         var exiled = _exiledCard.IsMatch(text);
         return abilities.Select(ability =>
         {
@@ -53,7 +58,7 @@ public static class SaidInTheSameBreath
                 CreateTokens { Player: Reference { Binding: { } binding, Text: "they" } } create when targets is [{ } only] && counted.Contains(binding) =>
                     create with { Player = new PlayerSelector(PlayerKind.ControllerOf, new Reference(only, "they")) },
                 Related { Relation: Relation.Among, To: Reference { Binding: { } binding, Text: "them" } them } among when counted.Contains(binding) => among with { To = them with { Binding = null } },
-                Reference { Binding: { } binding, Text: "they" or "them" } them when together.FirstOrDefault(x => x.Contains(binding)) is { } all => new Union(all.Select(x => (Selector)new Reference(x, them.Text)).ToList(), Connective.And),
+                Reference { Binding: { } binding, Text: "they" or "them" or "those creatures" } them when together.FirstOrDefault(x => x.Contains(binding)) is { } all => new Union(all.Select(x => (Selector)new Reference(x, them.Text)).ToList(), Connective.And),
                 BecomeCopy { Objects: Self, Of: Self } copy when targets is [{ } only] => copy with { Of = new Reference(only, "it") },
                 BecomesAspect { Objects: Reference { Binding: { } binding, Text: "it" } it } becomes when targets is [{ } only] && !names.Contains(binding) => becomes with { Objects = it with { Binding = only } },
                 CharacteristicOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { With: [Related { Relation: Relation.ExiledWith, To: Self }] } filter } those } measure when exiled => measure with { Of = those with { Filter = filter with { With = null } } },
