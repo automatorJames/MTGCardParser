@@ -1045,6 +1045,10 @@ public static class ManaPayment
                 List<Effect> rest = null;
                 if (ability.Effect is AddMana alone)
                     add = alone;
+                // "{t}, sacrifice this artifact: add x mana of any one color, where x is the number of petal counters on this artifact" (Lotus Blossom): as many as that is now.
+                else if (ability.Effect is LetVariable { Effect: AddMana { Options: [ManaChoice { Count: Variable { Name: var named } } counted] } sized, Definition: { } size } defined
+                    && named == defined.Name && Quantities.Evaluate(size, EffectContext.Snapshot(state, player, obj.Id)) is { } x and > 0)
+                    add = sized with { Options = [counted with { Count = new Fixed(x) }] };
                 else if (ability.Effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => x is Conditional or Sacrifice or DealDamage or LoseLife))
                     (add, rest) = (first, steps.Skip(1).ToList());
                 if (add?.Options is not [var option])
