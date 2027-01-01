@@ -6147,7 +6147,8 @@ public static class Interpreter
                     foreach (var (id, count) in distributed.Where(x => x.Value > 0))
                     {
                         var perTarget = removeEach with { Objects = new Reference(null, "it"), Counters = removeEach.Counters with { Count = new Fixed(count) } };
-                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, perTarget, ctx.Controller, ctx.Source, TargetRef.Of(id), expires)));
+                        // (Numbered from the state as it is now: with one number between them, the first to trigger or lapse took the others along, Shambling Swarm.)
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, delayed.When, perTarget, ctx.Controller, ctx.Source, TargetRef.Of(id), expires)));
                     }
                     return ctx;
                 }
