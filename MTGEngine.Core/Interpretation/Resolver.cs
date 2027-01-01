@@ -305,13 +305,14 @@ public static partial class Resolver
                 ctx.Binds["#rest"] = rest.Where(x => !x.IsObject || !taken.Contains(x.Object.Value)).ToImmutableList();
             return taken;
         }
-        // "A mount creature card or a plains card from among them": one card, of the first kind one is taken of.
+        // "A mount creature card or a plains card from among them": one card, picked among those of either kind.
         if (selector is Union { Conjunction: Connective.Or } either && either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, UpTo: true }))
         {
-            foreach (var member in either.Members)
-                if (ForEffect(member, ctx) is { Count: > 0 } one)
-                    return one;
-            return [];
+            var ofEither = either.Members.Cast<ObjectSelector>().SelectMany(x => Objects(x with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx)).Distinct().ToImmutableList();
+            var one = ofEither.Count == 0 || ctx.Game is null ? [.. ofEither.Take(1)] : Choose(ofEither, 1, true, ctx);
+            if (PoolOf((ObjectSelector)either.Members[0], ctx) is { } pool)
+                ctx.Binds["#rest"] = pool.Except(one).Select(TargetRef.Of).ToImmutableList();
+            return one;
         }
         // "Each opponent exiles a card from their hand or a permanent they control" (Nicol Bolas, Dragon-God): one of either,
         // each opponent picking from their own.
