@@ -6546,6 +6546,11 @@ public static class Interpreter
                     picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
                 // "Up to two spells with total mana value 6 or less".
                 picked = Filters.WithinTotal(state, choose.Filter, picked, q => Quantities.Evaluate(q, ctx));
+                // "Choose a creature card in an opponent's graveyard, then that player chooses a creature card in your graveyard" (Dawnbreak
+                // Reclaimer): whose graveyard it was (and with no such card there, still an opponent).
+                if (choose.From is ObjectSelector { Filter.Zone: { Zone: nameof(Zone.Graveyard), Owner: PlayerSelector { Kind: PlayerKind.AnyOpponent } } }
+                    && (picked.Count > 0 ? state.Object(picked[0].Object.Value)?.Owner : state.OpponentsOf(ctx.Controller).Cast<PlayerId?>().FirstOrDefault()) is { } whoseGraveyard)
+                    ctx.Binds[Resolver.ChosenPlayer] = [TargetRef.Of(whoseGraveyard)];
                 // "Target opponent chooses one of them" (Intuition): what another player picked, for everyone to see.
                 if (chooser != ctx.Controller && picked.Count > 0)
                     game.Emit(new ChoiceMade(chooser, "Choose cards", string.Join(", ", picked.Select(x => state.Object(x.Object.Value)?.Card.Name ?? "a card"))));
