@@ -466,6 +466,8 @@ public sealed partial class Game
             if (evt is null)
                 return;
         }
+        if (evt is TemporaryEffectAdded { Effect: { While: { } lasting } begun } && NeverBegins(lasting, begun.WhileSource) || evt is ControlEffectCreated { Effect: { While: { } taking } taken } && NeverBegins(taking, taken.Source))
+            return;
         var before = State;
         State = Reducer.Apply(State, evt);
         _log.Add(evt);
