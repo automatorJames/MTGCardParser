@@ -316,6 +316,7 @@ public static class Reducer
                 LastTurnEvents = state.ThisTurnEventList,
                 LastTurnEventsByPlayer = (state.LastTurnEventsByPlayer ?? ImmutableDictionary<PlayerId, ImmutableList<GameEvent>>.Empty).SetItem(state.ActivePlayer, state.ThisTurnEventList),
                 ThisTurnEvents = ImmutableList<GameEvent>.Empty,
+                AsBlocked = null,
                 GameEvents = next.GameEventList.Add(evt),
             };
         // The game's whole course, with where each step began ("since your last upkeep").
@@ -905,7 +906,8 @@ public static class Reducer
                 foreach (var (blocker, attacker) in blockers.Blocks)
                     if (next.Object(blocker) is { } obj)
                         next = next.WithObject(obj.Blocking is null || obj.Blocking == attacker ? obj with { Blocking = attacker } : obj with { AlsoBlocking = (obj.AlsoBlocking ?? ImmutableList<ObjectId>.Empty).Add(attacker) });
-                return next;
+                // (What met in combat is asked about later in the turn: History, "blocked or was blocked by a zombie this turn".)
+                return blockers.Blocks.Count == 0 ? next : next with { AsBlocked = (state.AsBlocked ?? []).Add((blockers, next)) };
             }
 
             case RemovedFromCombat removed:

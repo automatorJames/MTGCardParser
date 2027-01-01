@@ -493,7 +493,8 @@ public sealed record GameState(
     ImmutableDictionary<ObjectId, GameObject> Outside = null,
     PlayerId? Monarch = null,
     PlayerId? Initiative = null,
-    ImmutableList<VoteCast> Votes = null)
+    ImmutableList<VoteCast> Votes = null,
+    ImmutableList<(BlockersDeclared Blocks, GameState Then)> AsBlocked = null)
 {
     /// <summary>Where the ids of cards outside the game start: apart from the game's own, so a sideboard doesn't move them.</summary>
     public const int OutsideIds = 1_000_000;

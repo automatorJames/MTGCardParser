@@ -382,10 +382,10 @@ public static class History
                 // "Creatures that blocked or were blocked by it this turn": the other side of the block.
                 // (This creature's own blocks, though it has died since: Defiant Vanguard.)
                 var others = objectEvent.Other is null ? null : objectEvent.Other is Self && ctx.Source is { } itself ? [itself] : Resolver.Objects(objectEvent.Other, ctx);
-                // "By a Zombie this turn" (Time to Reflect): also by one that has died or left since, as it last was on the battlefield.
-                bool Opposite(ObjectId id) => others is null || others.Contains(id)
-                    || objectEvent.Other is ObjectSelector { Filter: { } kind, Quantifier: Quantifier.Any } && state.Object(id) is not { Zone: Zone.Battlefield } && state.LastKnownOf(id) is { } gone
-                        && Filters.Matches(state, kind with { Zone = null }, gone with { Zone = Zone.Battlefield }, you, ctx.Source, ctx: ctx);
+                // "By a Zombie this turn" (Time to Reflect): by one that was a Zombie at the moment of the block, whatever it is now and wherever (rulings).
+                bool Opposite(ObjectId id, BlockersDeclared blocks) => others is null
+                    || (objectEvent.Other is ObjectSelector { Filter: { } kind, Quantifier: Quantifier.Any } && state.AsBlocked?.Find(x => ReferenceEquals(x.Blocks, blocks)).Then is { } then
+                        ? then.Object(id) is { } met && Filters.Matches(then, kind with { Zone = null }, met, you, ctx.Source) : others.Contains(id));
                 // "If a creature card was put into your graveyard from anywhere this turn": the zone is the subject's, and its owner's where one is named.
                 var into = objectEvent.Subject is ObjectSelector { Filter.Zone: { } arrival } && Enum.TryParse<Zone>(arrival.Zone, out var zoneInto) ? zoneInto : (Zone?)null;
                 var intoOwners = objectEvent.Subject is ObjectSelector { Filter.Zone.Owner: { } zoneOwner } ? Resolver.Players(zoneOwner, ctx) : null;
@@ -399,9 +399,9 @@ public static class History
                     "DidntDealCombatDamageToACreature" or "WasntDealtDamage" or "DidntEnter" when nobody => 0,
                     "PutIntoZone" => events.OfType<ZoneMoved>().Count(x => PutInto(x, false)),
                     "PutIntoZoneFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => PutInto(x, true)),
-                    "WasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && Opposite(b.Blocker))),
-                    "BlockedOrWasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && Opposite(b.Blocker)
-                        || about(b.Blocker, Zone.Battlefield) && Opposite(b.Attacker))),
+                    "WasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && Opposite(b.Blocker, x))),
+                    "BlockedOrWasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && Opposite(b.Blocker, x)
+                        || about(b.Blocker, Zone.Battlefield) && Opposite(b.Attacker, x))),
                     // "If this creature was cast this turn", "if you haven't cast the card".
                     // (One that has left the battlefield since and come back wasn't cast: Rock Jockey.)
                     "Cast" => events.OfType<SpellCast>().Count(x => x.Item.Spell is { } spell && about(spell, Zone.Stack)
