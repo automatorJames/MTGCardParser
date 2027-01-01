@@ -1273,7 +1273,7 @@ public static class ManaPayment
         foreach (var option in cost.Hybrid)
             requirements.Add(option.Select(x => (Color?)x).ToImmutableArray());
         for (var i = 0; i < cost.Colorless; i++)
-            requirements.Add([null]);
+            requirements.Add(cost.ForColorless);
         for (var i = 0; i < cost.Generic; i++)
             requirements.Add([..Colors.All.Select(x => (Color?)x), null]);
 
@@ -1390,7 +1390,7 @@ public static class ManaPayment
         foreach (var option in cost.Hybrid)
             requirements.Add(option.Select(x => (Color?)x).ToImmutableArray());
         for (var i = 0; i < cost.Colorless; i++)
-            requirements.Add([null]);
+            requirements.Add(cost.ForColorless);
         for (var i = 0; i < cost.Generic; i++)
             requirements.Add([.. Colors.All.Select(x => (Color?)x), null]);
         return requirements;

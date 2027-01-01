@@ -91,6 +91,12 @@ public static class Colors
 public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Colored, ImmutableList<ImmutableArray<Color>> Hybrid, int X = 0, int Colorless = 0, int Snow = 0, ImmutableList<Color> TwoOrColor = null, Color? XColor = null,
     ImmutableList<ImmutableArray<Color>> Phyrexian = null, int Life = 0, ImmutableArray<Color> XColors = default)
 {
+    /// <summary>"You may spend other mana only as though it were colorless mana" (Celestial Dawn): mana of every color but this one pays for {C} too; null where none does.</summary>
+    public Color? ColorlessBut { get; init; }
+
+    /// <summary>What a {C} symbol of this cost may be paid with (null: colorless mana).</summary>
+    public ImmutableArray<Color?> ForColorless => ColorlessBut is { } not ? [null, .. Colors.All.Where(x => x != not)] : [null];
+
     /// <summary>The {2/U}-like symbols; never null.</summary>
     public ImmutableList<Color> TwoOrColors => TwoOrColor ?? ImmutableList<Color>.Empty;
 
@@ -352,9 +358,13 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
                 return null;
         }
 
-        if (colorless < cost.Colorless)
-            return null;
-        colorless -= cost.Colorless;
+        for (var i = Math.Min(colorless, cost.Colorless); i < cost.Colorless; i++)
+        {
+            if (cost.ForColorless.Where(x => x is { } c && colored.GetValueOrDefault(c) > 0).OrderByDescending(x => colored[x.Value]).FirstOrDefault() is not { } other)
+                return null;
+            colored[other] = colored[other] - 1;
+        }
+        colorless -= Math.Min(colorless, cost.Colorless);
 
         var generic = cost.Generic;
         var fromColorless = Math.Min(generic, colorless);

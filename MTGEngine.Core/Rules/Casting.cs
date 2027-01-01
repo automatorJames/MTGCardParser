@@ -1768,6 +1768,7 @@ public sealed partial class Game
             Phyrexian = cost.Phyrexian?.Select(_ => only).ToImmutableList(),
             XColor = cost.XColor is null && cost.XColors.IsDefaultOrEmpty ? null : kept,
             XColors = default,
+            ColorlessBut = kept,
         };
     }
 
@@ -1775,7 +1776,7 @@ public sealed partial class Game
     ManaCost ApplySpendRules(ManaCost cost, PlayerId player, GameObject spell, GameObject activating = null)
     {
         // "You may spend other mana only as though it were colorless mana": the colored symbols take the one color left (which may
-        // stand for any color, the same card says, and does so below).
+        // stand for any color, the same card says, and does so below), and {C} any of the others.
         if (OnlyColorFor(player) is { } kept)
             cost = OnlyIn(cost, kept);
         if (SpendsAsAny(player, spell, activating) is { } anyType)
