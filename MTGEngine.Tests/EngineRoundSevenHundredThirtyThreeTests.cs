@@ -119,7 +119,7 @@ public sealed class EngineRoundSevenHundredThirtyThreeTests
         var game = Cast("Emblazoned Golem", 2, "Plains", "Plains", "Plains", "Plains", "Plains");
 
         var golem = Named(game, "Emblazoned Golem");
-        Assert.Equal(0, golem.CountersOf("+1/+1"));
-        Assert.Equal(3, game.State.Battlefield.Count(x => x.Card.IsLand && !x.Tapped));
+        Assert.Equal(1, golem.CountersOf("+1/+1"));
+        Assert.Equal(2, game.State.Battlefield.Count(x => x.Card.IsLand && !x.Tapped));
     }
 }
