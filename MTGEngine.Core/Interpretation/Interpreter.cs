@@ -2916,7 +2916,9 @@ public static class Interpreter
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
-                    if (obj is null || MovedSinceTriggered(game, state, obj))
+                    // "Exile this creature, then return it to the battlefield" (Ojutai Exemplars, Flickering Spirit) with it dead since: the card in the
+                    // graveyard is another object (400.7). (An aura whose creature has left is found where it went with it, 400.7f.)
+                    if (obj is null || MovedSinceTriggered(game, state, obj) || change.Objects is null or Self or Reference && !obj.Card.IsAura && SourceLeftSince(game, state, id))
                         continue;
                     // "You may exile it. If you do, return target Spirit permanent card from your graveyard" (Iname as One), itself the
                     // target: it's in the graveyard no more.
