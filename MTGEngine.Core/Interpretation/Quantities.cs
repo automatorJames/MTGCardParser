@@ -1418,6 +1418,9 @@ public static class Conditions
             // "As long as no opponent controls a white or blue creature" (Kavu Runner): the only ones it is said of.
             case Controls { Player: PlayerSelector { Kind: PlayerKind.NoPlayer } } none:
                 return Evaluate(none with { Player = new PlayerSelector(PlayerKind.EachOpponent), Negated = !none.Negated }, ctx);
+            // "If a player controls no creatures" (Sothera): either of them, whatever the other has.
+            case Controls { Negated: true, Connective: not "Unless", Player: PlayerSelector { Kind: PlayerKind.AnyPlayer } } lacking:
+                return Resolver.Players(lacking.Player, ctx).Any(x => Evaluate(lacking with { Player = new PlayerSelector(PlayerKind.You) }, ctx with { Controller = x }) == true);
             case Controls named when Unnamed(named.Objects) is var unnamed && !ReferenceEquals(unnamed, named.Objects):
                 // "If you control a black permanent, destroy the creature instead", "tap x target creatures. if you control a
                 // creature with power 4 or greater, those creatures don't untap": a test of what's there that names none of it,
