@@ -529,6 +529,7 @@ public sealed class CorpusLowering
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
+        abilities = OwnerReturnedTo.Restore(abilities, line.SourceText.FormattedText);
         // What an "instead" is instead of, whose a word is, a process repeated, and other wordings read as they are printed (ReadAsPrinted).
         abilities = ReadAsPrinted.Restore(abilities, line.SourceText.FormattedText);
         // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).
