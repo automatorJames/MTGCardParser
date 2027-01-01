@@ -3164,7 +3164,8 @@ public sealed partial class Game
         effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana or AddNotedMana
         // (An ability with a target is no mana ability, rule 605.1a: "target player adds two mana of any one color".)
         || effect is PlayerDoes { Player: not PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }, Effect: var inner } && IsManaEffect(inner)
-        || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect)
+        // ("Any number of target players each lose 2 life …. You add {b}{b} and draw a card", Priest of Forgotten Gods: with no target chosen either.)
+        || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect) && !TargetSlots.Of([effect]).Any()
         // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower), read as
         // a choice of the two.
         // "Add one mana of that color unless any player pays {1}" (Rhystic Cave).
