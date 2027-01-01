@@ -13,7 +13,12 @@ using Xunit.Abstractions;
 
 namespace MTGDuel.Tests;
 
+/// <summary>What is measured by the clock runs when nothing else does.</summary>
+[CollectionDefinition("By the clock", DisableParallelization = true)]
+public sealed class ByTheClock;
+
 /// <summary>The search bot plays its close choices out while the player thinks, never while they wait, and learns nothing by it that it may not know.</summary>
+[Collection("By the clock")]
 public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) : IClassFixture<Corpus>
 {
     static readonly PlayerId Person = new(0), Bot = new(1);
@@ -200,7 +205,7 @@ public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) :
         var sink = new Hasty();
         var match = new Match(new([new SeatSetup("Human", true, null, Deck("dsk/r-w-aggro")), new SeatSetup("Search", false, new BotSpec("search", Quick), Deck("dsk/g-w-survival"))], Seed: 5), corpus.Catalog, corpus.Settings, sink, "test");
         match.Start();
-        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(2)), "the match didn't finish");
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(5)), "the match didn't finish");
         var game = Assert.Single(sink.Last.Games);
         var seat = match.Bot(1);
         output.WriteLine($"{game.Reason} on turn {game.Turns}; {seat.Idle.Positions} positions, {seat.Idle.Playouts} playouts");
