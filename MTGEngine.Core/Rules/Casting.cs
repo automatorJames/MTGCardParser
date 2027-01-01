@@ -93,26 +93,27 @@ public sealed partial class Game
     const string ExiledForCostBinding = "#exiledForCost";
 
     static bool PerExiledThisWay(CostModification modification) =>
-        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality is "ExiledThisWay" or "SacrificedThisWay" or "RemovedThisWay");
+        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality is "ExiledThisWay" or "SacrificedThisWay" or "RemovedThisWay" or "TappedThisWay");
 
     static bool ReducesPerExiled(CardDefinition card) =>
         card is not null && card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && PerExiledThisWay(x.Modification));
 
     /// <summary>
     /// The cards in hand an "exile any number of … cards from your hand" additional cost could take, not the spell itself; or the
-    /// permanents "sacrifice any number of creatures" could (Torgaar, Famine Incarnate), those that make no mana first.
+    /// permanents "sacrifice any number of creatures" could (Torgaar, Famine Incarnate), or "tap any number of untapped creatures"
+    /// (Explosive Singularity), those that make no mana first.
     /// </summary>
     List<ObjectId> ExilableForCost(GameObject spell, PlayerId player)
     {
         var selector = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf)
             .Select(c => c is ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } chosen } } } ? chosen : null)
             .FirstOrDefault(x => x is not null);
-        if (AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
+        if (AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).Any(GivesUpAnyNumber))
         {
-            var given = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).OfType<ActionCost>().Select(c => c.Action).OfType<Optional>().Select(o => o.Effect).OfType<Sacrifice>().First();
-            var wanted = ((ObjectSelector)given.Objects).Filter ?? new ObjectFilter();
+            var (wanted, tapping) = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).OfType<ActionCost>().Select(c => c.Action).OfType<Optional>().Select(o => o.Effect)
+                .Select(x => x is Sacrifice { Objects: ObjectSelector given } ? (given.Filter ?? new ObjectFilter(), false) : x is Tap { Objects: ObjectSelector toTap } ? (toTap.Filter ?? new ObjectFilter(), true) : (null, false)).First(x => x.Item1 is not null);
             var makers = ManaPayment.Sources(State, player, spending: true).Select(x => x.Id).ToHashSet();
-            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, wanted, x, player, spell.Id) && !Characteristics.Of(State, x).Cant("BeSacrificed"))
+            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, wanted, x, player, spell.Id) && (tapping ? !x.Tapped : !Characteristics.Of(State, x).Cant("BeSacrificed")))
                 .OrderBy(x => makers.Contains(x.Id) ? 1 : 0).Select(x => x.Id).ToList();
         }
         // "Remove any number of +1/+1 counters from among creatures you control" (Hierophant Bio-Titan): each creature once for each counter.
@@ -130,7 +131,9 @@ public sealed partial class Game
         AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).Select(c => c is ActionCost { Action: Optional { Effect: RemoveCounters { Counters: { Kind: not null, Count: Special { Kind: "AnyNumber" } } } removes } } ? removes : null)
             .FirstOrDefault(x => x is not null);
 
-    static bool SacrificesAnyNumber(Cost cost) => cost is ActionCost { Action: Optional { Effect: Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } };
+    /// <summary>"You may sacrifice any number of creatures", "you may tap any number of untapped creatures you control": permanents that make no mana for the spell besides.</summary>
+    static bool GivesUpAnyNumber(Cost cost) =>
+        cost is ActionCost { Action: Optional { Effect: Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } or Tap { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } };
 
     /// <summary>The fewest of <paramref name="candidates"/> given up, the first of them, that leave <paramref name="spell"/> payable; -1 when none do.</summary>
     int FewestForCost(GameObject spell, PlayerId player, ManaCost mana, IReadOnlyList<ObjectId> candidates, bool sacrificed)
@@ -846,7 +849,7 @@ public sealed partial class Game
         if (permission?.Free != true && CheapestModeCost(card) is { } cheapest)
             mana = mana.Plus(cheapest);
         // "Costs {2} less for each creature sacrificed this way": as many as it takes, none of them making mana for it too.
-        if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
+        if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(GivesUpAnyNumber))
             return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
         // (What is tapped for the cost makes none of the mana: Fear of Exposure off two lands and two more.)
         return HoldingTapped(obj, player, () => AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)))
@@ -2025,10 +2028,12 @@ public sealed partial class Game
                     options.Add("AdditionalCost");
                 return true;
             }
-            case ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting && ReducesPerExiled(casting.Card):
+            case ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } }
+                or Tap { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting && ReducesPerExiled(casting.Card):
             {
                 var exilable = ExilableForCost(casting, player);
-                var sacrificing = SacrificesAnyNumber(KeywordAbilities.CostOf(cost));
+                var sacrificing = GivesUpAnyNumber(KeywordAbilities.CostOf(cost));
+                var tapping = KeywordAbilities.CostOf(cost) is ActionCost { Action: Optional { Effect: MTGRulesIR.Model.Tap } };
                 // The fewest that leave the spell payable with the X chosen, and up to all of them.
                 var need = FewestForCost(casting, player, mana, exilable, sacrificing);
                 if (need < 0)
@@ -2037,7 +2042,7 @@ public sealed partial class Game
                 if (exilable.Count > 0)
                 {
                     var candidates = exilable.Select(TargetRef.Of).ToImmutableList();
-                    var picked = Decide(new ChooseTargets(player, $"{(sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
+                    var picked = Decide(new ChooseTargets(player, $"{(tapping ? "Tap permanents" : sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
                     chosen = picked.Where(candidates.Contains).Distinct().Take(exilable.Count).ToImmutableList();
                     if (chosen.Count < need)
                         chosen = chosen.AddRange(candidates.Where(x => !chosen.Contains(x)).Take(need - chosen.Count));
@@ -2058,7 +2063,7 @@ public sealed partial class Game
                 if (chosen.Count > 0)
                 {
                     options.Add("AdditionalCost");
-                    actions.Add(sacrificing ? new Sacrifice(new PlayerSelector(PlayerKind.You), new Reference(ExiledForCostBinding, "the chosen permanents")) : new Exile(new Reference(ExiledForCostBinding, "the chosen cards")));
+                    actions.Add(tapping ? new Tap(new Reference(ExiledForCostBinding, "the chosen permanents")) : sacrificing ? new Sacrifice(new PlayerSelector(PlayerKind.You), new Reference(ExiledForCostBinding, "the chosen permanents")) : new Exile(new Reference(ExiledForCostBinding, "the chosen cards")));
                 }
                 return true;
             }
