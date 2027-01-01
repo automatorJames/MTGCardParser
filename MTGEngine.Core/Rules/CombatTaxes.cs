@@ -20,6 +20,20 @@ public sealed partial class Game
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
             {
                 var effect = ability.Effect;
+                // "Each creature with one or more counters on it can't attack you … unless its controller pays {x}, where x is the number of counters
+                // on that creature" (Nils): a tax for each of them, with an x of its own.
+                if (effect is LetVariable { Effect: UnlessPaid { Effect: CombatRestriction { Objects: ObjectSelector each } every, Payment.Cost: PayMana { Symbols: var unit } } own, Definition: var count }
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(count).Any(x => x is Reference { Text: "that creature" }))
+                {
+                    if (every.Cant.Contains(action) && (ability.While is not { } holds || Conditions.Evaluate(holds, Context(source.Controller, source.Id)) == true))
+                        foreach (var creature in State.Battlefield.Where(x => Filters.Matches(State, each.Filter, x, source.Controller, source.Id)).ToList())
+                        {
+                            var due = Math.Max(0, Quantities.Evaluate(count, Context(source.Controller, source.Id) with { Last = [TargetRef.Of(creature.Id)], Subject = TargetRef.Of(creature.Id) }) ?? 0);
+                            var only = every with { Objects = new Self() };
+                            yield return (own with { Effect = only, Payment = own.Payment with { Cost = new PayMana(unit.Select(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase) ? $"{{{due}}}" : s).ToList()) } }, only, source with { Id = creature.Id });
+                        }
+                    continue;
+                }
                 // "… unless their controller pays {x} for each of those creatures, where x is the number of enchantments you control": the tax with its x as it is now.
                 if (effect is LetVariable { Effect: UnlessPaid { Payment.Cost: PayMana { Symbols: var symbols } } variable, Definition: var definition })
                 {
