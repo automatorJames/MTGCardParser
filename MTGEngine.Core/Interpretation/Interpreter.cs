@@ -796,6 +796,10 @@ public static class Interpreter
                         && among.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } pool })
                         ctx = ctx with { Rest = pool is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left ? left : Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
                             : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
+                    // "You may cast a spell … from among cards revealed this way without paying its mana cost" (Sunbird's Invocation): likewise.
+                    if (ctx.Rest is null && !ctx.Binds.ContainsKey("#looked")
+                        && optional.Effect is PlayCard { Card: ObjectSelector { Filter.Qualifiers: { } fromThem } } && fromThem.Any(x => x.Vocabulary == "FromAmongCards"))
+                        ctx = ctx with { Rest = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
                     // "You may choose a creature card from it. That player discards that card": declined, there is no "that card"
                     // (not what the step before revealed).
                     if (optional.Effect is ChooseCards)
