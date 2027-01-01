@@ -328,7 +328,8 @@ public static class History
                                 "Toughness" => Characteristics.Of(state, x).Toughness,
                                 _ => 0,
                             })), bound.Comparison, packBound) ? 1 : 0,
-                    "AttackedWith" => events.OfType<AttackersDeclared>().Where(x => players.Contains(x.Player)).Sum(x => x.Attackers.Count(id => Is(id, Zone.Battlefield))),
+                    // (A creature that attacked in two combats is one creature still: ruling on Windbrisk Heights.)
+                    "AttackedWith" => events.OfType<AttackersDeclared>().Where(x => players.Contains(x.Player)).SelectMany(x => x.Attackers).Distinct().Count(id => Is(id, Zone.Battlefield)),
                     _ => 0,
                 };
                 // "If you attacked with two or more creatures this turn" (Wedding Announcement): the bound is on what was attacked with.
