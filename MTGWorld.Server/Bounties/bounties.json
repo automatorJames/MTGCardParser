@@ -375,6 +375,26 @@
   {"name":"Magus of the Moon","from":42,"home":[3],"strength":4,"life":26},
   {"name":"Korlash, Heir to Blackblade","from":42,"home":[2],"strength":5,"life":40},
   {"name":"Venser, Shaper Savant","from":42,"home":[1],"strength":4,"life":26},
-  {"name":"Oriss, Samite Guardian","from":42,"home":[0],"strength":2,"life":28}
+  {"name":"Oriss, Samite Guardian","from":42,"home":[0],"strength":2,"life":28},
+  {"name":"Goldmeadow Harrier","from":43,"home":[0],"strength":2,"life":15},
+  {"name":"Mulldrifter","from":43,"home":[1],"strength":4,"life":24},
+  {"name":"Shriekmaw","from":43,"home":[2],"strength":3,"life":30},
+  {"name":"Ashling the Pilgrim","from":43,"home":[3],"strength":4,"life":23},
+  {"name":"Doran, the Siege Tower","from":43,"home":[0,2,4],"strength":5,"life":40},
+  {"name":"Reveillark","from":44,"home":[0],"strength":4,"life":32},
+  {"name":"Vendilion Clique","from":44,"home":[1],"strength":5,"life":22},
+  {"name":"Maralen of the Mornsong","from":44,"home":[2],"strength":3,"life":26},
+  {"name":"Countryside Crusher","from":44,"home":[3],"strength":5,"life":40},
+  {"name":"Chameleon Colossus","from":44,"home":[4],"strength":4,"life":40},
+  {"name":"Kitchen Finks","from":45,"home":[0,4],"strength":4,"life":20},
+  {"name":"Oona, Queen of the Fae","from":45,"home":[1,2],"strength":5,"life":34},
+  {"name":"Demigod of Revenge","from":45,"home":[2,3],"strength":5,"life":36},
+  {"name":"Reaper King","from":45,"home":[8],"strength":3,"life":40},
+  {"name":"Swans of Bryn Argoll","from":45,"home":[0,1],"strength":4,"life":28},
+  {"name":"Figure of Destiny","from":46,"home":[0,3],"strength":4,"life":26},
+  {"name":"Ashling, the Extinguisher","from":46,"home":[2],"strength":3,"life":28},
+  {"name":"Divinity of Pride","from":46,"home":[0,2],"strength":5,"life":36},
+  {"name":"Wistful Selkie","from":46,"home":[1,4],"strength":2,"life":20},
+  {"name":"Primalcrux","from":46,"home":[4],"strength":5,"life":40}
 ]
 }

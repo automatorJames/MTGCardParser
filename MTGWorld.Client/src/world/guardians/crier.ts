@@ -55,6 +55,10 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['Or it was out! Or it will be! Has anybody got the time?', 'It’s full of cards from years ago. So is my attic, and nobody ever rang a bell for that.'],
   ['It’s chaos! Black is white, green is blue, and I’m the baker!', 'There’s another world, they say, where the town does the shouting and I get to listen.'],
   ['Cards from the future! I asked them how I’m getting on! They changed the subject!', 'Some are from sets that don’t exist yet. If my bell rings twice, one of them is tomorrow’s.'],
+  ['It has lore, and you might win! Lorwyn! I wrote that myself, and it took all week!', 'The sun never sets in it, and nobody’s human. The nearest thing to me is a boggart.'],
+  ['Good Morningtide to you all! It’s ten at night? Well, nobody tells me anything!', 'Everyone in it has a trade now: rogue, soldier, wizard. No criers. I’ve written to them.'],
+  ['You asked for shadow! You asked for moor! Now you’re all asking for a lamp!', 'Pay in this color or that one, it isn’t fussy! Nor are the scarecrows. One has my coat on.'],
+  ['It’s Eventide! I’ve had a look, and it isn’t even! It’s much higher on the left!', 'You can cast some of them again if you throw away a field. The farmer would like a word.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']

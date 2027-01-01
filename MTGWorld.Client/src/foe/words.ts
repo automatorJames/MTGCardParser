@@ -96,18 +96,18 @@ export const WORDS: Record<Temper, Said> = {
 const KINDS: Record<Temper, string> = {
   beast: 'savannahLions nightmare grizzlyBears giantSpider crawWurm atog mysticSnake spectralLynx phyrexianRager leviathan thievingMagpie masticore carnophage homarid polarKraken woollyMammoths blurredMongoose '
     + 'killerBees chromeshellCrab clickslither chamberedNautilus huntedWumpus zebraUnicorn teferisImp brushwagg ancientHydra blastoderm wildMongrel blisteringFirecat krosanTusker flametongueKavu glitteringLion '
-    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle arcboundRavager cosmicLarva isamaru watchwolf borborygmos giantSolifuge ohranViper calciderm tarmogoyf',
-  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden leoninAbunas rakshaGoldenCub iwamori razia',
+    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle arcboundRavager cosmicLarva isamaru watchwolf borborygmos giantSolifuge ohranViper calciderm tarmogoyf shriekmaw',
+  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden leoninAbunas rakshaGoldenCub iwamori razia goldmeadowHarrier ashlingThePilgrim figureOfDestiny',
   grand: 'personalIncarnation mahamotiDjinn lordOfAtlantis lordOfThePit shivanDragon spiritmonger serendibEfreet juzamDjinn erhnamDjinn covetousDragon rith nicolBolas solkanar cateranOverlord spiritOfTheNight volrath '
-    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx reiverDemon meloku kokusho heartlessHidetsugu nivMizzet rakdosTheDefiler grandArbiterAugustin isperia teferi akromaAngelOfFury',
+    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx reiverDemon meloku kokusho heartlessHidetsugu nivMizzet rakdosTheDefiler grandArbiterAugustin isperia teferi akromaAngelOfFury doran oona reaperKing divinityOfPride',
   sly: 'prodigalSorcerer vesuvanDoppelganger sengirVampire royalAssassin elvesOfDeepShadow ertai orderOfTheEbonHand baronSengir knightOfStromgald tsaboTavoc psychatog ixidor meddlingMage cavernHarpy morphling '
-    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost memnarch chitteringRats trinketMage ninjaOfTheDeepHours inkEyes adamaro darkConfidant szadek teysa momirVig avatarOfDiscord arcumDagsson venser',
-  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic slobadGoblinTinkerer kikiJiki stuffyDoll norinTheWary braids',
+    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost memnarch chitteringRats trinketMage ninjaOfTheDeepHours inkEyes adamaro darkConfidant szadek teysa momirVig avatarOfDiscord arcumDagsson venser vendilionClique maralen',
+  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic slobadGoblinTinkerer kikiJiki stuffyDoll norinTheWary braids countrysideCrusher chameleonColossus kitchenFinks',
   gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter furnaceBouncer hedgeSergeant stalkingYeti',
-  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier eternalWitness sakuraTribeElder oboroBreezecaller jotunGrunt mangara oriss',
-  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter mephidrossVampire kataki kagemaro golgariGraveTroll haakon korlash',
+  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier eternalWitness sakuraTribeElder oboroBreezecaller jotunGrunt mangara oriss mulldrifter swansOfBrynArgoll wistfulSelkie',
+  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter mephidrossVampire kataki kagemaro golgariGraveTroll haakon korlash demigodOfRevenge ashlingTheExtinguisher',
   machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct turnstile standingDoor unattendedCrate fabledCourier broodstar platinumAngel darksteelColossus',
-  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush glissaSunseeker hokori arashi gelectrode spectralForce mirriTheCursed timbermare magusOfTheMoon',
+  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush glissaSunseeker hokori arashi gelectrode spectralForce mirriTheCursed timbermare magusOfTheMoon reveillark primalcrux',
 }
 const TEMPERS = new Map(Object.entries(KINDS).flatMap(([temper, looks]) => looks.split(' ').map(l => [l, temper as Temper])))
 export const temperOf = (look: string): Temper => TEMPERS.get(look) ?? 'gruff'
@@ -230,6 +230,26 @@ export const OWN: Record<string, Partial<Said>> = {
   korlash: { begin: ['I have four swamps. I am four.'], win: ['It all comes to mud.'] },
   venser: { begin: ['Have we begun? We hadn’t.'], gloat: ['Back in your hand. You’re welcome.'] },
   oriss: { begin: ['Nobody is to get hurt. Sit down.'], lose: ['Nobody’s hurt. That’s the main thing.'] },
+  goldmeadowHarrier: { begin: ['Down. No, all the way down.'], gloat: ['*twang* Sit.'] },
+  mulldrifter: { begin: ['Two things, and then I must fly.'], lose: ['*swims off, uphill, in the rain*'] },
+  shriekmaw: { begin: ['*screams. also chews*'], lose: ['*both mouths sulk*'] },
+  ashlingThePilgrim: { begin: ['That was one. This is two.'], gloat: ['Three.'] },
+  doran: { begin: ['I’m slow to anger. Slow to all of it.'], gloat: ['That was my patience you felt.'] },
+  reveillark: { begin: ['*the eggs hum*'], lose: ['*two small ones come back for it*'] },
+  vendilionClique: { begin: ['“Ooh!” “What is it?” “Not that one.”'], lose: ['“Was that us?” “No.” “Run.”'] },
+  maralen: { begin: ['Ask for anything. Anything at all.'], low: ['I didn’t ask for this.'] },
+  countrysideCrusher: { begin: ['Nice table. Could be flatter.'], gloat: ['That one was a hill!'] },
+  chameleonColossus: { begin: ['I’m one of you! I’m one of everybody!'], lose: ['*turns into somebody who won*'] },
+  kitchenFinks: { begin: ['Any cream?'], lose: ['*is back in the kitchen already*'] },
+  oona: { begin: ['Name a color. I’ll keep it.'], lose: ['*closes, petal by petal*'] },
+  demigodOfRevenge: { begin: ['You buried me. Twice.'], lose: ['Dig it shallow.'] },
+  reaperKing: { begin: ['The crows have left. Let us play.'], low: ['*a string comes loose*'] },
+  swansOfBrynArgoll: { hurt: ['And what did we learn?'], win: ['Class dismissed.'] },
+  figureOfDestiny: { begin: ['I’ll be bigger in a minute.'], win: ['See? Bigger.'] },
+  ashlingTheExtinguisher: { begin: ['Whom would you miss the most?'], win: ['*pinches out the last candle*'] },
+  divinityOfPride: { begin: ['You may admire me. Go on.'], gloat: ['Thank you. I do feel larger.'] },
+  wistfulSelkie: { begin: ['It’s a sad one. Sit down.'], lose: ['*sighs, and the river sighs too*'] },
+  primalcrux: { begin: ['*was a woodpile a moment ago*'], hurt: ['*a twig snaps. it had others*'] },
   honkingWarden: { begin: ['Honk.', 'HONK. That means halt.'], hurt: ['HONK?!'], low: ['honk\u2026'], gloat: ['HONK!', '*hisses, victoriously*'], win: ['None shall pass. Honk.'], lose: ['*steps aside, with dignity*'] },
   cousin: { begin: ['Do try to keep up.', 'These sleeves are silk.'], hurt: ['Mind the coat!', 'How rude.'], low: ['This is a warm-up.', 'My tutor will hear of this.'], gloat: ['Expensive, isn\u2019t it?', 'Ha! The best!'], win: ['Naturally.'], lose: ['I had a bad seat!', 'I want a new deck.'] },
   lampkeeper: { begin: ['Mind the step. All ninety of them.'], hurt: ['Not the lamp!'], low: ['*the light flickers*'], gloat: ['Pinch.', 'Pinch, pinch.'], win: ['Good night, all ships.'], lose: ['*turns the lamp down, and sighs*'] },

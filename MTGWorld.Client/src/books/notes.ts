@@ -330,4 +330,32 @@ export const NOTES: Record<string, string> = {
   'Korlash, Heir to Blackblade': 'Counts his swamps every night, and is exactly as big as the number. He asked if I had one to spare. I wrung out my socks, and he stood a little taller.',
   'Venser, Shaper Savant': 'Can send a word back before it has landed. I asked him how it’s done, and there was the question in my mouth again. We kept it up until supper.',
   'Oriss, Samite Guardian': 'Each day she picks one person, and nothing can hurt them. I was Thursday. I ate the gray berries, and told Dr. Thripp what I think of his poems.',
+
+  // Lorwyn
+  'Goldmeadow Harrier': 'One pebble from that sling, and whoever it’s meant for sits down for the day. She comes up to my belt. I was sitting already, and I sat down further.',
+  'Mulldrifter': 'A carp with the wings of a swan, swimming in the rain. It brings two new ideas and is off again. I got one of them down. The other was about cheese.',
+  'Shriekmaw': 'Has two beaks, one over the other, so that it can scream and still not talk with its mouth full. It only came by for a bite. I’m short one neighbor.',
+  'Ashling the Pilgrim': 'Burns a little brighter at every step, and the third goes off and takes in everybody. I walked behind her for two. It was lovely weather for two.',
+  'Doran, the Siege Tower': 'Near him, it’s how much you can stand that counts, and not how hard you hit. I’ve slept on the ground for thirty years. I knocked over a troll.',
+
+  // Morningtide
+  'Reveillark': 'A nest with four wings, and nobody flying it. When it goes, two small things you’d lost come back. I got a button and a wren. I’d forgotten the wren.',
+  'Vendilion Clique': 'Three of them, with one giggle to share. They opened my bag, put my lunch at the very bottom, and gave me a plum instead. I can’t find the bottom.',
+  'Maralen of the Mornsong': 'Nobody gets a surprise while she’s about. You may have exactly what you want, every morning, and it hurts. I asked for a surprise. She looked pained.',
+  'Countryside Crusher': 'Every field he flattens goes into that arm, and makes it bigger. I asked about my campsite. He turned the arm over, kindly, and there was my kettle.',
+  'Chameleon Colossus': 'Is one of everything: an elf, a goat, a wall, a bishop. Bursar took it for a mule, and I for a naturalist. We’ve each asked it to write to us.',
+
+  // Shadowmoor
+  'Kitchen Finks': 'They come for the cream. I put one out at the door, and it was back at the stove before I was, a bit smaller. I do feel better for having them.',
+  'Oona, Queen of the Fae': 'Looks like a flower bed, with a face in the middle. She asked my favorite color. Now all my blue thoughts have wings, and they work for her.',
+  'Demigod of Revenge': 'Bury him as often as you like. Call one more, and all of them get up. There were three across the moon tonight, each cross about the one before.',
+  'Reaper King': 'King of the scarecrows, tied up with string. When a new one joins him, something gets knocked down. I built him one, as a gift. It chose my shed.',
+  'Swans of Bryn Argoll': 'Throw a stone at one, and it doesn’t feel a thing. You learn something instead. There’s a boy here who has thrown six. He’s nine, and he reads law.',
+
+  // Eventide
+  'Figure of Destiny': 'A small boy in a big coat, with many larger people standing behind him. I looked again, and they were all him. I’ve promised to say that I knew him.',
+  'Ashling, the Extinguisher': 'I met her last year, when she was orange. Now whoever she touches loses somebody, and she chooses whom. She touched my sleeve. I do miss the fern.',
+  'Divinity of Pride': 'Drinks a little from everyone it strikes, and when it’s full enough to be sure of itself, it doubles. I paid it a compliment, and had to step back.',
+  'Wistful Selkie': 'She gives you one thing to think about as she sits down, and then she looks out to sea. There isn’t any sea here, only a creek. That was the thing.',
+  'Primalcrux': 'Is as large as all the green there is around it. I’d taken it for a woodpile, and sat down by it with my pea soup. It stood up, one bowl larger.',
 }

@@ -178,4 +178,20 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['Tarmogoyf from Future Sight costs two mana, and it grows with every type of card in the graveyards. Mine was a five-six before lunch.', 'Some cards in Future Sight have a strange new frame, as if they came from sets nobody has made yet. I love guessing which ones will come true.'],
     against: ['Steamflogger Boss from Future Sight helps me assemble Contraptions. I’ve asked in every shop, and nobody knows what a Contraption is.', 'Half the cards in Future Sight do something I’ve never seen on any other card. I spend the whole game reading, and then I lose.'],
   },
+  'Lorwyn': {
+    for: ['Lorwyn has planeswalkers, a new kind of card that fights beside you. My Garruk Wildspeaker makes a three-three Beast, and next turn he can make another.', 'In Lorwyn, I can evoke a Mulldrifter for three mana: it draws me two cards and goes away. Later in the game I pay five, and it stays and flies.'],
+    against: ['Thoughtseize from Lorwyn takes the best card out of my hand for one black mana. It costs them two life, and it costs me the evening.', 'Cryptic Command from Lorwyn has four things on it, and they choose two. I’ve had all four happen to me by now, and I didn’t enjoy any.'],
+  },
+  'Morningtide': {
+    for: ['I play faeries, and Morningtide gave them Bitterblossom. It costs me one life a turn, and every turn I get one more faerie that flies.', 'I like reinforce in Morningtide. My Hunting Triad makes three elves, or I discard it in the middle of a fight and put three counters on one creature.'],
+    against: ['Every deck I meet has a Mutavault from Morningtide in it. It’s a land, so I can’t counter it, and then it gets up and hits me for two.', 'Somebody’s faeries hit me, and then they prowled out Notorious Throng from Morningtide: more faeries, and another turn. I went and made tea.'],
+  },
+  'Shadowmoor': {
+    for: ['In Shadowmoor, a lot of cards can be paid for in either of two colors. I cast Boggart Ram-Gang with red, green or both, and it hits the same turn.', 'Kitchen Finks from Shadowmoor gives me two life, dies, comes back and gives me two more. I’ve never had such good houseguests.'],
+    against: ['Shadowmoor has wither, so whatever fights my creature leaves it smaller for good. My dragon won, and now it’s a little dragon.', 'My opponent cast a Demigod of Revenge from Shadowmoor, and the two I’d killed came back with it. That’s fifteen damage, and all of it flies.'],
+  },
+  'Eventide': {
+    for: ['Figure of Destiny from Eventide costs one mana, and it’s a one-one. I keep paying, and it ends up as an eight-eight that flies and strikes first.', 'With retrace in Eventide, I can discard a land and cast Raven’s Crime again from my graveyard. I’ve never been so glad to draw my ninth Swamp.'],
+    against: ['Stigma Lasher from Eventide hit me once, and I couldn’t gain life for the rest of the game. My whole deck is about gaining life.', 'The hybrid cards in Eventide are all colors that don’t get along, like blue with red. My deck is green and white, so it got next to nothing.'],
+  },
 }

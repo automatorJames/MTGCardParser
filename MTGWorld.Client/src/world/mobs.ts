@@ -13,6 +13,7 @@ import { DARK } from './rivals/dark.ts'
 import { DARKSTEEL } from './rivals/darksteel.ts'
 import { DESTINY } from './rivals/destiny.ts'
 import { DISSENSION } from './rivals/dissension.ts'
+import { EVENTIDE } from './rivals/eventide.ts'
 import { EXODUS } from './rivals/exodus.ts'
 import { FALLEN } from './rivals/fallen.ts'
 import { FIFTHDAWN } from './rivals/fifthdawn.ts'
@@ -25,9 +26,11 @@ import { JUDGMENT } from './rivals/judgment.ts'
 import { LEGACY } from './rivals/legacy.ts'
 import { LEGENDS } from './rivals/legends.ts'
 import { LEGIONS } from './rivals/legions.ts'
+import { LORWYN } from './rivals/lorwyn.ts'
 import { MASQUES } from './rivals/masques.ts'
 import { MIRAGE } from './rivals/mirage.ts'
 import { MIRRODIN } from './rivals/mirrodin.ts'
+import { MORNINGTIDE } from './rivals/morningtide.ts'
 import { NEMESIS } from './rivals/nemesis.ts'
 import { ODYSSEY } from './rivals/odyssey.ts'
 import { ONSLAUGHT } from './rivals/onslaught.ts'
@@ -38,6 +41,7 @@ import { RAVNICA } from './rivals/ravnica.ts'
 import { SAGA } from './rivals/saga.ts'
 import { SAVIORS } from './rivals/saviors.ts'
 import { SCOURGE } from './rivals/scourge.ts'
+import { SHADOWMOOR } from './rivals/shadowmoor.ts'
 import { STRONGHOLD } from './rivals/stronghold.ts'
 import { TEMPEST } from './rivals/tempest.ts'
 import { TIMESPIRAL } from './rivals/timespiral.ts'
@@ -148,6 +152,7 @@ const SETS = {
   'Champions of Kamigawa': CHAMPIONS, 'Betrayers of Kamigawa': BETRAYERS, 'Saviors of Kamigawa': SAVIORS,
   'Ravnica: City of Guilds': RAVNICA, 'Guildpact': GUILDPACT, 'Dissension': DISSENSION, 'Coldsnap': COLDSNAP,
   'Time Spiral': TIMESPIRAL, 'Planar Chaos': PLANARCHAOS, 'Future Sight': FUTURESIGHT,
+  'Lorwyn': LORWYN, 'Morningtide': MORNINGTIDE, 'Shadowmoor': SHADOWMOOR, 'Eventide': EVENTIDE,
 }
 export type SetName = keyof typeof SETS
 /** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */

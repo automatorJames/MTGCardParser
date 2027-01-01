@@ -341,3 +341,49 @@
 10792 | tuned | Slivers from the Future | Poisonous, hasty and hard to kill, and the whole family always shares.
 18595 | tuned | Dread Return | It fills its own graveyard, and three zombies ask a dragon to come back.
 18601 | tuned | Shadows and a Bad Moon | Shadows nobody can block, under a moon that makes them larger still.
+1863 | theme | Boggart Feast | Goblins who eat whatever they find, and throw the rest of the family at you.
+2114 | theme | Elementals’ Path | A small flame clears the path, and large elementals drop in, if only for a moment.
+2129 | theme | Elvish Predation | Beautiful elves, who have strong views about everyone who isn’t.
+2430 | theme | Kithkin Militia | Small folk with one shared mind, and it has made itself up about you.
+2517 | theme | Merrow Riverways | Merfolk who tap one another, your creatures, and finally your library.
+1805 | theme | Battalion | Kithkin who reinforce their ranks from the hand, with faerie air support.
+2269 | theme | Going Rogue | They hit you once, and everything they planned costs half as much.
+2807 | theme | Shamanism | Treefolk shamans look at the top of the library, and like what they find there.
+3069 | theme | Warrior’s Code | Every warrior finds an axe. It’s always the same axe, and it’s always free.
+1762 | theme | Army of Entropy | Cinders who count their wounds as an advantage, and would like to share it.
+1773 | theme | Aura Mastery | Enchantments make its creatures enormous, and keep yours at home.
+2559 | theme | Mortal Coil | Things shrink, wither and come back, and the counters always end up on you.
+2620 | theme | Overkill | It makes more mana than it needs, and hits harder than it has to.
+3007 | theme | Turnabout | Its creatures tap and untap all day long, and some elf comes out each time.
+1806 | theme | Battle Blitz | Hobgoblins and duergar who strike twice, and would sooner not wait for you.
+2018 | theme | Death March | Hags and trows, who treat a graveyard as a pantry.
+2468 | theme | Life Drain | It takes a little of your life each turn, and keeps it in a safe place.
+2812 | theme | Sidestep | Noggles who can hardly be blocked, and who borrow your creature when it’s needed most.
+2910 | theme | Superabundance | Selkies draw more cards than they can hold, and your dragon becomes a snake.
+31585 | tuned | The Siege Tower | A walking tree who fights with his trunk. On the third turn it’s a very large trunk.
+78905 | tuned | Makeshift Mannequin | Its creatures do their best work while arriving, so it has them arrive twice.
+78910 | tuned | Snowy Dragonstorm | Burn for the face, rites for the mana, and dragons hidden under a knoll.
+93341 | tuned | The Perfect Elves | Elves call elves and wolves, and then make a profane offer you can’t refuse.
+108884 | tuned | Guile | It counters your spell, and then plays it. That’s what guile is for.
+108849 | tuned | The Rack Returns | Your hand is empty by turn four, and from then on that hurts.
+108904 | tuned | Auntie’s Goblins | Auntie calls them home from the graveyard, and out they go again.
+78890 | tuned | Martyr under Snow | It gains more life than you can count, and looks for snow to draw more cards.
+31607 | tuned | Bitterblossom | Every turn a faerie costs it one life. All the others cost you the game.
+109739 | tuned | Reveillark | A bird dies, and two friends of his get up. One of them is usually the bird.
+109714 | tuned | The Kithkin Banner | Little white soldiers come fast, in step, and each makes the next one larger.
+109779 | tuned | Paragons with Axes | Elves and warriors in red and green, and the axe passes from hand to hand.
+110104 | tuned | Goblins for the Husk | It feeds its own goblins to a husk, and somehow you’re the one who pays.
+109789 | tuned | Garruk in the Snow | It makes mana in the snow, until goblins, beasts and threshers come in from the cold.
+67049 | tuned | Lords of the Merrow | Merfolk who lead merfolk who lead merfolk, over islands you wish you hadn’t played.
+31640 | tuned | Elves and the Colossus | Good elves, good removal, and a colossus that doubles whenever there is mana left.
+67065 | tuned | Quick ’n Toast | Five colors out of vivid lands, and whatever you play gets burned at breakfast.
+31684 | tuned | Seismic Swans | It throws a land at its own swan, draws two cards, and finds more lands to throw.
+67073 | tuned | Spinerock Storm | Ten small fires in one turn, and the eleventh counts all the others.
+110069 | tuned | The Juniper Ranger | A ranger hands out counters, creatures persist, and a gargadon is never full.
+110034 | tuned | Flamekin and Forges | Elementals bring elementals, and a shaman throws fire for each of them.
+31695 | tuned | Demigod and Destiny | A figure of destiny first, and from turn five on a demigod who won’t stay dead.
+31739 | tuned | Swans and Cinders | It burns its own swans, and each burn spell draws more cards than it costs.
+93527 | tuned | Predators and Flames | Burn for you, and a predator who grows whenever you find some life again.
+79005 | tuned | Treefolk in the Snow | Doran in front, command after command behind him, and a colossus in case he falls.
+93587 | tuned | Reveillark in Color | The lark and the gargadon bring everyone back, now with forests and fire.
+67097 | tuned | Teachings on Toast | Five colors, one of everything, and a book of teachings to find the right one.

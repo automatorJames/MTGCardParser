@@ -10,6 +10,7 @@ import { DARK } from './beasts/dark.ts'
 import { DARKSTEEL } from './beasts/darksteel.ts'
 import { DESTINY } from './beasts/destiny.ts'
 import { DISSENSION } from './beasts/dissension.ts'
+import { EVENTIDE } from './beasts/eventide.ts'
 import { EXODUS } from './beasts/exodus.ts'
 import { FALLEN } from './beasts/fallen.ts'
 import { FIFTHDAWN } from './beasts/fifthdawn.ts'
@@ -22,9 +23,11 @@ import { JUDGMENT } from './beasts/judgment.ts'
 import { LEGACY } from './beasts/legacy.ts'
 import { LEGENDS } from './beasts/legends.ts'
 import { LEGIONS } from './beasts/legions.ts'
+import { LORWYN } from './beasts/lorwyn.ts'
 import { MASQUES } from './beasts/masques.ts'
 import { MIRAGE } from './beasts/mirage.ts'
 import { MIRRODIN } from './beasts/mirrodin.ts'
+import { MORNINGTIDE } from './beasts/morningtide.ts'
 import { NEMESIS } from './beasts/nemesis.ts'
 import { ODYSSEY } from './beasts/odyssey.ts'
 import { ONSLAUGHT } from './beasts/onslaught.ts'
@@ -35,6 +38,7 @@ import { RAVNICA } from './beasts/ravnica.ts'
 import { SAGA } from './beasts/saga.ts'
 import { SAVIORS } from './beasts/saviors.ts'
 import { SCOURGE } from './beasts/scourge.ts'
+import { SHADOWMOOR } from './beasts/shadowmoor.ts'
 import { STRONGHOLD } from './beasts/stronghold.ts'
 import { TEMPEST } from './beasts/tempest.ts'
 import { TIMESPIRAL } from './beasts/timespiral.ts'
@@ -63,6 +67,7 @@ export const BEASTS = {
   ...CHAMPIONS, ...BETRAYERS, ...SAVIORS,
   ...RAVNICA, ...GUILDPACT, ...DISSENSION, ...COLDSNAP,
   ...TIMESPIRAL, ...PLANARCHAOS, ...FUTURESIGHT,
+  ...LORWYN, ...MORNINGTIDE, ...SHADOWMOOR, ...EVENTIDE,
 } satisfies Record<string, Beast>
 
 export type BeastLook = keyof typeof BEASTS

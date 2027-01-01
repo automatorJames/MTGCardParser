@@ -47,6 +47,7 @@ public static class Rivals
         .. ChampionsRivals.All, .. BetrayersRivals.All, .. SaviorsRivals.All,
         .. RavnicaRivals.All, .. GuildpactRivals.All, .. DissensionRivals.All, .. ColdsnapRivals.All,
         .. TimeSpiralRivals.All, .. PlanarChaosRivals.All, .. FutureSightRivals.All,
+        .. LorwynRivals.All, .. MorningtideRivals.All, .. ShadowmoorRivals.All, .. EventideRivals.All,
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
