@@ -1669,6 +1669,10 @@ public static class Conditions
                 }
                 return objects.All(obj => Characteristics.AbilitiesOf(state, obj).Any(x => MatchesAbility(x, wanted))) != has.Negated;
             }
+            // "Who has three or more poison counters as you cast this spell" (Geth's Summons): noted then, as what was controlled is (Controls above).
+            case HasCountersCondition { Tense: nameof(ControlledWhen.AsCast) } poisoned:
+                return ctx.Source is { } castWhile && state.Object(castWhile) is { } beingCast && state.Stack.Any(x => x.Spell == castWhile)
+                    ? beingCast.WasCastWith(nameof(ControlledWhen.AsCast)) : Evaluate(poisoned with { Tense = "Has" }, ctx);
             case HasCountersCondition counters:
             {
                 // "If it doesn't have a counter of that kind on it": the kind chosen before.

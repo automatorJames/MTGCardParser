@@ -231,6 +231,10 @@ public sealed partial class Game
         if (State.Object(id)?.Card is { } asked && asked.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Controls>().Where(x => x.Tense == nameof(ControlledWhen.AsCast)).ToList() is { Count: > 0 } controlled
             && controlled.All(x => Conditions.Evaluate(x with { Tense = null }, EffectContext.Snapshot(State, player, id)) == true))
             options.Add(nameof(ControlledWhen.AsCast));
+        // "Each opponent who has three or more poison counters as you cast this spell" (Geth's Summons).
+        if (State.Object(id)?.Card is { } poisoning && poisoning.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<HasCountersCondition>().FirstOrDefault(x => x.Tense == nameof(ControlledWhen.AsCast)) is { } counters
+            && Conditions.Evaluate(counters with { Tense = "Has" }, EffectContext.Snapshot(State, player, id)) == true)
+            options.Add(nameof(ControlledWhen.AsCast));
         CastingOptions = null;
         if (also is not null)
             options.Add(also);
