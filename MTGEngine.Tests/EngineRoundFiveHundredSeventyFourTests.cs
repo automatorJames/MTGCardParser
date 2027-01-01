@@ -5,7 +5,7 @@ namespace MTGEngine.Tests;
 
 /// <summary>
 /// Engine round five hundred and seventy-four (override batch 462): Shadrix Silverquill - at the beginning of combat, two modes, one for
-/// you and one for the opponent (six modes of the pair and the sides, and none).
+/// you and one for the opponent, or none.
 /// </summary>
 public sealed class EngineRoundFiveHundredSeventyFourTests
 {
@@ -80,15 +80,22 @@ public sealed class EngineRoundFiveHundredSeventyFourTests
     static List<GameObject> Tokens(Game game, PlayerId player, string subtype) =>
         game.State.Battlefield.Where(x => x.Controller == player && x.IsToken && x.Card.Subtypes.Contains(subtype)).ToList();
 
-    sealed class ModeAgent(int mode) : IDecisionMaker
+    /// <summary>Takes modes by their words, in the order printed, each for the player beside it.</summary>
+    sealed class Modes(params (string Words, PlayerId For)[] wanted) : IDecisionMaker
     {
-        public DecisionResponse Decide(GameState state, Decision decision) =>
-            decision is ChooseOne { Prompt: "Choose a mode" } ? new DecisionResponse(mode) : new EagerAgent().Decide(state, decision);
+        int _mode, _target;
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseOne { Prompt: "Choose a mode" } one => DecisionResponse.Choose(one.Options.FindIndex(x => x.Contains(wanted[_mode].Words, StringComparison.OrdinalIgnoreCase) && ++_mode > 0)),
+            ChooseTargets => DecisionResponse.Of([TargetRef.Of(wanted[_target++].For)]),
+            _ => new EagerAgent().Decide(state, decision),
+        };
     }
 
-    static (Game Game, ObjectId Bear, ObjectId Elk, int TheirHand) Combat(int mode)
+    static (Game Game, ObjectId Bear, ObjectId Elk, int TheirHand) Combat(params (string, PlayerId)[] modes)
     {
-        var game = Started(new ModeAgent(mode), new PassiveAgent());
+        var game = Started(new Modes(modes), new PassiveAgent());
         Put(game, Cards.Named("Shadrix Silverquill"), 0);
         var bear = Put(game, Creature("Bear", "{1}{G}", 2, 2, "Bear"), 0);
         var elk = Put(game, Creature("Elk", "{3}{G}", 3, 3, "Elk"), 1);
@@ -104,7 +111,7 @@ public sealed class EngineRoundFiveHundredSeventyFourTests
     [Fact]
     public void AnInklingForMeACardForThem()
     {
-        var (game, _, _, hand) = Combat(0);
+        var (game, _, _, hand) = Combat(("inkling", P0), ("draw", P1));
 
         Assert.Equal(1, Inklings(game, P0));
         Assert.Equal(0, Inklings(game, P1));
@@ -115,7 +122,7 @@ public sealed class EngineRoundFiveHundredSeventyFourTests
     [Fact]
     public void CountersForMeAnInklingForThem()
     {
-        var (game, bear, elk, _) = Combat(4);
+        var (game, bear, elk, _) = Combat(("inkling", P1), ("+1/+1 counter", P0));
 
         Assert.Equal(1, game.State.Object(bear).Counters?.GetValueOrDefault("+1/+1") ?? 0);
         Assert.Equal(0, game.State.Object(elk).Counters?.GetValueOrDefault("+1/+1") ?? 0);
@@ -126,7 +133,7 @@ public sealed class EngineRoundFiveHundredSeventyFourTests
     [Fact]
     public void OrNothing()
     {
-        var (game, bear, _, hand) = Combat(6);
+        var (game, bear, _, hand) = Combat((Game.NoMode, P0));
 
         Assert.Equal(0, Inklings(game, P0) + Inklings(game, P1));
         Assert.Equal(hand, game.State.Player(P1).Hand.Count);

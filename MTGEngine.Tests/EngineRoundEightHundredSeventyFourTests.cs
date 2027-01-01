@@ -8,7 +8,7 @@ namespace MTGEngine.Tests;
 /// It found a leveler's and a class's replacement abilities working at every level: Innkeeper's Talent doubled counters at level
 /// 1, Artist's Talent added 2 to noncombat damage at level 1, Hedron-Field Purists prevented 3 at level 0. A replacement under a
 /// level now holds from that level on (Levels.Gated, read by Characteristics, StandingReplacements and the draw replacements).
-/// Also: lastmode for abilities (Shadrix Silverquill's authored modes, Oracle of Tragedy) and Grave-Shell Scarab's dredge, checked.
+/// Also: lastmode for abilities (Shadrix Silverquill's last modes, Oracle of Tragedy) and Grave-Shell Scarab's dredge, checked.
 /// </summary>
 public sealed class EngineRoundEightHundredSeventyFourTests
 {
@@ -168,10 +168,17 @@ public sealed class EngineRoundEightHundredSeventyFourTests
         return card;
     }
 
-    sealed class Pick(int mode) : IDecisionMaker
+    /// <summary>Takes modes by their words, in the order printed, each for the player beside it.</summary>
+    sealed class Modes(params (string Words, PlayerId For)[] wanted) : IDecisionMaker
     {
-        public DecisionResponse Decide(GameState state, Decision decision) =>
-            decision is ChooseOne { Prompt: var prompt } && prompt.StartsWith("Choose a mode") ? DecisionResponse.Choose(mode) : new EagerAgent().Decide(state, decision);
+        int _mode, _target;
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseOne { Prompt: "Choose a mode" } one => DecisionResponse.Choose(one.Options.FindIndex(x => x.Contains(wanted[_mode].Words, StringComparison.OrdinalIgnoreCase) && ++_mode > 0)),
+            ChooseTargets => DecisionResponse.Of([TargetRef.Of(wanted[_target++].For)]),
+            _ => new EagerAgent().Decide(state, decision),
+        };
     }
 
     sealed class LastMode : IDecisionMaker
@@ -199,7 +206,7 @@ public sealed class EngineRoundEightHundredSeventyFourTests
     [Fact]
     public void ShadrixLastModes()
     {
-        var game = Started(new Pick(5), new PassiveAgent());
+        var game = Started(new Modes(("draw", P1), ("+1/+1 counter", P0)), new PassiveAgent());
         var mine = Bear(game, 0);
         var theirs = Bear(game, 1);
         var hand = game.State.Player(P1).Hand.Count;
