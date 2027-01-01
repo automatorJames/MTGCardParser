@@ -26,6 +26,14 @@ public static class NextCast
                 i++;
                 continue;
             }
+            // "• When you cast your next instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy" (Twinferno).
+            if (merge && abilities[i] is Mode { Effect: Delayed { When: SpellCastEvent, Effect: CopySpell copied } set } mode
+                && i + 1 < abilities.Count && abilities[i + 1] is SpellAbility { Effect: Optional { Effect: ChangeTargets } })
+            {
+                result.Add(mode with { Effect = set with { Effect = copied with { NewTargets = true } } });
+                i++;
+                continue;
+            }
             if (!merge || abilities[i] is not TriggeredAbility { Trigger: (SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }) and var when, Effect: var effect, If: null })
             {
                 result.Add(abilities[i]);
