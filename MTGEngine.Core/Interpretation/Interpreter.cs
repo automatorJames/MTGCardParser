@@ -3215,12 +3215,16 @@ public static class Interpreter
                     var hand = state.InZone(Zone.Hand, player).Where(x => (discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)) && among?.Contains(x.Id) != false).Select(x => x.Id).ToList();
                     var take = Math.Min(count, hand.Count);
                     IEnumerable<ObjectId> chosen;
+                    // "You may discard one or more land cards" (Loamcrafter Faun): as many as the player likes, one at least.
+                    var oneOrMore = discard.Count is Special { Kind: "OneOrMore" };
                     // "Discard two nonland cards with the same name": one at a time, each sharing it with those before, and
                     // the first one with enough to go with it.
                     if (discard.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } share && !all && !upTo && !discard.AtRandom && count > 1)
                         chosen = game.ChooseSharing(player, hand, count, share.Aspect);
                     else if (upTo && !discard.AtRandom && take > 0)
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 0, take)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? [];
+                    else if (oneOrMore && hand.Count > 1)
+                        chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 1, hand.Count)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().ToList() is { Count: > 0 } some ? some : hand.Take(1);
                     else if (take >= hand.Count)
                         chosen = hand;
                     else if (discard.AtRandom)
