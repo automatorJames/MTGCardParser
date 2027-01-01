@@ -7638,6 +7638,13 @@ public static class Interpreter
     /// <summary>For a line that offers several choices ("you may reveal it and put it into your hand. If you don't …, you may put it into your graveyard"), the sentence of each, with what comes of it.</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Optional, string> MayText = new();
 
+    /// <summary>
+    /// Whether a sentence after a "you may" is done whatever is answered: "draw a card", "then copy that spell" (Wild Ricochet). What counts what was
+    /// done ("then each player creates a token for each card they revealed this way") says what the choice is for, and stays with it.
+    /// </summary>
+    static bool DoneEitherWay(string sentence) =>
+        System.Text.RegularExpressions.Regex.IsMatch(sentence, @"^(?:(draw|you draw|scry|surveil|investigate|you gain)\b(?!.*\b(this way|that|those|where|it|if|for each)\b)|then\b(?!.*\b(this way|where|if|for each|equal to)\b))", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>Notes each choice's own sentence (with what follows it up to the next one), where the line has as many that say "may" as it offers choices.</summary>
     internal static void NoteMayTexts(IEnumerable<Optional> offered, string line)
     {
@@ -7659,7 +7666,7 @@ public static class Interpreter
         {
             // "They may pay {2}. If they don't, you may copy that spell." (Wandering Archaic): what they pay for is said with it.
             var end = starts[i] + 1;
-            while (end < sentences.Length && (!starts.Contains(end) || System.Text.RegularExpressions.Regex.IsMatch(sentences[end], @"^(if|when) [^,]*\b(do|does|don't|doesn't),", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+            while (end < sentences.Length && !DoneEitherWay(sentences[end]) && (!starts.Contains(end) || System.Text.RegularExpressions.Regex.IsMatch(sentences[end], @"^(if|when) [^,]*\b(do|does|don't|doesn't),", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
                 end++;
             MayText.AddOrUpdate(choices[i], string.Join(" ", sentences[starts[i]..end]).TrimEnd('.'));
         }
@@ -7685,11 +7692,11 @@ public static class Interpreter
             return then.Groups[1].Value.TrimEnd('.');
         var sentences = System.Text.RegularExpressions.Regex.Split(line, @"(?<=\.)\s+(?![^(]*\))");
         var offering = Array.FindIndex(sentences, x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
-        if (sentences.Length < 2 || offering <= 0 || sentences.Count(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 1)
+        if (sentences.Length < 2 || offering < 0 || sentences.Count(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 1)
             return line;
         // From that sentence on: "… may choose a creature card. If you do, return it …" keeps what it's for.
         // ("You may shuffle. Draw a card" (Ponder): the card is drawn either way, so it isn't asked about.)
-        var after = Array.FindIndex(sentences, offering + 1, x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^(draw|you draw|scry|surveil|investigate|you gain)\b(?!.*\b(this way|that|those|where|it|if|for each)\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        var after = Array.FindIndex(sentences, offering + 1, DoneEitherWay);
         return string.Join(" ", sentences[offering..(after < 0 ? sentences.Length : after)]).TrimEnd('.');
     }
 
