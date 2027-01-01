@@ -559,6 +559,10 @@ public static class Quantities
                 // the one that did it last was (400.7, 608.2h).
                 if (objects.Count == 0 && characteristic.Of is Self && ctx.BlinkedSource is { } back && back == ctx.Source && ctx.State.LastKnownOf(back) is { } before && ctx.State.LastKnownTraitsOf(back) is { } traitsBefore)
                     return Filters.CharacteristicValue(characteristic.Characteristic, before, traitsBefore);
+                // "The amassed army's power" (Grishnákh, Brash Instigator) once that Army has died: as it last was (608.2h).
+                if (objects.Count == 0 && characteristic.Of is PinnedObjects { Ids: [var pinned], ZoneChanges: [var since] } && ctx.State.LastKnownOf(pinned) is { } asItLastWas
+                    && (since < 0 || asItLastWas.ZoneChangeCount == since) && ctx.State.LastKnownTraitsOf(pinned) is { } lastTraits)
+                    return Filters.CharacteristicValue(characteristic.Characteristic, asItLastWas, lastTraits);
                 // "Gain life equal to that creature card's toughness" when no card was chosen: nothing.
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;
