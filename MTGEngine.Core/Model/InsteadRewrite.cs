@@ -270,7 +270,8 @@ public static class InsteadRewrite
 
         var clone = (Effect)replacement.GetType().GetMethod("<Clone>$")!.Invoke(replacement, null);
         foreach (var property in replacement.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            if (property.CanWrite && property.GetValue(previous) is { } value && (property.GetValue(replacement) is null || SameObjects(property.GetValue(replacement), value)))
+            // ("Exile that creature until this creature leaves the battlefield. If …, instead exile the chosen creature" (Turncoat Kunoichi): for good.)
+            if (property.CanWrite && !(replacement is Exile && property.Name == nameof(Exile.Until)) && property.GetValue(previous) is { } value && (property.GetValue(replacement) is null || SameObjects(property.GetValue(replacement), value)))
                 property.SetValue(clone, value);
             // "Target player mills x cards. If …, that player mills twice that many cards instead": the replaced step's number,
             // which was never done (so nothing counts "that many" after it).
