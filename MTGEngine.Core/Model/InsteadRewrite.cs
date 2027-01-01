@@ -148,14 +148,7 @@ public static class InsteadRewrite
     {
         if (effect is not Sequence sequence)
             return effect;
-        var steps = sequence.Steps.Select(RewriteEffect).ToList();
-        for (var i = 1; i < steps.Count; i++)
-            if (steps[i] is StillOfKind { Kinds: [var kind, ..] })
-            {
-                steps[i - 1] = Still(steps[i - 1], kind);
-                steps.RemoveAt(i);
-                i--;
-            }
+        var steps = JoinStills(sequence with { Steps = sequence.Steps.Select(RewriteEffect).ToList() }).Steps.ToList();
         for (var i = 1; i < steps.Count; i++)
             if (IsInstead(steps[i]) && !IsInstead(steps[i - 1]))
             {
@@ -164,6 +157,20 @@ public static class InsteadRewrite
                 i--;
             }
         return new Sequence(steps);
+    }
+
+    /// <summary>"It becomes a 0/0 elemental creature with haste. It's still a land." (a mode of Cosmium Confluence): said by the step before, which keeps the land its types.</summary>
+    internal static Sequence JoinStills(Sequence sequence)
+    {
+        var steps = sequence.Steps.ToList();
+        for (var i = 1; i < steps.Count; i++)
+            if (steps[i] is StillOfKind { Kinds: [var kind, ..] })
+            {
+                steps[i - 1] = Still(steps[i - 1], kind);
+                steps.RemoveAt(i);
+                i--;
+            }
+        return sequence with { Steps = steps };
     }
 
     static bool IsInstead(Effect effect) => effect is Conditional { Else: null } conditional && InsteadOf(conditional.Then) is not null;

@@ -631,7 +631,7 @@ public sealed record CardDefinition(
         var said = WithoutCastingReminders(line).ToList();
         if (said is not [Mode, _, ..])
             return line;
-        var effect = new Sequence([mode.Effect, .. said.Skip(1).Select(x => x is SpellAbility spell ? spell.Effect : ((EffectLine)x).Effect)]);
+        var effect = InsteadRewrite.JoinStills(new Sequence([mode.Effect, .. said.Skip(1).Select(x => x is SpellAbility spell ? spell.Effect : ((EffectLine)x).Effect)]));
         return line with { Abilities = [mode with { Effect = effect }], Reminders = line.Reminders is null ? null : [] };
     }
 
