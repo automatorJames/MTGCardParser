@@ -1843,6 +1843,9 @@ public static class Conditions
                         return true;
                 return false;
             }
+            // "If the player doesn't discard a card this way, they mill a card" (Chains of Mephistopheles): they had none, whatever was last chosen.
+            case Did { Effect: MTGRulesIR.Model.Discard { Player: { } discarder } }:
+                return Evaluate(new Happened(new PlayerAction(discarder, "Discard"), "ThisWay"), ctx);
             case Did { Effect: ChangeZone { To.Zone: nameof(Zone.Hand) } } when ctx.Game is { } movedInto:
             {
                 var log = movedInto.Log;
