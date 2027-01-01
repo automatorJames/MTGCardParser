@@ -791,6 +791,9 @@ public static class Interpreter
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(MayText.TryGetValue(optional, out var ownSentence) ? ownSentence : Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
+                    // "Its controller may pay {1} or {2}" (Winter's Chill): asked for the one, then for the other, and each says which.
+                    if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } offered } })
+                        asked = System.Text.RegularExpressions.Regex.Replace(asked, @"(?<=\bpay )(?:\{[^{}]+\})+ or (?:\{[^{}]+\})+(?= or |[.,?]|$)", string.Concat(offered));
                     // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa,
                     // Grand Unifier): one question per type, each naming its type rather than repeating the whole sentence.
                     if (PerTypeAmong(optional) is { } perType)
