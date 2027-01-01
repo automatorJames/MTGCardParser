@@ -301,6 +301,10 @@ public sealed partial class Lowerer
         Rule<G.AffectedThisWay>((g, ctx) =>
         {
             var filter = FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.Chosen, g.From]);
+            // "Return any number of target … permanents you control to their owners' hands. Draw a card for each card returned to your hand this way"
+            // (Paradoxical Outcome): not for what went to another player's.
+            if (g.Action == G.ThisWayAction.Returned && filter.Zone is null && ctx.TextOf(g)?.Contains("returned to your hand", StringComparison.OrdinalIgnoreCase) == true)
+                filter = filter with { Zone = new ZoneRef("Hand", new PlayerSelector(PlayerKind.You)) };
             return new ObjectSelector(Quantifier.Those, filter with { Qualifiers = [.. filter.Qualifiers ?? [], Q(g.Action + "ThisWay", "AffectedThisWay")] });
         });
         Rule<G.RevealedFromHand>((g, ctx) =>
