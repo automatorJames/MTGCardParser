@@ -8,7 +8,8 @@ namespace MTGRulesIR.Lowering;
 /// and cast spells from among cards exiled with this enchantment" (Theater of Horrors), "you may look at the top card of your library any
 /// time, and you may play lands from the top of your library" (Radha, Heart of Keld), an emblem's "you may cast instant and sorcery spells
 /// from your graveyard" (Jaya Ballard). Each is a permission that stands, and "if you cast a creature spell this way, that creature enters
-/// with …" (Leonardo, Sewer Samurai) is said of every creature so cast. "During your turn, spells your opponents cast cost {1} more and
+/// with …" (Leonardo, Sewer Samurai) is said of every creature so cast. An emblem's "you may play cards exiled with {this}, and you may
+/// spend mana as though it were mana of any color to cast those spells" (Tibalt, Cosmic Impostor) is both, and both stand. "During your turn, spells your opponents cast cost {1} more and
 /// abilities …" (Tithe Taker) stands the same way.
 /// </summary>
 public static class StandingPermissions
@@ -53,8 +54,13 @@ public static class StandingPermissions
             case StaticAbility { Effect: Optional { Effect: PlayCard played } } fixedly when Permission(played) is { } permission:
                 return [fixedly with { Effect = permission }];
             default:
-                return [(Ability)SelfReferenceRepair.Rewrite(ability, node => node is CreateEmblem { Ability: EffectLine { Effect: Optional { Effect: PlayCard played } } } emblem && Permission(played) is { } permission
-                    ? emblem with { Ability = new EffectLine(permission) } : node)];
+                return [(Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
+                {
+                    CreateEmblem { Ability: EffectLine { Effect: Optional { Effect: PlayCard played } } } emblem when Permission(played) is { } permission => emblem with { Ability = new EffectLine(permission) },
+                    Sequence { Steps: [CreateEmblem { Ability: EffectLine { Effect: MayPlayFrom { Among: { } among } play } } emblem, Optional { Effect: SpendManaAsThough { For: [{ Verb: "Cast" } cast] } spend }] } =>
+                        emblem with { Ability = new EffectLine(new Sequence([play, spend with { For = [cast with { What = among }] }])) },
+                    _ => node,
+                })];
         }
     }
 

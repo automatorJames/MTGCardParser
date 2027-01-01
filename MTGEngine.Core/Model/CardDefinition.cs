@@ -1305,6 +1305,9 @@ public sealed record CardDefinition(
     /// </summary>
     public static IEnumerable<Ability> AsStatics(Ability ability)
     {
+        // "You may play cards exiled with {this}, and you may spend mana as though it were mana of any color to cast those spells": two permissions.
+        if (ability is EffectLine { Effect: Sequence { Steps: [MayPlayFrom from, SpendManaAsThough spend] } })
+            return [new StaticAbility(from), new StaticAbility(spend)];
         if (ability is EffectLine { Effect: var effect } && SplitStatic(effect) is { } split)
             return split;
         return [AsStatic(ability)];

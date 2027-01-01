@@ -4237,6 +4237,8 @@ public static class Interpreter
                 }
                 return ctx;
             }
+                    if (abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) && ctx.Source is { } madeIt && state.Object(madeIt) is { } madeBy)
+                        expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(ExileLinks.EmblemOf, $"{madeIt.Value}:{madeBy.ZoneChangeCount}");
 
             // Casualty's copy of a spell that says what the copy is: not legendary, its starting loyalty x (SpellKeywords.CastKeywordTriggers).
             case CasualtyCopy casualtyCopy when ctx.Source is { } copiedSpell:

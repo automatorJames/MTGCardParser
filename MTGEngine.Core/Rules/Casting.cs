@@ -1939,7 +1939,7 @@ public sealed partial class Game
     bool? SpendsAsAny(PlayerId player, GameObject spell, GameObject activating = null)
     {
         bool? found = null;
-        foreach (var source in State.Battlefield)
+        foreach (var source in State.Battlefield.Concat(State.Emblems))
         {
             if (source.Card.Abilities.Count == 0 || source.FaceDown)
                 continue;
