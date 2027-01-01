@@ -6408,6 +6408,9 @@ public static class Interpreter
                         {
                             game.ChangeLife(payer, -amount, "cost");
                             paid = true;
+                            // "Pay life equal to its power. If you do, put that many +1/+1 counters on it" (Madame Null, Power Broker).
+                            if (life.Amount is not Fixed)
+                                ctx = ctx with { LastAmount = amount };
                         }
                         break;
                     case ActionCost { Action: var action } when game.ActionPayable(action, payer, ctx.Source, ctx.X):
