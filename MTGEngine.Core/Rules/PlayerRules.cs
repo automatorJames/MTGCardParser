@@ -258,8 +258,11 @@ public sealed partial class Game
     bool Silenced(PendingTrigger trigger, IReadOnlyList<(EventsDontTrigger Rule, GameObject Source)> silencers, GameState after) =>
         silencers.Any(x => x.Rule.Holders is ObjectSelector holders && Filters.Matches(after, holders.Filter, trigger.Source, x.Source.Controller, x.Source.Id));
 
-    /// <summary>The standing rules that keep this event (a permanent entering or dying) from causing abilities to trigger, each with its source.</summary>
-    List<(EventsDontTrigger Rule, GameObject Source)> TriggerSilencers(GameEvent evt, GameState before, GameState after)
+    /// <summary>
+    /// The standing rules that keep this event (a permanent entering or dying) from causing abilities to trigger, each with its source; of a dying one
+    /// also those of the permanents that left the battlefield together with it, before it in the log (603.10a: Hushbringer and the others under a Wrath of God).
+    /// </summary>
+    List<(EventsDontTrigger Rule, GameObject Source)> TriggerSilencers(GameEvent evt, GameState before, GameState after, IReadOnlyList<(GameObject Object, GameState Before)> together = null)
     {
         List<(EventsDontTrigger, GameObject)> found = [];
         if (evt is not ZoneMoved moved)
@@ -275,8 +278,15 @@ public sealed partial class Game
             if (effect is EventsDontTrigger silence && silence.Events.Contains(entering ? "Entering" : "Dying")
                 && SilencedKinds(silence.Objects).Any(kind => Filters.Matches(state, kind.Filter, subject, source.Controller, source.Id)))
                 found.Add((silence, source));
+        if (dying)
+            foreach (var (gone, then) in together ?? [])
+                found.AddRange(TriggerSilencers(evt, then, after).Where(x => x.Item2.Id == gone.Id && !found.Any(y => y.Item2.Id == gone.Id)));
         return found;
     }
+
+    /// <summary>Whether a permanent with this card would have lost some of what it says by what the battlefield holds ("nonbasic lands are mountains", "lands lose all abilities except mana abilities").</summary>
+    static bool LosesAsItEnters(CardDefinition card, Characteristics there) =>
+        card.Abilities.Any(x => x is ReplacementAbility or EffectLine && !there.Abilities.Contains(x));
 
     /// <summary>The kinds of permanent an "… entering don't cause abilities to trigger" names; none when it isn't understood.</summary>
     public static IReadOnlyList<ObjectSelector> SilencedKinds(Selector objects) =>
@@ -284,10 +294,6 @@ public sealed partial class Game
         {
             ObjectSelector one => [one],
             Union { Members: var members } when members.All(x => x is ObjectSelector) => members.Cast<ObjectSelector>().ToList(),
-    /// <summary>Whether a permanent with this card would have lost some of what it says by what the battlefield holds ("nonbasic lands are mountains", "lands lose all abilities except mana abilities").</summary>
-    static bool LosesAsItEnters(CardDefinition card, Characteristics there) =>
-        card.Abilities.Any(x => x is ReplacementAbility or EffectLine && !there.Abilities.Contains(x));
-
             _ => [],
         };
 
