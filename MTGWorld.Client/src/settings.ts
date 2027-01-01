@@ -13,6 +13,8 @@ export interface Settings {
   resolution: 1 | 0.75 | 0.5
   /** Frames a second at most; 0 is as many as the screen shows. */
   cap: 0 | 60 | 30
+  /** Whether both sides begin a duel on the road with two lands in play, to speed play, or with none. Drafts, tournaments and guardians have rules of their own. */
+  lands: boolean
   /** Whether the player's steps and jumps keep to the music. */
   beat: boolean
   /** For whoever is working on the game or trying it out: whether what follows, down to the time of day, is offered at all. */
@@ -35,8 +37,8 @@ export interface Settings {
   oneClick: boolean
 }
 
-export const FINEST: Settings = { shadows: true, bloom: true, focus: true, smooth: true, particles: true, motes: true, solid: true, resolution: 1, cap: 0, beat: true, debug: false, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
-export const LIGHTEST: Settings = { shadows: false, bloom: false, focus: false, smooth: false, particles: false, motes: false, solid: false, resolution: 0.5, cap: 60, beat: true, debug: false, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
+export const FINEST: Settings = { shadows: true, bloom: true, focus: true, smooth: true, particles: true, motes: true, solid: true, resolution: 1, cap: 0, lands: true, beat: true, debug: false, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
+export const LIGHTEST: Settings = { shadows: false, bloom: false, focus: false, smooth: false, particles: false, motes: false, solid: false, resolution: 0.5, cap: 60, lands: true, beat: true, debug: false, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
 
 /** The debug mode switched on, with the buttons in duels there at once, or off, and with it all that it offers. */
 export const debugging = (on: boolean): Partial<Settings> => ({ debug: on, mobs: true, teleport: false, decide: on, skip: on, day: 'passes' })
@@ -48,13 +50,13 @@ const KEY = 'overworld.settings'
 export function parse(kept: string | null): Settings {
   let s: Partial<Record<keyof Settings, unknown>> = {}
   try { s = JSON.parse(kept ?? '{}') ?? {} } catch { /* As though nothing had been kept. */ }
-  const flag = (k: 'shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid' | 'beat' | 'mobs' | 'teleport' | 'tunes' | 'oneClick' | 'decide' | 'skip') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : FINEST[k])
+  const flag = (k: 'shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid' | 'lands' | 'beat' | 'mobs' | 'teleport' | 'tunes' | 'oneClick' | 'decide' | 'skip') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : FINEST[k])
   const share = (k: 'music' | 'sounds') => { const v = s[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : FINEST[k] }
   const day = DAYS.find(d => d === s.day) ?? 'passes'
   // (What was kept before there was the one switch: on, if any of it was in use.)
   const debug = typeof s.debug === 'boolean' ? s.debug : !flag('mobs') || flag('teleport') || flag('decide') || flag('skip') || day !== 'passes'
   return {
-    music: share('music'), sounds: share('sounds'), tunes: flag('tunes'), oneClick: flag('oneClick'), beat: flag('beat'),
+    music: share('music'), sounds: share('sounds'), tunes: flag('tunes'), oneClick: flag('oneClick'), lands: flag('lands'), beat: flag('beat'),
     ...(debug ? { debug, mobs: flag('mobs'), teleport: flag('teleport'), decide: flag('decide'), skip: flag('skip'), day } : debugging(false) as Pick<Settings, 'debug' | 'mobs' | 'teleport' | 'decide' | 'skip' | 'day'>),
     shadows: flag('shadows'), bloom: flag('bloom'), focus: flag('focus'), smooth: flag('smooth'), particles: flag('particles'), motes: flag('motes'), solid: flag('solid'),
     resolution: s.resolution === 0.75 || s.resolution === 0.5 ? s.resolution : 1,

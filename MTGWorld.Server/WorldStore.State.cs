@@ -42,6 +42,9 @@ public sealed partial class WorldStore
         });
     }
 
+    /// <summary>With how many lands in play both begin a duel on the road: two, or none where the player has chosen that in the settings, which the page keeps here.</summary>
+    public int RoadLands(int player) => State(player, "lands") == "0" ? 0 : Balance.RoadLands;
+
     /// <summary>The latest set that is out in a player's game, by its place in the order.</summary>
     public int Released(int player) => Together(w => w.Released(player));
 }

@@ -3,7 +3,7 @@ import { Card } from '../duel/components/Card'
 import { deleteDeck, getDeck, listDecks, saveDeck, savedShowBotDecks } from './api'
 import { CardFace } from './CardImage'
 import { CollectionGrid } from './CollectionGrid'
-import { DeckListPanel } from './DeckListPanel'
+import { DeckListPanel, landsHint } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
@@ -313,6 +313,13 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   const own = useMemo(() => (pool && game && filters.mine ? pool.cards.filter((c) => game.owned(c.name) > 0) : undefined), [pool, game, filters.mine])
   const problems = useMemo(() => (pool ? deckProblems(deck, pool, game?.owned) : []), [pool, deck, game])
   const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
+  /** The basic lands the deck should have as it is now, in place of those it has. */
+  const updateLands = () => edit((d) => {
+    const plan = pool && planLands(d, pool)
+    if (!plan || typeof plan === 'string') return null
+    // With sets filtered for, the basics come in the newest of those sets' art (an older one where it has none).
+    return { ...d, main: withLandArt(plan, d, (name) => (filters.sets.length > 0 ? printingFor(printings?.get(name), filters.sets) : undefined)) }
+  })
   const fixed = game?.fixed?.(deck) ?? undefined
   const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
   const resetKey = JSON.stringify(filters)
@@ -369,17 +376,12 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} owned={game?.owned} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
-          <DeckPiles deck={deck} pool={pool} fixed={fixed} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} />
+          <DeckPiles deck={deck} pool={pool} fixed={fixed} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} onLands={typeof lands === 'string' ? undefined : updateLands} landsHint={landsHint(lands)} />
         </div>
         <div className="builder-right">
           <Preview shown={hover} pool={pool} about={game?.about} />
           <DeckListPanel deck={deck} pool={pool} fixed={fixed} remark={game?.remark} lands={lands} problems={problems}
-            onLands={() => edit((d) => {
-              const plan = pool && planLands(d, pool)
-              if (!plan || typeof plan === 'string') return null
-              // With sets filtered for, the basics come in the newest of those sets' art (an older one where it has none).
-              return { ...d, main: withLandArt(plan, d, (name) => (filters.sets.length > 0 ? printingFor(printings?.get(name), filters.sets) : undefined)) }
-            })}
+            onLands={updateLands}
             onPickArt={game ? undefined : setPicking}
             onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
         </div>

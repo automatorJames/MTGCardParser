@@ -109,7 +109,7 @@ public sealed class DungeonModule : IWorldModule
         }
         var with = Dungeons.Boss(row.Door, released);
         var worn = _store.Together(w => Gear.Worn(w, player));
-        return new(row.Key, with.Foe, with.Own.DeckName, Gear.Dress(worn, new(0, 0, 0, []), Balance.Sides(with, 0).Theirs, true).Theirs, Most(row.Door, Gear.Sum(worn)), row.What, Named(row.What.Pack), row.Beaten is not null);
+        return new(row.Key, with.Foe, with.Own.DeckName, Gear.Dress(worn, new(0, 0, 0, []), Balance.Sides(with, 0, _store.RoadLands(player)).Theirs, true).Theirs, Most(row.Door, Gear.Sum(worn)), row.What, Named(row.What.Pack), row.Beaten is not null);
     }
 
     /// <summary>The life one goes down with, wearing that.</summary>

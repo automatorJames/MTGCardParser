@@ -162,7 +162,7 @@ public sealed class DraftHallTests : IDisposable
             view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
         }
         // They are handed over once a match has been played.
-        Assert.Equal(("building", 60, before), (view.Phase, view.Pool.Count, _cards.Store.Copies(x).Count));
+        Assert.Equal(("building", 45, before), (view.Phase, view.Pool.Count, _cards.Store.Copies(x).Count));
 
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39)])));
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39), new("Tarmogoyf", 1)])));
@@ -328,11 +328,11 @@ public sealed class DraftHallTests : IDisposable
         Hall.GetUp(x);
         Hall.Leave(x);
         view = Hall.Current(x);
-        Assert.Equal(("over", 8, 60, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
+        Assert.Equal(("over", 8, 45, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
         Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true)));
         Refused(() => Hall.Keep(x, new KeepBody([0, 1, 2, 3])));
-        var dear = Enumerable.Range(0, 60).MaxBy(n => view.Keep.Worth[n]);
-        int[] chosen = [dear, .. Enumerable.Range(0, 60).Where(n => n != dear && !Starters.IsFree(view.Pool[n].Name)).Take(2)];
+        var dear = Enumerable.Range(0, 45).MaxBy(n => view.Keep.Worth[n]);
+        int[] chosen = [dear, .. Enumerable.Range(0, 45).Where(n => n != dear && !Starters.IsFree(view.Pool[n].Name)).Take(2)];
         var owed = chosen.Sum(n => Math.Max(0, view.Keep.Worth[n] - view.Keep.Free));
         var after = Hall.Keep(x, new KeepBody(chosen));
         Assert.Equal((view.Coins - owed, null), (after.Coins, after.Keep));

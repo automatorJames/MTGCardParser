@@ -25,7 +25,7 @@ interface DeckListPanelProps {
   onPickArt?: (name: string) => void
 }
 
-function landsHint(plan: LandPlan | string) {
+export function landsHint(plan: LandPlan | string) {
   if (typeof plan === 'string') return plan
   const basics = plan.basics.length ? plan.basics.map((x) => `${x.count} ${x.name}`).join(', ') : 'no basics'
   return `Sets the basic lands to suit the deck: ${basics}. That's ${plan.lands} lands for ${plan.spells} spells `
@@ -42,7 +42,8 @@ export function DeckListPanel({ deck, pool, lands, problems, remark, onLands, on
     const grouped = GROUPS.map((g) => ({ g, entries: entries.filter((x) => groupOf(pool.byName.get(x.name)) === g) })).filter((x) => x.entries.length > 0)
     return grouped.map(({ g, entries: list }) => (
       <div key={`${which}-${g}`} className="list-group">
-        <div className="list-group-title">{GROUP_LABELS[g]} <span className="hint">{total(list)}</span></div>
+        <div className="list-group-title">{GROUP_LABELS[g]} <span className="hint">{total(list)}</span>
+          {which === 'main' && g === 'Land' ? <button className="small update-lands" onClick={onLands} disabled={typeof lands === 'string'} title={landsHint(lands)}>Update</button> : null}</div>
         {list.map((x) => {
           const card = pool.byName.get(x.name)
           const kept = which === 'main' && x.name === fixed?.name ? fixed : undefined

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { BuilderGame } from '@duel/decks/DeckBuilder'
+import { settings } from '../settings.ts'
 
 // The game's server (MTGWorld.Server): who is playing, what they have, and the shops. What it last said the player has
 // is kept here, for every part of the screen to read.
@@ -96,6 +97,13 @@ export const theirs = { ask: <T>(path: string, method?: string, body?: unknown) 
 
 let lately: { card: string; coins: number; copy: number | null } | null = null
 
+/** Lets the server know whether duels on the road are to begin with lands in play, as it is set now: as a game is opened, as that is changed, and before every duel. */
+async function lay(): Promise<void> {
+  const want = settings.get().lands ? 2 : 0
+  if (player?.state && (player.state.lands ?? 2) !== want) await world.save('lands', want)
+}
+settings.subscribe(() => void lay().catch(() => {}))
+
 export const world = {
   players: () => ask<Summary[]>('players'),
   begin: async (color: number, seed: number, figure = 0) => keep(await ask<Player>('players', 'POST', { color, seed, figure })),
@@ -112,7 +120,7 @@ export const world = {
     return lately
   },
   /** Sits down to a duel with whoever plays that deck. */
-  duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string; by?: string }) => ask<Duel>(mine(foe.by ?? '/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place }),
+  duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string; by?: string }) => lay().then(() => ask<Duel>(mine(foe.by ?? '/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place })),
   /** Gets up from a duel, which loses it unless it is over. */
   async leave(duel: number): Promise<Outcome> {
     const { won, card, player } = await ask<Outcome & { player: Player }>(mine(`/duels/${duel}/leave`), 'POST')

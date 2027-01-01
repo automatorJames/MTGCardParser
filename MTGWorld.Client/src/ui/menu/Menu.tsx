@@ -4,6 +4,7 @@ import { ASLEEP, world } from '../../cards/world.ts'
 import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
 import { SettingsPanel } from '../SettingsPanel.tsx'
 import { Looks } from '../small/Looks.tsx'
+import { TwoLands } from '../small/TwoLands.tsx'
 import { MusicToggle } from '../Toggles.tsx'
 import type { TitleMusic } from '../../sound/title.ts'
 import { games as list, rename, type Saved } from './api.ts'
@@ -90,6 +91,7 @@ export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen 
           <button role="radio" aria-checked={fresh} onClick={() => (other ? setFresh(true) : another())}>{other ? <MapPic seed={other} color={color} /> : <span className="map-pic unknown">?</span>}{other ? `World ${other}` : 'A new world'}</button>
         </div>
         {fresh ? <button className="another" onClick={another}>Not this one, another</button> : null}
+        <TwoLands />
         <button className="go" autoFocus={!some} disabled={busy || !name.trim()} onClick={() => void during(() => onBegin(name.trim(), fresh && other ? other : KNOWN))}>{some ? 'New game' : 'Set out'}</button>
       </section> : null}
       {some ? (

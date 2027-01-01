@@ -24,7 +24,7 @@ public static class Balance
     /// <summary>A mage's life on the road, and for how many towns at most they have one more each.</summary>
     public const int RoadLife = 8, MostLinks = 5;
 
-    /// <summary>How many basic lands of their own library both sides have in play as a duel on the road begins.</summary>
+    /// <summary>How many basic lands of their own library both sides have in play as a duel on the road begins, unless the player would rather begin with none (<see cref="WorldStore.RoadLands"/>).</summary>
     public const int RoadLands = 2;
 
     /// <summary>What towns do for whoever goes to a guardian: with a link to one of them there is a card more in hand, with so many another, and with so many a land out already.</summary>
@@ -59,11 +59,12 @@ public static class Balance
 
     /// <summary>What the player and who they play begin with.</summary>
     /// <param name="links">With how many towns the player has a link.</param>
-    public static (SideView Yours, SideView Theirs) Sides(Challenge with, int links)
+    /// <param name="road">How many lands both have in play on the road, by the player's choice (<see cref="WorldStore.RoadLands"/>).</param>
+    public static (SideView Yours, SideView Theirs) Sides(Challenge with, int links, int road = RoadLands)
     {
         var (lands, cards, inPlay) = (with.Ahead?.Lands ?? 0, with.Ahead?.Cards ?? 0, with.Ahead?.InPlay ?? []);
         return with.Kind == Guardian
             ? (new(with.Carried ?? TableLife, links >= LandLinks ? 1 : 0, (links >= 1 ? 1 : 0) + (links >= SecondCardLinks ? 1 : 0), []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
-            : (new(with.Carried ?? RoadLife + Math.Clamp(links, 0, MostLinks), RoadLands, 0, []), new(CreatureLife(with.Life) + Math.Clamp(with.More, 0, 40), RoadLands + lands, cards, inPlay));
+            : (new(with.Carried ?? RoadLife + Math.Clamp(links, 0, MostLinks), road, 0, []), new(CreatureLife(with.Life) + Math.Clamp(with.More, 0, 40), road + lands, cards, inPlay));
     }
 }

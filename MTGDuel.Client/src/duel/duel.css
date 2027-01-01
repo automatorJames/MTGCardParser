@@ -228,8 +228,21 @@
 .player-emblems { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; font-size: 12px; }
 .emblem { color: #c9b6f2; cursor: help; }
 .player-name { font-weight: 600; }
-.player-zones { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; }
-.player-zones span, .player-zones button { padding: 1px 6px; font-size: 12px; background: #15181c; border: 1px solid var(--line); border-radius: 4px; }
+/* The hand, as large as the life beside it; and the piles under both, each of a width. */
+.player-life .spacer { flex: 1; }
+.duel .hand-count { align-self: center; display: inline-flex; align-items: center; gap: 7px; padding: 1px 10px 1px 6px; background: linear-gradient(#2c2a22, #1c1b17); border: 1px solid #6d5c38; border-radius: 9px; color: #ffe9b8; line-height: 1; }
+.duel .hand-count b { font-size: 31px; font-weight: 700; min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.hand-icon { width: 44px; height: 40px; flex: none; }
+.hand-count.empty { filter: saturate(0.25) brightness(0.75); }
+button.hand-count { cursor: pointer; }
+button.hand-count:hover { border-color: #ffd98a; background: linear-gradient(#3b372a, #26241d); }
+.player-zones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.duel .player-zones .zone { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "icon count" "name name"; align-items: center; column-gap: 4px; padding: 3px 6px 2px; background: #15181c; border: 1px solid var(--line); border-radius: 6px; color: inherit; text-align: left; line-height: 1.1; }
+.zone .zone-icon { grid-area: icon; width: 20px; height: 20px; color: #9aa7b5; }
+.zone b { grid-area: count; font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.zone small { grid-area: name; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.duel .player-zones button.zone:hover { border-color: var(--accent); background: #1d2229; }
+.duel .player-zones .zone-known { grid-column: 1 / -1; padding: 1px 6px; font-size: 11.5px; color: #9fb7ff; background: none; border: 1px dashed #4a5a86; border-radius: 5px; }
 .player-pool { display: flex; gap: 6px; margin-top: 4px; min-height: 4px; }
 
 

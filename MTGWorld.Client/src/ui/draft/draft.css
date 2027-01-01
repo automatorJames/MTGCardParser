@@ -116,6 +116,7 @@
 .draft .basics span { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 3px; }
 .draft .basics b { font: 400 22px/1 'Jersey 10', monospace; min-width: 20px; }
 .sheet.sheet.sheet.draft .basics button { padding: 0; width: 22px; height: 22px; line-height: 1; }
+.sheet.sheet.sheet.draft .basics .relay { align-self: center; width: 100%; height: 30px; }
 .draft .left-out { padding: 12px 18px 4px; opacity: .93; }
 
 /* The hall. */

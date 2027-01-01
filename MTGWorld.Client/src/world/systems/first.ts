@@ -1,5 +1,6 @@
 import { GROWTH, type Site, tileAt } from '../area.ts'
 import { between, hourAt } from '../day.ts'
+import { settings } from '../../settings.ts'
 import { COUSIN, PROUD, SAYS } from '../first/cast.ts'
 import { beside, firstTown, open, roomAt, roundAbout, wayTo } from '../first/ground.ts'
 import type { Point } from '../path.ts'
@@ -231,8 +232,8 @@ export function first(): First {
     p.facing = Math.atan2(a.y - p.y, a.x - p.x)
     sim.scene = { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2, up: 1.1, near: 0.86 }
     // How the game is played is told once.
-    say(sim, a, PROUD.hail[0])
-    script = explained ? [] : PROUD.hail.slice(1).map(says => ({ who: 'cousin', says }))
+    say(sim, a, PROUD.hail)
+    script = explained ? [] : PROUD.rules(settings.get().lands).map(says => ({ who: 'cousin', says }))
     explained = true
   }
   function challenge(sim: Sim) {

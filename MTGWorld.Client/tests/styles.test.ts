@@ -11,6 +11,8 @@ const SHARED = new Set(['index.css', 'cards/cards.css', 'cards/copies.css', 'car
 /** The outermost classes of each other sheet's screens. A new sheet needs its line here. */
 const ROOTS: Record<string, string[]> = {
   'cards/arrival.css': ['arrival'],
+  'ui/aids/coin.css': ['coin-gift'],
+  'ui/small/two-lands.css': ['two-lands'],
   'cards/ending.css': ['settled'],
   'cards/owned.css': ['owned'],
   'cards/cheer.css': ['confetti', 'fuller', 'brand-new'],

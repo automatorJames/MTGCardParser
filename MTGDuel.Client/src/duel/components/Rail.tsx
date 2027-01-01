@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { faceOf, pictures, scanOf, useCard } from '../cards'
 import { spoken } from '../keywords'
 import { sameTarget, useDuel, useDuelActions, shown } from '../store'
@@ -26,6 +26,38 @@ function Clock({ clock }: { clock: ClockView | null }) {
 
 const MANA: [keyof PlayerView['pool'], string][] = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}']]
 
+/** A hand that holds a fan of cards. */
+function HandIcon() {
+  return (
+    <svg className="hand-icon" viewBox="0 0 48 44" aria-hidden="true">
+      <g fill="#f2ead6" stroke="#2a2118" strokeWidth="1.4">
+        {[-32, -11, 11, 32].map((turn) => (
+          <g key={turn} transform={`rotate(${turn} 24 42)`}>
+            <rect x="16.5" y="4" width="15" height="24" rx="2" />
+            <rect x="19" y="6.8" width="10" height="9" rx="1" fill="#8a6a3c" stroke="none" />
+          </g>
+        ))}
+      </g>
+      <g fill="#e7b58c" stroke="#4a2c1c" strokeWidth="1.4" strokeLinejoin="round">
+        <path d="M15 33 C14 27 20 25.500 24 25.500 C30 25.500 35 28 34 34 L32 43.300 L17 43.300 Z" />
+        <path d="M34 34.500 C37 32 38 28.500 36.500 26 C34.800 24.200 32.600 26 32 29" />
+        {[0, 1, 2, 3].map((i) => <rect key={i} x={13.2 + i * 4.7} y={25.6 - (i === 1 || i === 2 ? 1.300 : 0)} width="5" height="10.500" rx="2.500" />)}
+      </g>
+    </svg>
+  )
+}
+
+/** What stands for a pile of cards: a deck face down, a headstone, and a card that is going. */
+function ZoneIcon({ zone }: { zone: 'Library' | 'Graveyard' | 'Exile' }) {
+  return (
+    <svg className="zone-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinejoin="round" strokeLinecap="round">
+      {zone === 'Library' ? <><path d="M8 20.500 H17 A1.500 1.500 0 0 0 18.500 19 V7" /><rect x="5" y="3.500" width="11" height="14.500" rx="1.500" fill="currentColor" fillOpacity=".22" /><ellipse cx="10.500" cy="10.700" rx="2.600" ry="4" /></>
+        : zone === 'Graveyard' ? <><path d="M6 20 V10 A6 6 0 0 1 18 10 V20 Z" fill="currentColor" fillOpacity=".22" /><path d="M3.500 20.500 H20.500 M12 8 V14.500 M9.500 10.300 H14.500" /></>
+          : <><path d="M12 3.500 H17.500 A1.500 1.500 0 0 1 19 5 V19 A1.500 1.500 0 0 1 17.500 20.500 H12" strokeDasharray="2.300 2.600" /><path d="M12 3.500 H8 A1.500 1.500 0 0 0 6.500 5 V19 A1.500 1.500 0 0 0 8 20.500 H12 Z" fill="currentColor" fillOpacity=".22" /></>}
+    </svg>
+  )
+}
+
 export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean }) {
   const preview = useBlockPreview()
   const view = useDuel(shown)
@@ -40,6 +72,8 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
   // A rule of the house holds for both players: shown with each, once, whoever has it.
   const emblems = (view?.objects ?? []).filter((o) => o.zone === 'Command' && (o.house || o.controller === player.id))
     .filter((o, i, all) => !o.house || all.findIndex((x) => x.house && x.name === o.name) === i)
+  const peeking = debug && actions.transport.interactive
+  const open = (zone: 'Hand' | 'Library' | 'Graveyard' | 'Exile') => (e: MouseEvent) => { e.stopPropagation(); actions.openZone({ player: player.id, zone }) }
   const companion = player.companion == null ? undefined : view?.objects.find((o) => o.id === player.companion)
   return (
     <div className={`player-panel ${me ? 'me' : 'opponent'} ${candidate ? 'hl-candidate' : ''} ${picked ? 'hl-selected' : ''}`} data-pid={player.id} onClick={() => actions.clickPlayer(player)}>
@@ -55,6 +89,11 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         ) : null}
         {player.poison ? <span className="poison" title="Poison counters">☠ {player.poison}</span> : null}
         {player.energy ? <span className="energy" title="Energy counters">⚡ {player.energy}</span> : null}
+        <span className="spacer" />
+        {/* Opponent's hand can be opened whenever cards in it are revealed (or in debug mode to peek). */}
+        {!me && (peeking || player.hand.some((id) => view?.objects.some((o) => o.id === id && !o.hidden)))
+          ? <button className="hand-count" title={peeking ? 'Debug: peek at this hand' : 'Hand: some of these cards have been revealed. Click to see those.'} aria-label={`Hand: ${player.hand.length}`} onClick={open('Hand')}><HandIcon /><b>{player.hand.length}</b></button>
+          : <span className={`hand-count${player.hand.length === 0 ? ' empty' : ''}`} title={me ? 'Hand: the cards you hold. Your opponent can’t see them.' : 'Hand: how many cards your opponent holds. You can’t see which.'} aria-label={`Hand: ${player.hand.length}`}><HandIcon /><b>{player.hand.length}</b></span>}
       </div>
       <div className="player-name">{player.name}</div>
       {player.citysBlessing ? <div className="player-emblems"><span className="emblem">City's blessing</span></div> : null}
@@ -82,14 +121,10 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         </div>
       ) : null}
       <div className="player-zones">
-        <span title={`Library: ${me ? 'your' : 'their'} deck, face down, with ${player.libraryCount} ${player.libraryCount === 1 ? 'card' : 'cards'} left to draw. Whoever has to draw from an empty one loses.`}>Library <b>{player.libraryCount}</b></span>
-        {/* Opponent's hand can be opened whenever cards in it are revealed (or in debug mode to peek). */}
-        {!me && ((debug && actions.transport.interactive) || player.hand.some((id) => view?.objects.some((o) => o.id === id && !o.hidden)))
-          ? <button title={debug && actions.transport.interactive ? 'Debug: peek at this hand' : 'Hand: some of these cards have been revealed. Click to see those.'} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Hand' }) }}>Hand <b>{player.hand.length}</b></button>
-          : <span title={me ? 'Hand: the cards you hold. Your opponent can’t see them.' : 'Hand: how many cards your opponent holds. You can’t see which.'}>Hand <b>{player.hand.length}</b></span>}
-        <button title={`Graveyard: ${me ? 'your' : 'their'} creatures that died, spells that were used and cards that were discarded. Click to see them.`} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Graveyard' }) }}>Graveyard <b>{player.graveyard.length}</b></button>
-        <button title="Exile: cards that were taken out of the game. Click to see them." onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Exile' }) }}>Exile <b>{player.exile.length}</b></button>
-        {player.libraryKnown.length > 0 ? <button title="Known: cards in this library that you have seen. Click to see them." onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Library' }) }}>Known <b>{player.libraryKnown.length}</b></button> : null}
+        <span className="zone" title={`Library: ${me ? 'your' : 'their'} deck, face down, with ${player.libraryCount} ${player.libraryCount === 1 ? 'card' : 'cards'} left to draw. Whoever has to draw from an empty one loses.`}><ZoneIcon zone="Library" /><b>{player.libraryCount}</b><small>Library</small></span>
+        <button className="zone" title={`Graveyard: ${me ? 'your' : 'their'} creatures that died, spells that were used and cards that were discarded. Click to see them.`} onClick={open('Graveyard')}><ZoneIcon zone="Graveyard" /><b>{player.graveyard.length}</b><small>Graveyard</small></button>
+        <button className="zone" title="Exile: cards that were taken out of the game. Click to see them." onClick={open('Exile')}><ZoneIcon zone="Exile" /><b>{player.exile.length}</b><small>Exile</small></button>
+        {player.libraryKnown.length > 0 ? <button className="zone-known" title="Known: cards in this library that you have seen. Click to see them." onClick={open('Library')}>{player.libraryKnown.length} known in the library</button> : null}
       </div>
       <div className="player-pool">
         {MANA.filter(([k]) => player.pool[k] > 0).map(([k, s]) => <span key={k}><ManaSymbol symbol={s} />{player.pool[k]}</span>)}

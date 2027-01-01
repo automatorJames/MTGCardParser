@@ -65,7 +65,7 @@ public sealed record Gear(string Key, string Name, int Tier, int Price, string S
     public static Does On(Work w, int player) => Sum(Worn(w, player));
 
     /// <summary>
-    /// Whether it does anything in a duel: in every one that begins as on the road does, two lands in play and a short life, in dungeons too.
+    /// Whether it does anything in a duel: in every one that begins as on the road does, with a short life, in dungeons too.
     /// Guardians are played by the rules of the table, and at the tables of a card shop and at drafts everybody has only their cards.
     /// </summary>
     public static bool Works(string kind, string place) => kind != Balance.Guardian && place?.StartsWith("hall/") != true;

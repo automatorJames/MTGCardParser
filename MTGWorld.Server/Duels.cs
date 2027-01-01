@@ -129,7 +129,7 @@ public sealed class Duels
             if (with.Risk is { } risk)
                 (yours, staked) = (risk.Name, risk.Id);
             var set = with.StakeSet ?? _store.Printings.Of(theirs, _store.Released(player), _store.Printings.SetOf(rival.Name));
-            var (you, them) = Balance.Sides(with, Links(player));
+            var (you, them) = Balance.Sides(with, Links(player), _store.RoadLands(player));
             IReadOnlyList<Gear> worn = Gear.Works(with.Kind, with.Place) ? _store.Together(w => Gear.Worn(w, player)) : [];
             (you, them) = Gear.Dress(worn, you, them, with.Carried is not null);
             var house = with.House ?? [];

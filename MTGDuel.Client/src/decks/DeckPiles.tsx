@@ -16,6 +16,9 @@ interface DeckPilesProps {
   /** Cards picked together with the lasso, acted on at once. */
   onBatch: (kind: Batch, picks: Pick[]) => void
   onHover: OnHover
+  /** Works the basic lands out anew for the deck as it is, if that can be done, and what that would make of them. */
+  onLands?: () => void
+  landsHint?: string
 }
 
 /** A drawn copy: its board, card and which copy; the lasso picks copies. */
@@ -44,7 +47,7 @@ export const PileGrip = ({ high }: { high?: number }) => <span className="pile-g
  * or right-click on a picked card, the bar's buttons, or Delete, act on them all. A click on empty space or Escape
  * lets them go.
  */
-export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBatch, onHover, fixed }: DeckPilesProps) {
+export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBatch, onHover, onLands, landsHint, fixed }: DeckPilesProps) {
   const main = piles(deck.main, pool)
   const side = piles(deck.sideboard, pool)
   const box = useRef<HTMLDivElement>(null)
@@ -127,7 +130,8 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onBa
   const tall = Math.round(width * 1.3929), step = Math.round(tall * OVERLAP)
   const draw = (board: Board, groups: Pile[]) => groups.map((pile) => (
     <div className="pile" key={`${board}-${pile.label}`}>
-      <div className="pile-label">{pile.label === 'Lands' ? 'Lands' : `${pile.label} mana`} <span className="hint">({pile.count})</span></div>
+      <div className="pile-label">{pile.label === 'Lands' ? 'Lands' : `${pile.label} mana`} <span className="hint">({pile.count})</span>
+        {board === 'main' && pile.label === 'Lands' && onLands ? <button className="small update-lands" onPointerDown={(e) => e.stopPropagation()} onClick={onLands} title={landsHint}>Update</button> : null}</div>
       <div className="pile-cards" style={{ height: tall + Math.max(0, pile.count - 1) * step, width }}>
         {pile.cards.flatMap(({ card, count, printing }, i, all) => {
           const before = all.slice(0, i).reduce((n, x) => n + x.count, 0)

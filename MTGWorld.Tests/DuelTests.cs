@@ -103,6 +103,24 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void Who_would_rather_begin_with_no_lands_in_play_does_and_so_does_the_other()
+    {
+        var x = Begin();
+        void Lands(int n) => _cards.Store.Keep(x.Id, "lands", System.Text.Json.JsonSerializer.SerializeToElement(n));
+        Lands(0);
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", "Gatekeeper", 4, 34, Ahead: new(1)));
+        // What one of them openly has beyond the usual is theirs all the same.
+        Assert.Equal((8, 0, 13, 1), (duel.You.Life, duel.You.Lands, duel.Them.Life, duel.Them.Lands));
+        var view = Seen(duel);
+        Assert.Equal([0, 1], view.Players.OrderByDescending(p => p.Name == "You").Select(p => view.Objects.Count(o => o.Zone == "Battlefield" && o.Controller == p.Id)));
+        // And it can be changed from one duel to the next, and not in the middle of one.
+        Lands(2);
+        Assert.Equal(0, _duels.Current(x.Id).You.Lands);
+        _duels.Leave(x.Id, duel.Id);
+        Assert.Equal((2, 2), (_duels.Begin(x.Id, new Challenge("Juggernaut", "Gatekeeper", 4, 34)) is var next ? next.You.Lands : -1, next.Them.Lands));
+    }
+
+    [Fact]
     public void A_duel_can_be_bought_off_once_for_more_each_time_and_both_keep_their_cards()
     {
         var x = Begin();

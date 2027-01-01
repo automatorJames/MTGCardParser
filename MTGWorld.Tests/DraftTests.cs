@@ -59,14 +59,14 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
     public void Packs_go_left_and_right_in_turn_and_nobody_is_dealt_a_card_twice_over()
     {
         var draft = Draft.Begin(Mix.Of(_calendar.Set("lea"), _calendar), "Testing", 1, 5);
-        for (var round = 0; round < 4; round++)
+        for (var round = 0; round < 3; round++)
         {
             Assert.Equal((round, 0, round is 0 or 2), (draft.Round, draft.Pick, draft.Left));
             var hands = draft.Hands.ToList();
             Assert.All(hands, x => Assert.Equal(15, x.Count));
             draft.Take(draft.Hands[0][3].Name, Ratings);
             // From the right they come when they go left.
-            var from = round is 1 or 3 ? 1 : 7;
+            var from = round == 1 ? 1 : 7;
             Assert.Subset(hands[from].Select(x => x.Name).ToHashSet(), draft.Hands[0].Select(x => x.Name).ToHashSet());
             Assert.Equal(14, draft.Hands[0].Count);
             Assert.Throws<RefusedException>(() => draft.Take("Tarmogoyf", Ratings));
@@ -74,14 +74,14 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                 draft.Take(draft.Hands[0][0].Name, Ratings);
         }
         Assert.Equal("building", draft.Phase);
-        Assert.All(draft.Table, x => Assert.Equal(60, x.Pool.Count));
+        Assert.All(draft.Table, x => Assert.Equal(45, x.Pool.Count));
     }
 
     [Fact]
     public void Each_set_is_drafted_with_whole_packs_as_it_was()
     {
         string Of(string code) => Mix.Of(_calendar.Set(code), _calendar) is var mix ? $"{string.Join(", ", mix.Packs.Select(x => string.Join("+", x.Select(p => p.Code))))}: {mix.Cards}" : null;
-        Assert.Equal("lea, lea, lea, lea: 60", Of("lea"));
+        Assert.Equal("lea, lea, lea: 45", Of("lea"));
         foreach (var code in new[] { "arn", "atq", "drk", "fem" })
             Assert.Equal($"{code}+{code}, {code}+{code}, {code}+{code}: 48", Of(code));
         Assert.Equal("ice, ice, hml: 38", Of("hml"));
@@ -91,7 +91,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
         {
             var mix = Mix.Of(set, _calendar);
             // The set itself is opened last, and from Mirrodin Besieged on first.
-            Assert.Equal((set.Code == "lea" ? 4 : 3, set), (mix.Packs.Count, mix.Packs[set.Released.Year > 2010 ? 0 : ^1][^1]));
+            Assert.Equal((3, set), (mix.Packs.Count, mix.Packs[set.Released.Year > 2010 ? 0 : ^1][^1]));
             var draft = Draft.Begin(mix, "Testing", 1, 3);
             // Nobody holds cards of two sets at once.
             foreach (var (hands, packs) in draft.Sealed.Prepend(draft.Hands).Zip(mix.Packs))
@@ -116,12 +116,14 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                     var lands = deck.Where(x => Starters.IsFree(x.Name)).ToList();
                     var spells = deck.Except(lands).ToList();
                     Hold(spells.All(x => x.Count <= seat.Pool.Count(c => c.Name == x.Name)), what);
-                    Hold(lands.Sum(x => x.Count) is 17 or 18, what);
+                    // A third of Alpha's packs are basic lands, so that its decks are what the packs allow.
+                    var few = set.Code == "lea";
+                    Hold(lands.Sum(x => x.Count) is >= 17 and var many && many <= (few ? 24 : 18), what);
                     // A dealer has other things on their mind.
-                    Hold(Creatures(deck) >= (seat.Name is not null && seat.Who.Temper == "dealer" ? 1 : 5), what);
+                    Hold(few || Creatures(deck) >= (seat.Name is not null && seat.Who.Temper == "dealer" ? 1 : 5), what);
                     Hold(lands.Count <= 3, what);
                 }
-                Hold(decks.Average(Creatures) >= 9, $"{set.Name} {seed}: {string.Join(", ", decks.Select(Creatures))} creatures");
+                Hold(decks.Average(Creatures) >= (set.Code == "lea" ? 7 : 9), $"{set.Name} {seed}: {string.Join(", ", decks.Select(Creatures))} creatures");
                 if (seed == 0)
                     output.WriteLine($"{set.Name}: {string.Join(" | ", decks.Select((d, i) => $"{string.Concat(d.Where(x => Starters.IsFree(x.Name)).Select(x => "WUBRG"[Array.IndexOf(Starters.Basics, x.Name)]))} {Drafters.Judge(d, Ratings):F1} {Creatures(d)}"))}");
             }

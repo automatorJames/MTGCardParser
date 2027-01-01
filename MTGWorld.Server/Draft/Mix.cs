@@ -5,8 +5,8 @@ namespace MTGWorld.Server;
 /// after another, three to a player. The big sets are drafted alone and the small ones after the big one they followed: Tempest, Tempest, Stronghold, and then
 /// Tempest, Stronghold, Exodus. Homelands came last after two packs of a big set, as at the Pro Tour in Los Angeles of 1996 (there the
 /// Fourth Edition, which isn't among our sets). How the first four sets of eights were drafted when they were new nobody wrote down. Whoever
-/// drafts Fallen Empires alone now takes six packs each and opens two at a time, and so it is done here with all four. Nor is it known for Alpha: a third of its packs are basic lands, so that it
-/// takes four of them to come by as many cards to play with as three hold of any other set.
+/// drafts Fallen Empires alone now takes six packs each and opens two at a time, and so it is done here with all four. Alpha is three packs like any
+/// other big set, though a third of what is in them are basic lands.
 /// </summary>
 /// <param name="Packs">The packs of each round, for everyone: one, or two opened together.</param>
 public sealed record Mix(CardSet Set, IReadOnlyList<IReadOnlyList<CardSet>> Packs)
@@ -26,7 +26,7 @@ public sealed record Mix(CardSet Set, IReadOnlyList<IReadOnlyList<CardSet>> Pack
 
     public static Mix Of(CardSet set, Calendar calendar) => new(set, With.TryGetValue(set.Code, out var others)
         ? [.. others.Split(' ').Select(x => new[] { calendar.Set(x) })]
-        : [.. Enumerable.Range(0, set.Sheets[0].Any(x => Starters.IsFree(x.Name) && x.Copies > 1) ? 4 : 3).Select(_ => Enumerable.Repeat(set, Pack.IsSmall(set) ? 2 : 1).ToArray())]);
+        : [.. Enumerable.Range(0, 3).Select(_ => Enumerable.Repeat(set, Pack.IsSmall(set) ? 2 : 1).ToArray())]);
 
     /// <summary>How many packs everyone opens at once.</summary>
     public int AtOnce => Packs[0].Count;

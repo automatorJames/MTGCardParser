@@ -27,6 +27,8 @@ export function Build({ view, pool, busy, onDeck, onBack, onLook, noise }: { vie
   const deck = useMemo(() => byCost(mine.filter(t => m.chosen.has(t.at))).map((cards, key) => ({ key, cards })).filter(p => p.key < 6 || p.cards.length), [mine, m.chosen]), out = useMemo(() => byColor(mine.filter(t => !m.chosen.has(t.at))).map(p => ({ key: p.section, cards: p.cards })), [mine, m.chosen])
   const flip = (t: Tile) => { const chosen = new Set(m.chosen); if (!chosen.delete(t.at)) chosen.add(t.at); setMaking({ ...m, chosen }); noise('cardSlide'); onLook(null) }
   const land = (i: number, by: number) => { setMaking({ ...m, lands: m.lands.map((x, k) => (k === i ? Math.max(0, Math.min(30, x + by)) : x)) }); noise('cardTurn', i) }
+  // As many as the deck is short of, in the colors of what is in it now.
+  const relay = () => { setMaking({ ...m, lands: landsFor(mine.filter(t => m.chosen.has(t.at) && !t.types.includes('Land')).map(t => t.card.manaCost), DECK - m.chosen.size) }); noise('cardsPass') }
   const kinds = kindsOf([...mine.filter(t => m.chosen.has(t.at)), { types: ['Land'], count: n - m.chosen.size }]), upper = Math.round((h - 190) * 0.55), lower = h - 190 - upper, tight = upper < 430
   const felt = w - (tight ? 380 : 280)
   return (
@@ -47,6 +49,7 @@ export function Build({ view, pool, busy, onDeck, onBack, onLook, noise }: { vie
             const card = pool?.byName.get(b)
             return <div key={b}>{card ? <PixelCard card={card} width={64} /> : null}<span><button aria-label={`One ${b} less`} disabled={!m.lands[i]} onClick={() => land(i, -1)}>−</button><b>{m.lands[i]}</b><button aria-label={`One ${b} more`} onClick={() => land(i, 1)}>+</button></span></div>
           })}
+          <button className="relay" disabled={!m.chosen.size} onClick={relay} title={`Basic lands anew for the cards in the deck now: as many as make it ${DECK}, by the colors they ask for`}>Update</button>
         </div>
       </div>
       <div className="left-out" style={{ height: lower }}>

@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { usePlayer, world } from '../cards/world.ts'
 import type { Game } from '../game.ts'
+import { Coin } from './aids/Coin.tsx'
+import { TwoLands } from './small/TwoLands.tsx'
 import { debugging, FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
-const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, tunes: _______, oneClick: ________, decide: _________, skip: __________, debug: ___________, ...rest }: Settings) => rest
+const looks = ({ music: _, sounds: __, beat: ___, lands: ____________, day: ____, mobs: _____, teleport: ______, tunes: _______, oneClick: ________, decide: _________, skip: __________, debug: ___________, ...rest }: Settings) => rest
 
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
@@ -47,6 +49,7 @@ export function SettingsPanel({ game, onClose }: { /** The game that is being pl
         </label>
       ))}
       <label><input type="checkbox" checked={s.beat} onChange={e => settings.set({ beat: e.target.checked })} />Walk and jump to the music</label>
+      <TwoLands />
       <p>Turn things off if the game runs slowly or the fan spins up.</p>
       {EFFECTS.map(([key, label]) => (
         <label key={key}><input type="checkbox" checked={s[key]} onChange={e => settings.set({ [key]: e.target.checked })} />{label}</label>
@@ -68,7 +71,7 @@ export function SettingsPanel({ game, onClose }: { /** The game that is being pl
         <label><input type="checkbox" checked={s.teleport} onChange={e => settings.set({ teleport: e.target.checked })} />Click the map to go there at once</label>
         <label><input type="checkbox" checked={s.decide} onChange={e => settings.set({ decide: e.target.checked })} />Win and Lose buttons in duels</label>
         <label><input type="checkbox" checked={s.skip} onChange={e => settings.set({ skip: e.target.checked })} />Skip button for duels</label>
-        {player && <div className="row"><button onClick={() => void world.grant()}>500 coins</button></div>}
+        {player && <div className="row"><Coin much={500} game={game} get={world.grant} /></div>}
         {player && game && <Suspense fallback={null}><Latest game={game} /></Suspense>}
         <label className="pick">Time of day
           <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
