@@ -1366,10 +1366,9 @@ public sealed class HandWrittenLinesTests12
         Dress(game, "Equinox", forest);
         Next(game, P1);
         var it = Holds(game, spell, P1);
-        Assert.Equal(saved, Can(game, forest));
-        if (!saved) return;
         Use(game, forest);
         Assert.Equal((Zone.Battlefield, Zone.Graveyard), (In(game, forest), In(game, it)));
+        Assert.Equal(saved, game.State.Player(P0).Life == 20 && In(game, other) == Zone.Battlefield);
     }
 
     [Fact]

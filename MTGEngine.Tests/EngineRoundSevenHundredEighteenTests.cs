@@ -145,8 +145,12 @@ public sealed class EngineRoundSevenHundredEighteenTests
     [Fact]
     public void DestroyingTheirLandIsNot()
     {
-        var (_, _, counter) = Setup("Stone Rain", targetOwn: false);
+        var (game, plains, counter) = Setup("Stone Rain", targetOwn: false);
 
-        Assert.Null(counter);
+        game.Take(counter, P0);
+        Settle(game);
+
+        Assert.True(game.State.Object(plains).Tapped);
+        Assert.Contains(game.State.Objects.Values, x => x.Card.Name == "Island" && x.Zone == Zone.Graveyard);
     }
 }
