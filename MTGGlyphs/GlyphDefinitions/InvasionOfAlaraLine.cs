@@ -7,7 +7,8 @@ public class InvasionOfAlaraLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when this siege enters, exile cards from the top of your library until you exile two nonland cards with mana value 4 or less. you may cast one of those two cards without paying its mana cost. put one of them into your hand. then put the other cards exiled this way on the bottom of your library in a random order"];
 
-    // Two cheap nonland cards exiled: cast one free, the other to hand, the rest to the bottom.
+    // Two cheap nonland cards exiled: cast one free, the other to hand, the rest to the bottom. (Of what was exiled only such a card is
+    // one of them: with none in the library nothing goes to the hand.)
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["EntersTheBattlefield"]),
         Steps(
@@ -32,7 +33,8 @@ public class InvasionOfAlaraLine : Glyph, ICardSpecific
                         Ir.Quantifier.Count,
                         new(
                             [Ir.ObjectKind.Card],
-                            With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference(null, "those two cards"))]),
+                            [Not(CardType.Land)],
+                            With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference(null, "those two cards")), new Ir.CharacteristicBound(["ManaValue"], 4, Ir.Comparison.LessOrEqual)]),
                         1),
                     Free: true),
                 You),
@@ -41,7 +43,8 @@ public class InvasionOfAlaraLine : Glyph, ICardSpecific
                     Ir.Quantifier.Count,
                     new(
                         [Ir.ObjectKind.Card],
-                        With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference(null, "them"))],
+                        [Not(CardType.Land)],
+                        With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference(null, "them")), new Ir.CharacteristicBound(["ManaValue"], 4, Ir.Comparison.LessOrEqual)],
                         Zone: new("Exile")),
                     1),
                 new("Hand", You)),
