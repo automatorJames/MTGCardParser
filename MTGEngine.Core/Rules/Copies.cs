@@ -151,7 +151,7 @@ public sealed partial class Game
     /// <summary>The same of an ability on the stack, too ("copy that ability for each other creature you control that ability could target").</summary>
     public ImmutableList<TargetRef> CopyForEachTarget(StackItem item, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false, PayMana perCopy = null)
     {
-        if (item is null || TargetSlots.Of(item.Effects).ToList() is not { Count: > 0 } slots)
+        if (item is null || SlotsOf(item) is not { Count: > 0 } slots)
             return [];
         // (A spell aimed at one thing with each of several targets: what each of them could be, and every target of a copy is that one.)
         var aimed = slots.Count == 1 ? slots : SlotOfEach(item);
