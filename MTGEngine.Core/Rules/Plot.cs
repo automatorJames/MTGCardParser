@@ -208,7 +208,7 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="obj"/> is a card <paramref name="player"/> plotted on an earlier turn and may cast now (as a sorcery, without paying its mana cost).</summary>
     bool CanCastPlotted(GameObject obj, PlayerId player, bool sorcerySpeed) =>
         sorcerySpeed && obj is { Zone: Zone.Exile } && obj.Owner == player && int.TryParse(obj.Chosen("PlottedTurn"), out var turn) && turn < State.Turn
-        && !obj.Card.IsLand && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id);
+        && !obj.Card.IsLand && CanAffordFreeCast(obj, player) && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id);
 
     /// <summary>The plot actions <paramref name="player"/> has now: plotting cards in hand, and casting cards plotted earlier.</summary>
     IEnumerable<LegalAction> PlotActions(PlayerId player, bool sorcerySpeed)
