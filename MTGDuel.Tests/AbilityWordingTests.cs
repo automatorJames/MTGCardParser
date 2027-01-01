@@ -130,7 +130,7 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         game.Emit(new SummoningSicknessCleared(P0));
         Put(game, corpus.Catalog.Definition("Mountain"), P1, Zone.Graveyard);
         var abilities = Characteristics.AbilitiesOf(game.State, game.State.Object(creature));
-        var producing = Enumerable.Range(0, abilities.Count).Where(i => abilities[i] is MTGRulesIR.Model.ActivatedAbility { Effect: var e } && Game.IsManaEffect(e))
+        var producing = Enumerable.Range(0, abilities.Count).Where(i => abilities[i] is MTGRulesIR.Model.ActivatedAbility { Effect: { } e } && MTGRulesIR.Lowering.NodeWalker.Nodes(e).Any(x => x is MTGRulesIR.Model.AddMana))
             .Select(i => new ActivateAbility(creature, i, "")).ToList();
         Assert.NotEmpty(producing);
         // Negative case: Llanowar Elves' is a mana ability.
@@ -481,10 +481,11 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     // Batch 1013: Bomat Courier's "exile the top card of your library face down. (You can't look at it.)" was named in its
-    // controller's log each time. No one knows the card, its controller included.
+    // controller's log each time. No one knows the card, its controller included; nor Necropotence's, by its ruling.
     [Theory]
     [InlineData("Bomat Courier", false)]
-    [InlineData("Necropotence", true)]
+    [InlineData("Necropotence", false)]
+    [InlineData("Gustha's Scepter", true)]
     public void A_card_exiled_face_down_unlooked_isnt_named(string exiler, bool known)
     {
         var game = Started();
@@ -505,7 +506,7 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(Zone.Exile, game.State.Object(top).Zone);
         var log = game.Log.ToList();
         var lines = Enumerable.Range(from, log.Count - from).Select(i => LogFormatter.Format(i, log[i], game.State, P0, false, log: log)?.Text).Where(x => x is not null).ToList();
-        // Negative case: a face-down card its exiler may look at (Necropotence's) is named to that player.
+        // Negative case: a face-down card its exiler may look at (Gustha's Scepter's) is named to that player.
         Assert.Equal(known, lines.Any(x => x.Contains("Grizzly Bears")));
     }
 
