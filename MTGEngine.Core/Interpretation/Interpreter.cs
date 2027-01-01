@@ -1693,7 +1693,7 @@ public static class Interpreter
                 // "Destroy one of them at random": of all it could be, not one its controller picks.
                 var objects = destroy is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } random }
                     ? AtRandom(random, ctx)
-                    : Resolver.ForEffect(destroy.Objects, ctx);
+                    : Resolver.ForEffect(Destructible(destroy.Objects), ctx);
                 var unregenerable = destroy.Manner == "CantBeRegenerated" || RegenerationBarredAfter(game, destroy);
                 var affected = game.DestroyTogether(objects.ToList(), unregenerable).Select(TargetRef.Of).ToList();
                 return ctx with { Affected = affected.ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
@@ -6763,6 +6763,14 @@ public static class Interpreter
         && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));
 
     static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during"];
+
+    /// <summary>
+    /// "You destroy four lands you control" (Burning of Xinye): an indestructible one is no choice, as its ruling says (608.2d: what is impossible
+    /// can't be chosen). What is aimed at, every one, or "up to one" stays as it is said.
+    /// </summary>
+    static Selector Destructible(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.Count, UpTo: false, Filter: { Zone: null, Controller: not null } filter } chosen && filter.Kinds is not [{ Value: nameof(ObjectKind.Pile) }]
+            ? chosen with { Filter = filter with { With = [.. filter.With ?? [], new HasKeywords(["Indestructible"], Negated: true)] } } : objects;
 
     /// <summary>"You may cast that card this turn": the permission for the cards named, or the cast now, carrying <paramref name="rider"/> to the spell.</summary>
     static EffectContext Play(PlayCard play, SpellRider rider, EffectContext ctx)
