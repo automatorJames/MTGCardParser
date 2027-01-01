@@ -756,6 +756,9 @@ public static class ManaPayment
                             break;
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
                             made.Add(chosen);
+                            // "Add four mana of the chosen color" (Throne of Eldraine).
+                            if (option is ManaChoice { Count: Fixed { Value: > 1 } ofTheChosen })
+                                amount = Math.Max(amount, ofTheChosen.Value);
                             break;
                         case ManaChoice { Choice: "TheChosenColor" } when obj.Chosen("Color") == Game.ColorlessNoted:
                             made.Add(null);
