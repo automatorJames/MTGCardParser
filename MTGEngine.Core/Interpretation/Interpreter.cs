@@ -631,6 +631,10 @@ public static class Interpreter
                 foreach (var (player, card) in chosen)
                     if (game.State.Object(card) is { Zone: Zone.Hand })
                         game.MoveToZone(card, Zone.Battlefield, player);
+                // "… then each opponent who didn't draws a card" (Kynaios and Tiro of Meletis): each judged on their own answer.
+                game.LastOptionalTaken = chosen.Count > 0;
+                game.LastOptionalTaker = chosen is [var theOne] ? theOne.Player : null;
+                game.LastOptionalTakers = [.. chosen.Select(x => x.Player)];
                 return ctx with { Affected = [.. chosen.Select(x => TargetRef.Of(x.Card))] };
             }
 
