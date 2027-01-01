@@ -778,6 +778,35 @@ public sealed class Parcel132Tests : CardPlay
         Assert.NotEqual(first, Assert.Single(Attack(Step.Main2)));
     }
 
+    [Theory]
+    [InlineData("Impetuous Devils")]
+    [InlineData("Avalanche Tusker")]
+    public void A_creature_made_to_block_this_combat_is_free_in_the_next(string card)
+    {
+        var game = Start(new Do("Foe"));
+        var it = Put(game, card);
+        Put(game, Body("Foe", 1, 9), P1);
+        string Fight()
+        {
+            foreach (var step in new[] { Step.BeginCombat, Step.DeclareAttackers, Step.DeclareBlockers })
+            {
+                Of(game).Rest.Attacking = [it];
+                typeof(Game).GetMethod("BeginStep", Hidden).Invoke(game, [step]);
+                Settle(game);
+            }
+            var who = string.Join(",", game.State.Battlefield.Where(x => x.Blocks(it)).Select(x => x.Card.Name));
+            Go(game, Step.EndCombat);
+            game.Emit(new CombatEnded());
+            game.Emit(new Untapped(it));
+            return who;
+        }
+        Assert.Equal("Foe", Fight());
+        Put(game, Body("Other", 1, 9), P1);
+        Say(game, "target", "Other");
+        Go(game, Step.Main2);
+        Assert.Equal("Other", Fight());
+    }
+
     [Fact]
     public void Rose_Room_Treasurer_makes_two_Treasures_a_turn_and_then_shoots_for_what_you_pay()
     {

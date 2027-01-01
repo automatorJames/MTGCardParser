@@ -4157,12 +4157,12 @@ public static class Interpreter
                 if (must.Blockers is ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null, Qualifiers: null, Controller: null, Zone: null } every })
                 {
                     foreach (var attacker in attackers)
-                        game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn, every)));
+                        game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn, every) { Combat = ThisCombat(must.Duration, state) }));
                     return ctx;
                 }
                 foreach (var blocker in Resolver.Objects(must.Blockers, ctx))
                     foreach (var attacker in attackers)
-                        game.Emit(new BlockRequired(new BlockRequirement(blocker, attacker, state.Turn)));
+                        game.Emit(new BlockRequired(new BlockRequirement(blocker, attacker, state.Turn) { Combat = ThisCombat(must.Duration, state) }));
                 return ctx;
             }
             case ChooseBlocks chooseBlocks:
@@ -5815,7 +5815,7 @@ public static class Interpreter
             case MustBeBlocked must when must.Duration is null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
             {
                 foreach (var attacker in must.Objects is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Objects, ctx))
-                    game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn)));
+                    game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn) { Combat = ThisCombat(must.Duration, state) }));
                 return ctx;
             }
 
@@ -8030,6 +8030,9 @@ public static class Interpreter
             return new TemporaryEffect(id, 0, 0, [.. alongside, .. quoted.Select(x => x.Keyword)], until, KeywordCosts: [.. quoted]);
         return new TemporaryEffect(id, 0, 0, alongside, until, Abilities: grant.Limits is null ? [CardDefinition.AsGranted(grant.Ability)] : [CardDefinition.AsGranted(grant.Ability), grant.Limits]);
     }
+
+    /// <summary>Which combat of the turn "this combat" is: the one under way, else the next to begin; null for any other duration.</summary>
+    static int? ThisCombat(Duration duration, GameState state) => duration is ThisTurn { Period: "Combat" } ? Game.CombatsBegun(state) + (Game.IsCombatStep(state.Step) ? 0 : 1) : null;
 
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {

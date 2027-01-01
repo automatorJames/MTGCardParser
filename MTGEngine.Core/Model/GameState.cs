@@ -244,7 +244,11 @@ public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAf
 /// <summary>A card a permanent exiled, for "cards exiled with this artifact".</summary>
 /// <summary>On turn <see cref="Turn"/>, <see cref="Blocker"/> blocks <see cref="Attacker"/> if able; with no blocker, something blocks it if able.</summary>
 /// <param name="All">"All creatures able to block target creature this turn do so": which creatures those are, whenever blockers are declared, those that came after it among them.</param>
-public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int Turn, ObjectFilter All = null);
+public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int Turn, ObjectFilter All = null)
+{
+    /// <summary>"This combat": which combat of the turn it is for (Game.CombatsBegun); null for the whole turn.</summary>
+    public int? Combat { get; init; }
+}
 
 /// <summary>
 /// "You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats,
@@ -530,7 +534,7 @@ public sealed record GameState(
     public ImmutableList<ImmutableList<ObjectId>> BandList => Bands ?? ImmutableList<ImmutableList<ObjectId>>.Empty;
 
     /// <summary>Blocks required this turn: "target creature blocks this creature this turn if able", "must be blocked this turn if able".</summary>
-    public ImmutableList<BlockRequirement> BlockRequirementList => (BlockRequirements ?? ImmutableList<BlockRequirement>.Empty).Where(x => x.Turn == Turn).ToImmutableList();
+    public ImmutableList<BlockRequirement> BlockRequirementList => (BlockRequirements ?? ImmutableList<BlockRequirement>.Empty).Where(x => x.Turn == Turn && (x.Combat is null || Game.CombatsBegun(this) <= x.Combat)).ToImmutableList();
 
     /// <summary>
     /// What a permanent was as it last left the battlefield, for "if it had a death counter on it" read after it died:
