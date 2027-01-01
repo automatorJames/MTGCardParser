@@ -2126,7 +2126,7 @@ public sealed partial class Game
                 if (exilable.Count > 0)
                 {
                     var candidates = exilable.Select(TargetRef.Of).ToImmutableList();
-                    var picked = Decide(new ChooseTargets(player, $"{(tapping ? "Tap permanents" : sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
+                    var picked = Decide(new ChooseTargets(player, $"{(tapping ? "Tap permanents" : sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed)", candidates, need, exilable.Count, spell)).Targets ?? [];
                     chosen = picked.Where(candidates.Contains).Distinct().Take(exilable.Count).ToImmutableList();
                     if (chosen.Count < need)
                         chosen = chosen.AddRange(candidates.Where(x => !chosen.Contains(x)).Take(need - chosen.Count));

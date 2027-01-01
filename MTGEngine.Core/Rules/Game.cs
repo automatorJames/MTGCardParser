@@ -2662,7 +2662,10 @@ public sealed partial class Game
             : filter?.Kinds is [{ Value: var kind }] ? $"Sacrifice a {kind.ToLowerInvariant()}" : "Sacrifice a permanent",
         ActionCost { Action: MTGRulesIR.Model.Discard { Count: Fixed { Value: var n } } } => n == 1 ? "Discard a card" : $"Discard {n} cards",
         ActionCost { Action: MTGRulesIR.Model.Discard } => "Discard a card",
-        ActionCost { Action: var action } => action.GetType().Name.ToLowerInvariant(),
+        PayGenericMana { Amount: var generic } => generic is Fixed { Value: var some } ? $"{{{some}}}" : "{X}",
+        // "Equip—pay {3} or remove a counter from this equipment" (Gavel of the Righteous): the ways to pay.
+        CostChoice { Options: { Count: > 0 } ways } => string.Join(" or ", ways.Select(CostText).Select((x, i) => i == 0 ? x : char.ToLowerInvariant(x[0]) + x[1..])),
+        ActionCost { Action: var action } => ChoiceWords.InWords(action)?.ToLowerInvariant() ?? action.GetType().Name.ToLowerInvariant(),
         var other => other.GetType().Name,
     };
 
@@ -4758,7 +4761,7 @@ public sealed partial class Game
         var you = new PlayerSelector(PlayerKind.You);
         var id = new ObjectId(State.NextObjectId);
         var card = new CardDefinition(name, ManaCost.Free, [], ["Emblem"], [], null, null, null,
-            [new TriggeredAbility(new PhaseEvent(new PhaseRef("FirstMainPhase", "Beginning", you)), new Optional(new KeywordAction([new KeywordInstance("Paradigm")]), you))], [], [], IsToken: false);
+            [new TriggeredAbility(new PhaseEvent(new PhaseRef("FirstMainPhase", "Beginning", you)), CastsACopy("Paradigm"))], [], [], IsToken: false);
         Emit(new ObjectCreated(new GameObject(id, card, controller, controller, Zone.Command)));
         Emit(new ChoiceRecorded(id, ParadigmCard, resolved.Id.Value.ToString()));
         return true;
@@ -6382,7 +6385,7 @@ public sealed partial class Game
             // "As this creature enters, you may reveal any number of other artifact cards from your hand" (Arsenal Thresher):
             // runs before the "enters with a +1/+1 counter for each card revealed this way" step so it sees what was revealed.
             else if (line.Effect is Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["EntersTheBattlefield" or "Enters"] }, Effect: var asEnters } } opt)
-                onEntry.Insert(0, opt with { Effect = asEnters });
+                onEntry.Insert(0, Interpreter.SaidAs(opt, opt with { Effect = asEnters }));
             // "You may have this land enter tapped as a copy of any land on the battlefield": asked as it enters, and tapped if so.
             else if (line.Effect is Optional { Effect: BecomeCopy { Verb: "EntersTappedAs" } tappedCopy }
                 && Decide(new YesNo(controller, $"Have {obj.Card.Name} enter tapped as a copy?")).Yes)

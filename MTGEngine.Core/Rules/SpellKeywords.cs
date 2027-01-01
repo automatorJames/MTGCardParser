@@ -259,6 +259,21 @@ public sealed partial class Game
         return true;
     }
 
+    static Optional Ripples(int count)
+    {
+        var reveals = new Optional(new KeywordAction([new KeywordInstance("Ripple", new Fixed(count))]), _you);
+        Interpreter.LineText.AddOrUpdate(reveals, $"You may reveal the top {count} cards of your library and cast any with the same name as this spell without paying their mana costs");
+        return reveals;
+    }
+
+    /// <summary>Cipher and paradigm: "you may cast a copy of that card without paying its mana cost".</summary>
+    internal static Optional CastsACopy(string keyword)
+    {
+        var casts = new Optional(new KeywordAction([new KeywordInstance(keyword)]), _you);
+        Interpreter.LineText.AddOrUpdate(casts, "You may cast a copy of {this} without paying its mana cost");
+        return casts;
+    }
+
     static readonly TriggeredAbility _demonstrate = Demonstrates();
 
     static TriggeredAbility Demonstrates()
@@ -294,7 +309,7 @@ public sealed partial class Game
         // What a permanent gives the spell counts beside what its card has, each instance on its own.
         var granted = GrantedKeywords(state, spell, controller).Select(x => (Keyword: CardDefinition.Normalize(x.Keyword), x.Amount)).ToList();
         foreach (var rippled in new[] { KeywordAmount(spell.Card, "Ripple") }.Concat(granted.Where(x => x.Keyword == "Ripple").Select(x => x.Amount is Fixed { Value: var n } ? n : (int?)1)).OfType<int>())
-            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Ripple"), new Optional(new KeywordAction([new KeywordInstance("Ripple", new Fixed(rippled))]), _you)), null, controller);
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Ripple"), Ripples(rippled)), null, controller);
         // Replicate: "copy it for each time you paid its replicate cost" (the payments are "Replicated", "Replicated2", …).
         if (spell.CastWith?.Count(x => x.StartsWith("Replicated")) is > 0 and var replicated)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);

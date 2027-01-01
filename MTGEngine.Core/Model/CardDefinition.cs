@@ -554,6 +554,7 @@ public sealed record CardDefinition(
         // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
         // (Under a flavor word too, "cold breath — {2}, {t}: …": the recursive Unlabeled below.)
         GrantedNames.Note(lines, abilities, Named);
+        GrantedNames.NoteOffers(lines, abilities);
         // A spacecraft's or planet's "12+ | {g}, {t}: add {g} for each creature you control": the ability beside the number.
         lines = [.. lines.Select(x => x.Abilities is [StationThresholdRow { Ability: ActivatedAbility beside }, ..] && x.Text?.IndexOf('|') is > 0 and var bar
             ? x with { Abilities = [beside, .. x.Abilities.Skip(1)], Text = x.Text[(bar + 1)..].Trim() } : x)];

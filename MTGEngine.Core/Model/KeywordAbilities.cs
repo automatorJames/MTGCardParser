@@ -99,6 +99,24 @@ public static class KeywordAbilities
 
     static readonly PlayerSelector You = new(PlayerKind.You);
 
+    const string ModularOffer = "you may put its +1/+1 counters on target artifact creature";
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Optional> _offers = new();
+
+    /// <summary>A keyword's "you may", with the words its player is asked in ("You may: PutCounters" was asked): one for each wording, the keywords being read again and again.</summary>
+    static Optional Offer(Effect effect, string asked, Selector chooser = null)
+    {
+        // (Soulshift X: each X is counted in its own way.)
+        return asked.Contains(" X ") ? Made() : _offers.GetOrAdd(asked, _ => Made());
+
+        Optional Made()
+        {
+            var offer = new Optional(effect, chooser);
+            Interpreter.MayText.AddOrUpdate(offer, asked);
+            return offer;
+        }
+    }
+
     /// <summary>A keyword's parameter as a qualifier: a card type ("artifact", "creature") or a subtype ("goblin", "island").</summary>
     static Qualifier TypeQualifier(string word)
     {
@@ -404,13 +422,13 @@ public static class KeywordAbilities
             // Enlist: as this creature attacks, you may tap a nonattacking creature you control without summoning sickness (702.154a: untapped, and
             // hasty or yours since the turn began); when you do, add its power to this creature's until end of turn.
             case "Enlist":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), Offer(new Sequence([
                     new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState"), new Qualifier("Untapped", false, "TapState")], Controller: new Controlled(You),
                         With: [new QualifierChoice([new Qualifier("Haste", false, "Keyword"), new Qualifier("ControlledSinceYourLastTurnBegan", false, "History")])]), Other: true)),
                     // (With none to tap, nothing is enlisted.)
                     new Conditional(new ThereAre(new ObjectSelector(Quantifier.Those, new ObjectFilter())), new Sequence([
                         new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn()),
-                        new KeywordAction([new KeywordInstance("Enlisted")])]))]), You));
+                        new KeywordAction([new KeywordInstance("Enlisted")])]))]), "you may tap a nonattacking creature you control without summoning sickness. when you do, add its power to {this}'s until end of turn", You));
                 break;
             // Afterlife N: when this creature dies, create N 1/1 white and black Spirit creature tokens with flying.
             // Exploit: when this creature enters, you may sacrifice a creature (KeywordActions; "when this creature exploits a creature" triggers on the sacrifice).
@@ -450,9 +468,9 @@ public static class KeywordAbilities
                 break;
             // Provoke: whenever this creature attacks, you may have target creature defending player controls untap and block it if able.
             case "Provoke":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), Offer(new Sequence([
                     new Untap(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.DefendingPlayer))))),
-                    new MustBlock(new ObjectSelector(Quantifier.Those, new ObjectFilter()), new Self(), new ThisTurn())]), You));
+                    new MustBlock(new ObjectSelector(Quantifier.Those, new ObjectFilter()), new Self(), new ThisTurn())]), "you may have target creature defending player controls untap and block {this} if able", You));
                 break;
             // Increment: whenever you cast a spell, if the mana spent on it is greater than this creature's power or toughness, put a +1/+1 counter on it.
             case "Increment":
@@ -603,10 +621,10 @@ public static class KeywordAbilities
             // Soulshift N: when it dies, you may return a spirit card with mana value N or less from your graveyard to your hand.
             // "Soulshift x, where x is the number of spirits you control": x counted as the target is chosen and as it resolves.
             case "Soulshift" when keyword.Amount is { } most:
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), new Optional(new ChangeZone(
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), Offer(new ChangeZone(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Spirit", Vocabulary: "CreatureType")],
                         With: [new CharacteristicBound(["ManaValue"], most is Fixed ? new Fixed(amount) : most, Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
-                    new ZoneRef(nameof(Zone.Hand), You))));
+                    new ZoneRef(nameof(Zone.Hand), You)), $"you may return target spirit card with mana value {(most is Fixed ? amount : "X")} or less from your graveyard to your hand"));
                 break;
             // (Riot's choice: RiotChoice below.)
             // Fabricate N: when it enters, N +1/+1 counters on it or N 1/1 colorless servo artifact creature tokens.
@@ -727,20 +745,20 @@ public static class KeywordAbilities
             // Modular N: enters with N +1/+1 counters; when it dies, you may put its +1/+1 counters on target artifact creature.
             case "Modular" when keyword.Amount is Fixed:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(amount)))]));
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), new Optional(new PutCounters(
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), Offer(new PutCounters(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType")])),
-                    new CounterSpec("+1/+1", new CountersItHad("+1/+1")))));
+                    new CounterSpec("+1/+1", new CountersItHad("+1/+1"))), ModularOffer));
                 break;
             // "Modular—sunburst": the counters it enters with are sunburst's, one for each color of mana spent to cast it.
             case "Modular" when keyword.Cost is KeywordCost { Keyword.Keyword: "Sunburst" }:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("+1/+1", new ColorsSpentToCast()))]));
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), new Optional(new PutCounters(
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), Offer(new PutCounters(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType")])),
-                    new CounterSpec("+1/+1", new CountersItHad("+1/+1")))));
+                    new CounterSpec("+1/+1", new CountersItHad("+1/+1"))), ModularOffer));
                 break;
             // Unleash: you may have it enter with a +1/+1 counter; it can't block as long as it has one.
             case "Unleash":
-                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new Optional(new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))))]));
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [Offer(new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), "you may have {this} enter with a +1/+1 counter on it")]));
                 yield return new StaticAbility(new CombatRestriction(new Self(), ["Block"], If: new HasCountersCondition(new Self(), new CounterSpec("+1/+1", null))));
                 break;
             // Mentor: whenever it attacks, a +1/+1 counter on target attacking creature with lesser power.
@@ -761,7 +779,7 @@ public static class KeywordAbilities
                 yield return new TriggeredAbility(
                     new SpellCastEvent(You, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Spell", nameof(ObjectKind))]))),
                     new Sequence([
-                        new Optional(new PayCost(new PayMana(["{w/b}"]))),
+                        Offer(new PayCost(new PayMana(["{w/b}"])), "you may pay {W/B}. if you do, each opponent loses 1 life and you gain that much life"),
                         new Conditional(new OutcomeCondition(You, "Did"), new Sequence([new LoseLife(new PlayerSelector(PlayerKind.EachOpponent), new Fixed(1)), new GainLife(You, new Special("ThatMuch"))])),
                     ]));
                 break;
@@ -846,7 +864,7 @@ public static class KeywordAbilities
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(amount)))]));
                 yield return new TriggeredAbility(
                     new ObjectEvent(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")]), Other: true), ["EntersTheBattlefield"]),
-                    new Optional(new MoveCounters(new CounterSpec("+1/+1", new Fixed(1)), new Self(), new Reference(null, "it"))),
+                    Offer(new MoveCounters(new CounterSpec("+1/+1", new Fixed(1)), new Self(), new Reference(null, "it")), "you may move a +1/+1 counter from {this} onto that creature"),
                     new HasCountersCondition(new Self(), new CounterSpec("+1/+1", null)));
                 break;
             case "Affinity" when AffinityFilter(keyword.Parameter) is { } counted:

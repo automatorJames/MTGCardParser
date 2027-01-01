@@ -14,7 +14,7 @@ static class ChoiceWords
     {
         if (whole && Villainous(line, options.Count) is { } faced)
             return faced;
-        if (labels.Distinct().Count() == labels.Count && !labels.Where((x, i) => i < options.Count && x == options[i].GetType().Name && options[i] is not (Tap or Untap)).Any())
+        if (labels.Distinct().Count() == labels.Count && !labels.Where((x, i) => i < options.Count && options[i] is not (Tap or Untap) && (x == options[i].GetType().Name || Interpreter.Plainly(options[i]) is null && x == Interpreter.Describe(options[i]))).Any())
             return labels;
         if (whole && Named(line, options.Count) is { } names)
             return names;
@@ -50,8 +50,8 @@ static class ChoiceWords
     /// </summary>
     public static string ToTheOther(string sentence)
     {
-        const string They = "they|that player|the player|its controller|that creature's controller|that spell's controller|that permanent's controller|defending player|target opponent";
-        if (sentence is null || Regex.Match(sentence.TrimStart(), $@"^(?:[^.]*,\s*)?(?:{They}) (may\b.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is not { Success: true } offered)
+        const string They = "they|that player|the player|its controller|that \\w+'s controller|defending player|target opponent|that opponent|each opponent|any opponent|each player|any player";
+        if (sentence is null || Regex.Match(sentence.TrimStart(), $@"^(?:[^.]*,\s*)?(?:then )?(?:{They}) (may\b.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is not { Success: true } offered)
             return sentence;
         var said = offered.Groups[1].Value;
         // The other player first (whose ability it is), then the one asked.
@@ -69,7 +69,12 @@ static class ChoiceWords
         return "you " + said;
     }
 
+    static string Lower(string words) => string.IsNullOrEmpty(words) ? null : char.ToLowerInvariant(words[0]) + words[1..];
+
     static string Upper(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
+
+    /// <summary>What an effect does, as a sentence begins; null where there are no words for its kind.</summary>
+    public static string InWords(Effect effect) => Say(effect) is { } said ? Upper(said) : null;
 
     static string Say(Effect effect) => effect switch
     {
@@ -85,8 +90,8 @@ static class ChoiceWords
         Animate become => $"become {Body(become.BaseStats?.Power ?? become.Power, become.BaseStats?.Toughness ?? become.Toughness, become.Colors, become.Subtypes, become.Types, become.Keywords)}",
         Pump { BaseStats: { } stats } => $"base power and toughness {Number(stats.Power)}/{Number(stats.Toughness)}",
         BecomesAspect { Aspects: { Count: > 0 } aspects } => $"become {string.Join(" ", aspects.Select(x => Words(x.Value)))}",
-        PutCounters { Counters: { } put } => put.Kind == "OfTheChosenKind" ? "put another of those counters" : $"put {Many(put.Count)} {Words(put.Kind)} counter{(One(put.Count) ? "" : "s")}",
-        RemoveCounters { Counters: { } off } => off.Kind == "OfTheChosenKind" ? "remove that counter" : $"remove {Many(off.Count)} {Words(off.Kind)} counter{(One(off.Count) ? "" : "s")}",
+        PutCounters { Counters: { } put } => put.Kind == "OfTheChosenKind" ? "put another of those counters" : $"put {Many(put.Count)} {Counter(put.Kind)}{(One(put.Count) ? "" : "s")}",
+        RemoveCounters { Counters: { } off } => off.Kind == "OfTheChosenKind" ? "remove that counter" : $"remove {Many(off.Count)} {Counter(off.Kind)}{(One(off.Count) ? "" : "s")}",
         Destroy destroy => $"destroy {Things(destroy.Objects)}",
         Sacrifice sacrifice => $"sacrifice {Things(sacrifice.Objects)}",
         Skip { Phase.Phase: { } phase } => $"skip the {Words(phase)}",
@@ -98,7 +103,19 @@ static class ChoiceWords
         SearchLibrary { Wanted: [var wanted, ..] } => $"search the library for {Things(wanted)}",
         ShuffleInto shuffled => $"shuffle {Things(shuffled.Cards)} into the library",
         UnlockDoors => "unlock a door",
+        ChangeZone { To.Zone: "Hand", Objects: ObjectSelector { Filter: { } there } } returned when there.Zone?.Zone is null or "Battlefield" => $"return {Things(returned.Objects)} to its owner's hand",
         ChangeZone { To.Zone: { } zone } moved => $"put {Things(moved.Objects)}{From(moved.Objects)} {(zone is "Battlefield" ? "onto the battlefield" : $"into {Words(zone)}")}",
+        Exile { Objects: ObjectSelector { Filter: not null } exiled } => $"exile {Things(exiled)}{From(exiled)}",
+        MoveCounters { Counters: { } shifted } => $"move {Many(shifted.Count)} {Counter(shifted.Kind)}{(One(shifted.Count) ? "" : "s")}",
+        BecomeCopy copied => $"become a copy of {Things(copied.Of)}",
+        ChangeTargets => "choose new targets",
+        Attach attached => $"attach {Things(attached.Attachment)}{(attached.To is ObjectSelector ? $" to {Things(attached.To)}" : "")}",
+        PreventDamage prevented => prevented.Amount is Fixed ? $"prevent the next {Number(prevented.Amount)} damage" : "prevent damage",
+        IgnoreThisEffect => "ignore this effect until end of turn",
+        SpendManaAsThough { AsThough: { } kind } => $"spend mana as though it were mana of any {Words(kind)}",
+        PlayCard played => $"play {Things(played.Card)}",
+        PayCost { Cost: not null } => Lower(Interpreter.Describe(effect)),
+        ForEachOf { Effect: var repeated } => (Say(repeated) ?? Lower(Interpreter.Plainly(repeated))) is { } once ? once + " for each" : null,
         ChooseCards chosen => $"choose {(chosen.From is ObjectSelector { Filter: { } among } ? Kind(among, false) : "a card")}{From(chosen.From)}",
         _ => null,
     };
@@ -143,6 +160,9 @@ static class ChoiceWords
     static string Joined(IReadOnlyList<string> words, string by) => words is { Count: > 0 } ? string.Join(by, words.Select(Words)) : null;
 
     static string Article(string words) => words.Length > 0 && "aeiou".Contains(words[0]) ? "an " + words : "a " + words;
+
+    /// <summary>"+1/+1 counter"; "counter" where any kind will do.</summary>
+    static string Counter(string kind) => kind is null ? "counter" : Words(kind) + " counter";
 
     static bool One(Quantity count) => count is null or Fixed { Value: 1 };
 

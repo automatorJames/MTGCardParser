@@ -137,7 +137,7 @@ public static class InsteadRewrite
         {
             Animate animate => animate with { Still = animate.Still ?? kind },
             Lasting lasting => lasting with { Effect = Still(lasting.Effect, kind) },
-            Optional optional => optional with { Effect = Still(optional.Effect, kind) },
+            Optional optional => Interpreter.SaidAs(optional, optional with { Effect = Still(optional.Effect, kind) }),
             Conditional conditional => conditional with { Then = Still(conditional.Then, kind) },
             // "Becomes an x/x elemental creature …, where x is Obuun's power. It's still a land."
             LetVariable let => let with { Effect = Still(let.Effect, kind) },
@@ -216,7 +216,7 @@ public static class InsteadRewrite
         // "You may search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon, put
         // that card onto the battlefield tapped instead" (Embermouth Sentinel).
         previous is Optional { Effect: SearchLibrary { Placement: ChangeZone placement } search } offered && InsteadOf(conditional.Then) is ChangeZone { Objects: var foundInstead } placedInstead && ThatCard(foundInstead)
-            ? new Conditional(conditional.If, offered with { Effect = search with { Placement = Fill(placedInstead, placement) } }, previous) :
+            ? new Conditional(conditional.If, Interpreter.SaidAs(offered, offered with { Effect = search with { Placement = Fill(placedInstead, placement) } }), previous) :
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
     /// <summary>

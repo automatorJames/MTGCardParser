@@ -67,7 +67,7 @@ public sealed partial class Game
             return;
         if (Forbidden(player, obj) || !BesidesManaPayable(cost, player, card) || !KeywordCastPayable(obj, player, cost) || !TargetsAvailable(SpellSlots(obj.Card), player, card))
             return;
-        if (Decide(new YesNo(player, $"Miracle: cast {obj.Card.Name} for {Interpreter.Describe(new PayCost(cost))}?")).Yes)
+        if (Decide(new YesNo(player, $"Miracle: cast {obj.Card.Name} for {CostText(cost)}?")).Yes)
             Cast(card, player, 0, alternative: MiracleCast);
     }
 

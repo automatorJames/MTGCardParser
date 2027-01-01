@@ -5400,7 +5400,7 @@ public static class Interpreter
                             int Worth(GameObject x) => atLeast.Characteristics.Sum(c => Filters.CharacteristicValue(c, x, Characteristics.Of(state, x)));
                             bool Enough(int sum) => Filters.Compare(sum, atLeast.Comparison, need);
                             var pool = state.Battlefield.Where(x => x.Controller == who && Filters.Matches(state, each, x, who, ctx.Source)).ToList();
-                            if (!Enough(pool.Sum(Worth)) || !game.Decide(new YesNo(who, Unless(Plain(Describe(unless.Payment.Cost), capital: true), unless, ctx))).Yes)
+                            if (!Enough(pool.Sum(Worth)) || !game.Decide(new YesNo(who, Unless(Plain(unless.Payment.Cost is ActionCost { Action: var total } ? Offered(total) : Describe(unless.Payment.Cost), capital: true), unless, ctx))).Yes)
                                 break;
                             var picked = game.Decide(new ChooseTargets(who, $"Choose creatures to sacrifice ({string.Join(" and ", atLeast.Characteristics).ToLowerInvariant()} {need} or more in all)",
                                 [.. pool.Select(x => TargetRef.Of(x.Id))], 1, pool.Count, ctx.Source)).Targets ?? [];
@@ -5421,7 +5421,7 @@ public static class Interpreter
                                 ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(stated, x => x is Special { Kind: "ThatMany" } ? new Fixed(ctx.LastAmount) : x) : stated;
                             if (times == 0)
                                 paid = true;
-                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, Unless($"{Plain(Describe(action), capital: true)}{(times > 1 ? $" {times} times" : "")}", unless, ctx))).Yes)
+                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, Unless($"{Plain(Offered(action), capital: true)}{(times > 1 ? $" {times} times" : "")}", unless, ctx))).Yes)
                             {
                                 for (var time = 0; time < times; time++)
                                 {
@@ -6967,7 +6967,7 @@ public static class Interpreter
             case Optional { Effect: LookAt { AnyTime: true } } looking when duration is not null:
                 return new Lasting(looking, duration);
             case Optional optional:
-                return optional with { Effect = WithDuration(optional.Effect, duration) };
+                return SaidAs(optional, optional with { Effect = WithDuration(optional.Effect, duration) });
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:
                 return conditional with { Then = WithDuration(conditional.Then, duration) };
@@ -7194,6 +7194,19 @@ public static class Interpreter
     }
 
     public static string Describe(IrNode node) =>
+        Plainly(node) ?? node switch
+        {
+            PayCost { Cost: { } due } => "Pay " + PayingFor(due),
+            Cost cost => Game.CostText(cost),
+            Effect effect when ChoiceWords.InWords(effect) is { } words => words,
+            _ => node?.GetType().Name ?? "nothing",
+        };
+
+    /// <summary>A cost after the word "pay": "{W/B}", "3 life".</summary>
+    static string PayingFor(Cost cost) => Game.CostText(cost) is var text && text.StartsWith("pay ", StringComparison.OrdinalIgnoreCase) ? text[4..] : text;
+
+    /// <summary>What a node does as its line or a few plain kinds say it; null where only its kind is known.</summary>
+    internal static string Plainly(IrNode node) =>
         Printed(node) is { } line ? EffectPart(line)
         // "Surveil 1", "Scry 2" rather than the node's kind.
         : node is KeywordAction { Actions: { Count: > 0 } actions } ? string.Join(", ", actions.Select(a => a.Amount is Fixed { Value: var n } ? $"{a.Keyword} {n}" : a.Keyword))
@@ -7222,7 +7235,7 @@ public static class Interpreter
         : node is Sacrifice ? "Sacrifice"
         // ChoiceOf options choosing from different zones (Agonizing Remorse: nonland card from hand vs card from graveyard).
         : node is ChooseCards choose ? DescribeChooseCards(choose)
-        : node?.GetType().Name ?? "nothing";
+        : null;
 
     static string DescribeChooseCards(ChooseCards choose)
     {
@@ -7292,7 +7305,7 @@ public static class Interpreter
             } : null;
             Effect folded = search with { Placement = move, Ending = ending, Reveal = search.Reveal || reveal };
             if (optional is not null)
-                folded = optional with { Effect = folded };
+                folded = SaidAs(optional, optional with { Effect = folded });
             return [.. steps.Take(i), folded, .. steps.Skip(j + (ending is null ? 1 : 2))];
         }
         return steps;
@@ -7538,6 +7551,9 @@ public static class Interpreter
         // greater": the card's own words say what paying is and what not paying does.
         if (UnlessYou(Plain(Said(unless, unless.Effect))) is { } split)
             return $"{split.Pay}? If you don't: {split.Otherwise}{(ctx.Source is { } source && (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source)) is { } card ? $" ({card.Card.Name})" : "")}.";
+        // (A keyword's, echo or champion, which no line says.)
+        if (!LineText.TryGetValue(unless, out _) && ChoiceWords.InWords(unless.Effect) is { } happens)
+            return $"{offer}? If you don't: {char.ToLowerInvariant(happens[0])}{happens[1..]}{(ctx.Source is { } its && (ctx.State.Object(its) ?? ctx.State.LastKnownOf(its)) is { } kept ? $" ({kept.Card.Name})" : "")}.";
         return $"{offer} to prevent: {Plain(Said(unless, unless.Effect))}?";
     }
 
@@ -7623,7 +7639,7 @@ public static class Interpreter
         sentence = sentence?.Replace("{this}", name ?? "this", StringComparison.OrdinalIgnoreCase);
         // "Then if you have seven or more cards in your graveyard, you may transform search for azcanta": the condition was met
         // for the question to be asked, so it asks "You may transform Search for Azcanta?" (it read "You may: then if …").
-        if (sentence is not null && System.Text.RegularExpressions.Regex.Match(sentence.TrimStart(), @"^(?:then\s+)?(?:if\s[^,]*,\s*)?(you may\s.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } asked)
+        if (sentence is not null && System.Text.RegularExpressions.Regex.Match(sentence.TrimStart(), @"^(?:then\s+)?(?:if\s[^,]*,\s*)?(?:instead\s+)?(you may\s.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } asked)
             sentence = asked.Groups[1].Value;
         // The card's own name, as printed (the line's text is lowercase).
         if (sentence is not null && name is { Length: > 0 })
@@ -7723,7 +7739,10 @@ public static class Interpreter
         return [.. topFirst, .. cards.Where(id => !topFirst.Contains(id))];
     }
 
-    public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);
+    public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Offered(instead);
+
+    /// <summary>What an effect does, never in the one word of its kind where more can be said: "Sacrifice a creature", not "Sacrifice".</summary>
+    static string Offered(IrNode node) => Describe(node) is var said && !said.Contains(' ') && node is Effect effect && ChoiceWords.InWords(effect) is { } words ? words : said;
 
     /// <summary>An offer made of <paramref name="was"/> asks in the same printed words.</summary>
     internal static Optional SaidAs(Optional was, Optional now)

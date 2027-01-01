@@ -379,7 +379,7 @@ public static partial class Triggers
         // Cipher: "whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost."
         if (evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } encoder } && after.Object(encoder) is { Zone: Zone.Battlefield } host)
             foreach (var encoded in after.All.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
-                yield return new PendingTrigger(encoded, new TriggeredAbility(new NamedEvent("Cipher"), new Optional(new KeywordAction([new KeywordInstance("Cipher")]), new PlayerSelector(PlayerKind.You))), null, host.Controller);
+                yield return new PendingTrigger(encoded, new TriggeredAbility(new NamedEvent("Cipher"), Game.CastsACopy("Cipher")), null, host.Controller);
 
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } buried && before.Object(buried.Object) is { } corpse && Characteristics.Of(before, corpse).IsCreature)
