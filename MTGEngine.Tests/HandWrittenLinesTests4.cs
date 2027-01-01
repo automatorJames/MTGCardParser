@@ -2097,7 +2097,7 @@ public sealed class HandWrittenLinesTests4
     [Fact]
     public void Tenth_District_Hero_becomes_Mileva()
     {
-        var game = Start();
+        var game = Start(new Do(few: true));
         var it = Put(game, "Tenth District Hero"); foreach (var _ in new int[3]) Put(game, Creature("Clue", cost: "{3}"), P0, Zone.Graveyard);
         Use(game, it, "evidence 2"); Use(game, it, "evidence 4");
         Assert.Equal(("Mileva, the Stalwart", "5/5"), (It(game, it).Card.Name, PT(game, it)));

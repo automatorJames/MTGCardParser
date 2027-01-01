@@ -1114,7 +1114,7 @@ public sealed class HandWrittenLinesTests7
     [Fact]
     public void Tenth_District_Hero_shields_the_others_once_a_detective()
     {
-        var game = Start(); var it = Put(game, "Tenth District Hero"); var other = Put(game, Bear, P0); foreach (var _ in new int[5]) Put(game, Creature("Clue", cost: "{4}"), P0, Zone.Graveyard);
+        var game = Start(new Do(few: true)); var it = Put(game, "Tenth District Hero"); var other = Put(game, Bear, P0); foreach (var _ in new int[5]) Put(game, Creature("Clue", cost: "{4}"), P0, Zone.Graveyard);
         Use(game, it, "evidence 4"); Assert.Equal("2/3", PT(game, it)); Use(game, it, "evidence 2"); Assert.Equal("4/4", PT(game, it)); Use(game, it, "evidence 4"); Next(game, P1);
         Assert.Equal(("5/5", false, true, true), (PT(game, it), Has(game, it, "Indestructible"), Has(game, other, "Indestructible"), Now(game, it).Supertypes.Contains("Legendary")));
     }
