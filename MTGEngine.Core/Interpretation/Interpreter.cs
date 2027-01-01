@@ -438,6 +438,9 @@ public static class Interpreter
                     done.EndTokenBatch();
             }
         }
+        // "Exile them at end of combat" is said of the tokens a replacement added to them too (the rulings of Quina and Chatterfang).
+        if (effect is CreateTokens && ctx.Game is { AddedTokens: { Count: > 0 } further } && result.Last is { Count: > 0 } created)
+            result = result with { Last = created.AddRange(further.Except(created)), Affected = (result.Affected ?? created).AddRange(further.Except(result.Affected ?? created)) };
         // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them": a counted take
         // from among "them" leaves the rest of them for the next one; any other step ends the chain. ("You may put one of them …": what
         // is offered has seen to it.)

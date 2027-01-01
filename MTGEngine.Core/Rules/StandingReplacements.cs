@@ -554,7 +554,10 @@ public sealed partial class Game
             _batchTokens = [];
             // (The tokens a replacement adds to the event are part of it, and replaced as it is.)
             if (!_addingTokens)
+            {
                 _tokenChoices = null;
+                AddedTokens = [];
+            }
         }
     }
 
@@ -569,6 +572,9 @@ public sealed partial class Game
         if (!_addingTokens)
             _tokenChoices = null;
     }
+
+    /// <summary>The further tokens replacements added to the last event ("those tokens plus a 1/1 green frog creature token are created instead"): what its effect says of the tokens is said of these as well.</summary>
+    internal ImmutableList<TargetRef> AddedTokens { get; private set; } = [];
 
     /// <summary>A token was created: one of an effect's batch, with the token the effect asked for in its place (<paramref name="wouldBe"/>).</summary>
     void TokenCreated(ObjectId token, CardDefinition wouldBe)
@@ -618,12 +624,25 @@ public sealed partial class Game
                 try
                 {
                     var next = State.NextObjectId;
-                    foreach (var extra in added.Skip(1))
+                    var beside = matching.Where(x => x.Made.Controller == controller).ToList();
+                    foreach (var step in added.Skip(1).Cast<CreateTokens>())
+                    {
+                        // "A 3/3 ooze creature token that's tapped and attacking": the further one is as well (a creature, where it attacks).
+                        var further = (TokenSpec)step.Token;
+                        var extra = step with { Token = further with
+                        {
+                            Tapped = further.Tapped || beside.All(x => x.Made.Tapped),
+                            Attacking = further.Attacking || further.Types?.Contains("Creature") == true && beside.All(x => x.Made.Attacking),
+                        } };
                         // ("Those tokens plus that many 1/1 green Squirrel creature tokens", Chatterfang: as many as there were.)
                         Interpreter.Execute(extra, StandingContext(holder, eachToken ? 1 : matching.Count(x => x.Made.Controller == controller), TargetRef.Of(controller)) with { Controller = controller });
+                    }
                     for (var id = next; id < State.NextObjectId; id++)
                         if (State.Object(new ObjectId(id)) is { IsToken: true } token)
+                        {
                             made.Add((token.Id, token.Card));
+                            AddedTokens = AddedTokens.Add(TargetRef.Of(token.Id));
+                        }
                 }
                 finally
                 {
