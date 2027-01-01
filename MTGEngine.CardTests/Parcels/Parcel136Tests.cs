@@ -697,7 +697,10 @@ public sealed class Parcel136Tests : CardPlay
         var game = Start();
         var it = Play(game, "Charmed Pendant", "{4}");
         var card = Top(game, Trick(cost));
-        Assert.Equal((made, Zone.Graveyard, true), (Makes(game, it), In(game, card), Tapped(game, it)));
+        Pay(game, it, "{T}", settle: false);
+        Assert.Equal(("", 1, Zone.Graveyard), (Pooled(game), game.State.Stack.Count, In(game, card)));
+        Settle(game);
+        Assert.Equal(made, Pooled(game));
     }
 
     [Theory]

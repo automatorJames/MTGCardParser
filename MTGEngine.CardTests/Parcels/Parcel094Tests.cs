@@ -493,11 +493,10 @@ public sealed class Parcel094Tests : CardPlay
     {
         var game = Start();
         var it = Play(game, "Shadowblood Egg", "{1}");
-        Assert.Null(Makes(game, it, mana: "{1}"));
-        Tire(game, it);
-        Assert.Null(Makes(game, it, mana: "{2}"));
-        game.Untap(it);
-        Assert.Equal(("BR", 1, Zone.Graveyard), (Makes(game, it, mana: "{2}"), Hand(game), In(game, it)));
+        Pay(game, it, "{2}{T}", settle: false);
+        Assert.Equal((1, 0, 0, Zone.Graveyard), (game.State.Stack.Count, game.P0().Pool.Total, Hand(game), In(game, it)));
+        Settle(game);
+        Assert.Equal((1, 1, 2, 1), (game.P0().Pool.Of(Color.Black), game.P0().Pool.Of(Color.Red), game.P0().Pool.Total, Hand(game)));
     }
 
     [Theory]

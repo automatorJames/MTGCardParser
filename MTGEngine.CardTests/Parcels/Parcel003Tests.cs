@@ -925,8 +925,10 @@ public sealed class Parcel003Tests : CardPlay
     {
         var game = Start();
         var it = Play(game, "Deranged Assistant", "{1}{U}");
-        Pay(game, it, "{T}", settle: false, left: 1);
-        Assert.Equal((1, 1, 39, 0), (game.P0().Pool.Colorless, Buried(game), Library(game), game.State.Stack.Count));
+        Pay(game, it, "{T}", settle: false);
+        Assert.Equal((0, 1, 39, 1), (game.P0().Pool.Total, Buried(game), Library(game), game.State.Stack.Count));
+        Settle(game);
+        Assert.Equal(1, game.P0().Pool.Colorless);
         Ready(game, it);
         Thin(game, 0);
         Assert.False(Offered(game, it, "{T}"));
