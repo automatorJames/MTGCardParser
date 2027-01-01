@@ -1706,6 +1706,9 @@ public static class TargetSlots
             // "Target player, planeswalker, or sliver creature" (Cautery Sliver): what each of them could be.
             case ObjectSelector { Filter: { With: { } listed } several } either when listed.Any(x => x is QualifiedKind { Kind: var kind } && (kind.Value == nameof(ObjectKind.Player) || kind.Vocabulary == "PlayerIdentity")):
                 return Filters.Alternatives(several).SelectMany(one => Candidates(slot with { Selector = either with { Filter = one } }, game, controller, source, x, chosen, about, amount, bound, asTriggered)).Distinct().ToImmutableList();
+            // "Target creature defending player controls" of a spell (Yare): there's no defending player outside combat (506.2).
+            case ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.DefendingPlayer } } when about is null && !Game.IsCombatStep(state.Step):
+                return [];
             case ObjectSelector objects:
             {
                 var filter = NamingAbilities(objects.Filter);
