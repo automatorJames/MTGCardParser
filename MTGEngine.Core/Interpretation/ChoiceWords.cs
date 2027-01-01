@@ -58,7 +58,7 @@ static class ChoiceWords
         // The other player first (whose ability it is), then the one asked.
         said = Regex.Replace(said, @"\byou don't\b", "your opponent doesn't", RegexOptions.IgnoreCase);
         said = Regex.Replace(said, @"\byou (may|can|can't|control)\b", x => "your opponent " + (x.Groups[1].Value == "control" ? "controls" : x.Groups[1].Value), RegexOptions.IgnoreCase);
-        said = Regex.Replace(said, @"\byou ([a-z]+)\b", x => "your opponent " + x.Groups[1].Value + (Regex.IsMatch(x.Groups[1].Value, "(s|sh|ch|x)$") ? "es" : "s"), RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\byou ([a-z]+)\b", x => "your opponent " + x.Groups[1].Value + (Regex.IsMatch(x.Groups[1].Value, "(s|sh|ch|x|o)$") ? "es" : "s"), RegexOptions.IgnoreCase);
         said = Regex.Replace(said, @"\byour(?! opponent)\b", "your opponent's", RegexOptions.IgnoreCase);
         said = Regex.Replace(said, @"\byou\b", "your opponent", RegexOptions.IgnoreCase);
         const string One = "they|that player|the player";
