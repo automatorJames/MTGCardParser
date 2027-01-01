@@ -37,7 +37,7 @@ test('one card is wished for, until it has come', () => {
 })
 
 test('the crier, the paper and a keeper all know of the wish', () => {
-  const sim = new Sim(7, 4, worldSeven()), towns = sim.world.sites.filter(s => s.kind === 'town'), lines = () => sim.actors.find(a => a.look === 'crier')!.lines.join(' ')
+  const sim = new Sim(7, 4, worldSeven()), towns = sim.world.sites.filter(s => s.kind === 'town'), lines = () => sim.actors.find(a => a.look.startsWith('crier/'))!.lines.join(' ')
   sim.enterTown(towns[0])
   assert.ok(!lines().includes('Air Elemental'))
   wishingOf(sim).heard(sim, 'Air Elemental', null)

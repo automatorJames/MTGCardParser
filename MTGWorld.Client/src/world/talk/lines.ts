@@ -61,7 +61,7 @@ export const LINES = {
     'Somebody saw you win your duel with {foe}, near {near}. Well played!',
     ...by('Hunter', 'I found your tracks by {near}, where you beat {foe}. That one had been bothering me all week.'),
     ...by('Watch', 'I had {foe} on my list of trouble by {near}. You’ve beaten it, so I’ve crossed it off, and thank you.'),
-    ...by('Child', 'You beat {foe}! When we play duels now, I’m always you.'),
+    ...by('Youngster', 'You beat {foe}! When we play duels now, I’m always you.'),
     ...by('Minstrel', 'I’m writing a song about you and {foe}. So far I’ve got the part where you win.'),
     ...by('Healer', 'You beat {foe}, I hear. Good, that’s one less thing out there sending me patients.'),
   ],
@@ -91,7 +91,7 @@ export const LINES = {
     'So {foe} beat you. Maybe try something smaller first, and come back to it with a better deck.',
     ...by('Healer', 'You lost a duel to {foe}, I hear. Have a rest and something to eat, and then look at your deck.'),
     ...by('Elder', 'So {foe} beat you. I’ve lost more duels than you’ve played, and I learned more from those than from the others.'),
-    ...by('Child', 'I heard {foe} beat you! I still think you’re better than it is.'),
+    ...by('Youngster', 'I heard {foe} beat you! I still think you’re the better player.'),
   ],
   lostCard: [
     'I’m sorry that you lost your {card} to {foe}. If you find that creature again and beat it, you can win the card back.',
@@ -121,7 +121,7 @@ export const LINES = {
     'You beat {guardian} in {place}! Nobody around here had ever managed that.',
     'People say you walked into {place} and beat {guardian} at home. I’d have been too scared to knock.',
     ...by('Elder', 'I never thought I’d live to see {guardian} beaten. I’ve been telling people for years that it couldn’t be done.'),
-    ...by('Child', 'You beat {guardian}! Is {place} really as big inside as everybody says?'),
+    ...by('Youngster', 'You beat {guardian}! Is {place} really as big inside as everybody says?'),
   ],
   lodgerFell: [
     'I hear you beat {guardian} in {place}, who cheats like nobody else. What was in that trove?',
@@ -140,7 +140,7 @@ export const LINES = {
     'People say {set} is about to come out. Everybody’s been so excited about cards lately, and that’s your doing.',
     'Have you heard? {set} can’t be long now. I’m putting a few coins aside for the first packs.',
     ...by('Card Trader,Shopkeeper', 'The next set, {set}, is nearly here. A bit more excitement about cards around here, and they’ll send us the first packs.'),
-    ...by('Child', '{set} is coming! {set} is coming! I’ve saved up six coins!'),
+    ...by('Youngster', '{set} is coming! {set} is coming! I’ve been saving up for it since spring!'),
     ...by('Elder', 'They tell me {set} comes next. I’ve only just learned the names of the cards we have.'),
   ],
   setFades: [
@@ -156,7 +156,7 @@ export const LINES = {
     'New creatures have turned up since {set} came out. I saw {creature}, {way}, and I’d never seen one before.',
     'There’s {creature} about, {way}. It’s one of the new ones out of {set}, so it may have a card you don’t.',
     ...by('Hunter', 'If you want cards from {set}, go for the new creatures. There’s {creature}, {way}.'),
-    ...by('Child', 'I saw {creature}, {way}! It’s from {set}! I’ve got the card of it!'),
+    ...by('Youngster', 'I saw {creature}, {way}! It’s from {set}! I’ve got the card of it!'),
   ],
   dungeonDone: [
     'You went into {place} and beat {boss}! We’d all been afraid of that place.',
@@ -172,7 +172,7 @@ export const LINES = {
     'Thank you for sending {foe} away. We couldn’t get in or out until you came.',
     ...by('Baker', 'Since you beat {foe} for us, I’ve named a bun after you. It’s my best seller.'),
     ...by('Watch', 'I should have dealt with {foe} myself, and I’m very glad I didn’t have to. {town} owes you one.'),
-    ...by('Child', 'I saw you beat {foe}! I was watching from under the cart!'),
+    ...by('Youngster', 'I saw you beat {foe}! I was watching from behind the cart!'),
   ],
   savedThere: [
     'You’re the one who saved {town} from {foe}. I’ve got friends there, so thank you.',
@@ -186,7 +186,7 @@ export const LINES = {
   courier: [
     'You caught one of the golden couriers! I’ve chased them for years and never got near.',
     ...by('Hunter', 'You caught a courier by {near}, I hear. The trick is to wait until it trips, isn’t it?'),
-    ...by('Child', 'You caught a golden courier! What card did it have?'),
+    ...by('Youngster', 'You caught a golden courier! What card did it have?'),
   ],
   robberBeat: [
     'You fought off {robber} in the dark! {robber} had robbed half this town.',
@@ -204,7 +204,7 @@ export const LINES = {
   ],
   fell: [
     'I heard that you took a fall by {near}. Look before you jump out there, as the ground isn’t always where you’d like it.',
-    ...by('Child', 'I heard you fell down by {near}! Did it hurt?'),
+    ...by('Youngster', 'I heard you fell down by {near}! Did it hurt?'),
   ],
   sneezed: [
     'You woke the dragon in {place}, and she sneezed you out! Next time, walk only while she’s snoring.',
@@ -260,7 +260,7 @@ export const LINES = {
     '{foe} is blocking our gate. If you beat it in a duel, the whole town will be grateful.',
     'Did you see {foe} at the gate? Somebody has to duel it within {days}, and none of us is good enough.',
     ...by('Watch', '{foe} is at the gate, and it beat me in a duel. We’ve {days} left, so could you try?'),
-    ...by('Child', 'There’s {foe} at the gate, and I’m not allowed out! Can you make it go away?'),
+    ...by('Youngster', 'There’s {foe} at the gate, and nobody will let me fight it! Will you?'),
     ...by('Elder', '{foe} is at our gate, and we can’t hold out longer than {days}. Beat it, and you’ll always have friends here.'),
   ],
   threatThere: [
@@ -296,7 +296,7 @@ export const LINES = {
     'The Night Market is on tonight, {way}. It opens after dark, and it sells things that no card shop has.',
     'If you’re still up after dark, go to the Night Market, {way}. No robber comes near its lanterns.',
     ...by('Card Trader,Shopkeeper', 'The Night Market is on tonight, {way}. You can find good cards there, but look closely, because some of them are fakes.'),
-    ...by('Child', 'The Night Market is on tonight, {way}! I’m not allowed to go! Tell me what it’s like!'),
+    ...by('Youngster', 'The Night Market is on tonight, {way}! I’m not allowed to go! Tell me what it’s like!'),
   ],
   marketWas: [
     'Did you go to the Night Market by {town} last night? It’s gone again by day, and the next one will be somewhere else.',
@@ -350,7 +350,7 @@ export const LINES = {
   foundry: ['There’s an old foundry called {place}, {way}, and its machines are still running. Watch the floor, and don’t stand where it starts to glow.', ...by('Smith', 'I used to work in {place}, {way}. When the floor begins to glow, get off it.')],
   cellar: ['The doors in {place}, {way}, are asleep. Some open if you knock, some while they yawn, and some only if you stand quite still.', ...by('Farmer', 'In {place}, {way}, listen to what the doors mumble. It tells you how to get them to open.')],
   archive: ['In {place}, {way}, whole rooms move about on rails. Get in one, pull the handle, and it takes you somewhere else.', ...by('Elder', 'I got lost in {place}, {way}. The rooms in there move when you pull a handle.')],
-  den: ['There’s a dragon asleep in {place}, {way}, on a heap of treasure. Walk while she snores, and stand still when the snoring stops.', ...by('Child', 'There’s a real DRAGON in {place}, {way}! She’s asleep, so you have to go on tiptoe!')],
+  den: ['There’s a dragon asleep in {place}, {way}, on a heap of treasure. Walk while she snores, and stand still when the snoring stops.', ...by('Youngster', 'There’s a real DRAGON in {place}, {way}! I got as far as the door! She’s asleep, so you have to go on tiptoe!')],
   hiveShut: ['There’s a hill, {way}, that hums, and it’s sealed shut. Nobody knows what’s inside, but it’ll open one day.'],
   hiveOpen: ['The humming hill has opened, {way}, and it’s full of slivers. What one sliver in there can do, all of them can do.'],
   ringGuarded: ['There’s a ring of old stones, {place}, {way}, and a creature guards it. If you beat that creature, go and stand in the middle, and listen.', ...by('Minstrel', 'The stones at {place}, {way}, can sing, but not while there’s a creature guarding them. Beat it, and then listen.')],
@@ -360,11 +360,11 @@ export const LINES = {
     'There’s a talking scarecrow by the road, {way}, called {name}. He asks riddles, and he pays you if you get one right.',
     'Do you like riddles? {name} the scarecrow has plenty of them, {way}, and there are coins in it if you’re clever.',
     ...by('Farmer', 'I put a scarecrow by the road, {way}, and he started talking. His name is {name}, and he likes riddles better than crows.'),
-    ...by('Child', '{name} the scarecrow asks really hard riddles! He’s {way}!'),
+    ...by('Youngster', '{name} the scarecrow asks really hard riddles! He’s {way}!'),
   ],
   roadCat: [
     'There’s a cat called {cat} by the road, {way}. It’s friendly, so do stop and pet it.',
-    ...by('Child', 'There’s a cat called {cat}, {way}! If you pet it enough, it walks along with you!'),
+    ...by('Youngster', 'There’s a cat called {cat}, {way}! If you pet it enough, it walks along with you!'),
   ],
   roadCatMet: ['I hear you’ve made friends with {cat}, the cat out on the road. It’s always pleased when somebody stops.'],
   townCat: [
@@ -382,7 +382,7 @@ export const LINES = {
     'Have you been in our gallery yet? One of my neighbors jumped at a painting, and landed in it.',
   ],
   galleryThere: ['There’s a gallery in {town}, {way}, where you can jump right into the paintings. I’d go again tomorrow.'],
-  well: ['Our well answers questions. Give it a coin, ask it anything, and it answers with the name of a card.', ...by('Child', 'The well TALKS! You give it a coin and ask it something, and it says a card!')],
+  well: ['Our well answers questions. Give it a coin, ask it anything, and it answers with the name of a card.', ...by('Youngster', 'The well TALKS! You give it a coin and ask it something, and it says a card!')],
   outfitter: [
     'There’s an outfitter on the square who sells equipment. You can only wear two things at a time, so choose well.',
     'Have you been to the outfitter’s cart yet? It’s never the same four things for long.',
@@ -394,14 +394,14 @@ export const LINES = {
     'My aunt used to wear exactly the same as you: {gear}. She never lost a duel. She never played one either.',
     'I see that you’re wearing something new. {gear}, isn’t it? I’d be afraid of breaking it.',
     ...by('Smith', 'Let me see your {gear}. Good work, that. Not mine, but good.'),
-    ...by('Child', 'Can I hold your {gear}? I almost never drop things!'),
+    ...by('Youngster', 'Can I try your {gear}? I almost never drop things!'),
   ],
   gearFine: [
     '{gear}! I thought that was only in stories. I’d keep that under your coat if I were you.',
     'Somebody told me that you were walking about with your own {gear}. I called it nonsense, and now I have to apologize.',
     'How does one come by something like your {gear}? No, don’t tell me. I’d only go and try it.',
     ...by('Smith', 'Nobody knows how to make another {gear}. If it breaks, please don’t bring it to me.'),
-    ...by('Child', 'Mom says that I can’t touch your {gear}. Can I touch it?'),
+    ...by('Youngster', 'Mom says that I’m not to ask for your {gear}. So I’m only asking where you got it!'),
   ],
   chest: ['There’s a chest with a card in it in one of the houses here. People don’t lock their doors, and you’re welcome to look.', ...by('Watch', 'One of the houses here has a chest with a card in it, and it’s for whoever finds it. So no, it isn’t stealing.')],
   lying: ['You’re looking for {thing}, aren’t you? I saw something like it, {way}.', ...by('Hunter', 'I passed something lying in the grass, {way}. It could be {thing}, the one that you’re after.')],
@@ -441,7 +441,7 @@ export const LINES = {
   pet: [
     'What a lovely companion! It’s like {foe}, only small, and you call it {pet}, don’t you?',
     'So that’s {pet}! I didn’t know that anybody could keep {foe} as a pet.',
-    ...by('Child', 'Can I pet {pet}? I’ll be really careful!'),
+    ...by('Youngster', 'Can I pet {pet}? I’ve read all about them!'),
     ...by('Hunter', 'I’ve hunted {foe} all my life, and you’ve got a tame one called {pet}. Now I feel bad about it.'),
   ],
   mat: ['Somebody told me about your playmat, “{mat}.” I’d like to have one like that myself.'],

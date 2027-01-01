@@ -4,7 +4,7 @@ import { slot } from '../slots.ts'
 import { counter, look, stall } from '../uses.ts'
 
 // Black: a pawnshop in a cellar, too full of things, each with somebody's tag still on it. Moulder has his cage in the middle and nine clocks;
-// his widows have theirs in the corner, with the shelves, the organ and somebody who is probably a cat. Upstairs, under the roof, the
+// his widowers have theirs in the corner, with the shelves, the organ and somebody who is probably a cat. Upstairs, under the roof, the
 // former owners are asked about their cards, by the light of a ball of glass.
 
 const { E, S } = FACING
@@ -56,7 +56,7 @@ const THIRD = [
     name: 'ossuary', look: 'crypt', size: [9, 10], furniture: [coffin(1.75, 4.1, [1, 3, 1, 4], [2.8, 4.2])], about: [{ x: 4.4, y: 2.9 }],
     nooks: [nook(1, 1, 3, 1, 'museum'), nook(5, 1, 2, 1, 'museum', 'wares'), nook(3, 5, 3, 1, 'museum'), nook(1, 7, 4, 1, 'odd', 'museum', 'pet')], lamps: [lamp(2.6, 2.6, 1.8, 9, VIOLET, 6), lamp(4.6, 5.6, 1.8, 10, GREEN, 7), lamp(3, 8, 1.6, 5, TALLOW, 5)],
   }),
-  (): Room => ({ // The widow's sitting room, with somebody else's furniture.
+  (): Room => ({ // The widower's sitting room, with somebody else's furniture.
     name: 'sitting', look: 'parlor', size: [9, 10], furniture: [], about: [{ x: 6.4, y: 3.2 }, { x: 5.6, y: 7.4 }],
     nooks: [nook(1, 1, 2, 1, 'snack', 'wares'), nook(4, 1, 3, 1, 'museum', 'wares'), nook(1, 3, 3, 2, 'cozy'), nook(5, 4, 2, 2, 'cozy', 'pet'), nook(1, 7, 4, 1, 'pet', 'odd')], lamps: [lamp(2.6, 4, 1.7, 8, TALLOW, 6), lamp(5.8, 3.6, 1.7, 6, 0xffb890, 6)],
   }),

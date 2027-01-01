@@ -11,10 +11,10 @@ export interface Keeper {
 }
 
 const W: Keeper[] = [
-  { family: 'Pennant of the Guild', first: ['Dame Clarity', 'Dame Honor', 'Dame Prudence', 'Dame Constance', 'Dame Verity', 'Dame Patience', 'Dame Felicity', 'Dame Beatrix', 'Dame Mercy', 'Dame Rosalind'], look: 'guildmistress', lines: [
+  { family: 'Pennant of the Guild', first: ['Master Clarence', 'Master Hubert', 'Master Prosper', 'Master Constant', 'Master Verner', 'Master Parcival', 'Master Felix', 'Master Benedict', 'Master Merrick', 'Master Roland'], look: 'guildmaster', lines: [
     'Welcome, duelist. We buy and sell cards here. Boots off the benches, please.', 'Bring me four copies of a card, and I pay extra for the set. One is a keepsake. Four is a plan.',
     'The tournament board is final. Whoever keeps moving their own name up, please stop.', 'Shuffle, let your opponent cut, shake hands. Then begin. We are strict about it here.',
-    'My sister {same} keeps the guild hall in {sameTown}. Her tables are longer than mine. We don\u2019t discuss it.', 'Every banner here was won. Except that one. That one is a tablecloth.',
+    'My brother {same} keeps the guild hall in {sameTown}. His tables are longer than mine. We don\u2019t discuss it.', 'Every banner here was won. Except that one. That one is a tablecloth.',
     'You may watch the matches, but quietly. They take it very seriously.', 'A fair price, a fair match, and a fairly good soup at noon.',
     'I have refereed four hundred matches and been thanked twice. Both times by the loser.', 'Buy four copies of a card, and you pay for three. I do like a complete set.',
     'For a tournament, be early. The door shuts when the bell rings, and I ring the bell.', 'A match here once ended with both players dead at the same moment. We still talk about it.'] },
@@ -49,17 +49,17 @@ const B: Keeper[] = [
     'No returns, and no receipts. What you buy from me stays bought.', 'I give a fair price. Ask anyone. Ask the raven. He\u2019s on commission.',
     'Where do my cards come from? They fell off a cart. I was standing right behind it.', 'We never shut. Daylight doesn\u2019t get in here, so it\u2019s all the same to me.',
     'The coffin\u2019s not for sale. It\u2019s occupied. By merchandise. Mostly.', 'You\u2019re welcome to hold a card up to the light, to see if it\u2019s real. I\u2019m afraid there is no light.',
-    'I also lend money. I don\u2019t recommend it.', 'My sister-in-law {cross} keeps a cellar like this in {crossTown}. She says she\u2019s the honest one.'] },
-  { family: 'Moulder, Widow', first: ['Mrs. Drusilla', 'Mrs. Hester', 'Mrs. Agatha', 'Mrs. Lavinia', 'Mrs. Prunella', 'Mrs. Griselda', 'Mrs. Ottoline', 'Mrs. Sybil', 'Mrs. Winnifred', 'Mrs. Theodora'], look: 'widow', lines: [
-    'Come in, dear, you\u2019re letting the dark out.', 'My late husband collected. So did my other late husband. Between them they had a full set.',
-    'Every card on those shelves belonged to somebody who owed me money. You may buy them, dear.', 'Tea? It\u2019s only tea. They always ask.',
-    'My cards are a little worn, dear. So am I. We\u2019re both still good for years.', 'I never ask where a card came from. I only ask whether anybody is coming after it.',
+    'I also lend money. I don\u2019t recommend it.', 'My brother-in-law {cross} keeps a cellar like this in {crossTown}. He says he\u2019s the honest one.'] },
+  { family: 'Moulder, Widower', first: ['Mr. Draven', 'Mr. Horatio', 'Mr. Alaric', 'Mr. Leander', 'Mr. Percival', 'Mr. Griswold', 'Mr. Octavian', 'Mr. Simeon', 'Mr. Winslow', 'Mr. Theodore'], look: 'widower', lines: [
+    'Come in, friend, you\u2019re letting the dark out.', 'My late wife collected. So did my other late wife. Between them they had a full set.',
+    'Every card on those shelves belonged to somebody who owed me money. You may buy them, friend.', 'Tea? It\u2019s only tea. They always ask.',
+    'My cards are a little worn, friend. So am I. We\u2019re both still good for years.', 'I never ask where a card came from. I only ask whether anybody is coming after it.',
     'If you hear the clock strike thirteen, never mind it. Somebody pawned it for being wrong.', 'The cards in the tray may be real or fake. I shan\u2019t say which. Look closely before you buy.',
-    'Everything in the tray is a third of the usual price, dear. That\u2019s because some of it is fake.', 'You have a kind face. Do be careful with the tray, dear. People with kind faces buy the fakes.',
-    'I keep some of the cards in my late husband\u2019s coffin. Do shut the lid when you\u2019ve finished looking.', 'My brother-in-law {cross} keeps a cellar in {crossTown}. He\u2019d charge you more, dear.'] },
+    'Everything in the tray is a third of the usual price, friend. That\u2019s because some of it is fake.', 'You have a kind face. Do be careful with the tray. People with kind faces buy the fakes.',
+    'I keep some of the cards in my late wife\u2019s coffin. Do shut the lid when you\u2019ve finished looking.', 'My brother-in-law {cross} keeps a cellar in {crossTown}. He\u2019d charge you more.'] },
 ]
 const R: Keeper[] = [
-  { family: 'Cinderbraid', first: ['Magda', 'Dagna', 'Brenna', 'Ruska', 'Kessa', 'Hilda', 'Sigrun', 'Torva', 'Asta', 'Ylva'], look: 'smith', lines: [
+  { family: 'Cinderbraid', first: ['Magnar', 'Dagfinn', 'Brennan', 'Ruskin', 'Kester', 'Hilding', 'Sigurd', 'Torvin', 'Asgeir', 'Yngvar'], look: 'smith', lines: [
     'Table\u2019s hot! Everything\u2019s hot! Hello!', 'Want a pack? Throw dice against me at the anvil! You stake coins, and if you win, you get the pack!',
     'My dice were cast from a dragon\u2019s tooth. Or a cow\u2019s. The man was vague.', 'Keep your deck away from the forge! We lose one a week to the sparks!',
     'Haggling\u2019s fine. Louder, though. I can\u2019t hear you over the bellows.', 'Play fast! That table\u2019s only wood!',
@@ -82,7 +82,7 @@ const G: Keeper[] = [
     'Small cards count too, dear. Put three or four of them on the scales together.', 'Have you cards you never play? I\u2019ll take them in exchange for something you will.',
     'Don\u2019t mind the swaying. The shop is up a tree, and there\u2019s a bit of wind.', 'The best swap is one where you both walk off thinking you won.',
     'My cousin {cross} has a shop in {crossTown}, twice as big as mine. I think that\u2019s showing off.', 'If you\u2019re carrying big creatures, stay near the trunk, please. The branch bends.'] },
-  { family: 'Oldacorn', first: ['Fennel', 'Linden', 'Cedric', 'Nolan', 'Eamon', 'Alder', 'Barnet', 'Oswin', 'Tobias', 'Wendell'], look: 'forester', lines: [
+  { family: 'Oldacorn', first: ['Bracken', 'Linden', 'Cedric', 'Nolan', 'Eamon', 'Alder', 'Barnet', 'Oswin', 'Tobias', 'Wendell'], look: 'forester', lines: [
     'Mind the edge. We\u2019re high up, and the rail is only string.', 'I don\u2019t buy and I don\u2019t sell. I swap. Lay your cards on the scales against one of mine.',
     'See one you like? Offer me a card or two for it. The scales will tell us if it\u2019s enough.', 'I pay a little over for the cards I\u2019m fond of. Ask me what sells here, and bring me those.',
     'If a card of mine has holes in it, that\u2019s the woodpecker. I\u2019ve spoken to him.', 'My scales are fair. I test them every morning with two acorns.',
@@ -98,8 +98,8 @@ const C: Keeper[] = [
     'EXACT CHANGE IS APPRECIATED. INEXACT CHANGE IS ALSO APPRECIATED, AND KEPT.', 'I WAS BUILT TO SMILE. THIS IS IT.',
     'THERE IS ANOTHER UNIT IN ANOTHER TOWN. WE HAVE NEVER MET. WE SEND EACH OTHER BOLTS.', 'YOUR CARDS COME OUT OF THE FLAP BELOW. PLEASE MIND YOUR FINGERS.',
     'THE MACHINE HUMS. THIS IS NORMAL. IF IT STOPS HUMMING, PLEASE LEAVE QUICKLY.', 'THIS SHOP PAYS MORE FOR SOME CARDS THAN FOR OTHERS. PRESS \u201cWHAT SELLS HERE.\u201d'] },
-  { family: 'the Mechanic', first: ['Sprocket', 'Gauge', 'Lumen', 'Nickel', 'Beryl', 'Cog'], look: 'mechanic', lines: [
-    'I came to fix a hinge on this machine. That was eleven years ago. I run the shop now.', 'The machine sells the cards, love, and I look after the machine. Pick one and turn the handle.',
+  { family: 'the Mechanic', first: ['Sprocket', 'Gauge', 'Lumen', 'Nickel', 'Burl', 'Cog'], look: 'mechanic', lines: [
+    'I came to fix a hinge on this machine. That was eleven years ago. I run the shop now.', 'The machine sells the cards, friend, and I look after the machine. Pick one and turn the handle.',
     'Try the mystery slot, if you like a gamble. It\u2019s mostly cards in there. There are some socks.', 'That booth will grade a card for you. If it says nine or better, the machine pays you well for it.',
     'Hear that rattle? That\u2019s either your card coming down or a loose bolt.', 'The machine wrote me a poem once. It was mostly prices.',
     'Other shops like this have a robot at the counter. Here you get me.', 'I oil the machine, it hums, and out come the cards. That\u2019s the whole job.',
@@ -108,31 +108,31 @@ const C: Keeper[] = [
 ]
 
 const H: Keeper[] = [
-  { family: 'Lintwhistle', first: ['Granny Mab', 'Granny Isolde', 'Granny Wren', 'Granny Peg', 'Granny Flora', 'Granny Una'], look: 'knitter', lines: [
-    'Welcome, dear! Please shut the door. The wind blows the cards about.', 'I buy and sell cards here, and I knit in between.', 'The big sheep is called Duchess. She isn\u2019t for sale.',
+  { family: 'Lintwhistle', first: ['Uncle Mungo', 'Uncle Alban', 'Uncle Wren', 'Uncle Peter', 'Uncle Fingal', 'Uncle Ultan'], look: 'knitter', lines: [
+    'Welcome! Please shut the door. The wind blows the cards about.', 'I buy and sell cards here, and I knit in between.', 'The big sheep is called Duchess. She isn\u2019t for sale.',
     'You may sit down as long as you like. You\u2019ll have to hold my wool, though.', 'Every deck I sell comes in a little knitted bag.', 'I\u2019ve been knitting the same scarf for eleven years. It goes out of the window by now.',
-    'There\u2019s a hole in your sleeve, dear. I could mend it while you look at the cards.', 'My mother opened this shop, and she taught me how to knit and how to block.', 'It\u2019s a windy land, so people come in to get warm, and then they buy something.',
+    'There\u2019s a hole in your sleeve. I could mend it while you look at the cards.', 'My mother opened this shop, and she taught me how to knit and how to block.', 'It\u2019s a windy land, so people come in to get warm, and then they buy something.',
     'I keep the good cards in the case, and the good biscuits behind it.', 'If the lamps swing, it\u2019s only the wind.'] },
   { family: 'Threadgold', first: ['Hamish', 'Angus', 'Murdo', 'Fergus', 'Lachlan', 'Rory'], look: 'winder', lines: [
-    'Hello! I sell cards, and I wind wool. The big ball took me thirty years.', 'Please don\u2019t lean on the ball of wool. It rolls.', 'I\u2019ll give you a fair price for your cards, and a pair of socks if you sell ten.',
-    'My aunt has a sheep in her shop. I only have the wool.', 'Cards are at the front of the shop, and socks are at the back.', 'It\u2019s quiet today. The wind keeps people at home.',
+    'Hello! I sell cards, and I wind wool. The big ball took me fifteen years.', 'Please don\u2019t lean on the ball of wool. It rolls.', 'I\u2019ll give you a fair price for your cards, and a pair of socks if you sell ten.',
+    'My uncle has a sheep in his shop. I only have the wool.', 'Cards are at the front of the shop, and socks are at the back.', 'It\u2019s quiet today. The wind keeps people at home.',
     'If your deck isn\u2019t working, take it apart and begin again. It\u2019s the same with scarves.', 'We had a moth in here once. It was a very bad week.', 'Mind the thread on the floor. I\u2019ve tripped over it myself.',
     'I started the ball when I was a boy, with one sock.', 'You can touch the wool. Please don\u2019t touch the cards with sticky fingers.'] },
 ]
 const F: Keeper[] = [
-  { family: 'Spadeworthy', first: ['Doctor Ilse', 'Doctor Petra', 'Doctor Amara', 'Doctor Sunniva', 'Doctor Odile', 'Doctor Brigid'], look: 'digger', lines: [
+  { family: 'Spadeworthy', first: ['Doctor Ignacio', 'Doctor Pedro', 'Doctor Amador', 'Doctor Santiago', 'Doctor Emilio', 'Doctor Bruno'], look: 'digger', lines: [
     'Welcome to the dig! We sell cards, and we also dig for them.', 'Please walk around the hole. Somebody falls in every week.', 'The big card in the pit is the oldest one that anybody has found.',
     'I came here to dig up old bones, and I found cards. So I opened a shop.', 'Some of my cards are a little sandy. I take something off the price for that.', 'The camel at the window isn\u2019t mine. He just likes to watch.',
     'I pay well for old cards. Bring me anything with a white border.', 'Use a brush, never a shovel. That\u2019s the first rule of digging.', 'The deeper we dig, the older the cards are.',
     'The table is a giant\u2019s bone. It was the only thing here that was flat.', 'It\u2019s cooler in here than outside, so stay as long as you like.'] },
-  { family: 'Quillon, Late of the Dig', first: ['Old Barnabus', 'Old Hezekiah', 'Old Solomon', 'Old Ezra', 'Old Phineas', 'Old Cornelius'], look: 'waterman', lines: [
+  { family: 'Quillon, Late of the Dig', first: ['Barnabus', 'Hezekiah', 'Solomon', 'Ezra', 'Phineas', 'Lucius'], look: 'waterman', lines: [
     'I dug for cards here, and I found water. So now I have a shop with a pool.', 'You may put your feet in the pool. The frog doesn\u2019t mind.', 'The packs hang in the palm tree to keep them dry.',
     'The frog came with the water. He was here before the shop was.', 'Everybody who buys a card gets a cup of water. Out here, that\u2019s worth something.', 'I used to dig for cards. Selling them is much easier on the back.',
     'This is the only water for miles, so sooner or later I meet everybody.', 'There\u2019s sand in some of the boxes. Those cards are cheaper.', 'Another shop in this land has a camel. I have a frog.',
     'Hang your hat on one of the big ribs. We have plenty of them.', 'If you see another pool out in the desert, it\u2019s probably not really there.'] },
 ]
 const M: Keeper[] = [
-  { family: 'Sprocket', first: ['Winifred', 'Agatha', 'Mildred', 'Edith', 'Harriet', 'Beatrice'], look: 'postmistress', lines: [
+  { family: 'Sprocket', first: ['Winston', 'Augustus', 'Milton', 'Edmund', 'Harrison', 'Bertram'], look: 'postmaster', lines: [
     'Welcome to the sorting office! We sort cards, and we sell them too.', 'The machine sorts the cards, and I sell them. It works very well.', 'The train brings new cards every day at a quarter past ten.',
     'The train driver is a cat. He\u2019s very good at it.', 'There\u2019s a drawer here for every card. If you can\u2019t find one, ask me.', 'A card with no color came in once. The machine stopped for an hour.',
     'I weigh every parcel. The heavy ones are usually books.', 'Please don\u2019t put your sandwich in the machine. Somebody always does.', 'If you want to sell cards, put them on the counter, and I\u2019ll count them.',
@@ -140,7 +140,7 @@ const M: Keeper[] = [
   { family: 'Ratchet', first: ['Cornelius', 'Ignatius', 'Thaddeus', 'Archibald', 'Leopold', 'Montague'], look: 'sorterman', lines: [
     'Good day! I look after the machine, and I sell what comes out of it.', 'Keep your sleeves away from the wheels, please.', 'I oil the machine every morning at six. Then I have my tea.',
     'That grinding noise is normal. If the machine starts to whistle, step back.', 'The machine sorts white, blue, black, red and green. I do the rest by hand.', 'I can mend nearly anything, but I can\u2019t mend a bent card.',
-    'I built the train out of an old clock. That\u2019s why it\u2019s always on time.', 'My sister has the other sorting office. Hers is quieter.', 'Do you want to buy or to sell? Either is fine with me.',
+    'I built the train out of an old clock. That\u2019s why it\u2019s always on time.', 'My brother-in-law has the other sorting office. His is quieter.', 'Do you want to buy or to sell? Either is fine with me.',
     'The machine made a mistake once, three years ago. It still feels bad about it.', 'The boiler keeps the shop warm, and the tea too.'] },
 ]
 

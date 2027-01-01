@@ -1,9 +1,10 @@
 import type { Look } from '../world/sim.ts'
-import { sexOf, tradeOf } from '../world/people.ts'
+import { tradeOf } from '../world/people.ts'
 import { pick, rng } from '../world/rng.ts'
 import { heroOf } from './heroes/index.ts'
 import { lookArt } from './looks/index.ts'
-import { type Build, dress, type Locks, type View } from './people/build.ts'
+import { type Build, dress, type View } from './people/build.ts'
+import { natureOf } from './people/folk.ts'
 import { heldOf, lineOf } from './people/held.ts'
 import { figure, type Kit, kit, plain } from './people/parts.ts'
 import { PART, Pen, type Pt } from './people/pen.ts'
@@ -51,45 +52,32 @@ const BUILDS: Record<string, Build> = {
   courier: b('#e3b58c', '#d9a83a', '#e2b33c', '#fff3b0', '#8a5f2e', 'hood', { cape: hex('#f0c84a') }),
 }
 
-const SKINS = ['#f1cba6', '#e8b98f', '#dca77f', '#c98f63', '#a9714a', '#7d4f33']
-const HAIR = ['#2a211f', '#4a2f1c', '#6a4630', '#8f5a2c', '#b58442', '#d8b45a', '#a8401f', '#8b8790']
-const GREY = ['#c9c6cc', '#e6e2dc', '#9a97a0']
 const CLOTH = ['#9a6f48', '#7a8a4a', '#4f7a8a', '#8a4a4f', '#b08a3a', '#5f5a86', '#c8b48a', '#3f6a58', '#a8623a', '#6d6470', '#b9728a', '#46567a']
 /** What each land likes to wear. */
 const LOCAL = [['#efe6c8', '#d9a83a', '#c7d3e0'], ['#2f73c0', '#6fb6d0', '#2b3f66'], ['#4a3a5e', '#2f2a3a', '#7a5a86'], ['#b8391f', '#d9743a', '#5a3028'], ['#3f8a40', '#7aa04a', '#5d4527'], ['#a85f9a', '#6f5a80', '#c8b8c8'], ['#efe7d7', '#6fa39c', '#b8a488'], ['#c9954a', '#8f5230', '#5f6a60'], ['#cfd5de', '#8d96a4', '#c49a5e']]
 const LEGS = ['#5b5148', '#3f3a45', '#6b5238', '#46506a', '#77694f']
 
 const folk = new Map<string, Build>()
-/** One of the townsfolk, dressed for their trade and otherwise as chance would have it. */
+/** One of the townsfolk: as they are by nature (people/folk.ts), dressed for their trade and otherwise as chance would have it. */
 function villager(region: number, variant: number): Build {
   const key = `${region}/${variant}`, known = folk.get(key)
   if (known) return known
-  const own = variant % 100000, r = rng(own * 97 + region * 13 + 5), t = tradeOf(variant)
-  for (let i = 0; i < 4; i++) r()
-  const cloth = () => hex(pick(r, r() < 0.4 ? LOCAL[region] : CLOTH)), old = t.build === 'old'
+  const own = variant % 100000, r = rng(own * 97 + region * 13 + 5), t = tradeOf(variant), is = natureOf(region, variant), teen = !!is.child, q = rng(own * 31 + region * 7 + 11)
+  const cloth = () => hex(pick(r, r() < 0.4 ? LOCAL[region] : CLOTH))
   const made: Build = {
-    skin: hex(pick(r, SKINS)), hair: hex(pick(r, old ? GREY : HAIR)), body: cloth(), trim: cloth(), legs: hex(pick(r, LEGS)), head: 'folk',
-    locks: pick(r, (old ? ['none', 'long', 'bun', 'short'] : ['short', 'short', 'long', 'bun', 'curly', 'tail', 'none']) as Locks[]),
-    beard: t.build !== 'child' && r() < (old ? 0.5 : 0.28) && sexOf(variant) !== 'f', hat: pick(r, t.hats) ?? undefined, hatColor: cloth(),
-    apron: t.apron ? hex(t.apron) : undefined, pack: t.pack, robe: t.robe || (t.build !== 'child' && r() < 0.22),
-    cape: t.cape ? cloth() : undefined, hold: t.hold, wide: t.build === 'wide' ? 1 : 0, cut: pick(r, ['plain', 'vest', 'stripes', 'sash'] as const),
+    ...is, body: cloth(), trim: cloth(), legs: hex(pick(r, LEGS)), head: 'folk', hat: pick(r, t.hats) ?? undefined, hatColor: cloth(),
+    apron: t.apron ? hex(t.apron) : undefined, pack: t.pack, robe: t.robe || (!teen && r() < 0.22),
+    cape: t.cape ? cloth() : undefined, hold: t.hold, wide: t.wide ? 1 : 0, cut: pick(r, ['plain', 'vest', 'stripes', 'sash'] as const), boots: hex(pick(q, BOOTS)),
   }
-  // What came later throws dice of its own, so that everybody keeps the clothes they have always had.
-  const q = rng(own * 31 + region * 7 + 11), chance = q(), long = made.locks === 'long' || made.locks === 'bun' || made.locks === 'tail'
-  made.child = t.build === 'child'
-  made.old = old
-  made.sex = made.beard ? 'm' : sexOf(variant) ?? (chance < (long ? 0.8 : 0.3) ? 'f' : 'm')
-  if (made.sex === 'f') {
-    if (made.locks === 'none') made.locks = 'bun'
-    else if (made.locks === 'short') made.locks = q() < 0.5 ? 'waves' : 'plait'
-    if (!made.robe && !made.child && q() < 0.55) made.skirt = true
-    if (!made.child && q() < 0.4) made.lips = hex(pick(q, LIPS))
-  } else if (made.locks === 'short' && q() < 0.4) made.locks = 'swept'
-  made.boots = hex(pick(q, BOOTS))
+  if (is.sex === 'f' && !made.robe && !teen && q() < 0.55) made.skirt = true
+  // A scarf round the head is a woman's here. And so much hair doesn't go under a hat.
+  if (made.hat === 'scarf' && is.sex === 'm') made.hat = 'cap'
+  if (made.hat && made.locks === 'afro') made.locks = 'crop'
+  if ((made.hat === 'hood' || made.hat === 'scarf') && made.locks === 'bun') made.locks = 'short'
   folk.set(key, made)
   return made
 }
-const LIPS = ['#b0504a', '#a8445c', '#c46a5a'], BOOTS = ['#4a342a', '#6a4630', '#3a3038', '#5a4a3c', '#7a5236']
+const BOOTS = ['#4a342a', '#6a4630', '#3a3038', '#5a4a3c', '#7a5236']
 
 const made = new Map<string, Build>()
 /** Whether one of the townsfolk has a beard. */

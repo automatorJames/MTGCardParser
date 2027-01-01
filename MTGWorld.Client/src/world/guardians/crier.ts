@@ -1,9 +1,9 @@
 import { type Area, type Site } from '../area.ts'
 import { SET_NAMES } from '../mobs.ts'
-import { hash2 } from '../rng.ts'
+import { posted } from '../people.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
-import { turnTo } from '../sim/types.ts'
+import { type Look, turnTo } from '../sim/types.ts'
 import { cried, type Wishing } from '../systems/wish.ts'
 import { spotsNear } from '../town.ts'
 import { holders, postOf } from './index.ts'
@@ -144,7 +144,9 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['Reality’s got a fracture! It’s in a cast, and we may all sign it! Mind the wet bit!', 'There’s a crier on a card at last! I did write! It’s most use once it’s dead, they say!'],
 ]
 
-const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']
+const NAMES = { m: ['Barnaby', 'Osbert', 'Hob', 'Cuthbert', 'Jolyon', 'Bartram', 'Fabian', 'Rufus'], f: ['Tilda', 'Wilhelmina', 'Prudence', 'Dorcas'] }
+/** Who cries the news in a town. */
+export function crierOf({ id }: { id: number }): { name: string; variant: number; look: string } { const { first, variant } = posted(id, 3, NAMES); return { name: `${first} the Crier`, variant, look: `crier/${variant}` } }
 /** Seconds between two rounds of the bell, for whoever is near. */
 const RINGS = 7
 
@@ -163,12 +165,13 @@ function tidings(sim: Sim): string[] {
 /** Puts a crier into a town the player has come into, and a poster by its card shop. */
 export function criers(sim: Sim, area: Area) {
   if (area.kind !== 'town') return
-  const old = sim.actors.find(a => a.look === 'crier')
+  const old = sim.actors.find(a => a.look.startsWith('crier/'))
   if (old) { old.lines = tidings(sim); return }
   const town = sim.trail.at(-1)!.by, spot = spotsNear(area, area.start.x - 2, area.start.y - 4, 5, x => Math.abs(x - area.start.x) > 1.4)[0] ?? [area.start.x, area.start.y - 4]
+  const who = crierOf(town)
   let ring = 1.5
-  sim.actors.push(Object.assign(actor(sim, 'crier', area.region[0], `${NAMES[Math.floor(hash2(town.id, 5, 91) * NAMES.length)]} the Crier`, null, spot[0], spot[1]), {
-    lines: tidings(sim), facing: Math.PI / 2,
+  sim.actors.push(Object.assign(actor(sim, who.look as Look, area.region[0], who.name, null, spot[0], spot[1]), {
+    variant: who.variant, lines: tidings(sim), facing: Math.PI / 2,
     /** Stands and rings, but not over anyone's talk. */
     mind(sim: Sim, me: { x: number; y: number; facing: number; waits: number }, dt: number) {
       const p = sim.player, d = Math.hypot(p.x - me.x, p.y - me.y)

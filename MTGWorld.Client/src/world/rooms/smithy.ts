@@ -1,8 +1,7 @@
 import { type Site, SOLID } from '../area.ts'
-import { townsfolk } from '../people.ts'
-import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
+import { smithOf } from '../talk/who.ts'
 import { WORK } from './callings.ts'
 import { prizeBehind } from './cottage.ts'
 import { type Furniture, furnished } from './plan.ts'
@@ -35,9 +34,8 @@ export const smithies = WORK.map(({ name, tall, lines }, n) => furnished({
     room.blocked[2 * room.w + 9] = SOLID
   },
   people(sim, room) {
-    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, r = rng(9100 + id * 17), one = townsfolk(r, (region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) % 100 === 1)
-    if (!one) return []
-    const who = Object.assign(actor(sim, 'villager', region, `${one.name.split(' ')[0]} the Smith`, null, 5.05, 2.65), { variant: one.variant, size: one.size })
+    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, one = smithOf({ id, region })
+    const who = Object.assign(actor(sim, 'villager', region, one.name, null, 5.05, 2.65), { variant: one.variant, size: one.size })
     who.facing = who.stays = Math.PI / 2
     return [who]
   },

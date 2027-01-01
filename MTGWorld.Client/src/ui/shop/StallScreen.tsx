@@ -7,6 +7,7 @@ import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { evenly } from '@duel/duel/rows'
 import { usePlayer } from '../../cards/world.ts'
 import type { Stall } from '../../world/shops/uses.ts'
+import { known } from '../../world/crowd.ts'
 import { CABINET } from '../../world/trade/words.ts'
 import { Keeper, Portrait } from './Keeper.tsx'
 import { act, type Answer, type Deed, type Doubt, enter, slips, type Store, type Won } from './stores.ts'
@@ -27,7 +28,7 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
   const [called, setCalled] = useState<{ who: number; bid: number } | null>(null), [calling, setCalling] = useState(false)
   const alive = useRef(true), { color = 4, figure = 0 } = usePlayer() ?? {}
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  const lot = store.lots[on], card = lot && pool.byName.get(lot.name), names = [0, 1, 2, 3].map(i => at.folk[i] ?? ['Wells', 'Marrow', 'Pike', 'Ottoline'][i])
+  const lot = store.lots[on], card = lot && pool.byName.get(lot.name), bidders = [0, 1, 2, 3].map(i => at.folk[i] ?? { name: ['Wells', 'Marrow', 'Pike', 'Osbert'][i], region: (at.land + i * 2 + 1) % 9, variant: known('white', 'm', 'middle', (at.shop * 5 + i * 7) % 40) }), names = bidders.map(b => b.name)
   if (!lot || !card) return <p className="trouble">The easels are empty today.</p>
   const leader = called ? called.who : lot.leader, bid = called ? called.bid : lot.bid, step = Math.max(1, Math.floor(lot.worth / 20)), over = lot.won !== null && !calling
   const move = async (much: number | null) => {
@@ -57,7 +58,7 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
         ) : null })}
       </div>
       <div className="bidders">
-        {names.map((n, i) => <figure key={i} className={leader === i ? 'high' : ''}><span className="paddle">{leader === i ? bid : i + 1}</span><Portrait look="villager" region={(at.land + i * 2 + 1) % 9} variant={(at.shop * 5 + i * 7) % 40} k={2} /><figcaption>{n}</figcaption></figure>)}
+        {bidders.map((b, i) => <figure key={i} className={leader === i ? 'high' : ''}><span className="paddle">{leader === i ? bid : i + 1}</span><Portrait look="villager" region={b.region} variant={b.variant} k={2} /><figcaption>{b.name}</figcaption></figure>)}
         <figure className={`you${leader === -1 ? ' high' : ''}`}><span className="paddle">{leader === -1 ? bid : 5}</span><Portrait look="hero" region={color} variant={figure} k={2} /><figcaption>You</figcaption></figure>
       </div>
       <div className="calls">

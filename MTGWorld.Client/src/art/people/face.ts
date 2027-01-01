@@ -1,5 +1,5 @@
 import { hex, mix, type RGB } from '../pixels.ts'
-import type { Face } from './build.ts'
+import type { Face, Locks } from './build.ts'
 import type { Kit } from './parts.ts'
 import { globe, PART, type Ramp, ramp } from './pen.ts'
 
@@ -42,6 +42,8 @@ export function outline({ s, f }: Kit, y: number): [number, number] {
   return s.view === 'quarter' ? [Math.max(0, i - 1), 16 - i] : [i, 16 - i]
 }
 
+/** The ways of wearing hair that leave the ears bare. */
+const EARS: ReadonlySet<Locks> = new Set<Locks>(['none', 'short', 'swept', 'bun', 'tail', 'crop', 'rim'])
 /** The head without hair, with its features if they are to be seen. */
 export function head(k: Kit) {
   const { p, s, f, t: { skin } } = k, { hx, hy, side, back } = s
@@ -55,7 +57,7 @@ export function head(k: Kit) {
     p.rect(hx + 9, hy + 6, 4, 1, skin[3]); p.rect(hx + 9, hy + 10, 3, 2, skin[3]); p.set(hx + 15, hy + 11, skin[1]); p.rect(hx + 7, hy + 14, 5, 1, skin[1])
     ear(k, 6)
   } else if (s.view === 'quarter') ear(k, 2)
-  else if (!k.c.locks || k.c.locks === 'none' || k.c.locks === 'short' || k.c.locks === 'swept' || k.c.locks === 'bun' || k.c.locks === 'tail') { p.rect(hx - 1, hy + 8, 1, 3, skin[2]); p.rect(hx + 16, hy + 8, 1, 3, skin[1]) }
+  else if (!k.c.locks || EARS.has(k.c.locks)) { p.rect(hx - 1, hy + 8, 1, 3, skin[2]); p.rect(hx + 16, hy + 8, 1, 3, skin[1]) }
   if (f.blush) {
     const c = mix(skin[2], hex('#ee6a60'), 0.3), u = s.turn
     if (side) p.rect(hx + 10, hy + 11, 3, 1, c); else { p.rect(hx + 2 + u, hy + 11, 3, 1, c); p.rect(hx + 11 + u, hy + 11, u ? 2 : 3, 1, c) }

@@ -27,10 +27,10 @@ export interface FormatChange { came: { code: string; name: string }[]; left: { 
 export const placed = (sim: Sim, w: At | { shop: number; day: number }): At => { const id = 'id' in w ? w.id : w.shop; return { id, day: w.day, town: sim.world.sites.find(s => s.id === id)?.name ?? 'the shop' } }
 /** Those who have to stay where they are. */
 const BUSY = new Set(['Innkeeper', 'Shopkeeper', 'Marshal', 'Auctioneer'])
-/** How good the shop is, and who of the town would come: grown people without a counter to stand behind. */
+/** How good the shop is, and who of the town would come: people without a counter to stand behind. */
 export const entered = (sim: Sim, at: At): Entered => ({
   ...at, grade: sim.shops.get(at.id) ?? 0,
-  locals: soulsIn(sim.world, at.id).filter(s => s.look === 'villager' && !s.child && !BUSY.has(s.trade)).slice(0, 12).map(s => ({ name: s.name, region: s.town.region, variant: s.variant })),
+  locals: soulsIn(sim.world, at.id).filter(s => s.look === 'villager' && !BUSY.has(s.trade)).slice(0, 12).map(s => ({ name: s.name, region: s.town.region, variant: s.variant })),
 })
 
 /** Whoever isn't known everywhere has their looks from their town. */

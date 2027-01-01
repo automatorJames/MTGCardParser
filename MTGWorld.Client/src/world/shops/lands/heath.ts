@@ -4,7 +4,7 @@ import { at, childish, FACING, type House, type Land, type Room, type Town } fro
 import { slot } from '../slots.ts'
 import { counter, look } from '../uses.ts'
 
-// The heath: where one comes in out of the wind. The Lintwhistles' shops are a grandmother's house, built around a sheep who is asleep: a hearth
+// The heath: where one comes in out of the wind. The Lintwhistles' shops are an uncle's house, built around a sheep who is asleep: a hearth
 // to play by, tea, lambs, a fort of blankets, and upstairs a quilt with a card for every piece, or a bed with somebody in it. The Threadgolds'
 // are a winder's shed about a ball of wool as big as a hut: socks, vats of dye, a wheel, and upstairs a machine that knits one sock for ever, or the kites.
 
@@ -69,7 +69,7 @@ function fold(t: Town, up: boolean, c: Chest): Room {
       { piece: 'wool counter', at: [6.5, 3.45], on: [4, 3, 8, 3], use: counter('Woolly Counter', [6.5, 4.6], 2) },
       { piece: 'wool shelf', at: [6.5, 1.25], on: [4, 1, 8, 1] },
       { piece: 'wool sheep', at: [6.3, 6.9], on: [5, 6, 7, 7], use: DUCHESS },
-      wheels(t) ? WHEEL(11.5) : own('scarf', [11.5, 1.9], [10, 1, 12, 2], 'The Scarf', [11.5, 3.5], 1.9, 1.9, ['Granny\u2019s scarf. It begins on this chair, goes over the floor and leaves by the window.', 'The needles are knitting by themselves. They were told to go on until Granny is back from the counter.', 'Somebody once walked along the scarf to look for its end. They sent a postcard.']),
+      wheels(t) ? WHEEL(11.5) : own('scarf', [11.5, 1.9], [10, 1, 12, 2], 'The Scarf', [11.5, 3.5], 1.9, 1.9, ['Uncle\u2019s scarf. It begins on this chair, goes over the floor and leaves by the window.', 'The needles are knitting by themselves. They were told to go on until Uncle is back from the counter.', 'Somebody once walked along the scarf to look for its end. They sent a postcard.']),
       ...(up ? [c.wide(1)] : [CLOCK(3)]), t.luck(51) < 0.5 ? own('queue', [4.4, 4.6], [4, 4, 4, 4], SMALL.queue[0], [4.4, 5.6], 1.4, 1.6, SMALL.queue[2]) : c.small(4, 4),
       { piece: 'wool basket', at: [8.5, 9.4], on: [8, 9, 8, 9], use: look('Basket of Wool', [7.4, 9.5], 1.5, 1.4, ['Balls of wool for sale. A sign says \u201cONE COIN EACH.\u201d', 'You pull at a thread, and something in the basket pulls back.']) },
       { piece: 'wool table', at: [2.9, 6.9], on: [2, 6, 3, 7], use: COZY([2.9, 8.2], 0) }, sorts ? PAIRS : { piece: 'wool table', at: [9.95, 6.5], on: [9, 6, 10, 6], use: COZY([9.95, 7.7], 1) },
@@ -101,7 +101,7 @@ function winders(t: Town, up: boolean, c: Chest): Room {
   }
 }
 
-const CHAIR: Furniture = { piece: 'odd reading', at: [2, 4], on: [1, 3, 2, 4], use: look('Armchair', [2, 5.5], 1.7, 1.8, ['Granny\u2019s armchair. Nobody else sits in it. The cushion remembers.', 'A rulebook lies open on the armchair, with a biscuit to mark the page.']) }
+const CHAIR: Furniture = { piece: 'odd reading', at: [2, 4], on: [1, 3, 2, 4], use: look('Armchair', [2, 5.5], 1.7, 1.8, ['Uncle\u2019s armchair. Nobody else sits in it. The cushion remembers.', 'A rulebook lies open on the armchair, with a biscuit to mark the page.']) }
 /** Where the four play who duel for ante: by the hearth, or below the drying socks. */
 function players(t: Town, up: boolean, c: Chest): Room {
   const warm = t.way === 0, one = duel(4, 6.5, 0, style), two = duel(4, 8.5, 1, style), loud = !up && childish(t) && t.luck(52) < 0.75
@@ -125,7 +125,7 @@ const tearoom = (h: number, c: Chest): Room => ({
   name: 'tearoom', size: [9, h],
   furniture: [
     own('teapot', [2.05, 2.05], [1, 1, 2, 2], 'The Teapot', [2.1, 3.6], 1.9, 2, ['A teapot as big as a cow, in a knitted cozy. There\u2019s a tap, because nobody can lift it.', 'The tea has been standing since the shop opened. It\u2019s strong enough to stand without the pot.', 'A sign says \u201cONE CUP PER DUEL.\u201d Some of these duels are only about the cup.']),
-    own('dresser', [5.5, 1.4], [4, 1, 6, 1], 'Dresser', [5.5, 2.6], 1.5, 2.5, ['A dresser full of cups. Each has a chip in it, and Granny knows whose fault each chip was.', 'There\u2019s a cake on the dresser with one slice gone. There are nine suspects.', 'The tin says \u201cBISCUITS.\u201d It\u2019s full of thread. It\u2019s always full of thread.']),
+    own('dresser', [5.5, 1.4], [4, 1, 6, 1], 'Dresser', [5.5, 2.6], 1.5, 2.5, ['A dresser full of cups. Each has a chip in it, and Uncle knows whose fault each chip was.', 'There\u2019s a cake on the dresser with one slice gone. There are nine suspects.', 'The tin says \u201cBISCUITS.\u201d It\u2019s full of thread. It\u2019s always full of thread.']),
     TEA(4, 4.6), ...(h > 8 ? [TEA(4.1, 7.6), c.small(1, 5), c.small(1, 8), c.small(6, 5)] : []),
   ],
   seats: [at(2.65, 4.6, E), at(5.35, 4.6, W), ...(h > 8 ? [at(2.75, 7.6, E), at(5.45, 7.6, W)] : [])], about: [{ x: 3.4, y: 3 }],

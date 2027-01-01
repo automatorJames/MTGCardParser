@@ -55,7 +55,7 @@ export function keeperOf(sim: Sim): { name: string; look: string; lines: string[
   return { name, look, lines: KEEPERS[sim.town!.region]?.[way].lines ?? [] }
 }
 
-/** Who is in: whoever keeps it, whoever helps, and those at the tables or looking about; the marshal, and those who play for ante; and the children. The same people each time. */
+/** Who is in: whoever keeps it, whoever helps, and those at the tables or looking about; the marshal, and those who play for ante; and the youngsters at their games. The same people each time. */
 function people(sim: Sim, room: Area): Actor[] {
   const shop = room.shop!, { id, region } = sim.town!, [keeps, ...rest] = soulsIn(sim.world, id, 'store'), helps = shop.hand && rest[0]?.trade === 'Auctioneer' ? rest.shift() : undefined, [marshal, ...players] = soulsIn(sim.world, id, 'hall')
   const come = (s: Soul, at: { x: number; y: number; facing?: number }, serves?: Site): Actor => {
@@ -66,7 +66,7 @@ function people(sim: Sim, room: Area): Actor[] {
   const thing = (n: number) => room.sites.find(s => s.id === n && s.piece === shop.furniture[n].piece), places = placesOf(shop, rest.length)
   const regulars = players.slice(0, shop.chairs.length).map((s, i) => come(s, shop.chairs[i]))
   seatThem(room, regulars)
-  return [come(keeps, shop.keeper, thing(0)), ...(helps ? [come(helps, shop.hand!, thing(1))] : []), ...rest.slice(0, places.length).map((s, i) => come(s, places[i])), come(marshal, shop.marshal), ...regulars, ...children(sim, shop)]
+  return [come(keeps, shop.keeper, thing(0)), ...(helps ? [come(helps, shop.hand!, thing(1))] : []), ...rest.slice(0, places.length).map((s, i) => come(s, places[i])), come(marshal, shop.marshal), ...regulars, ...youngsters(sim, shop)]
 }
 
 /** Where those are who have only come to play or to look about: some in every room, and never one alone at a table while there is anywhere else. */
@@ -83,10 +83,10 @@ function placesOf(shop: Shop, many: number): { x: number; y: number; facing?: nu
   return places
 }
 
-/** The children, who are nobody's souls: they are here every day, and never duel for ante. */
-function children(sim: Sim, shop: Shop): Actor[] {
+/** The youngsters, who are nobody's souls: they are here every day, and never duel for ante. */
+function youngsters(sim: Sim, shop: Shop): Actor[] {
   const { id, region } = sim.town!, r = rng(4400 + id * 23), names = new Set(soulsIn(sim.world, id).map(s => s.first)), all: ReturnType<typeof townsfolk> = []
-  for (let i = 0; i < 40 && all.length < shop.kids.length; i++) for (const o of townsfolk(r, (region + i) % 9, 14)) if (o.size < 0.85 && !names.has(o.name)) { names.add(o.name); all.push(o) }
+  for (let i = 0; i < 40 && all.length < shop.kids.length; i++) for (const o of townsfolk(r, (region + i) % 9, 14, 'teen')) if (!names.has(o.name)) { names.add(o.name); all.push(o) }
   return shop.kids.flatMap((k, i) => {
     const one = all[i]
     if (!one) return []

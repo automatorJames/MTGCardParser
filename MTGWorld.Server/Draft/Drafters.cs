@@ -21,28 +21,28 @@ public static class Drafters
 
     public static readonly Townsperson[] Townsfolk =
     [
-        new("Marla Quill", 1, "dealer", 5, "Writes down every pick in a very small book."),
+        new("Marlow Quill", 1, "dealer", 5, "Writes down every pick in a very small book."),
         new("Old Tobbin", 4, "mighty", 3, "Has never thought a creature too large."),
         new("Pip Underbell", 3, "hasty", 3, "Picks before the pack has landed."),
         new("Sister Aldith", 0, "steady", 4, "Thanks each card for its trouble."),
         new("Grisk the Tanner", 2, "stubborn", 3, "Swamps. Always Swamps."),
-        new("Wendeline Oat", 4, "crowded", 2, "Feels sorry for creatures left in the pack."),
+        new("Wendell Oat", 4, "crowded", 2, "Feels sorry for creatures left in the pack."),
         new("Dov Kettleby", 3, "greedy", 2, "Can smell a rare through the wrapper."),
         new("Professor Lund", 1, "fickle", 4, "Is testing a theory. It is a new theory each time."),
         new("Hob Farthing", 2, "dealer", 3, "Would like to know what you\u2019d take for that."),
-        new("Isolde Marsh", 2, "sharp", 5, "Hums while she passes you the worse half."),
+        new("Isidor Marsh", 2, "sharp", 5, "Hums while he passes you the worse half."),
         new("Bram Cooper", 0, "crowded", 3, "Believes in strength through numbers, chiefly of squires."),
-        new("Yolanda Finch", 1, "steady", 3, "Has a cousin who once countered a dragon."),
+        new("Yago Finch", 1, "steady", 3, "Has a cousin who once countered a dragon."),
         new("Ulf Two-Hats", 4, "fickle", 2, "Wears one hat for picking and one for regretting."),
-        new("Cinder Maddock", 3, "stubborn", 4, "If it doesn\u2019t burn, it goes left."),
-        new("Aunt Perpetua", 0, "stubborn", 4, "Will not touch a black card without gloves."),
+        new("Cole Maddock", 3, "stubborn", 4, "If it doesn\u2019t burn, it goes left."),
+        new("Uncle Percival", 0, "stubborn", 4, "Will not touch a black card without gloves."),
         new("Jory Larkspur", 4, "steady", 4, "Counts everyone\u2019s forests. Out loud."),
-        new("Tamsin Wick", 2, "hasty", 3, "Prefers her endings early."),
+        new("Tomas Wick", 2, "hasty", 3, "Prefers his endings early."),
         new("The Miller", 3, "dealer", 2, "Won\u2019t say what happened to the last deck."),
-        new("Nell Copperpot", 1, "dealer", 3, "Only here for the pretty ones."),
+        new("Ned Copperpot", 1, "dealer", 3, "Only here for the pretty ones."),
         new("Brother Fenwick", 0, "fickle", 2, "Took a vow of poverty, and drafts accordingly."),
         new("Rook", 2, "dealer", 4, "Nobody has seen Rook arrive."),
-        new("Agatha Thorne", 4, "sharp", 5, "Won last year. Mentions it."),
+        new("August Thorne", 4, "sharp", 5, "Won last year. Mentions it."),
     ];
 
     /// <summary>How many dealers there are among any seven.</summary>

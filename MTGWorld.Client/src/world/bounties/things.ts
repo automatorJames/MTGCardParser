@@ -212,9 +212,9 @@ export const THINGS: readonly Thing[] = [
     ] },
   },
   {
-    key: 'duck', trade: 'Child', name: 'Sir Quack', thing: 'my duck, Sir Quack,', look: 'A wooden duck on red wheels',
+    key: 'duck', trade: 'Youngster', name: 'Sir Quack', thing: 'my old duck, Sir Quack,', look: 'A wooden duck on red wheels',
     joke: 'A wooden duck on wheels.', found: 'Sir Quack looks fine. One wheel squeaks.',
-    thanks: 'SIR QUACK! Thank you, thank you, thank you!',
+    thanks: 'SIR QUACK! Thank you! I’ve had him since I was two. Please don’t tell anyone.',
     miss: 'He’s made of wood, and he has wheels.',
     picture: { palette: { k: '#2a1c1c', y: '#f0c33f', o: '#e0762c', d: '#c4902a', b: '#8a5a33', r: '#c23d33', l: '#fff0a8' }, rows: [
       '................',

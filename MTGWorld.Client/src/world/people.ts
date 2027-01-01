@@ -1,4 +1,5 @@
-import type { Rng } from './rng.ts'
+import { type Age, coded, deal, ELDER, type Sex, type Stage, YOUNGSTER } from './crowd.ts'
+import { pick, type Rng, rng } from './rng.ts'
 
 // Who lives in the towns, as data: what they do, and how that dresses them. What they have to say is in talk/.
 
@@ -13,19 +14,20 @@ export interface Trade {
   cape?: boolean
   pack?: boolean
   hold?: 'cane' | 'basket' | 'staff'
-  build?: 'child' | 'wide' | 'old'
+  /** Broad in the shoulders. */
+  wide?: boolean
 }
 
 export const TRADES: Trade[] = [
   { name: 'Baker', hats: ['cap', 'scarf', null], apron: '#f3ead0', hold: 'basket' },
-  { name: 'Smith', hats: [null, null, 'cap'], apron: '#5a4030', build: 'wide' },
+  { name: 'Smith', hats: [null, null, 'cap'], apron: '#5a4030', wide: true },
   { name: 'Farmer', hats: ['brim', 'brim', null] },
   { name: 'Fisher', hats: ['brim', 'cap', null], hold: 'basket' },
-  { name: 'Innkeeper', hats: [null, 'cap'], apron: '#c9b98a', build: 'wide' },
+  { name: 'Innkeeper', hats: [null, 'cap'], apron: '#c9b98a', wide: true },
   { name: 'Weaver', hats: ['scarf', null], robe: true },
   { name: 'Healer', hats: ['hood'], robe: true, hold: 'staff' },
-  { name: 'Elder', hats: [null, null, 'hood'], robe: true, hold: 'cane', build: 'old' },
-  { name: 'Child', hats: [null, null, 'cap'], build: 'child' },
+  { name: 'Elder', hats: [null, null, 'hood'], robe: true, hold: 'cane' },
+  { name: 'Youngster', hats: [null, null, 'cap'] },
   { name: 'Hunter', hats: ['hood', 'feather'], cape: true },
   { name: 'Card Trader', hats: ['feather', 'brim'], cape: true },
   { name: 'Watch', hats: ['helm'], hold: 'staff' },
@@ -33,50 +35,56 @@ export const TRADES: Trade[] = [
   { name: 'Traveler', hats: ['brim', 'hood', null], pack: true, cape: true },
 ]
 
-const NAMES = [
-  ['Alda', 'Bram', 'Celia', 'Dorin', 'Elsbeth', 'Garrick', 'Hale', 'Isolde', 'Joss', 'Linnet', 'Marten', 'Orla', 'Perrin', 'Rosalind', 'Tobias', 'Wenna'],
-  ['Amaris', 'Brine', 'Corin', 'Delphi', 'Finnian', 'Isla', 'Kai', 'Lirren', 'Marlow', 'Nerys', 'Ondine', 'Pell', 'Rill', 'Sabine', 'Teague', 'Wade'],
-  ['Ansgar', 'Bramble', 'Corvina', 'Drusk', 'Edda', 'Grisel', 'Hesper', 'Ivo', 'Lorn', 'Morwen', 'Nettle', 'Osric', 'Ravenna', 'Sable', 'Thessaly', 'Yorick'],
-  ['Asha', 'Brannoc', 'Cinder', 'Dagna', 'Emberly', 'Farrow', 'Garnet', 'Hask', 'Jarl', 'Kessa', 'Magda', 'Orrin', 'Ruska', 'Sorrel', 'Torvald', 'Vesna'],
-  ['Aspen', 'Briony', 'Cedric', 'Dell', 'Eamon', 'Fennel', 'Gwill', 'Hazel', 'Ivy', 'Linden', 'Maren', 'Nolan', 'Oakley', 'Rowan', 'Sylvie', 'Tamsin'],
-  ['Arden', 'Bryn', 'Carrow', 'Dilys', 'Effie', 'Gorsey', 'Hob', 'Innes', 'Lachlan', 'Merrin', 'Nessa', 'Peigi', 'Ronan', 'Skye', 'Tansy', 'Wren'],
-  ['Abel', 'Blanche', 'Calder', 'Dune', 'Esker', 'Flora', 'Gale', 'Halite', 'Juniper', 'Lorne', 'Mica', 'Nadir', 'Opal', 'Quill', 'Sandor', 'Zeph'],
-  ['Axel', 'Bolton', 'Clement', 'Dottie', 'Etta', 'Ferris', 'Gimble', 'Hinge', 'Ida', 'Knurl', 'Lathe', 'Mabel', 'Otto', 'Piston', 'Rivet', 'Winnie'],
-  ['Ada', 'Beryl', 'Cobb', 'Dara', 'Emmet', 'Flange', 'Gauge', 'Hollis', 'Iris', 'Jory', 'Kelvin', 'Lumen', 'Nickel', 'Pascal', 'Sterling', 'Tess'],
-]
-
+/** What people are called in each land, in the order of the lands: the men, and the women. */
+export const NAMES: readonly Readonly<Record<Sex, readonly string[]>>[] = [
+  { m: 'Bram Dorin Garrick Hale Joss Marten Perrin Tobias Alden Berric Conrad Edric Florian Gerald Hugo Jasper Lambert Milo Nevin Percy Roland Simon Tristan Walter', f: 'Alda Celia Elsbeth Isolde Linnet Orla Rosalind Wenna' },
+  { m: 'Corin Finnian Kai Marlow Teague Wade Pell Caspian Dover Fisk Gannet Irving Jonah Keel Lorcan Nereus Oran Perry Rafe Skerry Tarn Ulric Vaughn Brine', f: 'Amaris Delphi Isla Lirren Nerys Ondine Sabine' },
+  { m: 'Ansgar Drusk Ivo Lorn Osric Yorick Ambrose Bardo Crispin Dorian Egon Falk Gideon Igor Klaus Lazlo Mordecai Otho Piers Silas Thorn Valen Wolfram Zoltan', f: 'Corvina Edda Grisel Hesper Morwen Ravenna Thessaly' },
+  { m: 'Brannoc Farrow Hask Jarl Orrin Torvald Axton Bruno Dirk Emeric Flint Gunnar Harald Ingvar Kolt Magnus Njal Olaf Ragnar Rurik Soren Tycho Ulrich Viggo', f: 'Asha Dagna Emberly Kessa Magda Ruska Vesna' },
+  { m: 'Cedric Eamon Gwill Linden Nolan Rowan Oakley Alder Ashton Birch Colm Dell Everett Forrest Glenn Heath Jared Keegan Leif Moss Reed Tormod Warren Yarrow', f: 'Aspen Briony Hazel Ivy Maren Sylvie Tamsin' },
+  { m: 'Arden Carrow Hob Innes Lachlan Ronan Alasdair Blair Callum Duncan Ewan Finlay Gregor Hector Iain Kenneth Lennox Malcolm Neil Graham Ranald Struan Tavish Bryn', f: 'Dilys Effie Merrin Nessa Peigi Skye Tansy' },
+  { m: 'Abel Calder Esker Lorne Nadir Quill Sandor Zeph Amos Basil Cyrus Darius Elias Felix Gale Hiram Isaac Jericho Karim Lucan Matteo Omar Rafael Tariq', f: 'Blanche Dune Flora Halite Juniper Mica Opal' },
+  { m: 'Axel Bolton Clement Ferris Gimble Knurl Lathe Otto Piston Rivet Archie Barrett Chester Desmond Ernest Franklin Gilbert Harvey Jerome Mortimer Nigel Reginald Stanley Hinge', f: 'Dottie Etta Hettie Ida Mabel Nora Winnie' },
+  { m: 'Cobb Emmet Flange Hollis Kelvin Lumen Pascal Sterling Nickel Gauge Ampere Bolt Cooper Dexter Edison Faraday Hertz Ivan Joule Linus Newton Ohm Ramsay Theo', f: 'Ada Beryl Dara Iris Livia Tess Vera' },
+].map(o => ({ m: o.m.split(' '), f: o.f.split(' ') }))
 
 export interface Person {
   name: string
-  /** Settles how they look: the trade in thousands, a number of their own, and whether they are a man or a woman (sexOf). */
+  /** Settles how they look: a number of their own, the trade in the thousands, and above that who they are (crowd.ts). */
   variant: number
   size: number
 }
 
 export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1000) % 100] ?? TRADES[0]
-/** Those of the names that are men's. */
-export const MEN = new Set('Bram Dorin Garrick Hale Joss Marten Perrin Tobias Corin Finnian Kai Marlow Teague Wade Ansgar Drusk Ivo Lorn Osric Yorick Brannoc Farrow Hask Jarl Orrin Torvald Cedric Eamon Gwill Linden Nolan Rowan Oakley Arden Carrow Hob Innes Lachlan Ronan Abel Calder Esker Lorne Nadir Quill Sandor Zeph Axel Bolton Clement Ferris Gimble Knurl Lathe Otto Piston Rivet Cobb Emmet Flange Hollis Kelvin Lumen Pascal Sterling Nickel Oswin Pomfrey'.split(' '))
-/** Whether a number is a man's or a woman's, if it says: 100000 more is a man, and 200000 a woman. */
-export const sexOf = (variant: number): 'm' | 'f' | null => [null, 'm' as const, 'f' as const][Math.floor(variant / 100000)] ?? null
+/** The same one in another trade. */
+export const inTrade = (variant: number, trade: number): number => variant - (variant % 1e5) + trade * 1000 + (variant % 1000)
+export const SMITH = 1, INNKEEPER = 4
+/** How tall each age is, and by how much they differ. */
+const TALL: Record<Age, readonly [number, number]> = { teen: [0.9, 0.08], young: [0.94, 0.14], middle: [0.94, 0.14], old: [0.88, 0.06] }
 
-/** The people of one town: no two of a name, and trades only repeated once every trade is there. */
-export function townsfolk(r: Rng, region: number, count: number): Person[] {
-  const names = [...NAMES[region]], people: Person[] = []
+/** So many people of one land: no two of a name, and trades only repeated once every trade is there. Those under eighteen have none yet, and most of those past fifty are its elders. */
+export function townsfolk(r: Rng, region: number, count: number, stage: Stage = 'any'): Person[] {
+  const names = { m: [...NAMES[region].m], f: [...NAMES[region].f] }, people: Person[] = []
   let trades: number[] = []
-  while (people.length < count && names.length) {
-    if (!trades.length) trades = TRADES.map((_, i) => i)
-    const t = trades.splice(Math.floor(r() * trades.length), 1)[0], trade = TRADES[t]
-    const name = names.splice(Math.floor(r() * names.length), 1)[0]
-    const child = trade.build === 'child'
+  while (people.length < count && names.m.length) {
+    // Every one of them takes as many dice, whoever they turn out to be.
+    const [work, call, own, tall, sex, race, age, still] = Array.from({ length: 8 }, () => r()), who = deal(names.f.length ? sex : 0, race, age, stage)
+    if (!trades.length) trades = TRADES.map((_, i) => i).filter(i => i !== ELDER && i !== YOUNGSTER)
+    const t = who.age === 'teen' ? YOUNGSTER : who.age === 'old' && still < 0.7 ? ELDER : trades.splice(Math.floor(work * trades.length), 1)[0], trade = TRADES[t]
+    const list = names[who.sex], name = list.splice(Math.floor(call * list.length), 1)[0], [least, more] = TALL[who.age]
     people.push({
-      name: child ? name : `${name} the ${trade.name === 'Watch' ? 'Watchful' : trade.name}`,
-      variant: t * 1000 + Math.floor(r() * 1000) + (MEN.has(name) ? 100000 : 200000),
-      size: child ? 0.74 + r() * 0.08 : trade.build === 'old' ? 0.88 + r() * 0.06 : 0.92 + r() * 0.16,
+      name: t === YOUNGSTER ? name : `${name} the ${trade.name === 'Watch' ? 'Watchful' : trade.name}`,
+      variant: t * 1000 + Math.floor(own * 1000) + coded(who),
+      size: (least + tall * more) * (who.sex === 'f' ? 0.96 : 1),
     })
-    // The dice are thrown on past what each once had to say, so that whoever comes next is who they have always been.
-    for (let i = 0; i < 4; i++) r()
   }
   return people
+}
+
+/** Whoever has a post in a town, such as its inn or its gate: dealt by the town and a number of the post's own, with a first name out of its list. */
+export function posted(town: number, post: number, names: Readonly<Record<Sex, readonly string[]>>): { first: string; variant: number } {
+  const r = rng(town * 131 + post * 7919), who = deal(r(), r(), r(), 'grown')
+  return { first: pick(r, names[who.sex]), variant: Math.floor(r() * 1000) + coded(who) }
 }
 
 /** What there is to see at the things that stand in a town. */

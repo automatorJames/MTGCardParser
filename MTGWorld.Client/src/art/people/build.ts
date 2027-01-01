@@ -9,7 +9,8 @@ import type { Parts } from './parts.ts'
 
 /** quarter and away are the views between: turned half towards the viewer, and half from them. All but front and back face right. */
 export type View = 'front' | 'quarter' | 'side' | 'away' | 'back'
-export type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail' | 'pigtails' | 'mane' | 'plait' | 'swept' | 'waves'
+/** Of those that don't say it themselves: crop is tight curls cut close, locs hang to the shoulders, and rim is what is left round a bald crown. */
+export type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail' | 'pigtails' | 'mane' | 'plait' | 'swept' | 'waves' | 'fringe' | 'crop' | 'afro' | 'locs' | 'rim'
 
 /** The features of a face. What isn't said follows from who it is: a man, a woman, a child, somebody old. */
 export interface Face {
@@ -46,7 +47,7 @@ export interface Build {
   /** Broader, by so many. */
   wide?: number
   robe?: boolean
-  /** A woman's shape and face, or a man's, which is also what it is if nothing is said; and a child's. */
+  /** A woman's shape and face, or a man's, which is also what it is if nothing is said; and one of somebody not yet grown. */
   sex?: 'f' | 'm'
   child?: boolean
   old?: boolean
@@ -54,6 +55,8 @@ export interface Build {
   /** What tells one of the townsfolk from another. */
   locks?: Locks
   beard?: boolean
+  /** How far a beard hangs below the chin: 3 if it isn't said. */
+  whiskers?: number
   hat?: Hat
   hatColor?: RGB
   apron?: RGB

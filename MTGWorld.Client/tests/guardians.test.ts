@@ -157,7 +157,7 @@ test('there is news of every set, and a crier in every town who tells the latest
   assert.equal(NEWS.length, SET_NAMES.length)
   const sim = new Sim(7, 0, worldSeven(), { released: 2 }), town = sim.world.sites.find(s => s.kind === 'town')!
   sim.enterTown(town)
-  const crier = () => sim.actors.filter(a => a.look === 'crier'), poster = sim.area.sites.find(s => s.name === 'Poster')!
+  const crier = () => sim.actors.filter(a => a.look.startsWith('crier/')), poster = sim.area.sites.find(s => s.name === 'Poster')!
   assert.equal(crier().length, 1)
   assert.match(crier()[0].lines[0], /Antiquities/)
   assert.match(poster.lines![0], /ANTIQUITIES/)

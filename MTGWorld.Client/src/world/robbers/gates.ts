@@ -1,6 +1,7 @@
 import type { Area, Site } from '../area.ts'
 import { firstTown } from '../first/ground.ts'
 import { windOf } from '../market/ground.ts'
+import { posted } from '../people.ts'
 import { hash2 } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { linksOf } from '../systems/links.ts'
@@ -55,4 +56,5 @@ export function atGate(sim: Sim, town: Site) {
 
 export interface Watch { name: string; look: string }
 /** Who keeps the gate of a town. */
-export const watchOf = (town: { id: number }): Watch => ({ name: `${['Wilmot', 'Hesper', 'Corbin', 'Lettice', 'Old Tam', 'Ysolde', 'Barnaby', 'Maud'][town.id % 8]} of the Watch`, look: town.id % 2 ? 'watchwoman' : 'watchman' })
+const WATCH = { m: ['Wilmot', 'Corbin', 'Barnaby', 'Tam', 'Godric', 'Humbert', 'Lewin', 'Ned'], f: ['Hesper', 'Lettice', 'Ysolde', 'Maud'] }
+export function watchOf({ id }: { id: number }): Watch { const { first, variant } = posted(id, 2, WATCH); return { name: `${first} of the Watch`, look: `watch/${variant}` } }

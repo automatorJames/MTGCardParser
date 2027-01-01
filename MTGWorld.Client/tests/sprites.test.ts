@@ -54,7 +54,7 @@ test('nothing that is held crosses a face or touches an eye, in any look, view a
     if (at) bad.push(`${HEROES[color][who >> 1].name} ${who}, ${view}, step ${step}${far ? ', far' : ''}${reach ? ', reaching' : ''}: ${at}`)
   }
   for (let trade = 0; trade < 14; trade++) for (const view of VIEWS) for (let step = 0; step < 4; step++) { const at = crossed(watched('villager', trade % 9, view, step, false, false, trade * 1000 + 100411)); if (at) bad.push(`trade ${trade}, ${view}, step ${step}: ${at}`) }
-  for (const look of ['watchman', 'guildmistress', 'smith', 'cousin', 'skeleton', 'merfolk', 'goblin', 'wizard', 'elf']) for (const view of VIEWS) for (let step = 0; step < 4; step++) { const at = crossed(watched(look as never, 0, view, step)); if (at) bad.push(`${look}, ${view}, step ${step}: ${at}`) }
+  for (const look of ['watch/21100411', 'host/32204093', 'guildmaster', 'smith', 'cousin', 'skeleton', 'merfolk', 'goblin', 'wizard', 'elf']) for (const view of VIEWS) for (let step = 0; step < 4; step++) { const at = crossed(watched(look as never, 0, view, step)); if (at) bad.push(`${look}, ${view}, step ${step}: ${at}`) }
   assert.deepEqual(bad, [])
 })
 

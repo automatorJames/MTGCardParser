@@ -470,7 +470,7 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
             var after = them.Swap(id, "sprig", new SwapDeal(offer.Id, given));
             Assert.Equal(worth, after.Player.Coins);
             Assert.Equal((day, true, day == Collectors.Friend), (after.Collector.Swaps, after.Collector.Done, after.Collector.Gift is not null));
-            Assert.Contains(after.Player.Cards.First(c => c.Name == offer.Name).Copies, c => c.How == "swapped" && c.From == "Granny Sprig");
+            Assert.Contains(after.Player.Cards.First(c => c.Name == offer.Name).Copies, c => c.How == "swapped" && c.From == "Grandpa Sprig");
             Assert.DoesNotContain(after.Player.Cards.SelectMany(c => c.Copies), c => given.Contains(c.Id));
             if (after.Collector.Offers.Count > 0)
                 Assert.Throws<RefusedException>(() => them.Swap(id, "sprig", new SwapDeal(after.Collector.Offers[0].Id, given)));
