@@ -836,7 +836,11 @@ public static class Interpreter
                 // (A note that no counter was removed is nothing done: "you may remove a counter from it. If you do" with none there.)
                 // ("Choose any number of tapped creatures they control and pay {2} for each" (Mudslide): done if that was paid, which the
                 // payment has said, not for having chosen more than can be paid for.)
-                if (optional.Effect is not Sequence { Steps: [_, .., PayCost] })
+                // "You may cast the copy. If you do, you lose 2 life" (Kaervek, the Punisher), "if you don't" (Chandra, Torch of Defiance): done if something was cast, or a
+                // land played, and not for a yes to what couldn't be paid for or had nothing to aim at.
+                if (CastsNow(optional) || optional.Effect is PlayCard { Free: true, Duration: null } or RiddenPlay { Play: { Free: true, Duration: null } })
+                    game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is SpellCast or LandPlayed);
+                else if (optional.Effect is not Sequence { Steps: [_, .., PayCost] })
                     game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 }
                         || DiscardsTheHand(optional.Effect);
                 game.LastOptionalTaker = taker;
