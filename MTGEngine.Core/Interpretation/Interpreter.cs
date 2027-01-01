@@ -1132,9 +1132,9 @@ public static class Interpreter
                     requiredPlayer = chosenDefender;
                 }
                 // "Creatures that player controls", "each creature": a rule on the players, so the creatures they control later are held to it too (611.2c).
-                if (requiredPlayer is null && PlayersWithEveryCreature(must.Objects, ctx) is { } everyone)
+                if (PlayersWithEveryCreature(must.Objects, ctx) is { } everyone)
                 {
-                    var rule = attacksThis ? $"{Game.MustAttackRule}:{named.Id.Value}:{named.ZoneChangeCount}" : Game.MustAttackRule;
+                    var rule = requiredPlayer is { } attackedOne ? Game.MustAttackPlayerRule + attackedOne.Value : attacksThis ? $"{Game.MustAttackRule}:{named.Id.Value}:{named.ZoneChangeCount}" : Game.MustAttackRule;
                     foreach (var player in everyone)
                         game.Emit(new LifeGainBanned(new LifeGainBan([player], Until(player), rule)));
                     return ctx;
@@ -4828,7 +4828,10 @@ public static class Interpreter
                 if (until is not null && PlayersWithEveryCreature(must.Objects, ctx) is { Count: > 0 } held)
                     foreach (var action in must.Actions.Where(x => x is "Attack" or "Block"))
                         game.Emit(new LifeGainBanned(new LifeGainBan(held, until, action == "Attack" ? Game.MustAttackRule : Game.MustBlockRule)));
-                foreach (var id in objects)
+                // "Creatures of the creature type of your choice" (Walking Desecration), "non-Wall creatures the active player controls" (Maddening Imp): as much a rule about any.
+                if (until is not null && must is { Goaded: null, Objects: ObjectSelector any } && RuleAboutAny(any, ctx) is { } about && ctx.Source is { } requiring)
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(requiring, 0, 0, [], until, Abilities: [new StaticAbility(must with { Objects = about, Period = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                else foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, Restrictions: must.Actions.Select(x => "Must" + x).ToImmutableList()), effect, ctx)));
                 // "Non-wall creatures the active player controls attack this turn if able. At the beginning of the next end step,
                 // destroy each of those creatures …": "those" are the creatures the requirement was put on.
@@ -7788,7 +7791,9 @@ public static class Interpreter
             return objects;
         if (objects is not { Quantifier: Quantifier.All or Quantifier.Each, Count: null, Filter: { Zone: null } filter })
             return null;
-        if (filter.Controller is { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.ThatPlayer } or Reference, Relation: "Control" } theirs)
+        if (filter.With?.Any(x => x is OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" }) == true && ctx.Game.ProcessChoice("CreatureType", ctx) is { } type)
+            filter = filter with { With = filter.With.Where(x => x is not OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" }).ToList(), Qualifiers = [.. filter.Qualifiers ?? [], new Qualifier(type, false, "CreatureType")] };
+        if (filter.Controller is { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.ThatPlayer or PlayerKind.ActivePlayer } or Reference, Relation: "Control" } theirs)
         {
             if (Resolver.Players(theirs.Player, ctx) is not [var one])
                 return null;

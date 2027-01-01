@@ -578,6 +578,9 @@ public sealed partial class Game
     /// <summary>A player's rule for a time that every creature they control attacks if able: "MustAttack", or with a planeswalker's id and incarnation, "MustAttack:12:3", that it attacks that one.</summary>
     public const string MustAttackRule = "MustAttack";
 
+    /// <summary>The same with a player's number: that every creature they control attacks that player if able ("creatures that player controls attack you if able", Taunt).</summary>
+    public const string MustAttackPlayerRule = MustAttackRule + "@";
+
     /// <summary>A player's rule for a time that every creature they control blocks if able.</summary>
     public const string MustBlockRule = "MustBlock";
 
@@ -601,6 +604,9 @@ public sealed partial class Game
         if (traits.Cant(MustAttackAPlayer) && legal.FirstOrDefault(x => x.Attacker == id && x.At.IsPlayer) is { At: { IsPlayer: true } anyone })
             return anyone;
         var rules = State.LifeGainBanList.Where(x => x.Players.Contains(creature.Controller) && x.Action is { } action && action.StartsWith(MustAttackRule, StringComparison.Ordinal)).ToList();
+        foreach (var rule in rules.Where(x => x.Action.StartsWith(MustAttackPlayerRule, StringComparison.Ordinal)))
+            if (int.TryParse(rule.Action[MustAttackPlayerRule.Length..], out var attacked) && legal.Contains((id, TargetRef.Of(new PlayerId(attacked)))))
+                return TargetRef.Of(new PlayerId(attacked));
         foreach (var rule in rules)
             if (rule.Action.Split(':') is [_, var number, var incarnation] && int.TryParse(number, out var walker) && State.Object(new ObjectId(walker)) is { } named
                 && named.ZoneChangeCount.ToString() == incarnation && legal.Contains((id, TargetRef.Of(named.Id))))

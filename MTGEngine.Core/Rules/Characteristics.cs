@@ -1341,7 +1341,7 @@ public sealed record Characteristics(
 
     /// <summary>Whether <paramref name="held"/> is a rule about whatever fits it, made for a time by a spell or ability (Interpreter.IsRuleAboutAny).</summary>
     static bool IsHeldRule(TemporaryEffect held) =>
-        held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or CantBeTargeted or MayPlayFrom }] };
+        held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or MustCombat or CantBeTargeted or MayPlayFrom }] };
 
     /// <summary>Whether a permanent states nothing: its card has no static ability, and it was given none.</summary>
     static bool StatesNothing(GameState state, GameObject source)
