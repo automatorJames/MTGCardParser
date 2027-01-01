@@ -720,7 +720,10 @@ public static class Interpreter
                         continue;
                     // "You may put a land card from your hand onto the battlefield" with none there (Growth Spiral), "you may
                     // discard a card" with an empty hand: nothing to choose, so nothing to ask.
-                    if (NothingToChoose(optional.Effect, ctx, chooser))
+                    // (But "you may discard your hand. If you do, draw two cards" with an empty hand is a choice: a hand of no cards can be
+                    // discarded (the rulings of Narset, Jeskai Waymaster, and Moonveil Regent). Only "draw that many cards" makes it pointless.)
+                    if (DiscardsTheHand(optional.Effect) ? state.Player(chooser).Hand.Count == 0 && (!LineText.TryGetValue(optional, out var handLine) || handLine.Contains("that many", StringComparison.OrdinalIgnoreCase))
+                        : NothingToChoose(optional.Effect, ctx, chooser))
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(MayText.TryGetValue(optional, out var ownSentence) ? ownSentence : Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
@@ -834,7 +837,8 @@ public static class Interpreter
                 // ("Choose any number of tapped creatures they control and pay {2} for each" (Mudslide): done if that was paid, which the
                 // payment has said, not for having chosen more than can be paid for.)
                 if (optional.Effect is not Sequence { Steps: [_, .., PayCost] })
-                    game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
+                    game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 }
+                        || DiscardsTheHand(optional.Effect);
                 game.LastOptionalTaker = taker;
                 if (game.LastOptionalTaken)
                     game.NoteDoneThisTurn();
@@ -7933,6 +7937,9 @@ public static class Interpreter
     }
 
     static bool FlipsCoin(Effect effect) => effect is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(x => x is FlipCoin);
+
+    /// <summary>"Discard your hand", which a player with no cards in it can do too.</summary>
+    static bool DiscardsTheHand(Effect effect) => effect is Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" }, Filter: null };
 
     /// <summary>What "any player may" do, done by the one player who does.</summary>
     static Effect DoneBy(Effect effect, Selector player) => (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(effect, node => node switch
