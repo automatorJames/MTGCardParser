@@ -5925,8 +5925,9 @@ public static class Interpreter
                     && delayed is { When: PhaseEvent, Effect: Sacrifice { Objects: Reference { Binding: null, Text: "it" } } })
                     return ctx;
                 // "Exile {this}. Return it … at the beginning of the next end step" (Ghost Council of Orzhova) of one that died in response: not exiled, it stays there.
+                // Nor is one that something else had exiled by then returned (Aetherling).
                 if (acted is { Count: 0 } && ctx.Affected is not null && delayed is { When: PhaseEvent, Effect: ChangeZone { Objects: Self, To.Zone: nameof(Zone.Battlefield) } }
-                    && ctx.Source is { } notExiled && state.Object(notExiled) is { Zone: not Zone.Exile })
+                    && ctx.Source is not null)
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 // The return applies only to the same Undiscovered Paradise that made mana.
