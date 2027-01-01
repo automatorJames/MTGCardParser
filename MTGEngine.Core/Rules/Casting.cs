@@ -1961,6 +1961,10 @@ public sealed partial class Game
     {
         switch (KeywordAbilities.CostOf(cost))
         {
+            // "You may pay eight {e} rather than pay the mana cost" (Nissa, Worldsoul Speaker): it was read as no mana, and cost nothing.
+            case PayMana { Symbols.Count: > 0 } energies when energies.Symbols.All(IsEnergy):
+                actions.Add(new PayCost(energies));
+                return true;
             case PayMana symbols:
                 mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(x));
                 return true;
