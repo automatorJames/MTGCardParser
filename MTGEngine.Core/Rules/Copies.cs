@@ -37,7 +37,9 @@ public sealed partial class Game
             var copied = original.Card with { IsToken = true };
             Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack,
                 // (A copy of a spell isn't cast (707.10), though it keeps what was chosen and paid for.)
-                CastWith: original.CastWith?.Remove("Cast"))));
+                CastWith: original.CastWith?.Remove("Cast"),
+                // "A copy of a permanent spell becomes a token": it enters with the x the spell was cast with, and the type chosen for it.
+                Choices: original.Choices?.Where(x => x.Key is GameObject.PaidX or "CreatureType").ToImmutableDictionary() is { Count: > 0 } chosen ? chosen : null)));
             var copy = item with { Id = State.NextStackId, Controller = controller, Source = id, Spell = id, Description = $"copy of {item.Description}" };
             if ((newTargets || i >= asked) && RetargetFor(copy, controller) is { } targets)
                 copy = copy with { Targets = targets, TargetCounts = _lastTargetCounts };
