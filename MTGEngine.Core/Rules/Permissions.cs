@@ -810,7 +810,9 @@ public sealed partial class Game
             }
             // "Cast this spell only before the combat damage step", "only before attackers are declared": earlier in the turn than that step.
             case "Before" when timing.Phase is { } point:
-                return (point.Phase is "Combat" or "CombatPhase" ? Step.BeginCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } before && State.Step < before;
+                return (point.Phase is "Combat" or "CombatPhase" ? Step.BeginCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } before && State.Step < before
+                    // (In a second combat of the turn attackers have been declared already; "only during combat before blockers are declared" is said of each combat.)
+                    && (!BegunThisTurn(before) || obj.Card.Abilities.OfType<ActivationLimits>().Any(x => x.Timings.Contains(timing) && x.Timings.Any(t => t is { Kind: "During", Phase.Phase: "Combat" or "CombatPhase" })));
             // "Cast this spell only after combat": later in the turn than combat.
             // (The declaring opens its step, so "only after blockers are declared" allows the rest of that step too: Aleatory.)
             case "After" when timing.Phase is { Phase: "DeclareBlockers" or "DeclareAttackers" } declared:
@@ -820,6 +822,16 @@ public sealed partial class Game
             default:
                 return false;
         }
+    }
+
+    /// <summary>Whether this step has begun already in the turn, in this combat or an earlier one.</summary>
+    bool BegunThisTurn(Step step)
+    {
+        var all = State.GameEventList;
+        for (var i = all.Count - 1; i >= 0 && all[i] is not TurnBegan; i--)
+            if (all[i] is StepBegan began && began.Step == step)
+                return true;
+        return false;
     }
 
     /// <summary>Whether the game is in the named phase or step now ("Turn" is always).</summary>
