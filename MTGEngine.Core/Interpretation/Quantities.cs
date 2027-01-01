@@ -1168,6 +1168,8 @@ public static class Conditions
     public static bool? Evaluate(Condition condition, EffectContext ctx)
     {
         var state = ctx.State;
+        // How the source was cast is known of it as it was, whatever became of its card (Archangel of Wrath killed and returned to hand with her triggers on the stack).
+        IEnumerable<GameObject> OfItself(Selector spell) => spell is null or Self && Interpreter.SourceAsItWas(ctx) is { } itWas ? [itWas] : null;
         switch (condition)
         {
             case null:
@@ -1245,7 +1247,7 @@ public static class Conditions
                 var noColored = spent.Amount is Fixed { Value: 0 } && spent.Exactly && spent.Color == "Colored";
                 // "If mana from a treasure was spent to activate this ability" (Jetmir's Fixer): asked of the ability resolving.
                 var ability = spent.For is SelfAbility ? state.Stack.FirstOrDefault(x => x.Id == ctx.Game?.ResolvingItem) : null;
-                var objects = spent.For is SelfAbility ? [] : Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || (none || noColored) && x.Zone == Zone.Stack)).ToList();
+                var objects = spent.For is SelfAbility ? [] : (OfItself(spent.For) ?? Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object)).Where(x => x is not null && (x.SpentToCast is not null || (none || noColored) && x.Zone == Zone.Stack)).ToList();
                 if (objects.Count == 0 && ability is null)
                     return false;
                 var pool = (ability is not null ? ability.SpentToActivate : objects[0].SpentToCast) ?? ManaPool.Empty;
@@ -1271,7 +1273,7 @@ public static class Conditions
             // "If it was kicked twice": both of its kickers, or its multikicker twice.
             case WasCastWith { Twice: true, How: "Kicked" } twice:
             {
-                var kicked = Resolver.Objects(twice.Spell, ctx).Select(state.Object).Where(x => x is not null)
+                var kicked = (OfItself(twice.Spell) ?? Resolver.Objects(twice.Spell, ctx).Select(state.Object)).Where(x => x is not null)
                     .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
                 return kicked.Count == 0 ? null : kicked.Any(x => x.WasCastWith("Kicked2")) != twice.Negated;
             }
@@ -1279,7 +1281,7 @@ public static class Conditions
             {
                 // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there;
                 // a spell countered before "if that spell was kicked" is asked, as it last was on the stack.
-                var objects = Resolver.Objects(cast.Spell, ctx).Select(state.Object).Where(x => x is not null)
+                var objects = (OfItself(cast.Spell) ?? Resolver.Objects(cast.Spell, ctx).Select(state.Object)).Where(x => x is not null)
                     .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastOnStackOf(x.Id) is { } spellWas && spellWas.ZoneChangeCount == x.ZoneChangeCount - 1 ? spellWas
                         : x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
                 // "If this spell's additional cost was paid": the optional one, recorded as it was (Casting.PlanAdditional).

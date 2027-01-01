@@ -6719,6 +6719,14 @@ public static class Interpreter
         && source == id && state.Object(id) is { } obj && obj.ZoneChangeCount != then && !game.MovedWhileResolving(id);
 
     /// <summary>
+    /// The resolving trigger's or ability's source as it last was on the battlefield, where it is another object since: "when this creature enters, if
+    /// it was kicked" (Archangel of Wrath) means the creature that entered (608.2h), wherever its card is by now. Null where it is still that one.
+    /// </summary>
+    internal static GameObject SourceAsItWas(EffectContext ctx) =>
+        ctx is { Game: { } game, Source: { } source } && SourceIsAnother(game, ctx.State, source) && ctx.State.LastKnownOf(source) is { } known
+        && ctx.State.Stack.First(x => x.Id == game.ResolvingItem) is var item && known.ZoneChangeCount == (item.Kind == StackKind.Triggered ? item.SourceZoneChanges : item.SourceOncePaid) ? known : null;
+
+    /// <summary>
     /// The same of a trigger that isn't about its source leaving: "when this creature deals combat damage to a player, exile it and the top
     /// card of your library" (Jeskai Infiltrator) doesn't find one that has died since; "when this creature dies, exile it" does.
     /// </summary>
