@@ -16,6 +16,7 @@ namespace MTGRulesIR.Lowering;
 /// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
 /// (Biomantic Mastery): not the same one twice. "Each opponent discards a card, loses 2 life, and exiles the top three cards of their library"
 /// (Malboro): each opponent's library.
+/// "Whenever a player casts …, each other player draws a card" (Zenith Chronicler): others than who cast it.
 /// "At the beginning of your upkeep, enchanted permanent's controller sacrifices a nonland permanent …, then that player loses 1 life" (Strangling Grasp): who sacrificed.
 /// </summary>
 public static class ThePlayerMeant
@@ -57,9 +58,15 @@ public static class ThePlayerMeant
         if (abilities.Count > 0 && abilities.All(x => x is SpellAbility) && _whoseTurn.IsMatch(text))
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability,
                 node => node is Reference { Binding: null, Text: "that player" or "the player" } ? new PlayerSelector(PlayerKind.ActivePlayer) : node)).ToList();
-        abilities = abilities.Select(InTheirTurn).ToList();
+        abilities = abilities.Select(InTheirTurn).Select(ThanTheCaster).ToList();
         return _another.IsMatch(text) ? abilities.Select(TheOther).ToList() : abilities;
     }
+
+    /// <summary>"Whenever a player casts their first multicolored spell each turn, each other player draws a card" (Zenith Chronicler): than the one who cast it.</summary>
+    static Ability ThanTheCaster(Ability ability) =>
+        ability is TriggeredAbility { Trigger: SpellCastEvent { Caster: PlayerSelector { Kind: PlayerKind.AnyPlayer } }, Effect: { } done } trigger
+            ? trigger with { Effect = (Effect)SelfReferenceRepair.Rewrite(done, node => node is PlayerSelector { Kind: PlayerKind.EachOtherPlayer, Of: null } ? new PlayerSelector(PlayerKind.EachOpponent, new PlayerSelector(PlayerKind.ControllerOf, new Reference(null, "ThatSpell"))) : node) }
+            : ability;
 
     static Ability InTheirTurn(Ability ability) =>
         ability is TriggeredAbility { Trigger: SpellCastEvent { Spell: ObjectSelector { Filter.Qualifiers: { } said } }, Effect: { } effect } trigger

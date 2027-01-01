@@ -393,6 +393,8 @@ public sealed class CorpusLowering
         abilities = DamageSourceIt.Restore(abilities, line.SourceText.FormattedText);
         // "Another target creature blocks it this turn": the creature targeted before, not the card (BlocksWhom).
         abilities = BlocksWhom.Restore(abilities, line.SourceText.FormattedText);
+        // "Blocks a creature, destroy both creatures" (BothOfThem). "When excess damage is dealt … this way" in a spell (WhenThisWay).
+        abilities = WhenThisWay.Restore(BothOfThem.Restore(abilities, line.SourceText.FormattedText));
         // "That player reveals …, then draws a card": the player, not you (SharedSubject).
         abilities = SharedSubject.Restore(abilities, line.SourceText.FormattedText);
         // "If it was a creature": as it last was (PastTenseKind).
