@@ -1491,6 +1491,9 @@ public static class Conditions
                         return null;
                     return asked.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent ? each.All(x => x == true) : each.Any(x => x == true);
                 }
+                // "You choose a nonland card from it. Exile that card. If the card's mana value is 1 or less" (Soul Search) with no such card: no mana value, not 0.
+                if (compare.Count is CharacteristicOf { Of: ObjectSelector { Quantifier: Quantifier.Those } those } && Resolver.Objects(those, ctx).Count == 0)
+                    return false;
                 var count = Quantities.Evaluate(compare.Count, ctx);
                 // "If that player has more life than each other player" (Battle Angels of Tyr): than each player other than that one.
                 var threshold = compare is { Count: LifeTotal { Player: { } whose }, Threshold: LifeTotal { Player: PlayerSelector { Kind: PlayerKind.EachOtherPlayer } } } && Resolver.Players(whose, ctx) is [var one]
