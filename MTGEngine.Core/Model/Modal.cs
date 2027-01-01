@@ -33,6 +33,8 @@ public static class Modal
         for (var i = 0; i < list.Count; i++)
         {
             var ability = UnderItsCondition(list[i]);
+            if (i + 1 < list.Count && list[i + 1] is Mode)
+                ability = ModesLast(ability);
             // Spree: "+ {1} — …" modes, one or more chosen, each adding its cost. Tiered: "• fira — {2} — …", one chosen, adding its cost.
             if (ability is KeywordLine spree && spree.Keywords.Select(k => CardDefinition.Normalize(k.Keyword)).FirstOrDefault(k => k is "Spree" or "Tiered") is { } costed)
             {
@@ -169,6 +171,13 @@ public static class Modal
     /// </summary>
     static Ability UnderItsCondition(Ability ability) =>
         ability is TriggeredAbility { Effect: Conditional { If: { } when, Then: ChooseModes choose, Else: null } } trigger ? trigger with { Effect = choose, If = trigger.If ?? when } : ability;
+
+    /// <summary>
+    /// "Whenever you scry, choose one and Glorfindel gets +1/+1 until end of turn": the modes, which are chosen as it goes on the stack, are
+    /// done after what else the sentence says. Before it they weren't seen, and none was ever chosen.
+    /// </summary>
+    static Ability ModesLast(Ability ability) =>
+        EffectOf(ability) is Sequence { Steps: [ChooseModes choose, Pump also] } ? WithEffect(ability, new Sequence([also, choose])) : ability;
 
     public const string DifferentPlayersMark = "apart";
 
