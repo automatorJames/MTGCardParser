@@ -391,6 +391,8 @@ public sealed class CorpusLowering
         // "Create two Devil tokens. They have '…'": the quoted ability goes on the tokens (TokenAbilities).
         // "It deals 3 damage instead": the card, not the creature it deals damage to (DamageSourceIt).
         abilities = DamageSourceIt.Restore(abilities, line.SourceText.FormattedText);
+        // "Another target creature blocks it this turn": the creature targeted before, not the card (BlocksWhom).
+        abilities = BlocksWhom.Restore(abilities, line.SourceText.FormattedText);
         // "That player reveals …, then draws a card": the player, not you (SharedSubject).
         abilities = SharedSubject.Restore(abilities, line.SourceText.FormattedText);
         // "If it was a creature": as it last was (PastTenseKind).
