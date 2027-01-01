@@ -5689,7 +5689,7 @@ public sealed partial class Game
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = TriggerX(trigger);
-                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0, bound: bindings);
+                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: true, bound: bindings);
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
