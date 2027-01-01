@@ -40,7 +40,7 @@ Eldrazi Temple	ok	Eldrazi_Temple_gives_two_for_colorless_Eldrazi_alone
 Throne of Eldraine	fixed	Throne_of_Eldraine_pays_for_monocolored_spells_of_its_color_and_draws_for_that_color	engine: its four mana were counted as one when a cost was paid with it
 Shang-Chi, Master of Kung Fu	ok	Shang_Chi_lets_new_creatures_act_and_makes_mana_for_creatures_abilities	
 Kotis, Sibsig Champion	ok	Kotis_Sibsig_Champion_casts_a_creature_from_the_graveyard_once_each_of_your_turns	
-Lurrus of the Dream-Den	fixed	Lurrus_of_the_Dream_Den_casts_a_cheap_permanent_from_the_graveyard_once_each_of_your_turns	engine: a card with {X} could be cast from the graveyard for any X. Companion not played: a match has no cards outside the game for it
+Lurrus of the Dream-Den	fixed	Lurrus_of_the_Dream_Den_casts_a_cheap_permanent_from_the_graveyard_once_each_of_your_turns Each_companion_is_fetched_with_lands A_companion_is_offered_only_to_a_starting_deck_that_is_as_it_asks	engine: a card with {X} could be cast from the graveyard for any X. lowering: the companion line was not read; it is revealed before the game and put into the hand for {3}
 Enkira, Hostile Scavenger	ok	Enkira_Hostile_Scavenger_must_be_blocked_while_equipped Enkira_Hostile_Scavenger_attacks_with_two_zombies_to_be_indestructible	
 Revelation	ok	Revelation_shows_both_hands_and_is_alone_in_the_world	
 Solemnity	fixed	Solemnity_keeps_counters_from_players_and_permanents_but_planeswalkers Experience_counters_are_counters_a_player_gets	engine: a player got experience and rad counters all the same
@@ -127,7 +127,7 @@ The Masamune	ok	The_Masamune_strikes_first_forces_a_block_and_doubles_deaths
 Eldrazi Conscription	ok	Eldrazi_Conscription_makes_an_annihilator	
 Dagger of the Worthy	ok	Dagger_of_the_Worthy_afflicts	
 Armguard Familiar	ok	Armguard_Familiar_wards_itself_and_its_wearer	
-Kaheera, the Orphanguard	ok	Kaheera_the_Orphanguard_leads_five_kinds	companion not played: a match has no cards outside the game for it
+Kaheera, the Orphanguard	fixed	Kaheera_the_Orphanguard_leads_five_kinds Each_companion_is_fetched_with_lands A_companion_is_offered_only_to_a_starting_deck_that_is_as_it_asks	lowering: the companion line was not read; it is revealed before the game and put into the hand for {3}
 Brenard, Ginger Sculptor	ok	Brenard_Ginger_Sculptor_bakes_golems_of_the_dead	
 Goblin King	ok	Goblin_King_leads_all_other_goblins_over_mountains	
 Brothers Yamazaki	ok	Brothers_Yamazaki_stand_in_pairs Brothers_Yamazaki_help_each_other_across_the_table	

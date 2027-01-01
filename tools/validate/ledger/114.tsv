@@ -75,7 +75,7 @@ Emrakul, the Aeons Torn	ok	Emrakul_the_Aeons_Torn_brings_another_turn_and_annihi
 The Tarrasque	ok	The_Tarrasque_fights_as_it_attacks The_Tarrasque_is_warded_by_ten_mana The_Tarrasque_put_down_uncast_has_neither_haste_nor_ward	
 Wolverine, Fierce Fighter	ok	Wolverine_Fierce_Fighter_fights_and_heals_with_each_new_wound	
 Edgar, King of Figaro	ok	Edgar_King_of_Figaro_draws_for_artifacts Edgar_King_of_Figaro_wins_the_first_flip_of_each_turn	
-Keruga, the Macrosage	ok	Keruga_the_Macrosage_draws_for_your_dear_permanents	
+Keruga, the Macrosage	fixed	Keruga_the_Macrosage_draws_for_your_dear_permanents Each_companion_is_fetched_with_lands A_companion_is_offered_only_to_a_starting_deck_that_is_as_it_asks	lowering: the companion line was not read; it is revealed before the game and put into the hand for {3}
 Plagon, Lord of the Beach	fixed	Plagon_Lord_of_the_Beach_draws_for_the_sturdy_and_lets_them_hit	lowering: "toughness greater than its power" compared with Plagon's own power
 Mana Cache	ok	Mana_Cache_stores_what_lands_were_left_untapped	
 Tesak, Judith's Hellhound	ok	Tesak_Judiths_Hellhound_is_unleashed_or_not Tesak_Judiths_Hellhound_unleashes_other_Dogs_and_makes_mana_for_the_pack	

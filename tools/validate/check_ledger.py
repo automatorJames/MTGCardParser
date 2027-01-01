@@ -8,9 +8,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 number, parcel = sys.argv[1:3]
-# (A row may name a play of LooseEndsTests too, which went back to cards already done.)
+# (A row may name a play of LooseEndsTests too, which went back to cards already done, or of CompanionTests.)
 # (R07 is no parcel: the leads of castcheck and abilitycheck, played in LeadsTests. Give it a file of "## Card" lines made from its ledger.)
-source = "\n\n".join((root / f"MTGEngine.CardTests/Parcels/{x}.cs").read_text(encoding="utf-8-sig").replace("\r\n", "\n") for x in ("LeadsTests" if number == "R07" else f"Parcel{number}Tests", "LooseEndsTests"))
+source = "\n\n".join((root / f"MTGEngine.CardTests/Parcels/{x}.cs").read_text(encoding="utf-8-sig").replace("\r\n", "\n") for x in ("LeadsTests" if number == "R07" else f"Parcel{number}Tests", "LooseEndsTests", "CompanionTests"))
 # A test is its attributes, its signature and its body, up to the next attribute at the same depth.
 tests = {}
 for block in re.split(r"\n\n(?=(?:    ///[^\n]*\n)*    \[(?:Fact|Theory))", source)[1:]:

@@ -2651,17 +2651,6 @@ public sealed class Parcel111Tests : CardPlay
             "Name a card other than a basic land", "\"Plains\" isn't the name of a card other than a basic land. Name a card other than a basic land"], asked);
     }
 
-    [Fact(Skip = "fault: lowering: a companion can't be chosen, nor put into the hand for {3}; no card's companion line is read")]
-    public void Zirda_as_a_companion_comes_from_outside_the_game_for_three()
-    {
-        var game = Open("outside Zirda, the Dawnwaker");
-        Pool(game, "{3}");
-        game.Emit(new PriorityGiven(P0));
-        var fetch = Assert.Single(game.LegalActions(P0), x => x is not PassPriority);
-        game.Take(fetch, P0);
-        Assert.Equal((Zone.Hand, 0), (In(game, Id(game, "Zirda, the Dawnwaker")), game.P0().Pool.Total));
-    }
-
     [Theory]
     [InlineData("y", "Bear field")]
     [InlineData("n", "Bear grave")]

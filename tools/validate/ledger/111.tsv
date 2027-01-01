@@ -121,7 +121,7 @@ Magus of the Moat	ok	Blazing_Archon_and_Magus_of_the_Moat_hold_attackers_off
 Vantress Gargoyle	ok	Vantress_Gargoyle_counts_their_graveyard_and_my_hand Vantress_Gargoyle_mills_a_card_of_each_player	
 Orcish Conscripts	ok	Orcish_Conscripts_attack_with_two_others Orcish_Conscripts_block_with_two_others	
 Mirri, Weatherlight Duelist	ok	Mirri_Weatherlight_Duelist_lets_one_creature_block_and_one_attack	
-Zirda, the Dawnwaker	open	Zirda_the_Dawnwaker_makes_my_abilities_cheaper	lowering: a companion cannot be chosen or put into the hand for {3} (no card's companion line is read); the other lines are right
+Zirda, the Dawnwaker	fixed	Zirda_the_Dawnwaker_makes_my_abilities_cheaper Each_companion_is_fetched_with_lands A_companion_is_offered_only_to_a_starting_deck_that_is_as_it_asks	lowering: no card's companion line was read; a companion is revealed before the game and put into the hand for {3}
 Kami of Jealous Thirst	ok	Kami_of_Jealous_Thirst_drains_for_nothing_after_three_draws	
 Qiqirn Merchant	ok	Qiqirn_Merchant_draws_three_for_less_with_towns Qiqirn_Merchant_loots	
 Mariposa Military Base	ok	Mariposa_Military_Base_draws_for_less_with_rad_counters	
