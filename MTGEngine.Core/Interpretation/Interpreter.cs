@@ -3207,7 +3207,10 @@ public static class Interpreter
                         continue;
                     // ("Under their owners' control": each its own owner's. "Return the exiled card to the battlefield under its owner's
                     // control": the card's, not the source's - an unbound "its" is the card moving.)
-                    var under = change.UnderControlOf is PlayerSelector { Kind: PlayerKind.OwnerOf, Of: null or Reference { Binding: null, Text: "their" or "its" } } ? obj.Owner : controller ?? (zone == Zone.Battlefield ? ctx.Controller : null);
+                    // ("Return each of them to the battlefield under its owner's control" (Semester's End, Sudden Salvation): "its" and "their"
+                    // by the name the cards go by, and not the owner of the first of them for all.)
+                    var under = change.UnderControlOf is PlayerSelector { Kind: PlayerKind.OwnerOf, Of: var whoseOwner } && (whoseOwner is null or Reference { Binding: null, Text: "their" or "its" }
+                        || whoseOwner is Reference { Binding: { } theMoved } && theMoved == (change.Objects as Reference)?.Binding || whoseOwner is Reference { Binding: { } theChosen } && theChosen == (change.Objects as ObjectSelector)?.Binding) ? obj.Owner : controller ?? (zone == Zone.Battlefield ? ctx.Controller : null);
                     ObjectId? attachTo = host is { } worn && worn != id ? host : null;
                     PlayerId? attachToPlayer = null;
                     if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && onto is ObjectSelector { Quantifier: Quantifier.Any } each)
