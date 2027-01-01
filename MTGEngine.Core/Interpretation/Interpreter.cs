@@ -7041,6 +7041,9 @@ public static class Interpreter
         // "You may play a card exiled with {this}" (Raphael, Most Attitude), "you may cast an instant or sorcery spell from among them" (Muse
         // Vortex): one of those, whichever it is.
         var oneOfThose = play.Card is ObjectSelector { Quantifier: Quantifier.Any, Count: null, Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.ExiledWith or Relation.Among });
+        // "You may play up to two of those cards until the end of your next turn" (March of Reckless Joy): any of them, until two are played.
+        var most = play is { Duration: not null, Card: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 and var played }, UpTo: true } } ? played : 1;
+        oneOf |= most > 1;
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
@@ -7068,7 +7071,7 @@ public static class Interpreter
                 game.GrantPlay(play, owned.ToImmutableList(), owned.Key.Value, ctx, rider: rider);
             return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
         }
-        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: (oneOf || oneOfThose) && cards.Count > 1);
+        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: (oneOf || oneOfThose) && cards.Count > most, most: most);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 

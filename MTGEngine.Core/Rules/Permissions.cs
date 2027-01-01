@@ -38,6 +38,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
 
     /// <summary>"By waterbending {x} rather than paying its mana cost" (Hama, the Bloodbender): the cost is one that artifacts and creatures tapped help pay.</summary>
     public bool Waterbent { get; init; }
+
+    /// <summary>"Up to two of those cards": how many cards may still be played under that grant.</summary>
+    public int Left { get; init; } = 1;
 }
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
@@ -108,7 +111,7 @@ public sealed partial class Game
         }
     }
 
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false)
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false, int most = 1)
     {
         // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
         if (cards.Any(id => State.Object(id) is { } made && IsCardCopy(made)))
@@ -231,7 +234,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self, Grant = grant, Waterbent = Waterbends(play.ByPaying) }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self, Grant = grant, Left = most, Waterbent = Waterbends(play.ByPaying) }));
     }
 
     /// <summary>

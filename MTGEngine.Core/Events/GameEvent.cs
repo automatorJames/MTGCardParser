@@ -227,8 +227,8 @@ public sealed record CostChangeCreated(CostChange Change) : GameEvent;
 /// <summary>"The next spell you cast this turn costs {1} less": that spell was cast.</summary>
 public sealed record CostChangeUsed(CostChange Change) : GameEvent;
 public sealed record PermissionGranted(PlayPermission Permission) : GameEvent;
-/// <summary>The play permissions <paramref name="Source"/> gave are over: all of them, or those of the one grant ("you may play one of those cards", one having been played).</summary>
-public sealed record PermissionRevoked(ObjectId Source, int? Grant = null) : GameEvent;
+/// <summary>The play permissions <paramref name="Source"/> gave are over: all of them, or those of the one grant ("you may play one of those cards", one having been played). With <paramref name="Left"/>, that one goes on for so many more cards.</summary>
+public sealed record PermissionRevoked(ObjectId Source, int? Grant = null, int Left = 0) : GameEvent;
 public sealed record ShieldCreated(PreventionShield Shield) : GameEvent;
 public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
 public sealed record DamagePrevented(ObjectId? Source, TargetRef Target, int Amount) : GameEvent;
@@ -1086,6 +1086,9 @@ public static class Reducer
 
             case PermissionGranted granted:
                 return state with { Permissions = state.PermissionList.Add(granted.Permission) };
+
+            case PermissionRevoked { Left: > 0 } used:
+                return state with { Permissions = state.PermissionList.Select(p => p.Source == used.Source && p.Grant == used.Grant ? p with { Left = used.Left } : p).ToImmutableList() };
 
             case PermissionRevoked revoked:
                 return state with { Permissions = state.PermissionList.RemoveAll(p => p.Source == revoked.Source && (revoked.Grant is null || p.Grant == revoked.Grant)) };

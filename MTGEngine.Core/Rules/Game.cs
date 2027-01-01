@@ -3431,7 +3431,6 @@ public sealed partial class Game
                 var landPermission = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player) : null;
                 var landOnce = landPermission?.Once;
                 var landOneOf = landPermission is { OneOf: true, Source: { } landGranter } ? landGranter : (ObjectId?)null;
-                var landGrant = landPermission?.Grant;
                 // "Each land played this way enters tapped."
                 MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
@@ -3441,7 +3440,7 @@ public sealed partial class Game
                     GainAsPlayed(usedBy, land.Card, player);
                 }
                 if (landOneOf is { } landRevoking)
-                    Emit(new PermissionRevoked(landRevoking, landGrant));
+                    Emit(new PermissionRevoked(landRevoking, landPermission.Grant, landPermission.Left - 1));
                 return;
             case CastSpell { Alternative: SuspendCast } suspend:
                 Suspend(suspend.Card, player);
@@ -3475,7 +3474,7 @@ public sealed partial class Game
                 if (perType.Types is { Count: > 0 } castAs && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new ChoiceMade(player, perType.Prompt, castAs.Count == 1 ? castAs[0] : castAs[Math.Clamp(Decide(new ChooseOne(player, "Cast it as a spell of which type?", castAs)).Index, 0, castAs.Count - 1)]));
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
-                    Emit(new PermissionRevoked(revoking, permitted.Grant));
+                    Emit(new PermissionRevoked(revoking, permitted.Grant, permitted.Left - 1));
                 if (State.Object(cast.Card) is { Zone: Zone.Stack })
                     foreach (var used in once)
                     {
