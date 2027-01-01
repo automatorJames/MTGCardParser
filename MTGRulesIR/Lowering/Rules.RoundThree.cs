@@ -112,7 +112,9 @@ public sealed partial class Lowerer
         // (Energy is paid beside the mana, which is none.)
         Rule<G.PlayCard>((g, ctx) => g.ByPaying?.GetResolvedValue() is G.ByPayingOther { Payment: G.InsteadOfMana.EnergyEqualToManaValue }
             ? new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), false, new PayMana(["{0}"]), DurationOf(Lower(g.Period, ctx)), Extra: new PayEnergy(new CharacteristicOf(new Self(), "ManaValue")))
-            : new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), g.Free is not null, g.ByPaying is null ? null : LowerAs<Cost>(g.ByPaying, ctx), DurationOf(Lower(g.Period, ctx))));
+            : new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), g.Free is not null, g.ByPaying is null ? null : LowerAs<Cost>(g.ByPaying, ctx),
+                // ("You may play them this turn without paying their mana costs": the period is said before the price.)
+                DurationOf(Lower(g.Period, ctx)) ?? DurationOf(Lower(g.Free?.Period, ctx))));
         Rule<G.IsOfType>((g, ctx) =>
         {
             List<IrNode> nodes = LowerAll(g.Kind, ctx);
