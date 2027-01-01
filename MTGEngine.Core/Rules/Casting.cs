@@ -1413,7 +1413,8 @@ public sealed partial class Game
         {
             if (obj.Card.IsLand)
             {
-                if (State.Player(player).LandsPlayedThisTurn < LandPlays(player))
+                // (A land can't be played, for any reason, when it isn't that player's turn: 305.3.)
+                if (State.ActivePlayer == player && State.Player(player).LandsPlayedThisTurn < LandPlays(player) && !Forbidden(player, obj))
                 {
                     _playingLand = true;
                     MoveToZone(card, Zone.Battlefield, player);

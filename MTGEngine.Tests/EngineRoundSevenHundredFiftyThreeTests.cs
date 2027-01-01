@@ -94,7 +94,7 @@ public sealed class EngineRoundSevenHundredFiftyThreeTests
         }
     }
 
-    static (Game Game, Commander You, ObjectId Card) Word(CardDefinition chosen, bool mountain = true, bool floating = false)
+    static (Game Game, Commander You, ObjectId Card) Word(CardDefinition chosen, bool mountain = true, bool floating = false, bool theirTurn = false)
     {
         var you = new Commander();
         var game = Started(you, new PassiveAgent());
@@ -107,6 +107,8 @@ public sealed class EngineRoundSevenHundredFiftyThreeTests
         if (floating)
             game.Emit(new ManaAdded(P1, Color.Red, 1));
         Settle(game);
+        if (theirTurn)
+            game.Emit(new TurnBegan(game.State.Turn + 1, P1));
         game.Take(game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == word), P0);
         Settle(game);
         return (game, you, card);
@@ -133,12 +135,15 @@ public sealed class EngineRoundSevenHundredFiftyThreeTests
         Assert.Equal(1, game.State.Player(P1).Pool.Of(Color.Red));
     }
 
-    [Fact]
-    public void ALandIsPlayed()
+    [Theory]
+    [InlineData(true, Zone.Battlefield)]
+    // (Never in another player's turn, whatever an effect says: 305.3.)
+    [InlineData(false, Zone.Hand)]
+    public void ALandIsPlayedInTheirTurn(bool theirTurn, Zone zone)
     {
-        var (game, _, forest) = Word(Cards.Basic("Forest"), mountain: false);
+        var (game, _, forest) = Word(Cards.Basic("Forest"), mountain: false, theirTurn: theirTurn);
 
-        Assert.Equal(Zone.Battlefield, game.State.Object(forest).Zone);
+        Assert.Equal(zone, game.State.Object(forest).Zone);
         Assert.Equal(P1, game.State.Object(forest).Controller);
     }
 }
