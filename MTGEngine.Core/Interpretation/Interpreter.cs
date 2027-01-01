@@ -5660,7 +5660,7 @@ public static class Interpreter
                 // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
                 // "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn": likewise.
                 // ("Scry 3 at the beginning of your first upkeep", said before the game's first turn: whichever turn that is.)
-                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } && state.Turn > 0 || delayed.When is SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }
+                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } or CombatEncounterEvent || delayed.When is PhaseEvent { At.Next: false } && state.Turn > 0 || delayed.When is SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }
                     || delayed.When is EitherEvent { Events: var either } && either.Any(x => x is SpellCastEvent { NextThisTurn: true }) ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
@@ -5772,7 +5772,9 @@ public static class Interpreter
                     : null;
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
                 int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
-                    && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat : null;
+                    && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat
+                    // "Whenever this creature blocks or becomes blocked by a creature this combat": this one alone.
+                    : delayed.When is CombatEncounterEvent ? Game.CombatsBegun(state) : null;
                 // … and the binding that named them names all of them then too; an effect naming two bindings ("destroy the other
                 // creature …, put a +1/+1 counter on the first creature") keeps each.
                 var carried = bound is { Count: > 1 } || named.Count > 1 ? named.Where(b => ctx.Binds.TryGetValue(b, out var held) && held.Count > 0).ToImmutableDictionary(b => b, b => ctx.Binds[b]) : null;
@@ -5781,7 +5783,7 @@ public static class Interpreter
                 foreach (var way in MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<Qualifier>().Where(x => x is { Vocabulary: "AffectedThisWay", Negated: false }).Select(x => ThisWayKey(x.Quality)).Distinct())
                     if (ctx.Binds.TryGetValue(way, out var doneThisWay) && doneThisWay.Count > 0)
                         carried = (carried ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(way, doneThisWay);
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat,
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Repeats: delayed.When is CombatEncounterEvent, Subjects: all, AtCombat: atCombat,
                     Bindings: carried is { Count: > 0 } ? carried : null) { NotInTurn = delayed.When is PhaseEvent { At.LaterTurn: true } ? state.Turn : null }));
                 return ctx;
             }

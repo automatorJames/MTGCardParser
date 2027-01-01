@@ -435,6 +435,14 @@ public static partial class Triggers
             // "If it regenerates this way": no trigger; the regeneration does it (Game.Destroy).
             if (when is NamedEvent { Kind: Game.RegeneratedThisWay })
                 continue;
+            // "Unless you pay {r}, whenever this creature blocks or becomes blocked by a creature this combat, that creature gains first strike" (Goblin Flotilla): once for each.
+            if (when is CombatEncounterEvent encounter)
+            {
+                if (delayed.AtCombat is null || delayed.AtCombat == Game.CombatsBegun(after))
+                    foreach (var (other, met) in Encounters(encounter, evt, source with { Controller = delayed.Controller }, after))
+                        yield return new PendingTrigger(source, new TriggeredAbility(when, delayed.Effect), other, delayed.Controller, delayed, Bound: met);
+                continue;
+            }
             // "On your next turn" is the turn of whoever set the trigger up, whoever the card that did belongs to: a stolen Meandering
             // Towershell, back in its owner's exile, returned in its owner's turn.
             var matchSource = delayed.When is PhaseEvent ? source with { Controller = delayed.Controller } : source;
