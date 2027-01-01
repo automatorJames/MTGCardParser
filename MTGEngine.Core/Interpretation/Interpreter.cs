@@ -5991,6 +5991,11 @@ public static class Interpreter
                     && choosingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is ChooseEffect { From: [ObjectSelector { Filter.With: { } amongFound }] } && amongFound.Any(r => r is Related { Relation: Relation.Among })))
                 {
                 }
+                // "Search target opponent's library for an instant or sorcery card. You may cast that card without paying its mana cost. Then
+                // that player shuffles" (Knowledge Exploitation): it's cast from there, or stays there.
+                else if (searchedBy is not null && search.Ending is null && game.ResolvingItem is { } castingId && state.Stack.FirstOrDefault(x => x.Id == castingId) is { } castingItem
+                    && castingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PlayCard { Card: ObjectSelector { Quantifier: Quantifier.Those } }))
+                    return ctx;
                 else if (search.Ending is not (Exile or ChangeZone))
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);
