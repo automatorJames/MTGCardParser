@@ -26,6 +26,29 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// The largest X, from <paramref name="most"/> on, that a spell which costs less for what it targets can be paid for with a target there is for that X
+    /// ("costs {3} less to cast if it targets a creature whose controller has eight or more cards in their graveyard. Gain control of target creature
+    /// with mana value X", Lullmage's Domination; Torch Breath).
+    /// </summary>
+    int ForACheaperTarget(GameObject obj, PlayerId player, ManaCost xCost, int most, bool convoke, ManaPayment.Purpose purpose)
+    {
+        if (PossibleTargets(obj, player) is null)
+            return most;
+        for (var x = Math.Min(most + 10, XAskedUpTo); x > most; x--)
+            if (PaidForATarget(obj, player, xCost, x, convoke, purpose))
+                return x;
+        return most;
+    }
+
+    bool PaidForATarget(GameObject obj, PlayerId player, ManaCost xCost, int x, bool convoke, ManaPayment.Purpose purpose) =>
+        PossibleTargets(obj, player, x) is { } targets && targets.Values.All(slot => slot.Count > 0)
+        && ManaPayment.CanPay(State, player, CostToCast(ForX(obj, x), player, xCost.WithX(x), targets), convoke, purpose with { X = x });
+
+    /// <summary>Whether a spell that costs less for what it targets can be paid for with this X; any other can be paid for with what it was offered for.</summary>
+    bool PaidForSomeTarget(GameObject obj, PlayerId player, int x) =>
+        PossibleTargets(obj, player) is null || PaidForATarget(obj, player, XCostOf(obj.Card), x, HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
+
+    /// <summary>
     /// The largest X a permission allows a card to be cast for ("a permanent spell with mana value 2 or less from your
     /// graveyard", Lurrus of the Dream-Den); null where it asks nothing of it.
     /// </summary>

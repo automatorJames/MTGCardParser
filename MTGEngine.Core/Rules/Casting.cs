@@ -190,7 +190,7 @@ public sealed partial class Game
             ? Enumerable.Range(0, maxX + 1).Where(n => !Forbidden(player, obj, n)).ToList() : null;
         // "Counter target spell with mana value x": the X's there is a target for.
         if (maxX > 0 && alternative == -1 && !free && card.ManaCost.X > 0 && PlainSlots(card) is { Length: > 0 } aimedSlots && NamesX(aimedSlots) && !card.SpellEffects.Any(e => e is ModalEffect))
-            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => TargetsAvailable(SpellSlots(card), player, id, n)).ToList();
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => TargetsAvailable(SpellSlots(card), player, id, n) && PaidForSomeTarget(obj, player, n)).ToList();
         // "You may cast this spell as though it had flash if x is 3 or less" (Silver Scrutiny).
         if (!free && maxX > 0 && _offered && FlashForX(obj, player) is { } quick)
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(quick).ToList();
@@ -1062,13 +1062,13 @@ public sealed partial class Game
     /// less if it targets a tapped creature") counts when some choice would earn it; the cost is judged again with the
     /// targets chosen.
     /// </summary>
-    Dictionary<IrNode, ImmutableList<TargetRef>> PossibleTargets(GameObject obj, PlayerId player)
+    Dictionary<IrNode, ImmutableList<TargetRef>> PossibleTargets(GameObject obj, PlayerId player, int x = 0)
     {
         if (!obj.Card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && MTGRulesIR.Lowering.NodeWalker.Nodes(x.Modification).Concat(x.Condition is null ? [] : MTGRulesIR.Lowering.NodeWalker.Nodes(x.Condition)).Any(n => n is Targets)))
             return null;
         var targets = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
         foreach (var slot in SpellSlots(obj.Card))
-            targets[slot.Selector] = TargetSlots.Candidates(slot, this, player, obj.Id);
+            targets[slot.Selector] = TargetSlots.Candidates(slot, this, player, obj.Id, x);
         return targets;
     }
 

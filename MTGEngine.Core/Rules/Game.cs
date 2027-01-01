@@ -2354,7 +2354,7 @@ public sealed partial class Game
         // (What is tapped to waterbend {X} pays for as much of it as X is.)
         while (x < XAskedUpTo && ManaPayment.CanPay(State, player, CostToCast(ForX(obj, x + 1), player, xCost.WithX(x + 1), null), convoke, purpose with { X = x + 1 }))
             x++;
-        return PayableAsPriced(obj, player, xCost, x, convoke, purpose);
+        return ForACheaperTarget(obj, player, xCost, PayableAsPriced(obj, player, xCost, x, convoke, purpose), convoke, purpose);
     }
 
     int PayableX(GameObject obj, PlayerId player, int max) => Math.Max(0, PayableXOrNone(obj, player, max));
