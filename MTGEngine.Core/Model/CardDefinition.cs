@@ -62,7 +62,7 @@ public sealed record CardDefinition(
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             // (Not "at the beginning of each player's upkeep, if this card is suspended, …", nor "… if this card is exiled with a scream
             // counter on it, …": the card's own, from exile.)
-            .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) && !Triggers.WorksFromExile(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
+            .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) && !Triggers.WorksFromExile(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect) { TargetsThen = true }) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = LimitPlaces.Set(Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null)).ToImmutableList();
         abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());

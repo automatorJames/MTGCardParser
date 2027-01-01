@@ -6042,6 +6042,9 @@ public static class Interpreter
                 // spell" is bound by the event when it happens, not by anything now.)
                 var boundByEvent = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.When).OfType<ObjectSelector>().Where(x => x.Quantifier != Quantifier.Target).Select(x => x.Binding).Where(b => b is not null).ToHashSet();
                 var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null && !boundByEvent.Contains(b)).Distinct().ToList();
+                // (Nor what it will target once it triggers: "target creature you control deals damage equal to its power", Feral Encounter.)
+                if (delayed.TargetsThen == true)
+                    named.RemoveAll(b => !ctx.Binds.ContainsKey(b) && MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Target } aimed && aimed.Binding == b));
                 var bound = named.Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
                 // "When that creature dies this turn": what the trigger itself names comes first; named but not chosen
                 // (an illegal target, "up to one" with none), it sets up nothing.
