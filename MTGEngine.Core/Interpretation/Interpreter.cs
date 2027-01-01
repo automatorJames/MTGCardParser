@@ -1201,6 +1201,12 @@ public static class Interpreter
                 game.ExcessToController = false;
                 // (A source that blinked still deals the damage, as it last existed.)
                 var sources = damage.Source is null or Self ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
+                // "When this aura enters, enchanted creature deals damage equal to its power …" (Pain for All), with that creature killed in
+                // response: it deals it as it last was (608.2h). The Aura came off it then, and has gone too.
+                if (sources.Count == 0 && damage.Source is ObjectSelector { Quantifier: Quantifier.Attached } && ctx.Source is { } wornBy
+                    && ctx.State.Object(wornBy) is not { Zone: Zone.Battlefield, AttachedTo: not null } && ctx.State.LastKnownOf(wornBy)?.AttachedTo is null
+                    && ctx.State.AttachedAsLeft?.Where(x => x.Value.Any(a => a.Id == wornBy)).Select(x => x.Key).ToList() is [var lastWornBy])
+                    sources = [lastWornBy];
                 // "Channel — {x}{g}{g}, discard this card: it deals x damage …": "it" is the card, wherever discarding put it.
                 if (sources.Count == 0 && damage.Source is Reference { Binding: null, Text: "it" or "this" } && ctx.Source is { } card && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 })
                     sources = [card];

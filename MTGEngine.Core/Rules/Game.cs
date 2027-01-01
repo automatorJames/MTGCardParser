@@ -6662,21 +6662,25 @@ public sealed partial class Game
     /// What a damage source deals damage with, and who controls it: as it is now on the battlefield or the stack, or, for a permanent that
     /// has since left the battlefield, as it last existed there (608.2h): Archangel of Wrath killed in response to its
     /// kicker triggers still deals their damage with lifelink, and so does a dead creature that "deals damage equal to its power"
-    /// (Stalking Vengeance), a token too. A card that has moved again since is a new object and has no such past.
+    /// (Stalking Vengeance), a token too. That is so only for an effect that speaks of the permanent: a card that deals damage with no ability
+    /// resolving, or that an ability found in a graveyard (Selfless Exorcist), is a new object and has no such past (400.7).
     /// </summary>
     (Characteristics Traits, PlayerId? By) Dealer(ObjectId? source)
     {
         if (source is not { } id)
             return default;
-        if (State.Object(id) is not { } dealer)
-            return (State.LastKnownTraitsOf(id), State.LastKnownOf(id)?.Controller);
-        if (dealer.Zone is Zone.Battlefield or Zone.Stack)
+        var dealer = State.Object(id);
+        if (dealer is { Zone: Zone.Battlefield or Zone.Stack })
             return (Characteristics.Of(State, dealer), dealer.Controller);
-        var item = State.Stack.LastOrDefault(x => x.Id == _resolvingItem);
+        if (State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is not { } item)
+            return (null, dealer?.Controller);
+        // What the trigger is about ("whenever another creature you control dies, it deals …"), wherever its card has gone since; a token has ceased to exist.
+        if (dealer is null || item.Source != id && item.Subject?.Object == id)
+            return (State.LastKnownTraitsOf(id), (State.LastKnownOf(id) ?? dealer)?.Controller);
         // "{R}, {T}, sacrifice this creature: it deals 1 damage to any target": an activated ability notes no count of its source's; it
         // is the permanent that has left the battlefield just once since.
-        // "Whenever another creature you control dies, it deals damage equal to its power": not the ability's own source, and it has left just once too.
-        var was = item?.Source != id || item is { Kind: StackKind.Activated, SourceZoneChanges: < 0 } ? dealer.ZoneChangeCount - 1 : item.SourceZoneChanges;
+        // So is another than the ability's source ("enchanted creature deals damage equal to its power …", Pain for All).
+        var was = item.Source != id || item is { Kind: StackKind.Activated, SourceZoneChanges: < 0 } ? dealer.ZoneChangeCount - 1 : item.SourceZoneChanges;
         return was >= 0 && dealer.ZoneChangeCount != was && State.LastKnownOf(id) is { } last && last.ZoneChangeCount == was
             ? (State.LastKnownTraitsOf(id), last.Controller)
             : (null, dealer.Controller);
