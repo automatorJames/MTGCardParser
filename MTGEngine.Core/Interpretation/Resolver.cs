@@ -270,6 +270,10 @@ public static partial class Resolver
         }
     }
 
+    /// <summary>"Equipped creature or a creature you control named …": what this is attached to, or one other of a kind.</summary>
+    internal static bool IsHostOrAnother(Union either) =>
+        either is { Conjunction: Connective.Or, Members: [ObjectSelector { Quantifier: Quantifier.Attached }, ObjectSelector { Quantifier: Quantifier.Any, Count: null or Fixed { Value: 1 } }] };
+
     /// <summary>
     /// The objects an effect acts on: as <see cref="Objects"/>, except that "a" or "an" in an effect ("return another
     /// creature you control to its owner's hand", "exile a card at random from your graveyard") is one of them, chosen
@@ -323,6 +327,13 @@ public static partial class Resolver
             return pool.GroupBy(id => ctx.State.Object(id)?.Controller ?? ctx.Controller)
                 .SelectMany(g => g.Count() <= 1 ? g.ToImmutableList() : Choose(g.ToImmutableList(), 1, false, ctx with { Controller = g.Key }))
                 .ToImmutableList();
+        }
+        // "Equipped creature or a creature you control named vecna gets +x/+x" (Hand of Vecna): one of them, as the effect's controller
+        // chooses, whoever controls the equipped one.
+        if (selector is Union { Conjunction: Connective.Or } hostOr && IsHostOrAnother(hostOr) && ctx.Game is not null)
+        {
+            var pool = hostOr.Members.SelectMany(x => Objects(x is ObjectSelector another ? another with { Binding = null } : x, ctx)).Distinct().ToImmutableList();
+            return pool.Count <= 1 ? pool : Choose(pool, 1, false, ctx);
         }
         // "Put two cards from a single graveyard on the bottom of their owner's library": all from one player's, whose is
         // the controller's choice among those with enough, and which ones too.
