@@ -364,6 +364,13 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
+    /// <summary>
+    /// Whether something attached is there as an aura: printed as one, or made one by an effect, as a bestowed creature is
+    /// (Kestia, the Cultivator). Whatever is attached is an aura, an equipment or a fortification, and the other two are told by the card.
+    /// </summary>
+    internal static bool IsAuraOnIt(GameObject attached) =>
+        attached.Card.IsAura || !attached.Card.IsEquipment && !attached.Card.IsFortification && !attached.Card.IsArtifact;
+
     public static readonly ImmutableHashSet<string> Designations = ["Haunted", "RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "Manifested", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
@@ -379,7 +386,7 @@ public static class Filters
             // A card in exile haunts it, as it is now.
             "Haunted" => state is not null && state.All.Any(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}"),
             "Fortified" => Attached(x => x.Card.IsFortification),
-            "Enchanted" => Attached(x => x.Card.IsAura),
+            "Enchanted" => Attached(IsAuraOnIt),
             "FaceDown" => obj.FaceDown,
             "Manifested" => obj.Chosen("Manifested") is not null,
             "FaceUp" => !obj.FaceDown,
@@ -407,7 +414,7 @@ public static class Filters
                     && Matches(state, goaded, obj, x.Source.Controller, x.Source.Id, ctx: EffectContext.Snapshot(state, x.Source.Controller, x.Source.Id))),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             // One that has left the battlefield: as it last was there, what was attached to it since fallen off.
-            "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CountersInAll > 0 || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
+            "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CountersInAll > 0 || Attached(x => x.Card.IsEquipment || IsAuraOnIt(x) && x.Controller == obj.Controller),
             _ => false,
         };
     }

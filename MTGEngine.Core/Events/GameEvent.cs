@@ -494,7 +494,7 @@ public static class Reducer
                 if (moved.From == Zone.Battlefield)
                 {
                     // What was attached to it falls off before anything can ask whether it was modified.
-                    var was = state.Battlefield.Any(x => x.AttachedTo == obj.Id && (x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller))
+                    var was = state.Battlefield.Any(x => x.AttachedTo == obj.Id && (x.Card.IsEquipment || Filters.IsAuraOnIt(x) && x.Controller == obj.Controller))
                         ? obj with { Choices = (obj.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(Filters.ModifiedAsItLeft, "true") } : obj;
                     next = next with
                     {
