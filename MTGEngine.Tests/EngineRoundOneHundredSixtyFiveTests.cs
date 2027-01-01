@@ -130,7 +130,7 @@ public sealed class EngineRoundOneHundredSixtyFiveTests
             Put(game, Cards.Named("Goblin Assassin"), 0);
             Settle(game);
 
-            var lost = game.Log.Skip(before).OfType<MTGEngine.Core.ChoiceMade>().Where(x => x.Prompt == "flip" && x.Choice == "lost").Select(x => x.Player).ToList();
+            var lost = game.Log.Skip(before).OfType<MTGEngine.Core.ChoiceMade>().Where(x => x.Prompt == "flip" && x.Choice == "tails").Select(x => x.Player).ToList();
             Assert.Equal(lost.Contains(P1), Where(game, theirs) == Zone.Graveyard);
             Assert.Equal(lost.Contains(P0) ? 1 : 2, game.State.Battlefield.Count(x => x.Controller == P0 && x.Card.Types.Contains("Creature")));
             outcomes.Add(lost.Count);

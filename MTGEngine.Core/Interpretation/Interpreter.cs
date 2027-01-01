@@ -4429,9 +4429,9 @@ public static class Interpreter
                 List<TargetRef> tails = [];
                 foreach (var player in flippers)
                 {
-                    var autoWin = game.FirstCoinFlipWins(player) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == player && c.Prompt == "flip");
+                    var autoWin = WinsFirstFlips(game, state, player);
                     var heads = autoWin || Coin(game, player, "your coin");
-                    game.Emit(new ChoiceMade(player, "flip", heads ? "heads" : "tails"));
+                    game.Emit(new ChoiceMade(player, "flip", autoWin ? "won" : heads ? "heads" : "tails"));
                     game.TakesAChance(player, "coins");
                     if (!heads)
                         tails.Add(TargetRef.Of(player));
@@ -4459,8 +4459,8 @@ public static class Interpreter
                 var stake = Math.Max(1, stakes.Stake);
                 for (var round = 0; round < 30 && !game.State.Over; round++)
                 {
-                    var won = Coin(game, ctx.Controller, "for the stakes");
-                    game.Emit(new ChoiceMade(ctx.Controller, "flip", won ? "heads" : "tails"));
+                    var won = WinsFirstFlips(game, game.State, ctx.Controller) || Coin(game, ctx.Controller, "for the stakes");
+                    game.Emit(new ChoiceMade(ctx.Controller, "flip", won ? "won" : "lost"));
                     game.TakesAChance(ctx.Controller, "coins");
                     var (winner, loser) = won ? (ctx.Controller, opponent) : (opponent, ctx.Controller);
                     game.ChangeLife(winner, stake, "gain", ctx.Source);
@@ -4566,7 +4566,7 @@ public static class Interpreter
                 // many times or until you lose a flip, whichever comes first": that many, stopping at the first lost.
                 var flips = flip.Count is null || asChosen ? (flip.UntilLost ? 64 : 1) : Math.Clamp(Quantities.Evaluate(flip.Count, ctx) ?? 0, 0, 64);
                 // "The first time you flip one or more coins each turn, those coins come up heads and you win those flips."
-                var autoWin = game.FirstCoinFlipWins(flipper) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == flipper && c.Prompt == "flip");
+                var autoWin = WinsFirstFlips(game, state, flipper);
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
                 var (wins, losses, chanced) = (0, 0, false);
                 for (var n = 0; n < flips; n++)
@@ -4576,8 +4576,8 @@ public static class Interpreter
                     var won = autoWin || Coin(game, flipper);
                     game.WonLastFlip = won;
                     game.LastOptionalTaken = won;
-                    // (Of a coin called heads or tails nobody wins or loses the flip, 705.2.)
-                    game.Emit(new ChoiceMade(flipper, "flip", CalledByItsFaces.TryGetValue(flip, out _) ? won ? "heads" : "tails" : won ? "won" : "lost"));
+                    // (Of a coin called heads or tails nobody wins or loses the flip, 705.2, but for one whose flip Edgar has them win.)
+                    game.Emit(new ChoiceMade(flipper, "flip", !autoWin && CalledByItsFaces.TryGetValue(flip, out _) ? won ? "heads" : "tails" : won ? "won" : "lost"));
                     // (Five coins are flipped together; "until you lose a flip", one after another.)
                     if (flip.UntilLost || !chanced)
                         game.TakesAChance(flipper, "coins");
@@ -4989,11 +4989,12 @@ public static class Interpreter
             {
                 var flipper = coin.Player is null ? ctx.Controller : Resolver.Players(coin.Player, ctx).FirstOrDefault(ctx.Controller);
                 var objects = Resolver.Objects(each, ctx);
+                var autoWin = WinsFirstFlips(game, state, flipper);
                 List<TargetRef> tails = [];
                 foreach (var id in objects)
                 {
-                    var heads = Coin(game, flipper, state.Object(id)?.Card.Name ?? "it");
-                    game.Emit(new ChoiceMade(flipper, "flip", heads ? "heads" : "tails"));
+                    var heads = autoWin || Coin(game, flipper, state.Object(id)?.Card.Name ?? "it");
+                    game.Emit(new ChoiceMade(flipper, "flip", autoWin ? "won" : heads ? "heads" : "tails"));
                     if (!heads)
                         tails.Add(TargetRef.Of(id));
                 }
@@ -7870,6 +7871,10 @@ public static class Interpreter
         var count = Quantities.Evaluate(counted.Count, ctx) ?? 1;
         return pool.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList();
     }
+
+    /// <summary>"The first time you flip one or more coins each turn, those coins come up heads and you win those flips" (Edgar), those called heads or tails included.</summary>
+    static bool WinsFirstFlips(Game game, GameState state, PlayerId flipper) =>
+        game.FirstCoinFlipWins(flipper) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == flipper && c.Prompt == "flip");
 
     /// <summary>
     /// One coin flipped by <paramref name="flipper"/> from the game's random stream: whether it came up heads (for a flip

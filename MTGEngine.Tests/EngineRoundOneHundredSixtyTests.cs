@@ -103,7 +103,7 @@ public sealed class EngineRoundOneHundredSixtyTests
         return walker;
     }
 
-    static int FlipsWon(Game game) => game.Log.OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip" && x.Choice == "won");
+    static int Heads(Game game) => game.Log.OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip" && x.Choice == "heads");
 
     /// <summary>Attacks with every creature it may; never blocks; records the blocks it was offered (none asked: no block was legal).</summary>
     sealed class CombatRecorder : IDecisionMaker
@@ -204,7 +204,7 @@ public sealed class EngineRoundOneHundredSixtyTests
         ActivateLast(game, ral);
 
         Assert.Equal(5, game.Log.OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip"));
-        Assert.Equal(FlipsWon(game), game.ExtraTurns.Count(x => x == P0));
+        Assert.Equal(Heads(game), game.ExtraTurns.Count(x => x == P0));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class EngineRoundOneHundredSixtyTests
         ActivateLast(game, ral);
 
         Assert.Equal(5, game.Log.OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip"));
-        Assert.Equal(FlipsWon(game), game.TurnsToSkip.GetValueOrDefault(P1));
+        Assert.Equal(Heads(game), game.TurnsToSkip.GetValueOrDefault(P1));
     }
 
     // --- Opponents who blight ------------------------------------------------------------------------------------------

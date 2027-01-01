@@ -89,7 +89,7 @@ public sealed class EngineRoundOneHundredSixtyFourTests
     [Fact]
     public void TwoHeadedGiantGainsDoubleStrikeForTwoHeadsAndMenaceForNone()
     {
-        // Over many seeds: two coins won is double strike, none is menace, one is neither.
+        // Over many seeds: two heads is double strike, none is menace, one is neither.
         var outcomes = new HashSet<int>();
         for (var seed = 1; seed <= 40; seed++)
         {
@@ -101,7 +101,7 @@ public sealed class EngineRoundOneHundredSixtyFourTests
             game.Emit(new AttackersDeclared(P0, [giant]));
             Settle(game);
 
-            var won = game.Log.Skip(flipsBefore).OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip" && x.Choice == "won");
+            var won = game.Log.Skip(flipsBefore).OfType<MTGEngine.Core.ChoiceMade>().Count(x => x.Prompt == "flip" && x.Choice == "heads");
             var traits = Characteristics.Of(game.State, game.State.Object(giant));
             Assert.Equal(won == 2, traits.HasKeyword("DoubleStrike"));
             Assert.Equal(won == 0, traits.HasKeyword("Menace"));

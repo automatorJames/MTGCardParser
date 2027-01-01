@@ -2639,6 +2639,44 @@ public sealed class Parcel062Tests : CardPlay
         Assert.Equal(made, TapFor(game, Put(game, "Adarkar Wastes"), color));
     }
 
+    [Theory]
+    [InlineData(false, "L", "NY", 0)]
+    [InlineData(true, "LL", "YY", 2)]
+    public void Rakdos_s_coins_come_up_heads_with_Edgar(bool edgar, string coins, string alive, int lucky)
+    {
+        var game = Open();
+        if (edgar) Put(game, "Edgar, King of Figaro");
+        var (luck, foe) = (Put(game, "Chance Encounter"), Foe(game));
+        Settle(game);
+        Toss(game, coins);
+        var rakdos = Enter(game, "Rakdos, the Showstopper");
+        Assert.Equal((alive, lucky), (Alive(game, foe, rakdos), Counters(game, luck, "luck")));
+    }
+
+    [Theory]
+    [InlineData("W", 21, 19, 1)]
+    [InlineData("L", 19, 21, 0)]
+    public void Game_of_Chaos_is_won_or_lost(string coin, int mine, int theirs, int lucky)
+    {
+        var game = Open("P1", yes: false, theyDo: false);
+        var luck = Put(game, "Chance Encounter");
+        Toss(game, coin);
+        Cast(game, "Game of Chaos");
+        Assert.Equal(((mine, theirs), lucky), (Lives(game), Counters(game, luck, "luck")));
+    }
+
+    [Fact]
+    public void Ral_Zarek_s_five_coins_are_all_won_with_Edgar()
+    {
+        var game = Open();
+        Put(game, "Edgar, King of Figaro");
+        var (luck, ral) = (Put(game, "Chance Encounter"), Put(game, "Ral Zarek"));
+        Count(game, ral, "loyalty", 7);
+        Toss(game, "LLLLL");
+        Pay(game, ral, "", "flip five coins");
+        Assert.Equal((5, 5), (Counters(game, luck, "luck"), game.ExtraTurns.Count));
+    }
+
     [Fact]
     public void Ral_Zarek_s_five_coins_are_won_by_nobody()
     {
