@@ -96,9 +96,9 @@ public sealed partial class Game
     /// <summary>
     /// 303.4f: what an aura card put onto the battlefield by an effect, with nothing said about what it's attached to,
     /// enchants: an object or player it could enchant, chosen by the player who'll control it. Null for both when there's
-    /// nothing it could enchant (it then stays where it is).
+    /// nothing it could enchant (it then stays where it is). Never one of <paramref name="together"/>, which enter at the same time as it.
     /// </summary>
-    internal (ObjectId? Object, PlayerId? Player) ChooseEnteringHost(GameObject aura, PlayerId controller)
+    internal (ObjectId? Object, PlayerId? Player) ChooseEnteringHost(GameObject aura, PlayerId controller, IReadOnlyCollection<ObjectId> together = null)
     {
         List<TargetRef> options = [];
         if (aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault() is { Target: ObjectSelector { Filter: { } allowed } }
@@ -109,7 +109,7 @@ public sealed partial class Game
             options.AddRange(State.PlayersInGame.Where(p => !opponentsOnly || p != controller).Select(TargetRef.Of));
         }
         else
-            options.AddRange(State.Battlefield.Where(x => CouldEnchant(aura, x, controller)).Select(x => TargetRef.Of(x.Id)));
+            options.AddRange(State.Battlefield.Where(x => together?.Contains(x.Id) != true && CouldEnchant(aura, x, controller)).Select(x => TargetRef.Of(x.Id)));
         if (options.Count == 0)
             return (null, null);
         var chosen = options.Count == 1 ? options[0] : Decide(new ChooseTargets(controller, $"Choose what {aura.Card.Name} enchants", options.ToImmutableList(), 1, 1)).FirstOffered(options, options[0]);

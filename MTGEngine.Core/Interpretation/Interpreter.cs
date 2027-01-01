@@ -3061,6 +3061,8 @@ public static class Interpreter
                 var eachChooses = onto is ObjectSelector { Quantifier: Quantifier.Any };
                 ObjectId? host = onto is not null && !eachChooses && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
                 HashSet<ObjectId> stayed = [];
+                // ("Return all artifact and enchantment cards": an aura can't enchant what enters along with it, 303.4f, Open the Vaults.)
+                HashSet<ObjectId> comeTogether = zone == Zone.Battlefield ? [.. objects.Where(x => state.Object(x) is not { Zone: Zone.Battlefield })] : null;
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
@@ -3104,7 +3106,7 @@ public static class Interpreter
                     if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && enters.Card.IsAura && !obj.FaceDown && !faceDown && change.States?.Contains(Game.NonAura) != true)
                     {
                         if (attachTo is null && onto is null)
-                            (attachTo, attachToPlayer) = game.ChooseEnteringHost(enters, under ?? obj.Controller);
+                            (attachTo, attachToPlayer) = game.ChooseEnteringHost(enters, under ?? obj.Controller, comeTogether);
                         // "Put it onto the battlefield attached to that player" (a curse searched for).
                         else if (attachTo is null && onto is PlayerSelector cursed && Resolver.Players(cursed, ctx) is [var enchantedPlayer, ..])
                             attachToPlayer = enchantedPlayer;
