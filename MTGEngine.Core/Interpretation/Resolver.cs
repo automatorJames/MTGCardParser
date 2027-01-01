@@ -555,6 +555,9 @@ public static partial class Resolver
             }
             case ObjectSelector { Quantifier: Quantifier.Those } those:
             {
+                // "Where x is the power of the card you exiled" (Flesh // Blood), read as "any" of those: whatever it is and wherever it has gone.
+                if (those.Filter is { Kinds: [{ Value: nameof(ObjectKind.Any) }], Qualifiers: null, With: null, Zone: null, Controller: null })
+                    those = those with { Filter = null };
                 // "Return the chosen cards": what a "choose …" picked, whatever was acted on since (even none).
                 var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is not null ? ctx.Chosen : null;
                 // "Exile a face-down permanent you control face up: you may play that card this turn" (Primordial Mist): nothing done yet, what the cost took.
