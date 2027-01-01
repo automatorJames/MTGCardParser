@@ -555,9 +555,12 @@ public sealed record Characteristics(
         // 613.6: what a later layer's static reaches is judged on the types and colors the layers before it left: "creatures you
         // control get +1/+1" pumps an enchantment Opalescence made a creature, Bad Moon what Darkest Hour made black, and
         // "nonartifact creatures get -1/-1" spares a creature made an artifact (The Flesh Is Weak).
-        if (withStatics && obj.Zone == Zone.Battlefield && (!types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes) || !colors.SetEquals(card.Colors)))
+        // ("Equipped creature is every creature type" (Runed Stalactite), said as changeling, is such a change too: it makes a goblin of it for Goblin King.)
+        var everyCreatureType = withStatics && !card.Keywords.Contains("Changeling")
+            && statics.Any(x => x.Effect is Animate { AllCreatureTypes: true } || x.Effect is Pump { Remove: false, Keywords: { } given } && given.Any(k => k.Keyword == "Changeling"));
+        if (withStatics && obj.Zone == Zone.Battlefield && (everyCreatureType || !types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes) || !colors.SetEquals(card.Colors)))
         {
-            var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes, Colors = colors } };
+            var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes, Colors = colors, Keywords = everyCreatureType ? card.Keywords.Add("Changeling") : card.Keywords } };
             statics.RemoveAll(x => x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(x.Effect, x.Source) is null
                 && !SaidWithATypeChange(x.Effect, x.Objects, x.Source, typeChangers) && !Reaches(x, retyped));
             foreach (var late in StaticEffects(state))
