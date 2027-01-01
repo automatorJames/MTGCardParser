@@ -44,6 +44,13 @@ public static class NextCast
                 case LabeledAbility { Ability: TriggeredAbility triggered } labeled:
                     result[^1] = labeled with { Ability = triggered with { Effect = Join(triggered.Effect, later) } };
                     break;
+                // "Grand summon — {t}: add one mana of any color. When you next cast a creature spell this turn, …" (Yuna, Grand Summoner).
+                case FlavorAbility { Ability: ActivatedAbility activated } named:
+                    result[^1] = named with { Ability = activated with { Effect = Join(activated.Effect, later) } };
+                    break;
+                case FlavorAbility { Ability: TriggeredAbility triggered } named:
+                    result[^1] = named with { Ability = triggered with { Effect = Join(triggered.Effect, later) } };
+                    break;
                 default:
                     result.Add(new SpellAbility(later));
                     break;
