@@ -1882,6 +1882,9 @@ public sealed record Characteristics(
             // "Cards in graveyards lose all abilities": cards in a named zone other than the battlefield.
             ObjectSelector { Quantifier: Quantifier.All } selector when InZone(selector) is not null => true,
             // "All cards that aren't on the battlefield, spells, and permanents are colorless": with no controller, everyone's.
+            // ("Permanent spells you control": whose they are may be said as a predicate, Secret Arcade.)
+            ObjectSelector { Quantifier: Quantifier.All, Filter: { Zone: null, Controller: null, With: [CastBy { Player: PlayerSelector { Kind: PlayerKind.You }, Relation: "Control", From: null, During: null } yours], Kinds: [{ Value: "Spell" }] } said } spells =>
+                ReachesElsewhere(spells with { Filter = said with { With = null, Controller = new Controlled(yours.Player) } }),
             ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null or { Count: 0 }, Zone: null, Kinds: [{ Value: "Spell" or "Card" } kind], Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You } } } filter } =>
                 (filter.Qualifiers ?? []) is var qualities
                 && (kind.Value == "Spell" || qualities.Any(x => x is { Quality: NotOnTheBattlefield, Negated: false }))
@@ -1913,9 +1916,9 @@ public sealed record Characteristics(
                 obj.Zone == zone && !obj.FaceDown
                 && (selector.Filter.Qualifiers ?? []).All(x => obj.Card.Types.Contains(x.Quality) != x.Negated)
                 && owner switch { PlayerKind.You => obj.Owner == source.Controller, PlayerKind.EachOpponent => obj.Owner != source.Controller, _ => true },
-            ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var named, Controller: var controlled } } when ReachesElsewhere(objects) =>
+            ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var named, Controller: var controlled, With: var theirs } } when ReachesElsewhere(objects) =>
                 (named ?? []) is var qualities
-                && (kind == "Spell" ? obj.Zone == Zone.Stack && (controlled is null || obj.Controller == source.Controller)
+                && (kind == "Spell" ? obj.Zone == Zone.Stack && (controlled is null && theirs is not { Count: > 0 } || obj.Controller == source.Controller)
                     : obj.Zone is Zone.Hand or Zone.Library or Zone.Graveyard or Zone.Exile && (controlled is null || obj.Owner == source.Controller))
                 && !obj.FaceDown
                 && qualities.All(x => x.Quality switch
