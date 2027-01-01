@@ -108,7 +108,7 @@ Venom, Eddie Brock	ok	Venom_feeds_on_the_dead_and_learns_from_villains
 Taborax, Hope's Demise	ok	Taborax_grows_as_followers_die	
 Overgrowth Elemental	ok	Overgrowth_Elemental_mourns_its_kin	
 Uglúk of the White Hand	fixed	Ugluk_rises_over_dead_orcs	glyph: "uglúk instead" was read as a name, so three counters were put
-Barbflare Gremlin	ok	Barbflare_Gremlin_makes_lands_give_more_and_burn	
+Barbflare Gremlin	fixed	Barbflare_Gremlin_makes_lands_give_more_and_burn The_mana_added_as_a_land_is_tapped_pays_for_a_spell	engine: the added mana was not counted on when a spell is paid for automatically
 Reservoir Kraken	ok	Reservoir_Kraken_is_held_by_a_creature_of_the_opponent Reservoir_Kraken_is_warded	
 Rayne, Academy Chancellor	ok	Rayne_draws_when_you_or_yours_are_aimed_at	
 Carrion Wurm	fixed	Carrion_eaters_are_fed_by_any_player	engine: "any player may exile three cards from their graveyard" was offered to nobody in combat

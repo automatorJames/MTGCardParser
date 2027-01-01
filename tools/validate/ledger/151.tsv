@@ -102,7 +102,7 @@ Dwarven Driller	ok	Dwarven_Driller_destroys_a_land_unless_its_controller_takes_t
 Vectis Dominator	ok	Vectis_Dominator_taps_a_creature_unless_two_life_are_paid	
 Even the Odds	ok	Even_the_Odds_can_be_cast_only_with_fewer_creatures	
 Confront the Assault	ok	Confront_the_Assault_can_be_cast_only_while_a_creature_attacks_you	
-Sea Troll	ok	Sea_Troll_regenerates_once_it_has_fought_a_blue_creature	
+Sea Troll	fixed	Sea_Troll_regenerates_once_it_has_fought_a_blue_creature Sea_Troll_asks_what_color_it_met_as_they_met	engine: whether the other creature is blue was asked as it is now, not as they met
 Gilt-Blade Prowler	ok	Gilt_Blade_Prowler_draws_for_a_life_once_you_have_discarded	
 Mister Immortal	ok	Mister_Immortal_returns_tapped_from_the_graveyard_or_exile	
 Phyrexian Purge	ok	Phyrexian_Purge_costs_three_life_for_each_target	

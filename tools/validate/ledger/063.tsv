@@ -120,6 +120,6 @@ Giant-Man, Gargantuan Genius	ok	Giant_Man_gives_green_mana_for_each_strong_creat
 Hollowhenge Overlord	ok	Hollowhenge_Overlord_breeds_a_Wolf_for_each_Wolf_or_Werewolf	
 Armorcraft Judge	ok	Armorcraft_Judge_draws_for_each_creature_with_a_counter	
 Pygmy Kavu	ok	Pygmy_Kavu_draws_for_each_black_creature_of_an_opponent	
-Elvish Guidance	ok	Elvish_Guidance_adds_mana_for_every_Elf	
+Elvish Guidance	fixed	Elvish_Guidance_adds_mana_for_every_Elf The_mana_added_as_a_land_is_tapped_pays_for_a_spell	engine: the added mana was not counted on when a spell is paid for automatically
 Chief Jim Hopper	ok	Chief_Jim_Hopper_investigates_for_each_nontoken_attacker	friends forever is a rule of Commander
 Sepulchral Primordial	fixed	Sepulchral_Primordial_may_raise_a_creature_of_an_opponent Sepulchral_Primordial_is_blocked_only_by_black_or_artifact_creatures	lowering: only your own graveyard could be aimed at

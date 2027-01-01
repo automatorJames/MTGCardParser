@@ -63,7 +63,7 @@ Platinum Emperion	ok	Platinum_Emperion_holds_your_life_where_it_is
 Stabilizer	ok	Stabilizer_stops_cycling_of_every_kind	
 Spirit of the Labyrinth	ok	Spirit_of_the_Labyrinth_lets_each_player_draw_one_card_a_turn Spirit_of_the_Labyrinth_counts_the_cards_drawn_before_it_came	
 Mindlock Orb	ok	Mindlock_Orb_keeps_everyone_from_searching	
-Leonin Arbiter	ok	Leonin_Arbiter_lets_a_player_search_for_two_mana_a_turn	the {2} is asked for as the first search of the turn comes, not taken as a special action beforehand; who pays it ignores the effect for the turn all the same
+Leonin Arbiter	fixed	Leonin_Arbiter_lets_a_player_search_for_two_mana_a_turn Leonin_Arbiter_is_ignored_for_the_turn_by_who_pays_at_any_priority Two_Leonin_Arbiters_want_two_payments_and_the_one_left_is_asked_about_as_the_search_comes	engine: the {2} could be paid only as a search came, not as a special action at any priority
 Lovisa Coldeyes	ok	Lovisa_Coldeyes_leads_barbarians_warriors_and_berserkers	
 Bloodfire Enforcers	ok	Bloodfire_Enforcers_want_an_instant_and_a_sorcery_in_your_graveyard	
 War Historian	ok	War_Historian_is_indestructible_the_turn_it_attacks_a_battle	

@@ -23,7 +23,7 @@ Telim'Tor's Edict	ok	Telim_Tors_Edict_exiles_what_you_own_or_control_and_draws_n
 Blazing Hope	ok	Blazing_Hope_needs_power_as_great_as_your_life	
 Exorcise	ok	Make_Your_Move_and_Exorcise_take_artifacts_enchantments_and_the_strong	
 Shoot Down	ok	Shoot_Down_exiles_an_artifact_an_enchantment_or_a_flier	
-Time to Reflect	fixed	Time_to_Reflect_finds_who_met_a_Zombie_in_combat	engine: a Zombie that had died or left since the block was not counted
+Time to Reflect	fixed	Time_to_Reflect_finds_who_met_a_Zombie_in_combat Time_to_Reflect_asks_who_was_a_Zombie_as_they_met	engine: a Zombie that had died or left since the block was not counted; one that had stopped being a Zombie since was not either
 Thraben Exorcism	ok	Thraben_Exorcism_exiles_a_Spirit_a_creature_with_disturb_or_an_enchantment	
 Time Stretch	ok	Time_Stretch_gives_the_target_two_turns	
 Clone Legion	ok	Clone_Legion_copies_each_creature_of_the_target_player Clone_Legion_makes_the_tokens_at_once	
