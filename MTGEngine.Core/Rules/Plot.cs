@@ -44,7 +44,7 @@ public sealed partial class Game
         if (obj.Card.Cleaved is not { } cleaved || KeywordCost(obj.Card, "Cleave") is not PayMana symbols)
             return null;
         var cost = ManaCost.Parse(string.Concat(symbols.Symbols));
-        var most = cost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, cost.Plus(RequiredAdditionalMana(obj, player)), null))) : 0;
+        var most = cost.X > 0 ? PayableX(obj, player, MaxXReduced(obj, player, cost.Plus(RequiredAdditionalMana(obj, player)))) : 0;
         if (!TargetsAvailable(SpellSlots(cleaved), player, obj.Id, most) || !ModesAvailable(cleaved, player, obj.Id))
             return null;
         if (!ManaPayment.CanPay(State, player, CostToCast(obj, player, cost.WithX(0).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))

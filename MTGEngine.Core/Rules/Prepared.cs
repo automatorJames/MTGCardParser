@@ -29,7 +29,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(back), player, obj.Id) || !ModesAvailable(back, player, obj.Id) || !CanAffordToCast(copy, player))
                 continue;
-            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(copy, player, ManaPayment.MaxX(State, player, CostToCast(copy, player, back.ManaCost, null))) : 0, Alternative: PreparedCopyCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(copy, player, MaxXReduced(copy, player, back.ManaCost)) : 0, Alternative: PreparedCopyCast);
         }
     }
 

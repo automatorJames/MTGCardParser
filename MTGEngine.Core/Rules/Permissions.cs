@@ -84,7 +84,7 @@ public sealed partial class Game
                 continue;
             var permission = For(obj);
             Emit(new PermissionGranted(permission));
-            var maxX = XCostOf(obj.Card).X == 0 ? 0 : PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, permission.Cost ?? obj.Card.ManaCost, null), new ManaPayment.Purpose(Spell: obj)));
+            var maxX = XCostOf(obj.Card).X == 0 ? 0 : PayableX(obj, player, MaxXReduced(obj, player, permission.Cost ?? obj.Card.ManaCost));
             var outer = CastingNowUnder;
             CastingNowUnder = permission;
             Cast(id, player, maxX);

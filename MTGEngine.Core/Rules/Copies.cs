@@ -115,7 +115,7 @@ public sealed partial class Game
         {
             if (permission is not null)
                 Emit(new PermissionGranted(permission));
-            var maxX = free || XCostOf(copy.Card).X == 0 ? 0 : PayableX(copy, player, ManaPayment.MaxX(State, player, CostToCast(copy, player, permission?.Cost ?? copy.Card.ManaCost, null), new ManaPayment.Purpose(Spell: copy)));
+            var maxX = free || XCostOf(copy.Card).X == 0 ? 0 : PayableX(copy, player, MaxXReduced(copy, player, permission?.Cost ?? copy.Card.ManaCost));
             Cast(id, player, maxX, free: free);
             if (State.Object(id) is { Zone: Zone.Stack })
             {

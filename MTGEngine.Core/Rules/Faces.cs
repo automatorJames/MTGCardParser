@@ -59,7 +59,7 @@ public sealed partial class Game
                         yield return new CastSpell(obj.Id, 0, Alternative: BackAlternative + index);
             if (CanAffordToCast(asBack, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
                 yield return new CastSpell(obj.Id, permission is { Free: false, ForLife: false } && back.ManaCost.X > 0
-                    ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, permission.Free, BackFaceCast);
+                    ? PayableX(asBack, player, MaxXReduced(asBack, player, back.ManaCost)) : 0, permission.Free, BackFaceCast);
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class Game
         if (!instantSpeed && !sorcerySpeed)
             yield break;
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
-            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, MaxXReduced(asBack, player, back.ManaCost)) : 0, Alternative: BackFaceCast);
         // "You may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast": for the other face too.
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id))
             foreach (var (index, alternative) in Alternatives(back).Concat(GrantedAlternatives(asBack, player)))
@@ -115,7 +115,7 @@ public sealed partial class Game
             yield break;
         // "Ribbons {x}{b}{b}": x as large as can be paid, as for the half cast from the hand.
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
-            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, MaxXReduced(asBack, player, back.ManaCost)) : 0, Alternative: BackFaceCast);
     }
 
     /// <summary>The cards on an adventure in exile whose permanent half <paramref name="player"/> could cast now, or play as the land it is (Zanarkand).</summary>
@@ -134,7 +134,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id) || !ModesAvailable(card, player, obj.Id) || !CanAffordToCast(obj, player))
                 continue;
-            yield return new CastSpell(obj.Id, card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost, null), new ManaPayment.Purpose(Spell: obj))) : 0);
+            yield return new CastSpell(obj.Id, card.ManaCost.X > 0 ? PayableX(obj, player, MaxXReduced(obj, player, card.ManaCost)) : 0);
         }
     }
 
