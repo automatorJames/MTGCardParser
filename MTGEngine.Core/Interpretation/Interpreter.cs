@@ -6108,6 +6108,11 @@ public static class Interpreter
                 // "Return that card … if Shirei is still on the battlefield": this one, not one that left and came back (400.7).
                 if (ctx.Source is { } still && state.Object(still) is { } stillHere && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) }))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) } place ? place with { Object = new PinnedObjects([still], [stillHere.ZoneChangeCount]) } : node);
+                // "Return it to the battlefield when that token dies" (Tatsumasa, the Dragon's Fang), "when that creature leaves the battlefield,
+                // return this card from exile" (Lucius): the card exiled now, not one that has left exile since.
+                if (delayed.When is ObjectEvent && ctx.Source is { } exiledSelf && state.Object(exiledSelf) is { Zone: Zone.Exile } whileExiled)
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is ChangeZone { Objects: Self, To.Zone: nameof(Zone.Battlefield) } back
+                        ? back with { Objects = new PinnedObjects([exiledSelf], [whileExiled.ZoneChangeCount]) } : node);
                 // "That player puts this card from its owner's graveyard onto the battlefield … at the beginning of the next end step"
                 // (Endless Whispers): about this card, as it is now.
                 if (delayed.When is PhaseEvent && subject is null or { IsObject: false } && ctx.Source is { } returning && state.Object(returning) is { Zone: Zone.Graveyard }
