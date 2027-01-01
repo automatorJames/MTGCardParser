@@ -1146,7 +1146,7 @@ public static class Interpreter
             {
                 var until = UntilTurn(lasting.Duration, state, ctx.Controller) ?? -1;
                 foreach (var id in timed.Objects is null ? (ctx.Source is { } holder ? [holder] : []) : Resolver.Objects(timed.Objects, ctx))
-                    game.Emit(new TemporaryEffectAdded(Hold(Given(timed, id, until == -1 ? null : until, state), lasting, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(Given(timed, id, until == -1 ? null : until, ctx), lasting, ctx)));
                 return ctx;
             }
 
@@ -5995,7 +5995,7 @@ public static class Interpreter
                     grant = grant with { Ability = (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(grant.Ability, node => node is Reference { Binding: { }, Text: "the exiled card" } ? withIt : node) };
                 }
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(Given(grant, id, null, state), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(Given(grant, id, null, ctx), effect, ctx)));
                 return ctx;
             }
 
@@ -8058,14 +8058,15 @@ public static class Interpreter
         return objects with { Filter = filter, Other = false } is var settled && IsRuleAboutAny(settled) ? settled : null;
     }
 
-    static TemporaryEffect Given(GrantAbility grant, ObjectId id, int? until, GameState state)
+    static TemporaryEffect Given(GrantAbility grant, ObjectId id, int? until, EffectContext ctx)
     {
         var alongside = (grant.Alongside ?? []).Select(x => x.Keyword).ToImmutableList();
         // "Each creature card in your graveyard gains 'escape—{3}{b}, exile four other cards from your graveyard'" (The Grim Captain's
         // Locker): a keyword that does its part where the card is (Game.GrantedInZone).
-        if (grant.Ability is KeywordLine { Keywords: { Count: > 0 } quoted } && state.Object(id) is { Zone: Zone.Graveyard or Zone.Hand })
+        if (grant.Ability is KeywordLine { Keywords: { Count: > 0 } quoted } && ctx.State.Object(id) is { Zone: Zone.Graveyard or Zone.Hand })
             return new TemporaryEffect(id, 0, 0, [.. alongside, .. quoted.Select(x => x.Keyword)], until, KeywordCosts: [.. quoted]);
-        return new TemporaryEffect(id, 0, 0, alongside, until, Abilities: grant.Limits is null ? [CardDefinition.AsGranted(grant.Ability)] : [CardDefinition.AsGranted(grant.Ability), grant.Limits]);
+        var limits = grant.Limits is { } said ? said with { Timings = [.. said.Timings.Select(x => x.Kind == Game.GiverOnly ? x with { Keyword = ctx.Controller.Value.ToString() } : x)] } : null;
+        return new TemporaryEffect(id, 0, 0, alongside, until, Abilities: limits is null ? [CardDefinition.AsGranted(grant.Ability)] : [CardDefinition.AsGranted(grant.Ability), limits]);
     }
 
     /// <summary>Which combat of the turn "this combat" is: the one under way, else the next to begin; null for any other duration.</summary>

@@ -1971,6 +1971,9 @@ public sealed partial class Game
                     // "Only the controller of the enchanted creature may activate this ability."
                     case ActivatedAbility when limits.Any(t => t.Kind == EnchantedControllerOnly) && !ControlsEnchanted(obj, player):
                         break;
+                    // "Target creature you control gains '…' Only you may activate this ability" (Martyrdom): who gave it, and nobody who has the creature later.
+                    case ActivatedAbility when limits.FirstOrDefault(t => t.Kind == GiverOnly) is { Keyword: { } giver } && giver != player.Value.ToString():
+                        break;
                     // "Only this creature's owner may activate this ability."
                     case ActivatedAbility when limits.Any(t => t.Kind == OwnerOnly) && obj.Owner != player:
                         break;
@@ -3053,6 +3056,9 @@ public sealed partial class Game
 
     /// <summary>"Only this creature's owner may activate this ability."</summary>
     public const string OwnerOnly = "OwnerOnly";
+
+    /// <summary>"Only you may activate this ability", of one a spell gives a creature: its keyword is the player's number, known as it is given.</summary>
+    public const string GiverOnly = "GiverOnly";
 
     bool ControlsEnchanted(GameObject aura, PlayerId player) => aura.AttachedTo is { } host && State.Object(host) is { Zone: Zone.Battlefield } on && on.Controller == player;
 

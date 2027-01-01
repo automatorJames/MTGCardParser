@@ -11,7 +11,7 @@ namespace MTGRulesIR.Lowering;
 /// </summary>
 public static class QuotedLimits
 {
-    static readonly Regex _inside = new(@"activate (?:only|no more)[^"".]*\.\s*""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    static readonly Regex _inside = new(@"activate (?:only|no more)[^"".]*\.\s*""|only you may activate this ability", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
