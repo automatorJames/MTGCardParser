@@ -643,6 +643,13 @@ public static class ManaPayment
                     continue;
                 // "Add x mana of any one color, where x is this creature's power" (Kami of Whispered Hopes, Wirewood Channeler): as many as that is now; none, and it isn't a source.
                 var effect = ability.Effect;
+                // "Max speed — {t}: add {c}{c}" (Muraganda Raceway, Endrider Catalyzer), "solved — …": its mana, once that is so.
+                if (effect is Conditional { If: AtMaxSpeed or IsSolved, Then: var behind, Else: null } gated)
+                {
+                    if (Conditions.Evaluate(gated.If, EffectContext.Snapshot(state, player, obj.Id)) != true)
+                        continue;
+                    effect = behind;
+                }
                 if (effect is LetVariable { Effect: AddMana inner } defined)
                 {
                     if (Quantities.Evaluate(defined.Definition, EffectContext.Snapshot(state, player, obj.Id)) is not { } x || x <= 0)
