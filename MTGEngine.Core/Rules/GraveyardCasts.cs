@@ -190,13 +190,16 @@ public sealed partial class Game
     bool IsManaAbility(ActivateAbility activate) =>
         State.Object(activate.Source) is { } obj && Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect);
 
-    /// <summary>Totem armor: if a creature an aura with it enchants would be destroyed, its damage is removed and the aura is destroyed instead.</summary>
+    /// <summary>Totem armor: if a creature an aura with it enchants would be destroyed, its damage is removed and the aura is destroyed instead: of several, the one its controller chooses.</summary>
     bool TotemArmorSaves(ObjectId creature)
     {
-        if (State.Battlefield.FirstOrDefault(x => x.AttachedTo == creature && Characteristics.Of(State, x).HasKeyword("TotemArmor")) is not { } umbra)
+        var umbras = State.Battlefield.Where(x => x.AttachedTo == creature && Characteristics.Of(State, x).HasKeyword("TotemArmor")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (umbras.Count == 0)
             return false;
+        var umbra = umbras.Count == 1 ? umbras[0]
+            : Decide(new ChooseTargets(State.Object(creature).Controller, $"Choose the aura to destroy instead of {State.Object(creature).Card.Name}", umbras, 1, 1)).FirstOffered(umbras, umbras[0]);
         Emit(new DamageRemovedFrom(creature));
-        Destroy(umbra.Id);
+        Destroy(umbra.Object.Value);
         return true;
     }
 }
