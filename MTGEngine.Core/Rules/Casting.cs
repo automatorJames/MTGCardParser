@@ -849,6 +849,10 @@ public sealed partial class Game
             mana = mana.Plus(ManaCost.Parse(string.Concat(more.Symbols)));
         else if (permission?.Extra is { } extra && permission.WaivedIfTargeting is null && !AdditionalPayable(extra, player, obj.Id, 0))
             return false;
+        // "If that spell doesn't target a creature you control, it costs {8} more" (Mavinda): due where there is no such creature it could target.
+        else if (permission is { Extra: PayMana unwaived, WaivedIfTargeting: { } waives }
+            && !SpellSlots(obj.Card).SelectMany(slot => TargetSlots.Candidates(slot, this, player, obj.Id)).Any(t => t.IsObject && State.Object(t.Object.Value) is { } could && Filters.Matches(State, waives with { Zone = null }, could, player, obj.Id)))
+            mana = mana.Plus(ManaCost.Parse(string.Concat(unwaived.Symbols)));
         // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
         if (permission?.ForLife == true)
         {
