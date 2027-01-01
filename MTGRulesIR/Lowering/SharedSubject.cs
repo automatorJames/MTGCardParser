@@ -8,7 +8,7 @@ namespace MTGRulesIR.Lowering;
 /// "target opponent loses 2 life, gets a poison counter, then mills six cards" (Decimator Web): the later verbs of one
 /// subject lowered with no subject of their own fell to "you", so the Clique's controller drew. Where a step of a sequence
 /// acts on "you" and the line says that verb only in its third-person form ("draws", never "draw"), it's the subject of the
-/// step before it that names a player.
+/// step before it that names a player. ("Mill" and "sacrifice" in the reminder text say nothing of who does it: Demogorgon's Clutches.)
 /// </summary>
 public static class SharedSubject
 {
@@ -16,6 +16,8 @@ public static class SharedSubject
     [
         (typeof(Draw), "draws", "draw"), (typeof(Discard), "discards", "discard"), (typeof(Mill), "mills", "mill"),
         (typeof(LoseLife), "loses", "lose"), (typeof(GainLife), "gains", "gain"),
+        // "Loses 1 life, discards a card, then sacrifices a permanent of their choice" (Undercity Plague).
+        (typeof(Sacrifice), "sacrifices", "sacrifice"),
     ];
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
@@ -23,7 +25,8 @@ public static class SharedSubject
         if (string.IsNullOrEmpty(text))
             return abilities;
         abilities = ThatPlayerInvestigates(abilities, text);
-        var said = _verbs.Where(v => Regex.IsMatch(text, $@"\b{v.Third}\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, $@"\b{v.Bare}\b", RegexOptions.IgnoreCase))
+        var words = Regex.Replace(text, @"\([^)]*\)", "");
+        var said = _verbs.Where(v => Regex.IsMatch(words, $@"\b{v.Third}\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(words, $@"\b{v.Bare}\b", RegexOptions.IgnoreCase))
             .Select(v => v.Kind).ToHashSet();
         if (said.Count == 0)
             return abilities;
@@ -97,6 +100,7 @@ public static class SharedSubject
         Mill x => x with { Player = player },
         LoseLife x => x with { Player = player },
         GainLife x => x with { Player = player },
+        Sacrifice x => x with { Player = player },
         _ => effect,
     };
 }
