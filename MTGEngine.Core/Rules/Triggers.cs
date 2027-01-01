@@ -1225,7 +1225,9 @@ public static partial class Triggers
                     // "An eternalize or embalm ability": anything's, of those keywords (below) — its card exiled to pay for it.
                     ObjectSelector { Filter: null or { Kinds: null, Qualifiers: null or { Count: 0 }, With: null, Controller: null, Zone: null } } => holder is not null,
                     ObjectSelector { Filter: var filter } => holder is not null
-                        && Filters.Matches(after, filter is null ? null : filter with { With = filter.With?.Where(x => x is not Targeting).ToList() is { Count: > 0 } rest ? rest : null }, holder, source.Controller, source.Id),
+                        && Filters.Matches(after, filter is null ? null : filter with { With = filter.With?.Where(x => x is not Targeting).ToList() is { Count: > 0 } rest ? rest : null }, holder, source.Controller, source.Id,
+                            // "An ability of an artifact they control" (Avalanche of Sector 7): the one who activated it.
+                            ctx: filter?.Controller?.Player is Reference ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(ability.Item.Controller) } : null),
                     _ => true,
                 };
                 // "An ability that targets a creature or player": one of its targets is such a thing.
