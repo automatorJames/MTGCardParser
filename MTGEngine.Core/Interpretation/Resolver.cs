@@ -721,6 +721,9 @@ public static partial class Resolver
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "LeftoverCards") == true)
             return NotTaken(filter, ctx) ?? Leftovers(ctx);
         // "The sacrificed creature", "the discarded card": what the costs took, else what the step before affected.
+        // ("The revealed cards" are never what a spell took as its cost where the spell reveals some itself: Thunderous Debut, bargained.)
+        if (filter.Qualifiers?.Any(q => q is { Vocabulary: "ThisWayAction", Quality: "Revealed", Negated: false }) == true && ctx.Bindings?.GetValueOrDefault("#revealed") is { } revealedNow)
+            return revealedNow.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "ThisWayAction") == true)
             return ((ctx.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Count > 0 ? paid : null) ?? DoneBefore(filter, ctx) ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         // "Copy target spell, then return it to its owner's hand. You may choose new targets for the copy" (Narset's Reversal): the copies

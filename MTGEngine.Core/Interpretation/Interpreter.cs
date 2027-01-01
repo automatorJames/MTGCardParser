@@ -735,6 +735,9 @@ public static class Interpreter
                     // (not what the step before revealed).
                     if (optional.Effect is ChooseCards)
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
+                    // "You may reveal up to two creature cards from among them. … Put the revealed cards into your hand" (Thunderous Debut): declined, there are none.
+                    else if (optional.Effect is Reveal { What: ObjectSelector { Filter.With: { } amongLooked } } && amongLooked.Any(x => x is Related { Relation: Relation.Among }))
+                        ctx.Binds["#revealed"] = [];
                     // "Each player may put a card from their hand onto the battlefield. Repeat until no one puts a card" (Hypergenesis):
                     // declined, nothing was put, not what was put the time before (which repeated it forever).
                     // (Not where it's the card spoken of already: "you may return that card. If you don't, at the beginning of the next end
