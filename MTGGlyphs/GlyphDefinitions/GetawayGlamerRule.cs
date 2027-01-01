@@ -8,10 +8,11 @@ public class GetawayGlamerRule : Glyph, ICardSpecific
     public override Nib[] Nibs => ["+ {2} — destroy target creature if no other creature has greater power"];
 
     public Ir.IrNode Means => new Ir.Mode(
-        new Ir.Destroy(
-            new Ir.ObjectSelector(
-                Ir.Quantifier.Target,
-                new([CardType.Creature], With: [new Ir.HasExtreme("Power", "Greatest")]),
-                Binding: "#1")),
+        new Ir.Conditional(
+            new Ir.IsKind(
+                new Ir.Reference("#1", "target creature", "creature"),
+                [CardType.Creature],
+                Qualified: new([CardType.Creature], With: [new Ir.HasExtreme("Power", "Greatest")])),
+            new Ir.Destroy(new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), Binding: "#1"))),
         new Ir.PayMana(["{2}"]));
 }
