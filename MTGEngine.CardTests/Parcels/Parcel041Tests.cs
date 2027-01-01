@@ -2299,4 +2299,36 @@ public sealed class Parcel041Tests : CardPlay
         Play(game, "Overwhelming Victory", "{4}{R}");
         Assert.Equal(size, PT(game, it));
     }
+
+    [Theory]
+    [InlineData("Ureni, the Song Unending", "Land")]
+    [InlineData("Quirion Beastcaller", null)]
+    [InlineData("Lukka, Bound to Ruin", "Big")]
+    [InlineData("Magmatic Core", "Core")]
+    [InlineData("Ravenous Gigantotherium", "It")]
+    [InlineData("Yannik, Scavenging Sentinel", null)]
+    public void A_division_stands_as_it_was_put_on_the_stack(string card, string lost)
+    {
+        var mine = card is "Quirion Beastcaller" or "Yannik, Scavenging Sentinel";
+        var game = Start(new Picks(card == "Yannik, Scavenging Sentinel" ? "P0;Big;One|Two" : "One|Two", null, 1, 2));
+        var (one, two, three) = (mine ? Mine(game, "One") : Foe(game, "One", toughness: 9), mine ? Mine(game, "Two") : Foe(game, "Two", toughness: 9), mine ? Mine(game, "Three") : Foe(game, "Three", toughness: 9));
+        var lands = Lands(game, 3);
+        var big = card.StartsWith("Ravenous") ? default : Mine(game, "Big", 3, 1);
+        var it = Put(game, card);
+        if (card == "Quirion Beastcaller")
+        {
+            game.Emit(new CountersChanged(it, "+1/+1", 3));
+            game.MoveToZone(it, Zone.Graveyard);
+        }
+        if (card == "Magmatic Core") game.Emit(new CountersChanged(it, "age", 3));
+        if (card == "Lukka, Bound to Ruin") game.Take(Abilities(game, it).First(x => x.Text.Contains("divided") || x.Text.Contains("4")), P0);
+        else if (card == "Magmatic Core") game.Emit(new StepBegan(Step.End, P0));
+        game.CheckStateAndTriggers();
+        if (lost == "Land") game.MoveToZone(lands[0], Zone.Graveyard);
+        if (lost == "Big") game.MoveToZone(big, Zone.Graveyard);
+        if (lost == "Core") game.Emit(new CountersChanged(it, "age", 1));
+        if (lost == "It") game.Emit(new CountersChanged(it, "+1/+1", 1));
+        Settle(game);
+        Assert.Equal((1, 2, 0), mine ? (Counters(game, one), Counters(game, two), Counters(game, three)) : (Hurt(game, one), Hurt(game, two), Hurt(game, three)));
+    }
 }
