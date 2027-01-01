@@ -300,6 +300,10 @@ public sealed record CardDefinition(
                 case LoyaltyAbility loyalty when MakesMana(loyalty.Effect):
                     list[i - 1] = loyalty with { Effect = new Sequence([loyalty.Effect, restriction]) };
                     break;
+                // "II — Add {w}{u}. Spend this mana only to foretell cards or cast spells that have foretell." (Niko Defies Destiny)
+                case ChapterAbility chapter when MakesMana(chapter.Effect):
+                    list[i - 1] = chapter with { Effect = new Sequence([chapter.Effect, restriction]) };
+                    break;
                 case StaticAbility { Effect: GrantAbility grant } granting when MakesMana(grant.Ability):
                     list[i] = granting with { Effect = grant with { Ability = list[i] } };
                     continue;

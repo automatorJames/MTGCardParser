@@ -17,6 +17,8 @@ public sealed partial class Game
     {
         Zone = Zone.Stack,
         Controller = player,
+        // (A card exiled face down, a foretold one, is turned up as it is cast.)
+        FaceDown = spell.FaceDown && spell.Zone != Zone.Exile,
         CastWith = spell.Zone == Zone.Stack ? spell.CastWith : (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + spell.Zone),
     };
 
