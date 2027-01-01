@@ -535,6 +535,8 @@ public sealed class CorpusLowering
         abilities = OthersThanTheOneEntering.Restore(abilities);
         // "Support 2" (SupportTargets).
         abilities = SupportTargets.Restore(abilities, line.SourceText.FormattedText);
+        // "You may sacrifice a Blood token. If you do, it gets +2/+2" (ItInATrigger).
+        abilities = ItInATrigger.Restore(abilities);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
         abilities = OwnerReturnedTo.Restore(abilities, line.SourceText.FormattedText);
