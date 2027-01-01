@@ -91,7 +91,8 @@ public sealed partial class Lowerer
         defender switch
         {
             G.AttackedDefender.You => Attacking(attackers, new PlayerSelector(PlayerKind.You)),
-            G.AttackedDefender.PlaneswalkerYouControl => Attacking(attackers, YourPlaneswalkers),
+            // (One of them, each that is attacked; "one or more planeswalkers you control" are all of them together, PlayerAttacksPlaneswalkers.)
+            G.AttackedDefender.PlaneswalkerYouControl => Attacking(attackers, YourPlaneswalkers with { Quantifier = Quantifier.Any }),
             _ => attackers,
         };
 

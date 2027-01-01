@@ -1240,6 +1240,13 @@ public static partial class Triggers
                 // "Whenever all non-Wall creatures you control attack" (Mob Mentality): none of them left at home.
                 var everyOne = attacked.What is not ObjectSelector { Quantifier: Quantifier.All, Count: null } all
                     || after.Battlefield.Where(x => Filters.Matches(after, all.Filter, x, source.Controller, source.Id)).All(x => declared.Attackers.Contains(x.Id));
+                // "Whenever you attack a player or planeswalker with one or more …" (Rigo, Streetwise Mentor), "whenever an opponent attacks a
+                // planeswalker you control with …" (Oath of Kaya): once for each that is attacked so.
+                if (attacked.What is ObjectSelector { Filter.With: { } whom } && whom.OfType<InCombatWith>().Any(x => (x.Other is Union { Members: { } either } ? either : [x.Other]).Any(y => y is ObjectSelector { Quantifier: Quantifier.Any })))
+                {
+                    var each = those.GroupBy(x => Game.AttackTargetOf(after, after.Object(x.Object.Value))).Select(x => x.Count()).Where(x => Filters.Compare(x, wanted.Item1, wanted.Item2)).ToList();
+                    return new Matched(each.Count > 0, TargetRef.Of(declared.Player), Amount: each.FirstOrDefault(), Others: [.. each.Skip(1).Select(_ => TargetRef.Of(declared.Player))], Group: those);
+                }
                 return new Matched(everyOne && Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
             }
 

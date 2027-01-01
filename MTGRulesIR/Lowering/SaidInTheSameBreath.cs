@@ -84,7 +84,7 @@ public static class SaidInTheSameBreath
 
     static Selector Attacked(Match attack) =>
         attack.Groups[1].Success ? new PlayerSelector(PlayerKind.AnyOpponent)
-        : attack.Groups[2].Success ? new Union([new PlayerSelector(PlayerKind.AnyPlayer), new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term("Planeswalker", "CardType")]))], Connective.Or)
+        : attack.Groups[2].Success ? new Union([new PlayerSelector(PlayerKind.AnyPlayer), new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Planeswalker", "CardType")]))], Connective.Or)
         : new PlayerSelector(PlayerKind.AnyPlayer);
 
     /// <summary>What a condition only counts ("six or more lands", "three or more creatures") or says there is none of: no later word is about it.</summary>
