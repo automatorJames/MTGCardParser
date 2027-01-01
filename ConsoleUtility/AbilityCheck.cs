@@ -19,17 +19,34 @@ namespace ConsoleUtility;
 /// </summary>
 static class AbilityCheck
 {
+    /// <summary>Abilities that rightly do nothing in every position tried ("Card", or "Card [trigger 1]" and "Card [ability 0]" by their place), with why.</summary>
+    static readonly Dictionary<string, string> _right = new()
+    {
+    };
+
+    /// <summary>The kinds of counters a card's abilities speak of, so that what removes or counts them has some.</summary>
+    static IEnumerable<string> CountersNamed(CardDefinition card) => card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
+        .OfType<CounterSpec>().Select(x => x.Kind)
+        .Where(x => !string.IsNullOrEmpty(x) && x.ToLowerInvariant() is not ("-1/-1" or "stun" or "age" or "any")).Distinct().ToList();
+
     public static void Run(string rulesPath, string outPath, int every, string only = null)
     {
-        var cards = File.ReadLines(rulesPath)
+        var all = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Select(IrJson.Deserialize<CardRules>)
             .Where(card => InterpretReport.BlockersOf(card).Count == 0)
             .Select(CardDefinition.From)
+            .ToList();
+        Positions.Known = all.DistinctBy(x => x.Name).ToDictionary(x => x.Name);
+        var cards = all
             .Where(x => x.IsPermanentCard && x.Types.Count > 0)
             .Where((_, i) => i % Math.Max(1, every) == 0)
-            .Where(x => only is null || x.Name.Equals(only, StringComparison.OrdinalIgnoreCase) || x.Name.StartsWith(only + " //", StringComparison.OrdinalIgnoreCase))
+            .Where(CastCheck.Asked(only))
             .ToList();
+        // What did something only in another position than the first, by position; what rightly does nothing, with why.
+        var settled = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        List<string> right = [], byHand = [];
+        var aloud = Positions.Aloud = only is not (null or ['@', ..]);
 
         var skips = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         // Abilities that resolved and changed nothing, and triggers that never reached the stack, by what they are.
@@ -52,7 +69,11 @@ static class AbilityCheck
                 return;
             }
             judged++;
-            if (differ.Count > 0)
+            if (differ.Count > 0 && _right.Keys.FirstOrDefault(x => x.EndsWith(" [amount]") && what.StartsWith(x[..^" [amount]".Length])) is { } known)
+                right.Add($"{what}: {_right[known]}");
+            else if (differ.Count > 0 && Positions.PlayedByHand(what.Split(" [")[0]) is { } test)
+                byHand.Add($"{what}: {string.Join("; ", differ)}: {test}");
+            else if (differ.Count > 0)
                 amounts.Add($"{what}: {string.Join("; ", differ)}");
         }
         var unstacked = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
@@ -82,7 +103,7 @@ static class AbilityCheck
             var began = log.FindIndex(x => x is ResolutionBegan);
             if (began < 0)
                 return null;
-            return !log.Skip(began + 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or EffectSkipped));
+            return !CastCheck.Did(log.Skip(began + 1));
         }
 
         void Add(SortedDictionary<string, List<string>> into, string key, string card)
@@ -101,8 +122,309 @@ static class AbilityCheck
             var began = log.FindIndex(x => x is ResolutionBegan r && r.StackId == triggered.Item.Id);
             if (began < 0)
                 return true;
-            var ended = log.FindIndex(began, x => x is Resolved r && r.StackId == triggered.Item.Id);
-            return !log.Skip(began + 1).Take((ended < 0 ? log.Count : ended) - began - 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or EffectSkipped));
+            return !CastCheck.Did(Own(log, triggered.Item, began));
+        }
+
+        // What happened as an item on the stack resolved (from its ResolutionBegan at <began>), and as what it set off of its own did: "when you do, tap target creature" is a
+        // trigger apart (Reflexive.cs), which goes on the stack once it is over.
+        static List<GameEvent> Own(List<GameEvent> log, StackItem item, int began)
+        {
+            var ended = log.FindIndex(began, x => x is Resolved r && r.StackId == item.Id);
+            var own = log.Skip(began + 1).Take((ended < 0 ? log.Count : ended) - began - 1).ToList();
+            foreach (var then in ended < 0 ? [] : log.Skip(ended).TakeWhile(x => x is not ResolutionBegan).OfType<Triggered>().Where(x => x.Item.Source == item.Source && x.Item.Description?.Contains(": When ") == true).ToList())
+                if (log.FindIndex(ended, x => x is ResolutionBegan r && r.StackId == then.Item.Id) is >= 0 and var later)
+                    own.AddRange(Own(log, then.Item, later));
+            return own;
+        }
+
+        // Whether any triggering of that ability did something as it resolved.
+        bool TriggerDid(Game game, int from, ObjectId id, int index)
+        {
+            var log = game.Log.Skip(from).ToList();
+            foreach (var triggered in log.OfType<Triggered>().Where(x => x.Item.Source == id && x.Item.AbilityIndex == index))
+            {
+                var began = log.FindIndex(x => x is ResolutionBegan r && r.StackId == triggered.Item.Id);
+                if (began < 0)
+                    continue;
+                var own = Own(log, triggered.Item, began);
+                // (An ability that only chooses, for later: the choice is what it does.)
+                var says = MTGRulesIR.Lowering.NodeWalker.Nodes(game.State.Object(id)?.Card.Abilities.ElementAtOrDefault(index)).OfType<Effect>().ToList();
+                if (CastCheck.Did(own) || own.Any(x => x is ChoiceRecorded) && says.All(x => x is ChooseEffect or ChooseOption)
+                    || own.Any(x => x is Revealed or LibraryShuffled) && says.All(x => x is LookAt or Shuffle))
+                    return true;
+            }
+            return false;
+        }
+
+        // The card in another position, on the battlefield or in the graveyard; it enters before the turn's events, so they set its triggers off.
+        // (Arranged once for each card: what its other abilities and other ways of choosing need is taken from there.)
+        (string Card, Dictionary<string, (Game Game, ObjectId Id, int From)> Kept) inPositions = (null, []);
+        (Game Game, ObjectId Id, Func<CardDefinition, int, Zone, ObjectId> Put, int From) InPosition(CardDefinition card, string position, string policy, Zone zone)
+        {
+            // (What a card asks as it enters, an option or a color, is answered by each of them in its own way.)
+            var asks = card.Abilities.Any(x => x is ReplacementAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is ChooseOption or ChooseEffect));
+            var key = $"{card.Name}|{position}|{zone}{(asks ? policy : "")}";
+            if (card.Name != inPositions.Card)
+                inPositions = (card.Name, []);
+            if (inPositions.Kept.TryGetValue(key, out var kept))
+            {
+                var (again, puts) = Positions.Again(kept.Game, policy);
+                return (again, kept.Id, puts, kept.From);
+            }
+            ObjectId id = default;
+            var from = 0;
+            var (game, put) = Positions.Arrange(position, policy, (game, put) =>
+            {
+                id = put(card, 0, zone);
+                from = game.Log.Count;
+                if (zone != Zone.Battlefield)
+                    return id;
+                if (Game.IsRoom(game.State.Object(id)))
+                {
+                    game.Emit(new ChoiceRecorded(id, "Doors", "Front"));
+                    game.Emit(new DoorUnlocked(id, false, false, you));
+                    game.Emit(new ChoiceRecorded(id, "Doors", "Both"));
+                    game.Emit(new DoorUnlocked(id, true, true, you));
+                }
+                if (position is "ahead" or "your upkeep" or "begin" && card.Subtypes.Contains("Case"))
+                    game.Emit(new ChoiceRecorded(id, "Solved", "true"));
+                Positions.Wear(game, card, id);
+                foreach (var kind in position == "used" ? [] : CountersNamed(card))
+                    game.Emit(new CountersChanged(id, kind, position switch { "rich" => 4, "stack" => 2, "story, later" => 10, _ => 1 }));
+                return id;
+            });
+            if (game.State.Object(id) is { Tapped: true, Zone: Zone.Battlefield })
+                game.Untap(id);
+            inPositions.Kept[key] = (Positions.Again(game, null).Game, id, from);
+            return (game, id, put, from);
+        }
+
+        string Settle(string position)
+        {
+            settled[position] = settled.GetValueOrDefault(position) + 1;
+            return position;
+        }
+
+        // Where a triggered ability that did nothing on the plain board does something: by what happens in the position itself, or by its event staged there.
+        string TriggerElsewhere(CardDefinition card, int index, TriggeredAbility ability)
+        {
+            foreach (var zone in new[] { Zone.Battlefield, Zone.Graveyard })
+                foreach (var position in zone == Zone.Battlefield ? Positions.ForPermanents : ["story", "after combat"])
+                    foreach (var choosing in Positions.Few)
+                        try
+                        {
+                            var (game, id, put, from) = InPosition(card, position, choosing, zone);
+                            var said = game.Log.Count;
+                            var below = game.State.Stack.Select(x => x.Id).ToHashSet();
+                            // (One that attacked is left tapped: for what untaps it.)
+                            if ((position == "attack" || position != "rich" && MTGRulesIR.Lowering.NodeWalker.Nodes(ability.Effect).Any(x => x is Untap)) && zone == Zone.Battlefield && game.State.Object(id) is { Zone: Zone.Battlefield })
+                                game.Tap(id);
+                            if (!TriggerDid(game, from, id, index) && game.State.Object(id)?.Zone == zone && Happen(ability.Trigger, game, id, put))
+                                Positions.ResolveAbove(game, below);
+                            foreach (var way in TriggerDid(game, from, id, index) || game.State.Object(id)?.Zone != zone ? [] : Ways(ability.Trigger, game, id, put))
+                            {
+                                below = game.State.Stack.Select(x => x.Id).ToHashSet();
+                                if (MTGRulesIR.Lowering.NodeWalker.Nodes(ability.Effect).Any(x => x is Untap) && game.State.Object(id) is { Tapped: false, Zone: Zone.Battlefield })
+                                    game.Tap(id);
+                                way();
+                                Positions.ResolveAbove(game, below);
+                                if (TriggerDid(game, from, id, index) || game.State.Over)
+                                    break;
+                            }
+                            // (That it never triggered doesn't hang on how the players choose.)
+                            if (!game.Log.Skip(from).OfType<Triggered>().Any(x => x.Item.Source == id && x.Item.AbilityIndex == index))
+                                break;
+                            if (!TriggerDid(game, from, id, index))
+                                continue;
+                            if (aloud)
+                            {
+                                Console.WriteLine($"-- trigger {index} in {position}, {choosing ?? "eager"}, from {zone}");
+                                foreach (var evt in game.Log.Skip(Math.Min(said, game.Log.ToList().FindIndex(x => x is Triggered t && t.Item.Source == id && t.Item.AbilityIndex == index))))
+                                    Console.WriteLine("   " + evt);
+                            }
+                            return Settle(position);
+                        }
+                        catch (Positions.Lost)
+                        {
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            threw.Add($"{card.Name} [trigger {index}, {position}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
+                            return null;
+                        }
+            return null;
+        }
+
+        // Likewise for an activated ability not offered there, or that did nothing.
+        string UseElsewhere(CardDefinition card, int index, PlayerId? by = null)
+        {
+            var who = by ?? you;
+            var untaps = card.Abilities.ElementAtOrDefault(index) is { } used && MTGRulesIR.Lowering.NodeWalker.Nodes(used).Any(x => x is Untap);
+            foreach (var zone in new[] { Zone.Battlefield, Zone.Graveyard, Zone.Hand })
+                foreach (var position in zone == Zone.Battlefield ? Positions.ForPermanents : ["rich", "story", "blocks"])
+                    foreach (var choosing in Positions.Few)
+                        try
+                        {
+                            var (game, id, _, _) = InPosition(card, position, choosing, zone);
+                            // (One that attacked, or of an earlier turn, tapped still: for what untaps it.)
+                            if (untaps && zone == Zone.Battlefield && position is "attack" or "your upkeep" or "story" && game.State.Object(id) is { Zone: Zone.Battlefield })
+                                game.Tap(id);
+                            // ("Only your opponents may activate this ability": they do, in their own turn.)
+                            if (who != you)
+                            {
+                                game.Emit(new TurnBegan(game.State.Turn + 1, who));
+                                game.Emit(new StepBegan(Step.Main1, who));
+                                game.Emit(new PriorityGiven(who));
+                            }
+                            if (game.LegalActions(who).OfType<ActivateAbility>().FirstOrDefault(x => x.Source == id && x.Index == index) is not { } action)
+                                break;
+                            var from = game.Log.Count;
+                            game.Take(action, who);
+                            // (A mana ability used for the pool, "sacrifice a Saproling: add one mana of any color", has given its mana already.)
+                            if (game.Log.Skip(from).OfType<ManaAdded>().Any(x => x.Source == id) && MakesMana(card.Abilities[index]))
+                                return Settle(position);
+                            if (game.Log.Skip(from).OfType<AbilityActivated>().FirstOrDefault(x => x.Item.Source == id)?.Item is not { } item)
+                                continue;
+                            var began = game.Log.Count;
+                            var before = AmountCheck.Snapshot(game.State);
+                            Positions.ResolveOne(game, item.Id);
+                            if (aloud)
+                            {
+                                Console.WriteLine($"-- ability {index} in {position}, {choosing ?? "eager"}, from {zone}: {action.Text}");
+                                foreach (var evt in game.Log.Skip(from))
+                                    Console.WriteLine("   " + evt);
+                            }
+                            if (!CastCheck.Did(game.Log.Skip(began)))
+                                continue;
+                            return Settle(position);
+                        }
+                        catch (Positions.Lost)
+                        {
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            threw.Add($"{card.Name} [ability {index}, {position}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
+                            return null;
+                        }
+            return null;
+        }
+
+        // A mana ability is offered to nobody: it is used in paying. Whether it does: in some position, all else of its controller's that
+        // makes mana tapped, something can be paid for with it and not without it, and a spell for that is cast.
+        bool Pays(CardDefinition card, int index)
+        {
+            var abilities = new List<Ability>();
+            for (var i = 0; i < card.Abilities.Count; i++)
+                if (i != index && MakesMana(card.Abilities[i]))
+                    // (Its limits and what its mana may be spent on with it: "spend this mana only" stands for the ability before it.)
+                    while (card.Abilities.ElementAtOrDefault(i + 1) is ActivationLimits or StaticAbility { Effect: ManaRestriction })
+                        i++;
+                else
+                    abilities.Add(card.Abilities[i]);
+            var alone = card with { Abilities = [.. abilities], Subtypes = [.. card.Subtypes.Where(x => !CastCheck._basics.Contains(x))] };
+            try
+            {
+                // (Then without what it does as it enters: a land is gone where nothing was returned for it.)
+                foreach (var (alike, position) in Positions.ForPermanents.Select(x => (alone, x)).Concat(Positions.ForPermanents.Select(x => (alone with { Abilities = [.. abilities.Where(a => a is not TriggeredAbility)] }, x))))
+                {
+                    inPositions = (null, []);
+                    if (Losing(alike, position))
+                        continue;
+                    var (game, id, put, _) = InPosition(alike, position, null, Zone.Battlefield);
+                    if (game.State.Object(id) is not { Zone: Zone.Battlefield })
+                        continue;
+                    foreach (var other in game.State.Battlefield.Where(x => x.Controller == you && x.Id != id && !x.Tapped && (x.Card.IsLand || x.Card.Abilities.Any(MakesMana))).ToList())
+                        game.Tap(other.Id);
+                    GameObject[] spent =
+                    [
+                        null, .. ((CardDefinition[])
+                        [
+                            CastCheck.Vanilla("Probe", "{9}", ["Artifact", "Creature"], 5, 5) with { Supertypes = ["Legendary"], Subtypes = [.. Positions.Named(card).Where(x => x.Vocabulary == "CreatureType").Select(x => x.Word)] },
+                            CastCheck.Vanilla("Colored Probe", "{3}{W}{U}{B}{R}{G}", ["Enchantment", "Creature"], 5, 5) with { Supertypes = ["Legendary"], Subtypes = [.. Positions.Named(card).Where(x => x.Vocabulary == "CreatureType").Select(x => x.Word)] },
+                            CastCheck.Vanilla("Instant Probe", "{4}{W}{U}{B}{R}{G}", ["Instant"]),
+                            CastCheck.Vanilla("Sorcery Probe", "{4}{W}{U}{B}{R}{G}", ["Sorcery"]),
+                            CastCheck.Vanilla("Walker Probe", "{4}{W}{U}{B}{R}{G}", ["Planeswalker"]),
+                            CastCheck.Vanilla("Shapeshifter", "{X}{9}", ["Creature"], 5, 5) with { Keywords = ["Changeling", "Devoid"], Abilities = [new KeywordLine([new KeywordInstance("Changeling"), new KeywordInstance("Devoid")])] },
+                            .. Colors.All.Select(x => CastCheck.Vanilla($"{x} Probe", $"{{9}}{{{ManaCost.Symbol(x)}}}", ["Creature"], 5, 5)),
+                        ]).Select(x => put(x, 0, Zone.Hand)).ToList().Select(x => game.State.Object(x)),
+                    ];
+                    // What is paid besides for a spell that is kicked or face down, a permanent turned face up, a cumulative upkeep and a power-up ability.
+                    var hero = put(CastCheck.Vanilla("Hero Probe", "{9}", ["Artifact", "Creature"], 5, 5) with { Abilities = [new ActivatedAbility([new PayMana(["{9}"])], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1))), new ActivationLimits([new Timing("PowerUp")])] }, 0, Zone.Battlefield);
+                    ManaPayment.Purpose[] besides =
+                    [
+                        new(Spell: spent[1] with { CastWith = ["Kicked"] }), new(Spell: spent[1] with { FaceDown = true }),
+                        new(Special: ManaPayment.TurnFaceUp, Activating: game.State.Object(hero)), new(Special: ManaPayment.CumulativeUpkeep, Activating: game.State.Object(id)),
+                        new(Activating: game.State.Object(hero), Ability: (game.State.Object(hero).Card.Abilities[0] as ActivatedAbility).Effect),
+                    ];
+                    var (without, _) = Positions.Again(game, null);
+                    without.MoveToZone(id, Zone.Exile);
+                    foreach (var pool in new[] { "", "CCCC", "W", "U", "B", "R", "G" })
+                    {
+                        foreach (var one in new[] { game, without })
+                        {
+                            one.Emit(new PoolEmptied(you));
+                            foreach (var kind in pool.GroupBy(x => x))
+                                one.Emit(new ManaAdded(you, kind.Key == 'C' ? null : Colors.All.First(x => ManaCost.Symbol(x) == kind.Key.ToString()), kind.Count()));
+                        }
+                        foreach (var cost in new[] { $"{{{pool.Length + 1}}}", "{W}", "{U}", "{B}", "{R}", "{G}", "{C}" })
+                            foreach (var purpose in spent.Select(x => x is null ? null : new ManaPayment.Purpose(Spell: x)).Append(new ManaPayment.Purpose(Activating: game.State.Object(id))).Concat(besides))
+                                if (ManaPayment.CanPay(game.State, you, ManaCost.Parse(cost), purpose: purpose) && !ManaPayment.CanPay(without.State, you, ManaCost.Parse(cost), purpose: purpose))
+                                {
+                                    if (aloud)
+                                        Console.WriteLine($"-- mana ability {index} in {position}: pays {cost} beside {(pool == "" ? "nothing" : pool)} for {purpose?.Spell?.Card.Name ?? (purpose is null ? "anything" : "an ability")}");
+                                    if (purpose is not null)
+                                        return true;
+                                    // (Cast in truth.)
+                                    var spell = put(CastCheck.Vanilla("Paid For", cost, ["Artifact"]), 0, Zone.Hand);
+                                    game.Emit(new StepBegan(Step.Main1, you));
+                                    while (game.State.Stack.Count > 0)
+                                        game.ResolveStack();
+                                    game.Emit(new PriorityGiven(you));
+                                    if (!game.LegalActions(you).OfType<CastSpell>().Any(x => x.Card == spell))
+                                        return true;
+                                    game.Take(new CastSpell(spell), you);
+                                    return game.Log.OfType<SpellCast>().Any(x => x.Item.Spell == spell);
+                                }
+                    }
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                threw.Add($"{card.Name} [mana ability {index}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
+                return true;
+            }
+            finally
+            {
+                inPositions = (null, []);
+            }
+        }
+
+        bool Losing(CardDefinition card, string position)
+        {
+            try { InPosition(card, position, null, Zone.Battlefield); return false; }
+            catch (Positions.Lost) { return true; }
+        }
+
+        static bool MakesMana(Ability ability) =>
+            ability is ActivatedAbility { Effect: var effect } && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(x => x is AddMana) && TargetSlots.Of([effect]).Count() == 0;
+
+        // Whether a lead is no lead: known to be right, or done elsewhere.
+        bool Cleared(string card, string which, Func<string> elsewhere)
+        {
+            if (_right.TryGetValue(card, out var why) || _right.TryGetValue($"{card} [{which}]", out why))
+            {
+                right.Add($"{card} [{which}]: {why}");
+                return true;
+            }
+            if (elsewhere() is not null)
+                return true;
+            if (Positions.PlayedByHand(card) is not { } test)
+                return false;
+            byHand.Add($"{card} [{which}]: {test}");
+            return true;
         }
 
         (Game Game, ObjectId Id, Func<CardDefinition, int, Zone, ObjectId> Put) Staged(CardDefinition card)
@@ -162,21 +484,24 @@ static class AbilityCheck
                     Judge(game, waiting, $"{card.Name} [trigger {index}]");
                     triggers++;
                     Note(game, from, card.Name);
-                    if (only is not null)
+                    if (aloud)
                     {
                         Console.WriteLine($"-- trigger {index} ({(staged ? "staged" : "forced")}): {Describe(ability.Trigger)} -> {Describe(ability.Effect)}");
                         foreach (var evt in game.Log.Skip(from))
                             Console.WriteLine("   " + evt);
                     }
                     var key = $"{Describe(ability.Trigger)} -> {Describe(ability.Effect)}";
-                    if (IdleTrigger(game, from, id, index) is not { } nothing)
-                        Add(staged ? silent : unstacked, key, card.Name);
-                    else if (nothing)
-                        Add(idle, (staged ? "" : "(forced) ") + key, card.Name);
+                    var nothing = IdleTrigger(game, from, id, index);
+                    if (nothing == false || Cleared(card.Name, $"trigger {index}", () => TriggerElsewhere(card, index, ability)))
+                        continue;
+                    if (nothing is null)
+                        Add(staged ? silent : unstacked, key, $"{card.Name} [trigger {index}]");
+                    else
+                        Add(idle, (staged ? "" : "(forced) ") + key, $"{card.Name} [trigger {index}]");
                 }
                 catch (Exception ex)
                 {
-                    threw.Add($"{card.Name} [trigger {index}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                    threw.Add($"{card.Name} [trigger {index}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
                 }
             }
 
@@ -186,14 +511,17 @@ static class AbilityCheck
                 var (first, firstId) = Board(card);
                 var offers = first.LegalActions(you).OfType<ActivateAbility>().Where(x => x.Source == firstId).ToList();
                 offered = offers.Count;
-                notOffered += card.Abilities.Count(x => x is ActivatedAbility) > offered ? 1 : 0;
+                var asked = withheld.Values.Sum(x => x.Count);
                 for (var i = 0; i < card.Abilities.Count; i++)
-                    if (card.Abilities[i] is ActivatedAbility && !offers.Any(x => x.Index == i))
-                        Add(withheld, first.WhyNotActivatable(firstId, i, you) ?? "(offered under another index)", card.Name);
+                    if (card.Abilities[i] is ActivatedAbility && !offers.Any(x => x.Index == i)
+                        && (first.WhyNotActivatable(firstId, i, you) ?? "(offered under another index)") is { } why
+                        && !Cleared(card.Name, $"ability {i}", () => MakesMana(card.Abilities[i]) && Pays(card, i) ? Settle("paying") : UseElsewhere(card, i, why == "opponents only" ? new PlayerId(1) : you)))
+                        Add(withheld, why, $"{card.Name} [ability {i}]");
+                notOffered += withheld.Values.Sum(x => x.Count) > asked ? 1 : 0;
             }
             catch (Exception ex)
             {
-                threw.Add($"{card.Name} [board]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                threw.Add($"{card.Name} [board]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
                 continue;
             }
             for (var which = 0; which < offered; which++)
@@ -212,27 +540,36 @@ static class AbilityCheck
                     Judge(game, waiting, $"{card.Name} [{action.Text}]");
                     activations++;
                     Note(game, from, card.Name);
-                    if (only is not null)
+                    if (aloud)
                     {
                         Console.WriteLine($"-- ability {which}: {action.Text}");
                         foreach (var evt in game.Log.Skip(from))
                             Console.WriteLine("   " + evt);
                     }
-                    if (Idle(game, from) == true)
-                        Add(idle, $"activated -> {action.Text}", card.Name);
+                    if (Idle(game, from) == true && !Cleared(card.Name, $"ability {action.Index}", () => UseElsewhere(card, action.Index)))
+                        Add(idle, $"activated -> {action.Text}", $"{card.Name} [ability {action.Index}]");
                 }
                 catch (Exception ex)
                 {
-                    threw.Add($"{card.Name} [ability {which}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                    threw.Add($"{card.Name} [ability {which}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {CastCheck.At(ex)}");
                 }
         }
 
         var lines = new List<string>
         {
-            $"{cards.Count:N0} executable permanent cards: {triggers:N0} triggered abilities run, {activations:N0} activated abilities run ({notOffered:N0} cards with one not offered), {skips.Sum(x => x.Value.Count):N0} skips of {skips.Count:N0} kinds, {idle.Sum(x => x.Value.Count):N0} changed nothing, {unstacked.Sum(x => x.Value.Count) + silent.Sum(x => x.Value.Count):N0} triggers never reached the stack, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
+            $"{cards.Count:N0} executable permanent cards: {triggers:N0} triggered abilities run, {activations:N0} activated abilities run ({notOffered:N0} cards with one not offered), {skips.Sum(x => x.Value.Count):N0} skips of {skips.Count:N0} kinds, {idle.Sum(x => x.Value.Count):N0} changed nothing, {unstacked.Sum(x => x.Value.Count) + silent.Sum(x => x.Value.Count):N0} triggers never reached the stack, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw; {right.Count:N0} rightly do nothing, {byHand.Count:N0} without a position that suits them were played by hand, {settled.Values.Sum():N0} did something only in another position than the first",
             "",
-            "Threw:",
+            "Settled in another position:",
         };
+        lines.AddRange(settled.Select(x => $"  {x.Value,5:N0}  {x.Key}"));
+        lines.Add("");
+        lines.Add("Rightly without effect here:");
+        lines.AddRange(right.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Without a position that suits them, or in other numbers than the text's, and played by hand:");
+        lines.AddRange(byHand.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Threw:");
         lines.AddRange(threw.Select(x => "  " + x));
         lines.Add("");
         lines.Add("Amounts that differ from the text (drawn, milled, discarded, life, damage, tokens, counters, power and toughness):");
@@ -254,14 +591,14 @@ static class AbilityCheck
         foreach (var (kind, names) in skips.OrderByDescending(x => x.Value.Count))
         {
             lines.Add($"  {names.Count,4}  {kind}");
-            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+            lines.Add("        " + string.Join("; ", names));
         }
         lines.Add("");
         lines.Add("Triggered abilities that resolved and changed nothing (trigger -> effect, then the cards):");
         foreach (var (kind, names) in idle.Where(x => !x.Key.StartsWith("activated")).OrderByDescending(x => x.Value.Count))
         {
             lines.Add($"  {names.Count,4}  {kind}");
-            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+            lines.Add("        " + string.Join("; ", names));
         }
         lines.Add("");
         lines.Add("Activated abilities that resolved and changed nothing:");
@@ -272,14 +609,14 @@ static class AbilityCheck
         foreach (var (kind, names) in unstacked.OrderByDescending(x => x.Value.Count))
         {
             lines.Add($"  {names.Count,4}  {kind}");
-            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+            lines.Add("        " + string.Join("; ", names));
         }
         lines.Add("");
         lines.Add("Triggered abilities their staged event did not set off (a filter the staging doesn't fit, a condition, no target):");
         foreach (var (kind, names) in silent.OrderByDescending(x => x.Value.Count))
         {
             lines.Add($"  {names.Count,4}  {kind}");
-            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+            lines.Add("        " + string.Join("; ", names));
         }
         ChoiceAudit.Uninstall();
         lines.Add("");
@@ -382,7 +719,10 @@ static class AbilityCheck
                     case "Attacks":
                     case "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" when thing.Controller == you:
                         game.Emit(new StepBegan(Step.DeclareAttackers, thing.Controller));
-                        game.Emit(new AttackersDeclared(thing.Controller, [subject]));
+                        game.Emit(new AttackersDeclared(thing.Controller, [subject], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(subject, TargetRef.Of(thing.Controller == you ? opponent : you))));
+                        return true;
+                    case "BecomesTarget" or "BecomesTheTarget":
+                        Positions.Aim(game, put, TargetRef.Of(subject), opponent);
                         return true;
                     case "BecomesTapped":
                         game.Tap(subject);
@@ -395,6 +735,24 @@ static class AbilityCheck
                     default:
                         return false;
                 }
+            }
+            // An ability activated: one after another of those offered, until one of them is what it asks for.
+            case PlayerAction { Action: "Activate" or "ActivatesExhaustAbility" }:
+            {
+                if (source is null)
+                    return false;
+                game.Emit(new PriorityGiven(you));
+                foreach (var offer in game.LegalActions(you).OfType<ActivateAbility>().DistinctBy(x => x.Source).Take(25).ToList())
+                {
+                    if (!game.LegalActions(you).OfType<ActivateAbility>().Any(x => x == offer))
+                        continue;
+                    var said = game.Log.Count;
+                    game.Take(offer, you);
+                    game.CheckStateAndTriggers();
+                    if (game.Log.Skip(said).OfType<Triggered>().Any(x => x.Item.Source == id))
+                        return true;
+                }
+                return true;
             }
             case PhaseEvent { At: { } at } when Conditions.StepOf(at.Phase) is { } step && at.Whose is not PlayerSelector { Kind: PlayerKind.EnchantedPlayer }:
             {
@@ -426,6 +784,12 @@ static class AbilityCheck
             }
             case SpellCastEvent { Caster: null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.EachPlayer or PlayerKind.Players } } cast:
             {
+                // "That targets this creature", "that targets a creature you control": a spell aimed at this.
+                if (cast.Spell is ObjectSelector { Filter.With: { } with } && with.Any(x => x is Targeting) && source is { Zone: Zone.Battlefield })
+                {
+                    Positions.Aim(game, put, TargetRef.Of(id), you);
+                    return true;
+                }
                 bool Fits(CastSpell x) => cast.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card) with { Zone = Zone.Stack }, source.Controller, id);
                 List<CastSpell> Offers() => game.LegalActions(you).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
                 var fitting = Offers().FirstOrDefault(Fits);
@@ -454,6 +818,227 @@ static class AbilityCheck
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Other ways for the event of a trigger to come about, one after another in the same game: where the first thing that fits the event is
+    /// not what the trigger or its condition asks for ("if it had a counter on it", "if it was a Human", "a spell that targets …").
+    /// </summary>
+    static IEnumerable<Action> Ways(Event trigger, Game game, ObjectId id, Func<CardDefinition, int, Zone, ObjectId> put)
+    {
+        PlayerId you = new(0), opponent = new(1);
+        PlayerId[] both = [you, opponent];
+        ObjectId? One(PlayerId of) => game.State.Battlefield.Where(x => x.Id != id && x.Controller == of && Characteristics.Of(game.State, x).IsCreature).OrderByDescending(x => x.Counters?.Count ?? 0).FirstOrDefault()?.Id;
+        List<ObjectId> Subjects(Selector of) =>
+            of is null or Self ? [id]
+            : of is ObjectSelector { Quantifier: Quantifier.Attached } ? game.State.Object(id)?.AttachedTo is { } bearer ? [bearer] : []
+            : of is ObjectSelector { Filter: var filter } && game.State.Object(id) is { } source
+                ? game.State.Battlefield.Where(x => x.Id != id && Filters.Matches(game.State, filter is null ? null : filter with { Zone = null }, x, source.Controller, id)).OrderByDescending(x => x.Counters?.Count ?? 0).Select(x => x.Id).Take(12).ToList()
+            : [];
+        void From(CardDefinition card, int whose, Zone zone)
+        {
+            var thing = put(card, whose, zone);
+            game.MoveToZone(thing, Zone.Battlefield, new PlayerId(whose));
+        }
+
+        var said = trigger is EitherEvent ? "" : string.Join("|", (trigger as ObjectEvent)?.Events ?? []);
+        switch (trigger)
+        {
+            case EitherEvent either:
+                foreach (var part in MTGRulesIR.Lowering.NodeWalker.Nodes(either).OfType<Event>().Where(x => x is not EitherEvent).Distinct())
+                {
+                    yield return () => Happen(part, game, id, put);
+                    foreach (var way in Ways(part, game, id, put))
+                        yield return way;
+                }
+                break;
+            case SpellCastEvent:
+            {
+                foreach (var by in both)
+                {
+                    foreach (var at in new[] { game.State.Object(id) is { Zone: Zone.Battlefield } ? id : null, One(you), One(opponent) })
+                        foreach (var spell in new[] { "Giant Growth", "Holy Strength" })
+                            if (at is { } it)
+                                yield return () => Positions.Aim(game, put, TargetRef.Of(it), by, spell);
+                    // Cast for nothing, from somewhere else, of every color and type of creature, legendary, with {X}.
+                    foreach (var (card, from) in CastSpells())
+                        yield return () =>
+                        {
+                            var spell = put(card, by.Value, from);
+                            if (from == Zone.Hand)
+                                foreach (var color in Colors.All)
+                                    game.Emit(new ManaAdded(by, color, 4));
+                            game.Emit(new PriorityGiven(by));
+                            if (from == Zone.Hand && game.LegalActions(by).OfType<CastSpell>().LastOrDefault(x => x.Card == spell) is { } offer)
+                                game.Take(offer, by);
+                            else
+                            {
+                                game.MoveToZone(spell, Zone.Stack, by);
+                                game.Emit(new SpellCast(new StackItem(game.State.NextStackId, by, spell, StackKind.Spell, [], [], Spell: spell)));
+                            }
+                            game.Emit(new PoolEmptied(by));
+                        };
+                }
+                break;
+            }
+            // You attack (with everything, with one alone), you are attacked; a player gains or loses life; a counter is the last to go; it is turned face up.
+            case PlayerEvent { Event: "Attacks" or "AttackedWith" or "AttacksYou" or "IsAttacked" } or PlayerAction { Action: "Attacks" or "AttackedWith" or "AttacksYou" or "IsAttacked" }:
+            case ObjectEvent when said.Contains("Attacks"):
+                foreach (var by in both)
+                    foreach (var alone in new[] { false, true })
+                        yield return () =>
+                        {
+                            var able = game.State.Battlefield.Where(x => x.Controller == by && !x.IsToken && Characteristics.Of(game.State, x).IsCreature).OrderBy(x => x.Id == id ? 0 : 1).ThenByDescending(x => x.Card.ManaCost.ManaValue).Select(x => x.Id).Take(alone ? 1 : 30).ToImmutableList();
+                            if (able.Count == 0)
+                                return;
+                            if (game.State.ActivePlayer != by)
+                                game.Emit(new TurnBegan(game.State.Turn + 1, by));
+                            game.Emit(new StepBegan(Step.DeclareAttackers, by));
+                            game.Emit(new AttackersDeclared(by, able, able.ToImmutableDictionary(x => x, _ => TargetRef.Of(by == you ? opponent : you))));
+                            game.CheckStateAndTriggers();
+                            game.ResolveStack();
+                            game.Emit(new StepBegan(Step.DeclareBlockers, by));
+                            game.Emit(new BlockersDeclared(by == you ? opponent : you, []));
+                        };
+                break;
+            case PlayerEvent { Event: "GainsLife" or "LosesLife" } or PlayerAction { Action: "GainsLife" or "LosesLife" }:
+                foreach (var who in both)
+                    foreach (var by in new[] { 2, -2 })
+                        yield return () => game.Emit(new LifeChanged(who, by, "set up"));
+                break;
+            case NamedEvent { Kind: "LastCounterRemoved" }:
+                foreach (var (kind, many) in game.State.Object(id)?.CounterMap.Where(x => x.Value > 0).Select(x => (x.Key, x.Value)).ToList() ?? [])
+                    yield return () => game.Emit(new CountersChanged(id, kind, -many));
+                break;
+            case ObjectEvent when said == "IsTurnedFaceUp":
+                yield return () =>
+                {
+                    game.Emit(new TurnedFace(id, true));
+                    game.Emit(new TurnedFace(id, false));
+                };
+                break;
+            case ObjectEvent { Events: [var name, ..] } objects when name is "BecomesTarget" or "BecomesTheTarget":
+                foreach (var at in Subjects(objects.Subject).Take(3).ToList())
+                    foreach (var by in both)
+                    {
+                        foreach (var spell in new[] { "Giant Growth", "Holy Strength" })
+                            yield return () => Positions.Aim(game, put, TargetRef.Of(at), by, spell);
+                        yield return () => Positions.Point(game, TargetRef.Of(at), by);
+                    }
+                break;
+            case ObjectEvent objects when said.Contains("EntersTheBattlefield") || said == "Enters":
+                foreach (var whose in new[] { 0, 1 })
+                {
+                    foreach (var spare in SpareSubjects().Concat([CastCheck.Vanilla("Spare Giant", "{6}{G}{W}", ["Creature"], 8, 8), CastCheck.Basic("Forest"), CastCheck.Basic("Island")]))
+                        foreach (var zone in new[] { Zone.Hand, Zone.Graveyard, Zone.Exile })
+                            yield return () => From(spare, whose, zone);
+                }
+                break;
+            case ObjectEvent objects when said.Contains("Dies") || said.Contains("LeavesTheBattlefield") || said.Contains("IsPutIntoAGraveyardFromTheBattlefield"):
+                foreach (var subject in Subjects(objects.Subject))
+                    yield return () =>
+                    {
+                        if (game.State.Object(subject) is { Zone: Zone.Battlefield, Owner: var owner })
+                            game.MoveToZone(subject, Zone.Graveyard, owner);
+                    };
+                break;
+            case ObjectEvent objects when said.Contains("Damage"):
+                // To a creature, to a planeswalker, and each creature that fits to a player.
+                foreach (var subject in Subjects(objects.Subject))
+                    foreach (var at in new TargetRef?[] { TargetRef.Of(opponent), TargetRef.Of(you), One(opponent) is { } foe ? TargetRef.Of(foe) : null })
+                        if (at is { } hit)
+                            yield return () => game.DealDamage(subject, hit, 2, said.Contains("Combat"));
+                break;
+            case EffectEvent { Effect: DealDamage }:
+                // The permanent and others, each to each: creatures of the types and colors its text names among them ("kin").
+                foreach (var other in game.State.Battlefield.Where(x => x.Id != id && Characteristics.Of(game.State, x).IsCreature).Select(x => x.Id).OrderByDescending(x => x.Value).ToList())
+                {
+                    if (game.State.Object(id) is { Zone: Zone.Battlefield })
+                        yield return () => game.DealDamage(id, TargetRef.Of(other), 1, true);
+                    yield return () => game.DealDamage(other, TargetRef.Of(you), 1, true);
+                    if (game.State.Object(id) is { Zone: Zone.Battlefield } it && Characteristics.Of(game.State, it).IsCreature)
+                        yield return () => game.DealDamage(other, TargetRef.Of(id), 1, true);
+                }
+                break;
+            case EffectEvent { Effect: Sacrifice }:
+            case PlayerAction { Action: "Sacrifice" or "Sacrifices" }:
+                foreach (var by in both)
+                    foreach (var given in game.State.Battlefield.Where(x => x.Controller == by && x.Id != id && !x.Card.IsLand).OrderBy(x => x.Card.Types.Count).Select(x => x.Id).Take(25).ToList())
+                        yield return () =>
+                        {
+                            if (game.State.Object(given) is { Zone: Zone.Battlefield })
+                                game.Sacrifice(by, given);
+                        };
+                break;
+            case EffectEvent { Effect: PutCounters }:
+                foreach (var at in new[] { One(you), One(opponent) })
+                    if (at is { } it)
+                        yield return () => game.Emit(new CountersChanged(it, "+1/+1", 2) { By = you });
+                break;
+            case PhaseEvent { At: { } at } when Conditions.StepOf(at.Phase) is { } step:
+                foreach (var whose in both)
+                    yield return () =>
+                    {
+                        if (game.State.ActivePlayer != whose)
+                            game.Emit(new TurnBegan(game.State.Turn + 1, whose));
+                        game.Emit(new StepBegan(step, whose));
+                    };
+                break;
+            case PlayerAction { Action: "Activate" }:
+                foreach (var it in game.State.Battlefield.Where(x => x.Controller == opponent && x.Card.Name == "Merfolk Looter").Select(x => x.Id).Take(1).ToList())
+                    yield return () =>
+                    {
+                        game.Emit(new TurnBegan(game.State.Turn + 1, opponent));
+                        game.Emit(new StepBegan(Step.Main1, opponent));
+                        game.Emit(new SummoningSicknessCleared(opponent));
+                        game.Emit(new PriorityGiven(opponent));
+                        if (game.LegalActions(opponent).OfType<ActivateAbility>().FirstOrDefault(x => x.Source == it) is { } offer)
+                            game.Take(offer, opponent);
+                    };
+                break;
+            case CombatEncounterEvent encounter:
+                // A flying artifact creature of every color on the other side, each way round.
+                foreach (var subject in Subjects(encounter.Subject).Take(3))
+                    foreach (var blocks in new[] { true, false })
+                        yield return () =>
+                        {
+                            if (game.State.Object(subject) is not { Zone: Zone.Battlefield } thing)
+                                return;
+                            var flies = blocks || Characteristics.Of(game.State, thing).HasKeyword("Flying");
+                            var other = put(CastCheck.Vanilla("Chimera", "{W}{U}{B}{R}{G}", ["Artifact", "Creature"], 1, 1) with
+                            {
+                                Subtypes = ["Wall", "Goblin", "Human"], Keywords = flies ? ["Flying"] : [], Abilities = flies ? [new KeywordLine([new KeywordInstance("Flying")])] : [],
+                            }, thing.Controller == you ? 1 : 0, Zone.Battlefield);
+                            var (attacker, blocker) = blocks ? (other, subject) : (subject, other);
+                            var (attacks, defends) = blocks ? (thing.Controller == you ? opponent : you, thing.Controller) : (thing.Controller, thing.Controller == you ? opponent : you);
+                            if (game.State.ActivePlayer != attacks)
+                                game.Emit(new TurnBegan(game.State.Turn + 1, attacks));
+                            game.Emit(new StepBegan(Step.DeclareAttackers, attacks));
+                            game.Emit(new AttackersDeclared(attacks, [attacker], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(attacker, TargetRef.Of(defends))));
+                            game.Emit(new StepBegan(Step.DeclareBlockers, attacks));
+                            game.Emit(new BlockersDeclared(defends, [(blocker, attacker)]));
+                        };
+                break;
+        }
+    }
+
+    /// <summary>Spells for a cast trigger to find what it asks for: of every color, of many creature types and legendary, with {X}, of each kind, and where they are cast from.</summary>
+    static IEnumerable<(CardDefinition Card, Zone From)> CastSpells()
+    {
+        var legend = SpareSubjects().First(x => x.Name == "Spare Legend") with { Name = "Every Creature", ManaCost = ManaCost.Parse("{W}{U}{B}{R}{G}"), Types = ["Artifact", "Creature"], Keywords = ["Flying"], Abilities = [new KeywordLine([new KeywordInstance("Flying")])] };
+        var gold = CastCheck.Vanilla("Gold Instant", "{W}{U}", ["Instant"]);
+        foreach (var zone in new[] { Zone.Hand, Zone.Exile, Zone.Graveyard, Zone.Library })
+        {
+            yield return (legend, zone);
+            yield return (legend with { Name = "Plain Creature", Supertypes = [] }, zone);
+            yield return (gold, zone);
+        }
+        yield return (CastCheck.Vanilla("X Creature", "{X}{G}", ["Creature"], 2, 2), Zone.Hand);
+        yield return (CastCheck.Vanilla("X Sorcery", "{X}{R}", ["Sorcery"]), Zone.Hand);
+        yield return (CastCheck.Vanilla("Spare Equipment", "{1}", ["Artifact"]) with { Subtypes = ["Equipment"] }, Zone.Hand);
+        foreach (var name in new[] { "Burst Lightning", "Bonecrusher Giant", "Boros Charm", "Sol Ring" })
+            if (Positions.Known.FirstOrDefault(x => x.Key == name || x.Key.StartsWith(name + " // ")).Value is { } real)
+                yield return (real, Zone.Hand);
     }
 
     /// <summary>Permanents for a trigger about one the board has none of: a plain creature, and a legendary one of many creature types and mana value 5.</summary>
@@ -492,7 +1077,7 @@ static class AbilityCheck
             return false;
         var (attacker, blocker) = blocks ? (other, thing) : (thing, other);
         game.Emit(new StepBegan(Step.DeclareAttackers, attacker.Controller));
-        game.Emit(new AttackersDeclared(attacker.Controller, [attacker.Id]));
+        game.Emit(new AttackersDeclared(attacker.Controller, [attacker.Id], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(attacker.Id, TargetRef.Of(blocker.Controller))));
         game.CheckStateAndTriggers();
         game.ResolveStack();
         game.Emit(new StepBegan(Step.DeclareBlockers, attacker.Controller));
