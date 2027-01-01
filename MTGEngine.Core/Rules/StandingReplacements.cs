@@ -49,7 +49,7 @@ public sealed partial class Game
         && (would.What, Unwrapped(replacement.Instead)) switch
         {
             // "If you would proliferate, proliferate twice instead."
-            (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] }) => would.Subject is null or PlayerSelector,
+            (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] } or ForEachOf { Count: Fixed { Value: 2 }, Effect: KeywordAction { Actions: [{ Keyword: "Proliferate" }] } }) => would.Subject is null or PlayerSelector,
             // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
             (RollDice, RollDice { IgnoreLowest: > 0 }) => would.Subject is null or PlayerSelector,
             // "If you would flip a coin, instead flip two coins and ignore one."

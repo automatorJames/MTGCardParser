@@ -69,6 +69,14 @@ public static class InsteadRewrite
                 list.RemoveAt(i);
                 i--;
             }
+            // "Investigate. If this spell was cast from a graveyard, investigate twice instead" (Secrets of the Key): the sentence is one keyword, which is done.
+            else if (list[i] is SpellAbility { Effect: Conditional { Else: null } again } && InsteadOf(again.Then) is { } done && list[i - 1] is KeywordLine { Keywords: [var said] }
+                     && MTGRulesIR.Lowering.NodeWalker.Nodes(done).OfType<KeywordAction>().Any(x => x.Actions is [var action] && action.Keyword == said.Keyword))
+            {
+                list[i - 1] = new SpellAbility(new Conditional(again.If, done, new KeywordAction([said])));
+                list.RemoveAt(i);
+                i--;
+            }
             // "Return target creature to its owner's hand. If that creature is attacking, you may put it on top of its owner's library
             // instead.": under the condition the replacement is offered, and the step stands if it's declined. (A "you may choose both
             // instead" of modes is the modal rewrite's.)

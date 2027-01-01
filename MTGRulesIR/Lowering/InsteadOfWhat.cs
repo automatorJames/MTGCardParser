@@ -38,6 +38,8 @@ public static class InsteadOfWhat
             // "That creature deals that damage to itself instead" (Shield Dancer): itself is that creature.
             Replacement { Instead: DealDamage { Source: Reference { Binding: not null } striker, Portions: [{ To: Self } blow] } struck } turned when text.Contains("to itself instead", StringComparison.OrdinalIgnoreCase) =>
                 turned with { Instead = struck with { Portions = [blow with { To = striker with { Text = "itself" } }] } },
+            Replacement { Instead: Instead { Effect: DealDamage { Source: Reference { Binding: not null } striker, Portions: [{ To: Self } blow] } struck } instead } turned when text.Contains("to itself instead", StringComparison.OrdinalIgnoreCase) =>
+                turned with { Instead = instead with { Effect = struck with { Portions = [blow with { To = striker with { Text = "itself" } }] } } },
             // (After a deal of damage to "that player or that planeswalker": the one hit before.)
             DamagePortion { To: Union { Members: [Reference { Text: "that player" }, Reference { Text: "that planeswalker" }] } } hit => hit with { To = new Reference(null, "that permanent or player") },
             UnlessPaid { Effect: Instead { Effect: { } done } } unless => new Instead(EachTheirOwn(unless with { Effect = done })),
