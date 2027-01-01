@@ -533,6 +533,8 @@ public sealed class CorpusLowering
         abilities = ClashedWith.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever a Mountain you control enters, if you control at least five other Mountains": than that one (OthersThanTheOneEntering).
         abilities = OthersThanTheOneEntering.Restore(abilities);
+        // "Support 2" (SupportTargets).
+        abilities = SupportTargets.Restore(abilities, line.SourceText.FormattedText);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
         abilities = OwnerReturnedTo.Restore(abilities, line.SourceText.FormattedText);
