@@ -4197,6 +4197,7 @@ public sealed partial class Game
         // "When you do, shuffle target … with mana value x or less …, where x is the number of creatures tapped this way" (Teferi Akosa of
         // Zhalfir): x counted here, where what was done is known.
         var x = ctx.X;
+        var xKnown = x > 0;
         if (slots.Select(slot => slot.XDefined).FirstOrDefault(defined => defined is not null) is { } defines && Quantities.Evaluate(defines, ctx) is { } counted)
         {
             x = counted;
@@ -4204,7 +4205,7 @@ public sealed partial class Game
         }
         // ("Choose up to one target creature card exiled this way": among what the step before named.)
         // ("Choose a player at random. When you do, … another target creature that player controls": the player just chosen.)
-        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, x, about: ctx.TriggerSubject ?? (ctx.Last is [{ IsPlayer: true } player] ? player : null), amount: ctx.LastAmount, bound: ctx.Bindings?.ToImmutableDictionary());
+        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, x, about: ctx.TriggerSubject ?? (ctx.Last is [{ IsPlayer: true } player] ? player : null), amount: ctx.LastAmount, xChosen: xKnown, bound: ctx.Bindings?.ToImmutableDictionary());
         if (targets is null)
             return null;
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance);

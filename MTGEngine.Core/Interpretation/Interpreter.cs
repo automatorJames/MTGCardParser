@@ -647,6 +647,25 @@ public static class Interpreter
                 return ctx with { X = chosen, LastAmount = chosen };
             }
 
+            // "You may tap x untapped Myr you control. If you do, …" (Myr Battlesphere), "you may collect evidence x" (Incinerator of the
+            // Guilty): X is chosen as it's done, and stays X for the steps after.
+            case Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You } } ofX when ctx.X == 0 && !game.AlreadyDoneThisTurn && ChosenX.Most(ofX.Effect, ctx, ctx.Controller) is { } atMost:
+            {
+                var evidence = ChosenX.IsEvidence(ofX.Effect);
+                var prompt = MayPrompt(MaySentence(MayText.TryGetValue(ofX, out var itsSentence) ? itsSentence : Said(ofX, ofX.Effect)), ctx.Source is { } speaks ? (state.Object(speaks) ?? state.LastKnownOf(speaks))?.Card.Name : null);
+                var agreed = evidence ? game.Decide(new YesNo(ctx.Controller, prompt) { Source = ctx.Source }).Yes : atMost > 0;
+                var many = agreed && atMost > 0 ? Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, evidence ? "Collect how much evidence?" : $"{prompt} Choose X (0 to decline)", 0, atMost)).Number, 0, atMost) : 0;
+                var doing = evidence ? agreed : many > 0;
+                game.Emit(new ChoiceMade(ctx.Controller, "may", doing ? "yes" : "no", prompt));
+                if (doing)
+                    ctx = Execute(ofX.Effect, ctx with { X = many });
+                game.LastOptionalTaken = doing;
+                game.LastOptionalTaker = doing ? ctx.Controller : null;
+                if (doing)
+                    game.NoteDoneThisTurn();
+                return ctx;
+            }
+
             case Optional when game.AlreadyDoneThisTurn:
                 game.LastOptionalTaken = false;
                 game.LastOptionalTaker = null;
