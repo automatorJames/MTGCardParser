@@ -1334,6 +1334,10 @@ public static class Conditions
                 // "If a creature card is put into a graveyard this way" (Come Back Wrong): not one exiled instead, nor one that never left.
                 if (affected.Action == "PutIntoAGraveyard")
                     pool = pool.Where(x => x.Zone == Zone.Graveyard).ToList();
+                // "Return that card to its owner's hand. If that card is returned to its owner's hand this way" (Puppet Master): not one that was
+                // gone from the graveyard by then.
+                if (affected.Action == "Returned")
+                    pool = pool.Where(x => ctx.Game?.MovedWhileResolving(x.Id) != false).ToList();
                 // "If a colorless creature is dealt damage this way" (Pathway Arrows): not where all of it was prevented.
                 if (affected.Action == "DealtDamage")
                 {
