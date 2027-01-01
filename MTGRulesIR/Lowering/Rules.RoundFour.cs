@@ -152,7 +152,8 @@ public sealed partial class Lowerer
             ctx.Subject = LowerAs<Selector>(g.Doer, ctx);
             try
             {
-                return LowerAs<Effect>(g.Action, ctx);
+                // "Whenever another villain you control enters, you may have it connive" (Baron Strucker): the one that entered does.
+                return BySubject(ctx.Subject, LowerAs<Effect>(g.Action, ctx));
             }
             finally
             {
