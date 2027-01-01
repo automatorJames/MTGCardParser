@@ -1034,13 +1034,18 @@ public static partial class Resolver
             case PlayerKind.Monarch:
                 return state.Monarch is { } monarch ? [monarch] : [];
             case PlayerKind.Chosen:
-                return source is { } chooser && state.Object(chooser)?.Chosen("Player") is { } picked && int.TryParse(picked, out var number) ? [new PlayerId(number)] : [];
+                return source is { } chooser && state.Object(chooser)?.Chosen("Player") is { } picked && int.TryParse(picked, out var number) ? [new PlayerId(number)]
+                    // "Choose target opponent. …. Then the chosen player loses x life" (Haunt the Network): chosen as the spell resolves.
+                    : ctx.Bindings?.GetValueOrDefault(ChosenPlayer)?.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList() ?? [];
             case PlayerKind.NoPlayer:
                 return [];
             default:
                 return [];
         }
     }
+
+    /// <summary>The name "choose target opponent" keeps that player under, for "the chosen player" after it.</summary>
+    internal const string ChosenPlayer = "ChosenPlayer";
 
     internal static bool PlayerFilterMatches(ObjectFilter filter, PlayerId player, EffectContext ctx)
     {

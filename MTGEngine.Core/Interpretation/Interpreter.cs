@@ -8024,7 +8024,11 @@ public static class Interpreter
         }
 
         if (choose.From is [PlayerSelector players, ..])
-            return ctx with { Last = Resolver.Players(players, ctx).Select(TargetRef.Of).ToImmutableList() };
+        {
+            var chosenPlayers = Resolver.Players(players, ctx).Select(TargetRef.Of).ToImmutableList();
+            ctx.Binds[Resolver.ChosenPlayer] = chosenPlayers;
+            return ctx with { Last = chosenPlayers };
+        }
 
         if (choose.From is [ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.CardName) }] } nameFilter }])
         {
