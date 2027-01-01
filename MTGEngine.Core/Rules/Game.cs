@@ -3777,6 +3777,11 @@ public sealed partial class Game
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: var onlyOnce } && onlyOnce.Any(t => t.Kind == nameof(TimingKind.Once)))
             Emit(new ChoiceRecorded(source, ActivatedOnceKey(index), "1"));
+        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
+        {
+            var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
+            Emit(new ChoiceRecorded(source, $"Exhausted:{index}", (prevUses + 1).ToString()));
+        }
         // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
         int? removedByCost = ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removed) ? removed : null;
         if (IsManaEffect(effect) && targets.Count == 0)
@@ -3836,11 +3841,6 @@ public sealed partial class Game
             LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))))
             { SourceOncePaid = State.Object(source)?.ZoneChangeCount ?? -1 };
         item = WithShares(item);
-        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
-        {
-            var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
-            Emit(new ChoiceRecorded(source, $"Exhausted:{index}", (prevUses + 1).ToString()));
-        }
         RememberLinked(item, obj);
         // "Whenever you waterbend": an ability whose cost has waterbend {n}.
         if (ability.Costs.Any(c => c is KeywordCost { Keyword.Keyword: "Waterbend" } || c is CompoundCost { Parts: var parts } && parts.Any(p => p is KeywordCost { Keyword.Keyword: "Waterbend" })))
