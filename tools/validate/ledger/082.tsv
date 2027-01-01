@@ -54,7 +54,7 @@ Elaborate Firecannon	ok	Elaborate_Firecannon_is_reloaded_with_a_card
 Mana Vault	ok	Mana_Vault_burns_while_it_stays_tapped	
 Soldevi Golem	ok	Soldevi_Golem_wakes_with_an_enemy	
 Umbilicus	fixed	Who_gives_up_a_permanent_chooses_it Umbilicus_costs_life_or_a_permanent	lowering: "they return a permanent they control" let Umbilicus's controller choose the permanent
-Web of Inertia	ok	Web_of_Inertia_doesnt_guard_your_planeswalkers Web_of_Inertia_holds_who_exiles_no_card	
+Web of Inertia	fixed	Web_of_Inertia_doesnt_guard_your_planeswalkers Web_of_Inertia_holds_who_exiles_no_card Creatures_that_come_after_Champions_of_Minas_Tirith_or_Web_of_Inertia_spoke_cant_attack_either	engine: a creature that came after it spoke could attack
 Shrouded Serpent	ok	Shrouded_Serpent_is_blocked_only_by_who_pays	
 Academy Loremaster	ok	Academy_Loremaster_taxes_who_draws_more	
 Planar Chaos	ok	Planar_Chaos_leaves_or_counters_on_tails	

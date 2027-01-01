@@ -53,7 +53,7 @@ Court of Ire	ok	Court_of_Ire_burns_more_for_a_monarch
 Kumena's Awakening	ok	Kumenas_Awakening_draws_for_you_alone_with_ten_permanents	
 Court of Bounty	ok	Court_of_Bounty_lets_a_monarch_put_down_creatures	
 Court of Embereth	ok	Court_of_Embereth_strikes_for_each_creature_of_a_monarch	
-Champions of Minas Tirith	fixed	Champions_of_Minas_Tirith_tax_the_attack_on_a_monarch	lowering: "they can't attack you" named nobody, so nothing was kept from attacking
+Champions of Minas Tirith	fixed	Champions_of_Minas_Tirith_tax_the_attack_on_a_monarch Creatures_that_come_after_Champions_of_Minas_Tirith_or_Web_of_Inertia_spoke_cant_attack_either	lowering: "they can't attack you" named nobody, so nothing was kept from attacking
 Kang Prime	ok	Kang_Prime_suspends_what_he_digs_up	
 Porcelain Zealot	ok	Porcelain_Zealot_strengthens_what_is_toxic_more	
 Gigapede	ok	Gigapede_returns_for_a_card	

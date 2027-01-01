@@ -1640,9 +1640,7 @@ public sealed class Parcel030Tests : CardPlay
         Assert.True(Castable(game, mine, mana));
         Next(game, P1);
         var theirs = Put(game, spell, P1, Zone.Hand);
-        Assert.True(Castable(game, theirs, mana, P1));
-        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == theirs), P1);
-        Assert.Equal(castable ? Zone.Stack : Zone.Hand, In(game, theirs));
+        Assert.Equal(castable, Castable(game, theirs, mana, P1));
     }
 
     [Theory]

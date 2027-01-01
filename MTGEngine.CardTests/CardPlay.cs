@@ -392,11 +392,13 @@ public abstract class CardPlay
 
     /// <summary>
     /// With CARD_PROMPTS set to a file, every question, option and ability offered in the plays that shows a player an internal name ("You may:
-    /// ChangeZone", "FirstStrike") is written there once, with the card it is about. Off without it.
+    /// ChangeZone", "FirstStrike") is written there once, with the card it is about; with CARD_PROMPTS_LIKE set too, whatever matches that pattern. Off without it.
     /// </summary>
     sealed class InternalNames(IDecisionMaker by) : IDecisionMaker
     {
         public static readonly string File = Environment.GetEnvironmentVariable("CARD_PROMPTS") is { Length: > 0 } path ? path : null;
+
+        static readonly string _like = Environment.GetEnvironmentVariable("CARD_PROMPTS_LIKE") is { Length: > 0 } pattern ? pattern : @"[a-z][A-Z]|You may: \w+(?: \d+)?\W*$|: [A-Z][a-z]+$";
 
         static readonly HashSet<string> _noted = [];
 
@@ -405,7 +407,7 @@ public abstract class CardPlay
             if (File is null)
                 return;
             about ??= state.Stack.LastOrDefault()?.Source;
-            foreach (var text in shown.Where(x => x is not null && System.Text.RegularExpressions.Regex.IsMatch(x, @"[a-z][A-Z]|You may: \w+(?: \d+)?\W*$|: [A-Z][a-z]+$")))
+            foreach (var text in shown.Where(x => x is not null && System.Text.RegularExpressions.Regex.IsMatch(x, _like)))
                 lock (_noted)
                     if ($"{(about is { } id ? state.Object(id)?.Card.Name : null)}\t{kind}\t{text}" is var line && _noted.Add(line))
                         System.IO.File.AppendAllText(File, line + "\n");
@@ -426,9 +428,13 @@ public abstract class CardPlay
     {
         public List<string> Prompts { get; } = [];
 
+        /// <summary>The questions in the words the screen has for them, where those differ.</summary>
+        public List<string> Shown { get; } = [];
+
         public DecisionResponse Decide(GameState state, Decision decision)
         {
             Prompts.Add(decision.Prompt);
+            Shown.Add((decision as YesNo)?.Shown ?? decision.Prompt);
             return by.Decide(state, decision);
         }
     }

@@ -109,7 +109,7 @@ Trenchpost	ok	A_land_enters_untapped_and_taps_for Trenchpost_mills_for_each_Locu
 Sands of Delirium	ok	Sands_of_Delirium_mill_X_or_all_there_is	
 Nesting Grounds	fixed	A_land_enters_untapped_and_taps_for Nesting_Grounds_move_a_counter_of_your_choice	engine: with several kinds of counters on the permanent, which one moves wasn't the player's choice
 Simic Fluxmage	ok	Simic_Fluxmage_evolves_and_gives_its_counter_away Simic_Fluxmage_keeps_its_counter_when_the_target_is_gone	
-Walking Desecration	ok	Walking_Desecration_drives_a_type_to_attack	
+Walking Desecration	fixed	Walking_Desecration_drives_a_type_to_attack Creatures_that_come_after_Walking_Desecration_or_Maddening_Imp_spoke_attack_too	engine: a creature of the type that came later in the turn was not made to attack
 Nacatl Hunt-Pride	ok	Nacatl_Hunt_Pride_forbids_or_forces_a_block	
 Alchemist's Refuge	ok	A_land_enters_untapped_and_taps_for Spells_as_though_they_had_flash	
 Winding Canyons	ok	A_land_enters_untapped_and_taps_for Spells_as_though_they_had_flash	
