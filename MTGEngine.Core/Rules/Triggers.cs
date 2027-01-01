@@ -1762,7 +1762,8 @@ public static partial class Triggers
                     Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn, Subject = trigger.Subject is Self ? TargetRef.Of(wasOn) : m7.Subject } : null,
                 // A permanent transforms; a card turned over as it's put onto the battlefield transformed enters transformed instead.
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed && before.Object(transformed.Object)?.Zone is Zone.Battlefield or Zone.Stack =>
-                    Subject(trigger, transformed.Object, source, after, before),
+                    // "Whenever a permanent you control transforms into a non-human creature": what it has become, not what it was.
+                    Subject(trigger, transformed.Object, source, after, after),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
                 // "Whenever a creature you control exploits a nontoken creature": what was sacrificed, as it last was.
                 "ExploitsACreature" when evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploiter, Other: { } eaten }
