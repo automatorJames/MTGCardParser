@@ -6178,6 +6178,13 @@ public static class Interpreter
                         return ctx;
                     bound = whenBound;
                 }
+                // "When target creature is put into your graveyard this turn, return that card" (Saffi Eriksdotter): the target alone is watched, and no other creature.
+                else if (delayed.When is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } aimedAt })
+                {
+                    if (Resolver.Chosen(aimedAt, aimedAt.Binding, ctx) is not { Count: > 0 } aimed)
+                        return ctx;
+                    bound = aimed;
+                }
                 var acted = (ctx.Affected ?? ctx.Last)?.Where(x => x.IsObject).ToImmutableList();
                 if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
                     return ctx;
