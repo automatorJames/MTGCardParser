@@ -551,7 +551,8 @@ public sealed partial class Game
         }
 
         // Gift: the caster may promise an opponent a gift, given as the spell starts to resolve (Game.GiveGift).
-        if (card.Keywords.Contains("Gift") && State.OpponentsOf(player).Any() && Decide(new YesNo(player, "Promise an opponent a gift?")).Yes)
+        // (Long River's Pull with no creature spell to counter is cast only so, Peerless Recycling for a lone card only without.)
+        if (card.Keywords.Contains("Gift") && State.OpponentsOf(player).Any() && (PaidForTargets(card, player, id, x, options, "GiftPromised") ?? Decide(new YesNo(player, "Promise an opponent a gift?")).Yes))
             options.Add("GiftPromised");
 
         // Offspring: an optional additional cost; a 1/1 copy as it enters (KeywordAbilities).

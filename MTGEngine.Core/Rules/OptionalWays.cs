@@ -1,7 +1,7 @@
 namespace MTGEngine.Core;
 
 /// <summary>
-/// What an optional cost of a spell (kicker, teamwork, bargain, "you may blight 1", collected evidence) changes about how it can be
+/// What an optional cost of a spell (kicker, teamwork, bargain, a promised gift, "you may blight 1", collected evidence) changes about how it can be
 /// cast: which targets it asks for (601.2b-c: the cost is announced before the targets), and what it costs.
 /// </summary>
 public sealed partial class Game
@@ -54,6 +54,8 @@ public sealed partial class Game
             yield return "Teamwork";
         if (BargainOpen(card, player))
             yield return "Bargained";
+        if (card.Keywords.Contains("Gift"))
+            yield return "GiftPromised";
         foreach (var optional in AdditionalCostsOf(card).OfType<ActionCost>().Select(c => c.Action).OfType<Optional>())
             if (AdditionalPayable(PaidIn(optional), player, obj.Id, 0) && AffordsOnTop(PaidIn(optional), mana, player, obj.Id))
                 yield return "AdditionalCost";
