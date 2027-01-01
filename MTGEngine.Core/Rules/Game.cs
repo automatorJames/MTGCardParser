@@ -6970,7 +6970,8 @@ public sealed partial class Game
             _diesTogether = [.. outer ?? [], .. ids.Select(State.Object).Where(x => x is { Zone: Zone.Battlefield })];
         try
         {
-            return ids.Where(id => Destroy(id, cantBeRegenerated)).ToList();
+            // (One that regenerated, or that totem armor saved, was not destroyed: it isn't counted among those "destroyed this way".)
+            return ids.Where(id => State.Object(id) is var before && Destroy(id, cantBeRegenerated) && !(State.Object(id) is { Zone: Zone.Battlefield } still && still.ZoneChangeCount == before.ZoneChangeCount)).ToList();
         }
         finally
         {
