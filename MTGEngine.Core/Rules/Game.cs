@@ -6098,7 +6098,8 @@ public sealed partial class Game
         // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
         foreach (var effect in onEntry)
         {
-            ctx = Interpreter.Execute(effect, ctx);
+            // "As this creature enters, sacrifice any number of creatures" (Dracoplasm, Shimatsu the Bloodcloaked): it isn't on the battlefield yet, and not one of them.
+            ctx = Interpreter.Execute(effect is Sacrifice { Objects: ObjectSelector { Other: false } those } eaten ? eaten with { Objects = those with { Other = true } } : effect, ctx);
             // "For each creature it devoured": how many it was.
             if (effect is Sacrifice)
             {
