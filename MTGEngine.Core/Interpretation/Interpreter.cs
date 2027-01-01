@@ -168,6 +168,9 @@ public static class Interpreter
         var verb = steps[index] is Optional { Effect: var offered } && ctx.Game?.LastOptionalTaken == true && ctx.Game.LastOptionalTakers is null ? offered : steps[index];
         if (ThisWayOf(verb) is { } way && done.Affected is { } affected)
             done = done with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(done.Binds) { [ThisWayKey(way)] = affected } };
+        // "You may reveal that card. If an instant or sorcery card is revealed this way, …" (Delver of Secrets): none is, where it was declined.
+        if (steps[index] is Optional { Effect: Reveal } && ctx.Game?.LastOptionalTaken == false)
+            done = done with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(done.Binds) { [RevealedThisWay] = [] } };
         return done;
     }
 
