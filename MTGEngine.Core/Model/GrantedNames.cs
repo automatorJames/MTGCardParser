@@ -30,6 +30,24 @@ static class GrantedNames
                     Name(ability, text);
     }
 
+    /// <summary>
+    /// "Then you may have it become a 0/0 elemental creature" (Crawling Barrens): a choice rewritten since its line was read asks in the line's words
+    /// still, known by what it does, or as the only one of each.
+    /// </summary>
+    public static void NoteOffers(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
+    {
+        static List<Optional> In(IEnumerable<Ability> within) => within.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Optional>().Distinct<Optional>(ReferenceEqualityComparer.Instance).ToList();
+        var offered = In(abilities);
+        var unnamed = offered.Where(x => !Interpreter.LineText.TryGetValue(x, out _) && !Interpreter.MayText.TryGetValue(x, out _)).ToList();
+        if (unnamed.Count == 0)
+            return;
+        var gone = In(lines.SelectMany(x => x.Abilities)).Where(x => Interpreter.LineText.TryGetValue(x, out _) && !offered.Contains(x, ReferenceEqualityComparer.Instance)).ToList();
+        foreach (var offer in unnamed)
+            if (gone.Where(x => x.Effect.GetType() == offer.Effect.GetType()).ToList() is { Count: > 0 } alike
+                && (alike.Count == 1 || alike.Select(x => Interpreter.Said(x, x)).Distinct().Count() == 1) || (alike = gone) is [_] && unnamed.Count == 1)
+                Interpreter.SaidAs(alike[0], offer);
+    }
+
     /// <summary>The activated and loyalty abilities within these, not themselves.</summary>
     static IEnumerable<Ability> Given(IReadOnlyList<Ability> abilities) =>
         abilities.SelectMany(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Where(n => !ReferenceEquals(n, x) && !ReferenceEquals(n, Inner(x)))).OfType<Ability>()
@@ -50,6 +68,12 @@ static class GrantedNames
         LoyaltyAbility x => "[" + (x.Change as Fixed)?.Value + "]",
         _ => null,
     };
+
+    /// <summary>The abilities quoted in a line, those quoted within a quote too ("enchanted Forest has '{T}: add {G}{G}'", Old-Growth Troll).</summary>
+    static List<string> Quoted(string text) =>
+        [.. Regex.Matches(text, "\"([^\"]*)\"").Select(x => x.Groups[1].Value)
+            .SelectMany(x => Regex.Matches(x, @"(?<!\w)'([^']*:[^']*)'") is { Count: > 0 } inner ? inner.Select(i => i.Groups[1].Value) : [x])
+            .Select(x => x.Trim(' ', ',')).Where(IsActivated)];
 
     /// <summary>"[+1]: …", or a cost before a colon that no sentence and no "when" comes before.</summary>
     static bool IsActivated(string text) => Regex.IsMatch(text, @"^(?:\[[^\]]*\]|(?!when|at the)[^.:]*):", RegexOptions.IgnoreCase);

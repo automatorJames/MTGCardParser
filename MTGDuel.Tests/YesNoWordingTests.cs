@@ -21,6 +21,12 @@ public sealed class YesNoWordingTests(Corpus corpus) : IClassFixture<Corpus>
     [InlineData("You may: Eerie — whenever an enchantment you control enters and whenever you fully unlock a room, you may return this card from your graveyard to your hand", null, "You may return this card from your graveyard to your hand?")]
     [InlineData("You may: Whenever another creature you control with power 2 or less enters, you may discard a card. if you do, draw a card. do this only once each turn", "Irreverent Gremlin",
         "Irreverent Gremlin: you may discard a card. If you do, draw a card. Do this only once each turn?")]
+    [InlineData("You may: {1}{g}: you may return another creature you control to its owner's hand. if you do, this creature gains indestructible until end of turn", "Temur Sabertooth",
+        "Temur Sabertooth: you may return another creature you control to its owner's hand. If you do, this creature gains indestructible until end of turn?")]
+    [InlineData("You may: As this land enters, you may pay 2 life. if you don't, it enters tapped", "Steam Vents", "Steam Vents: you may pay 2 life. If you don't, it enters tapped?")]
+    [InlineData("You may: 1—9 | you may put that card on top of your library", null, "You may put that card on top of your library?")]
+    [InlineData("You may: Iii — you may put an artifact card with mana value 5 or less from your hand onto the battlefield", null, "You may put an artifact card with mana value 5 or less from your hand onto the battlefield?")]
+    [InlineData("You may: [−6]: you get an emblem with \"whenever a land you control enters, you may draw a card.\"", null, "You may draw a card?")]
     // What a trigger did before it offers the choice isn't left out, nor is a question that says it already changed.
     [InlineData("You may: Whenever this creature attacks, draw a card. you may discard a card", "Bear", "You may: Whenever this creature attacks, draw a card. you may discard a card")]
     [InlineData("You may draw a card?", "Bear", "You may draw a card?")]
