@@ -249,6 +249,10 @@ public static class Interpreter
         // "Reveal any number of Dragon cards from your hand. When you do, …" (Invasion of Tarkir): none is a number too.
         if (inner is Reveal { What: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } && steps[index + 1] is WhenDone)
             did = true;
+        // "This creature's owner shuffles it into their library. If that player does, …" (Mirror-Mad Phantasm), dead by then: the library is
+        // shuffled all the same, and the creature isn't in it.
+        if (inner is ShuffleInto { Cards: Self } or PlayerDoes { Effect: ShuffleInto { Cards: Self } })
+            did = ctx.LastAmount > 0;
         // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
         if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
             did = false;
@@ -3206,9 +3210,10 @@ public static class Interpreter
             case ShuffleInto shuffle:
             {
                 // "When this creature dies, shuffle it into its owner's library" once it was exiled in response: that is another object (400.7).
-                // (In the graveyard it is one zone on from where the trigger saw it.)
+                // (In the graveyard it is one zone on from where the trigger saw it. One killed in response to "at the beginning of the end
+                // step, this creature's owner shuffles it into their library" (Lightning Shrieker) is left in the graveyard.)
                 var objects = shuffle.Cards is Self && ctx.Source is { } itself && SourceIsAnother(game, state, itself)
-                    && !(state.Object(itself) is { Zone: Zone.Graveyard } fallen && fallen.ZoneChangeCount == state.Stack.First(x => x.Id == game.ResolvingItem).SourceZoneChanges + 1)
+                    && !(!SourceLeftSince(game, state, itself) && state.Object(itself) is { Zone: Zone.Graveyard } fallen && fallen.ZoneChangeCount == state.Stack.First(x => x.Id == game.ResolvingItem).SourceZoneChanges + 1)
                     ? [] : Resolver.ForEffect(shuffle.Cards, ctx);
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Library);
