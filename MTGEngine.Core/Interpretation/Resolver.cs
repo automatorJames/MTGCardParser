@@ -1285,7 +1285,10 @@ public static partial class Resolver
             return [exiledOne];
         if (ctx.TriggerSubject is { IsObject: true } own && own.Object == ctx.Source && reference is { Binding: null, Text: { } other } && OtherThanItself(other, own.Object.Value, ctx) is { } meant)
             return meant;
-        if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
+        if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"
+            // "Whenever equipped creature attacks, defending player reveals cards … until they reveal a land card. The creature gets +1/+0 …"
+            // (Trepanation Blade), "… draw a card and reveal it. The creature gets +x/+x" (Pact Weapon): not the card.
+            || reference is { Binding: not null, Text: "the creature" } && subject.IsObject))
         {
             // "Whenever a player casts a spell, if it's not their turn, this creature deals 4 damage to them": one spell isn't "them".
             if ((reference.Text is "that player" or "they" or "their" || reference.Text is "them" && IsSpell(ctx.State, subject)) && !subject.IsPlayer)

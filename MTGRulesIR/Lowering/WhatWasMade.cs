@@ -17,6 +17,7 @@ public static class WhatWasMade
     static readonly ObjectSelector _card = new(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
 
     static readonly Regex _revealIt = new(@"\breveal it\b", RegexOptions.IgnoreCase);
+    static readonly Regex _drawnIt = new(@"\bdraw a card and reveal it\b", RegexOptions.IgnoreCase);
     static readonly Regex _onIt = new(@"\bcreate an? [^.""]*\btoken\b[^.""]*(\. (then )?|,? (and|then) )put [^.""]*\bcounters? on it\b", RegexOptions.IgnoreCase);
 
     static readonly Regex _quoted = new(@"""[^""]*""");
@@ -38,6 +39,9 @@ public static class WhatWasMade
         if (text is not null && _revealIt.IsMatch(text))
             abilities = abilities.Select(ability => NodeWalker.Nodes(ability).Any(x => x is LookAt { What: ObjectSelector top, AnyTime: false } && OneFromTheTop(top))
                 ? (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reveal { What: Self } reveal ? reveal with { What = _card } : node) : ability).ToList();
+        // "Whenever equipped creature attacks, draw a card and reveal it" (Pact Weapon): the card drawn, where the creature had been revealed.
+        if (text is not null && _drawnIt.IsMatch(text))
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reveal { What: Reference { Binding: not null, Text: "it" } } reveal ? reveal with { What = _card } : node)).ToList();
         // Whether the line speaks of one card found ("that card", "it"), never of several.
         var one = text is not null && !_several.IsMatch(text);
         // "Create a 0/0 Fractal creature token. Put X +1/+1 counters on it" (Paradox Zone, Lattice Library, Fractal Harness): on the
