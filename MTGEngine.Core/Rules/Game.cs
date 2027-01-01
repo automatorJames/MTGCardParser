@@ -1558,10 +1558,7 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> may cast <paramref name="card"/> as though it had flash ("you may cast creature spells as though they had flash").</summary>
     bool AsThoughFlash(PlayerId player, GameObject card) =>
-        RestrictionsOn(player).Any(x => x.Verb == "Flash" && !NextSpellsSpent(x, player)
-            && (x.What is not ObjectSelector { Filter: var filter }
-                || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)
-                || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
+        RestrictionsOn(player).Any(x => x.Verb == "Flash" && !NextSpellsSpent(x, player) && GivenFlash(x.What, x, player, card))
         // "This spell has flash as long as you control a desert" (Colossal Rattlewurm).
         || card.Card.Abilities.Any(a => FlashWhile(a) is { } having
             && Conditions.Evaluate(having, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true)
@@ -1571,6 +1568,16 @@ public sealed partial class Game
                 : Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true
                 // "If it's cast using teamwork": where it could be (PlanTeamwork then sees that it is).
                 || condition is WasCastWith { How: "Teamwork" } && TeamworkOpen(card.Card, player)));
+
+    /// <summary>Whether <paramref name="card"/> is among the spells said to have flash: "colorless spells and artifact spells" (Liberator) are either.</summary>
+    bool GivenFlash(Selector what, PlayRestriction said, PlayerId player, GameObject card) =>
+        what switch
+        {
+            Union { Members: { } members } => members.Any(x => GivenFlash(x, said, player, card)),
+            ObjectSelector { Filter: var filter } => Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, said.Controller, said.Source)
+                || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, said.Controller, said.Source),
+            _ => true,
+        };
 
     /// <summary>The condition under which a card's own words give it flash, on a permanent card or on a sorcery (whose words are read as the spell's).</summary>
     static Condition FlashWhile(Ability ability) =>
