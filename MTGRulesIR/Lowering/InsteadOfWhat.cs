@@ -11,6 +11,8 @@ namespace MTGRulesIR.Lowering;
 /// twice that much damage to itself instead" (Cut Propulsion): the word was lost, and "itself" is the creature. "Whenever a land you control
 /// enters, other creatures you control get +1/+0 …. If that land is a Swamp, those creatures get +2/+0 … instead" (Guul Draz Overseer), "if
 /// you had a land enter …, 3 damage to that player or planeswalker and 3 damage to that creature instead" (Searing Blaze): never the land.
+/// "Target artifact or creature becomes an artifact creature with base power and toughness 4/3. If evidence was collected, it has base power
+/// and toughness 1/1 until end of turn instead" (Behind the Mask): only the numbers, it is an artifact creature still.
 /// "Search target player's library for up to three cards, exile them" (Sadistic Sacrament): the cards, not the player.
 /// </summary>
 public static class InsteadOfWhat
@@ -32,6 +34,8 @@ public static class InsteadOfWhat
         var players = said.OfType<PlayerSelector>().Where(x => x.Binding is not null).Select(x => x.Binding).ToHashSet();
         var whole = _after.IsMatch(text) && Sentences(text) == 2;
         var lost = !said.Any(x => x is Instead or Replacement) && _last.IsMatch(text) && Sentences(text) == 2 && abilities.All(x => x is SpellAbility);
+        if (abilities is [.., SpellAbility { Effect: Animate { BaseStats: not null } becomes }, SpellAbility { Effect: Conditional { Else: null, Then: Instead { Effect: Pump { Objects: Reference { Binding: not null } same, BaseStats: { } other, Power: null, Toughness: null } } } smaller } last])
+            abilities = [.. abilities.Take(abilities.Count - 1), last with { Effect = smaller with { Then = new Instead(becomes with { Objects = same, BaseStats = other }) } }];
         return abilities.Select((ability, at) => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
             Reference { Binding: { } land, Text: var named } it when lands.Contains(land) && _others.Contains(named) => new Reference(null, it.Text),

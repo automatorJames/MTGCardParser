@@ -17,6 +17,7 @@ namespace MTGRulesIR.Lowering;
 /// (Biomantic Mastery): not the same one twice. "Each opponent discards a card, loses 2 life, and exiles the top three cards of their library"
 /// (Malboro): each opponent's library.
 /// "Whenever a player casts …, each other player draws a card" (Zenith Chronicler): others than who cast it.
+/// "An opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery): that opponent.
 /// "At the beginning of your upkeep, enchanted permanent's controller sacrifices a nonland permanent …, then that player loses 1 life" (Strangling Grasp): who sacrificed.
 /// </summary>
 public static class ThePlayerMeant
@@ -26,10 +27,13 @@ public static class ThePlayerMeant
     /// <summary>A sentence that begins with "that player" when nobody was named: the line before said whose turn the spell is cast in.</summary>
     static readonly Regex _whoseTurn = new(@"^(?:(?!\b(?:players?|opponents?|controllers?|owners?|you|their)\b)[^.])*\bthat player controls\b", RegexOptions.IgnoreCase);
 
+    static readonly Regex _opponentAndThey = new(@"\ban opponent [^.]* and they (?:scry|surveil)\b", RegexOptions.IgnoreCase);
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         if (string.IsNullOrEmpty(text))
             return abilities;
+        var opponentAndThey = _opponentAndThey.IsMatch(text);
         var defending = text.Contains("unless defending player ", StringComparison.OrdinalIgnoreCase);
         abilities = abilities.Select(ability =>
         {
@@ -50,6 +54,8 @@ public static class ThePlayerMeant
                     unless with { Payment = payment with { Cost = cost with { Action = given with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) } } } },
                 Sequence { Steps: [Sacrifice { Player: PlayerSelector { Kind: PlayerKind.ControllerOf } whose } given, LoseLife { Player: Reference { Binding: null, Text: "that player" } } lose] } =>
                     new PlayerDoes(whose, new Sequence([given with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }, lose with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }])),
+                Sequence { Steps: [.., CreateTokens { Player: PlayerSelector { Kind: PlayerKind.AnyOpponent } theirs }, KeywordAction { Objects: null } action] steps } sequence when opponentAndThey =>
+                    sequence with { Steps = [.. steps.Take(steps.Count - 1), new PlayerDoes(theirs, action)] },
                 Sequence { Steps: { } steps } sequence when Poisoned(steps) is { } mended => sequence with { Steps = mended },
                 Sequence { Steps: { } steps } sequence when OfEachLibrary(steps) is { } mended => sequence with { Steps = mended },
                 _ => node,
