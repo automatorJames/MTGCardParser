@@ -827,18 +827,18 @@ public static class Filters
                 {
                     Self => source is { } own ? state.Object(own) : null,
                     Reference { Text: "its" } => obj,
+                    // "With toughness less than the exploited creature's toughness" (Profaner of the Dead), "less than or equal to that creature's
+                    // power" of one that has died, a token too (Minn, Wily Illusionist): one that has just left, as it last was.
+                    Reference when ctx is not null => Resolver.Objects(compared.Other, ctx).Select(id => AsItLeft(state, compared.Other, id) ?? state.Object(id)).FirstOrDefault(x => x is not null),
                     _ when ctx is not null => Resolver.Objects(compared.Other, ctx).Select(state.Object).FirstOrDefault(x => x is not null),
                     _ => null,
                 };
-                // "With toughness less than the exploited creature's toughness" (Profaner of the Dead): one that has left, as it last was.
-                if (other is { Zone: not (Zone.Battlefield or Zone.Stack) } && compared.Other is Reference { Text: "the exploited creature" } && state.LastKnownOf(other.Id) is { } asItWas)
-                    other = asItWas;
                 if (other is null || _comparing > 2)
                     return false;
                 _comparing++;
                 try
                 {
-                    var otherTraits = other.Id == obj.Id ? traits : Characteristics.Of(state, other);
+                    var otherTraits = other.Id == obj.Id ? traits : TraitsAsItLeft(state, compared.Other, other.Id) ?? Characteristics.Of(state, other);
                     return Compare(CharacteristicValue(compared.Characteristic, obj, traits), compared.Comparison, CharacteristicValue(compared.OtherCharacteristic ?? compared.Characteristic, other, otherTraits));
                 }
                 finally { _comparing--; }
@@ -1133,7 +1133,7 @@ public static class Filters
                 var others = shares.With switch
                 {
                     Self => source is { } own && state.Object(own) is { } self ? [self] : [],
-                    _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(id => state.Object(id) ?? (shares.Characteristic == "LastCardType" ? state.LastKnownOf(id) : null)).Where(x => x is not null).ToList(),
+                    _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(id => AsItLeft(state, shares.With, id) ?? state.Object(id) ?? (shares.Characteristic == "LastCardType" ? state.LastKnownOf(id) : null)).Where(x => x is not null).ToList(),
                     _ when source is { } exiler && Game.ExiledWithThis(shares.With) =>
                         ExileLinks.Of(state, exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
                     _ when shares.With is ObjectSelector =>
@@ -1152,7 +1152,7 @@ public static class Filters
                 bool MatchesOther(GameObject other)
                 {
                     // Read as the object itself is, continuous effects and all (where those are being worked out, both without them).
-                    var theirs = Characteristics.Of(state, other, withStatics);
+                    var theirs = TraitsAsItLeft(state, shares.With, other.Id) ?? Characteristics.Of(state, other, withStatics);
                     return shares.Characteristic switch
                     {
                         // (A card searched for is read as though on the battlefield, where a Room with no door open has no name: Central
@@ -1290,6 +1290,17 @@ public static class Filters
         }
         return kept.ToImmutable();
     }
+
+    /// <summary>
+    /// "That creature", "it" of a permanent that has just left the battlefield (the next zone is the one it's in, or it was a token and is
+    /// nowhere): what it last was there (608.2h). Null for one still there, for one that has moved on since, and for "that card".
+    /// </summary>
+    static GameObject AsItLeft(GameState state, Selector said, ObjectId id) =>
+        said is Reference reference && reference.Text?.Contains("card") != true && state.LastKnownOf(id) is { } known
+            && (state.Object(id) is not { } now || now.Zone is not (Zone.Battlefield or Zone.Stack) && known.ZoneChangeCount == now.ZoneChangeCount - 1) ? known : null;
+
+    /// <summary>Its characteristics as it last was there, likewise.</summary>
+    static Characteristics TraitsAsItLeft(GameState state, Selector said, ObjectId id) => AsItLeft(state, said, id) is null ? null : state.LastKnownTraitsOf(id);
 
     public static bool Compare(int left, Comparison comparison, int right) =>
         comparison switch
