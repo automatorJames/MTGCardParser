@@ -274,7 +274,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
                 for (var i = 0; i < action.Options.Count; i++)
                 {
                     var option = action.Options[i];
-                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority || option is PayBeforehand or TakeCompanion)
+                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority || option is PayBeforehand or TakeCompanion or IgnoreSearchTax)
                         continue;
                     var key = SearchAgent.Key(state, option);
                     if (seen.Add(key))

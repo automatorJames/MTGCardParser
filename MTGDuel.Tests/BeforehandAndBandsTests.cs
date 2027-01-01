@@ -76,6 +76,19 @@ public sealed class BeforehandAndBandsTests(Corpus corpus) : IClassFixture<Corpu
     }
 
     [Fact]
+    public void Leonin_Arbiter_s_price_is_a_button_and_nothing_to_stop_for()
+    {
+        var game = Waiting(Step.Main1, P0, "DrawStep", new LoseLife(Me, new Fixed(1)), "{5}");
+        Put(game, corpus.Catalog.Definition("Mountain"), P0);
+        var policy = new StopPolicy { Settings = new StopSettings([nameof(Step.Main1)], [], SkipWhenNothingToDo: true) };
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+        Put(game, corpus.Catalog.Definition("Leonin Arbiter"), P1);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal("Pay {2} to ignore Leonin Arbiter until end of turn", Button(game));
+        Assert.True(policy.AutoPass(game.State, Asked(game)));
+    }
+
+    [Fact]
     public void A_band_is_picked_among_the_attackers_and_one_that_cant_be_is_refused_with_the_reason()
     {
         var game = Waiting(Step.DeclareAttackers, P0, "Upkeep", new LoseLife(Me, new Fixed(1)));

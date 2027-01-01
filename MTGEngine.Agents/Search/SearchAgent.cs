@@ -2442,9 +2442,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             // A person's seat may tap lands by hand (Game.TapsForManaByHand); a bot playing it on, in an audit, would tap and untap them for ever.
-            // And what can be paid any time before a step is paid when it's due (PaysBeforehand).
+            // And what can be paid any time before a step is paid when it's due (PaysBeforehand), what lets one search as the search comes.
             // And a companion is fetched when there's nothing better to do (Companions).
-            if (options[i] is TapForMana or UndoManaTap or PayBeforehand or TakeCompanion)
+            if (options[i] is TapForMana or UndoManaTap or PayBeforehand or TakeCompanion or IgnoreSearchTax)
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;

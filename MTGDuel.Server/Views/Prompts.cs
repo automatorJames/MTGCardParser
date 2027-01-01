@@ -118,6 +118,7 @@ public static class Prompts
         PayBeforehand pay => new ActionOption(index, "other", null, BeforehandWording.Text(state, pay)),
         // (A button: the card lies nowhere on the table to be clicked.)
         TakeCompanion take => new ActionOption(index, "other", null, $"Put your companion, {Name(state, take.Card)}, into your hand ({Game.CompanionFee})"),
+        IgnoreSearchTax tax => new ActionOption(index, "other", null, $"Pay {{2}} to ignore {Name(state, tax.Source)} until end of turn"),
         // Anything else: its own words, never an object's number.
         _ => new ActionOption(index, "other", null, System.Text.RegularExpressions.Regex.Replace(action.ToString(), @"#\d+", m => Name(state, new ObjectId(int.Parse(m.Value[1..]))))),
     };

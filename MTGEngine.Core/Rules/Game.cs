@@ -1844,6 +1844,7 @@ public sealed partial class Game
         actions.AddRange(EndEffectActions(player));
         actions.AddRange(BeforehandActions(player));
         actions.AddRange(CompanionActions(player, sorcerySpeed));
+        actions.AddRange(SearchTaxActions(player));
         actions.AddRange(ForetellActions(player, sorcerySpeed));
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
@@ -3581,6 +3582,9 @@ public sealed partial class Game
                 return;
             case TakeCompanion companion:
                 Take(companion, player);
+                return;
+            case IgnoreSearchTax tax when SearchTaxes(player).Any(x => x.Id == tax.Source):
+                PaySearchTax(tax.Source, player);
                 return;
             case ActivateAbility activate:
                 Activate(activate.Source, activate.Index, player);

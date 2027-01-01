@@ -164,7 +164,7 @@ public sealed class StopPolicy
 
     /// <summary>Whether the player has nothing to do but pass: no spell or ability they could use now, only mana.</summary>
     public static bool OnlyPass(GameState state, PlayerId me, IReadOnlyList<LegalAction> options) =>
-        options.All(x => x is PassPriority or TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
+        options.All(x => x is PassPriority or TapForMana or IgnoreSearchTax || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
     /// <summary>
     /// Fast mode: asked for each of the opponent's spells they could answer, at the steps marked on the phase bar (there, for the opponent's abilities too), once the opponent has
