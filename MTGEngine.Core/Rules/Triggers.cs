@@ -1221,6 +1221,13 @@ public static partial class Triggers
             case PlayerAction { Action: "ActivateInYourGraveyard" } from when evt is AbilityActivated { InGraveyard: true } buried:
                 return PlayerIs(from.Player, buried.Item.Controller, source) ? new Matched(true, TargetRef.Of(buried.Item.Controller)) : null;
 
+            // "Whenever you activate an ability of a creature" (Elrond, Moon-Reader): a mana ability is one too, where the card doesn't leave them out.
+            case PlayerAction { Action: "Activate", ManaSpent: null, What: ObjectSelector { Filter: { Qualifiers: null or { Count: 0 }, With: [Related { Relation: Relation.AbilityOf, To: ObjectSelector { Filter: { } madeBy } }] } } } forMana when evt is ManaAbilityResolved made:
+                // (Sacrificed to make it, as it last was.)
+                return (after.Object(made.Source) is { Zone: Zone.Battlefield } maker ? maker : after.LastKnownOf(made.Source)) is { } madeIt && PlayerIs(forMana.Player, madeIt.Controller, source)
+                    && Filters.Matches(after, madeBy, madeIt, source.Controller, source.Id, ctx: madeBy.Controller?.Player is Reference ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(madeIt.Controller) } : null)
+                    ? new Matched(true, TargetRef.Of(madeIt.Controller)) : null;
+
             case PlayerAction { Action: "Activate" } activated when evt is AbilityActivated ability:
             {
                 if (!PlayerIs(activated.Player, ability.Item.Controller, source))
