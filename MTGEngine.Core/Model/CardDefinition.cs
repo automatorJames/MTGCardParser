@@ -1344,6 +1344,11 @@ public sealed record CardDefinition(
             EffectLine { Effect: var beforeAction } when Game.BeforeAction(beforeAction) is { } before => new ReplacementAbility(before),
             // "Combat damage that would be dealt by creatures you control can't be prevented": a standing rule (Game.IsUnpreventable).
             EffectLine { Effect: DamageCantBePrevented { Duration: null } cantPrevent } => new StaticAbility(cantPrevent),
+            // "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the
+            // beginning of the next cleanup step" (Grave Servitude): a trigger of the permanent's, which nothing had set up.
+            EffectLine { Effect: Conditional { If: Not { Condition: WasCast { Spell: Self, During.Phase: "MainPhase" } untimely }, Then: Delayed { When: PhaseEvent { At.Phase: "Cleanup" }, Effect: Sacrifice { Objects: Self } }, Else: null } } =>
+                new TriggeredAbility(new PhaseEvent(new PhaseRef("Cleanup", "Beginning")), new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()),
+                    If: new And([untimely with { During = null }, new Not(untimely with { During = new PhaseRef("SorceryTiming") })])),
             // "You may have this creature assign its combat damage as though it weren't blocked": always taken (Combat.DealCombatDamage).
             EffectLine { Effect: Optional { Effect: AssignsDamageAsThoughUnblocked { Duration: null } unblocked } } => new StaticAbility(unblocked),
             // "You may cast this spell as though it had flash if you control a faerie": the permission, under its condition (Game.AsThoughFlash).

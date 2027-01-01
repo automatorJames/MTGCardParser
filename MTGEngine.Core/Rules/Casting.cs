@@ -264,6 +264,9 @@ public sealed partial class Game
         options.Add(State.ActivePlayer == player ? "DuringYourTurn" : "DuringOpponentsTurn");
         if (State.ActivePlayer == player && State.Step is Step.Main1 or Step.Main2)
             options.Add("DuringMainPhase");
+        // "If you cast it any time a sorcery couldn't have been cast" (Grave Servitude).
+        if (options.Contains("DuringMainPhase") && State.Stack.Count == 0)
+            options.Add("SorceryTiming");
         // "Whenever you cast a spell during combat".
         if (IsCombatStep(State.Step))
             options.Add("DuringCombat");

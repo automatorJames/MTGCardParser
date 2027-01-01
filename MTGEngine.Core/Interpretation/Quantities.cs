@@ -1921,6 +1921,7 @@ public static class Conditions
         during.Phase switch
         {
             "MainPhase" or "FirstMainPhase" or "SecondMainPhase" or "PrecombatMainPhase" or "PostcombatMainPhase" => spell.WasCastWith("DuringMainPhase"),
+            "SorceryTiming" => spell.WasCastWith("SorceryTiming"),
             "Turn" => during.Whose is PlayerSelector { Kind: PlayerKind.You } ? spell.WasCastWith("DuringYourTurn") : spell.WasCastWith("DuringOpponentsTurn"),
             "Combat" => spell.WasCastWith("DuringCombat"),
             _ => false,
