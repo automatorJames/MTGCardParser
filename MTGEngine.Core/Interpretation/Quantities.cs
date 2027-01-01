@@ -1331,6 +1331,10 @@ public static class Conditions
                 // the card drawn isn't one.
                 if (affected.Action == "Discarded")
                     pool = pool.Where(x => state.ThisTurnEventList.Any(e => e is Discarded gone && gone.Card == x.Id)).ToList();
+                // "If that spell is countered this way, its controller may put a creature card from their hand onto the battlefield" (Fold into
+                // Aether): not one that can't be countered, and so is still there.
+                if (affected.Action == "Countered")
+                    pool = pool.Where(x => x.Zone != Zone.Stack).ToList();
                 // "If a creature card is put into a graveyard this way" (Come Back Wrong): not one exiled instead, nor one that never left.
                 if (affected.Action == "PutIntoAGraveyard")
                     pool = pool.Where(x => x.Zone == Zone.Graveyard).ToList();
