@@ -136,7 +136,7 @@ public sealed partial class Game
                 if (obj is null || obj.Card.IsLand || obj.Zone is Zone.Battlefield or Zone.Stack)
                     continue;
                 // Unable: no legal targets, or a rule that forbids casting it ("can't cast creature spells").
-                var front = TargetsAvailable(SpellSlots(obj.Card), player, id) && !(must && Forbidden(player, obj));
+                var front = TargetsAvailable(SpellSlots(obj.Card), player, id) && !Forbidden(player, obj);
                 // "You may cast that card without paying its mana cost" of a modal double-faced card (Bring to Light finding
                 // Selfless Glyphweaver // Deadly Vanity): either face may be cast (rule 712.11b).
                 var back = obj.Card is { BackCastableFromHand: true, Back: { IsLand: false } backFace } && !obj.Transformed && obj.Card.Layout != CardLayout.Split

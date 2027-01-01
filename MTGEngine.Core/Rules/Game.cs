@@ -1680,8 +1680,8 @@ public sealed partial class Game
             // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.
             if (restriction.What is ObjectSelector { Filter.Zone: { Zone: { } fromName } } && Enum.TryParse<Zone>(fromName, out var from) && card.Zone != from)
                 continue;
-            // ("Spells cast from graveyards": as cast from where it is now.)
-            var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone) };
+            // ("Spells cast from graveyards", "from anywhere other than your hand": as cast from where it is now.)
+            var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone).Add("Cast") };
             // The X it would be cast for counts in its mana value (601.3, 202.3e): Lavinia, Void Winnower, Brisela.
             if (x > 0)
                 asCast = asCast with { Choices = (card.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(GameObject.PaidX, x.ToString()) };
@@ -1896,6 +1896,11 @@ public sealed partial class Game
                 continue;
             }
             if (!(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)) && !sorcerySpeed)
+                continue;
+            // "Players can't cast spells from graveyards or libraries" (Grafdigger's Cage): whatever would let them, save for an X that
+            // makes it a spell it isn't forbidden to cast.
+            if (Forbidden(player, obj) && (permission.Free || card.ManaCost.X == 0
+                || !Enumerable.Range(1, Math.Max(0, MaxXReduced(obj, player, XCostOf(card)))).Any(x => !Forbidden(player, obj, x))))
                 continue;
             // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile": a permanent's alternative
             // cost, for a card cast by permission from where it is.

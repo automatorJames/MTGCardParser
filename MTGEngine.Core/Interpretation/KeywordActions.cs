@@ -449,7 +449,7 @@ public static class KeywordActions
                         }
                     if (found is { } discovered)
                     {
-                        if (!(game.Decide(new YesNo(ctx.Controller, $"{keyword.Keyword}: cast {ctx.State.Object(discovered).Card.Name} without paying its mana cost?")).Yes && game.CastFree(discovered, ctx.Controller)))
+                        if (!(game.CastableFree(discovered, ctx.Controller) && game.Decide(new YesNo(ctx.Controller, $"{keyword.Keyword}: cast {ctx.State.Object(discovered).Card.Name} without paying its mana cost?")).Yes && game.CastFree(discovered, ctx.Controller)))
                         {
                             if (keyword.Keyword == "Cascade")
                                 exiled.Add(discovered);
@@ -661,7 +661,7 @@ public static class KeywordActions
                         break;
                     var top = game.State.Player(ctx.Controller).Library.Take(amount).ToList();
                     foreach (var id in top)
-                        if (game.State.Object(id) is { Zone: Zone.Library } card && card.Card.Name == spell.Card.Name && game.Decide(new YesNo(ctx.Controller, $"Ripple: cast {card.Card.Name} without paying its mana cost?")).Yes)
+                        if (game.State.Object(id) is { Zone: Zone.Library } card && card.Card.Name == spell.Card.Name && game.CastableFree(id, ctx.Controller) && game.Decide(new YesNo(ctx.Controller, $"Ripple: cast {card.Card.Name} without paying its mana cost?")).Yes)
                             game.CastFree(id, ctx.Controller);
                     foreach (var id in top)
                         if (game.State.Object(id) is { Zone: Zone.Library })

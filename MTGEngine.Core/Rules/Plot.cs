@@ -158,11 +158,15 @@ public sealed partial class Game
     /// <summary>Casts <paramref name="id"/> without paying its mana cost, wherever it is (discover, cascade); false when it can't be cast (no legal targets, a land).</summary>
     public bool CastFree(ObjectId id, PlayerId player)
     {
-        if (State.Object(id) is not { } obj || obj.Card.IsLand || !TargetsAvailable(SpellSlots(obj.Card), player, id))
+        if (!CastableFree(id, player))
             return false;
         Cast(id, player, 0, free: true);
         return State.Object(id)?.Zone == Zone.Stack;
     }
+
+    /// <summary>Whether <paramref name="id"/> can be cast so: no land, with legal targets, and by no rule forbidden ("can't cast spells from anywhere other than their hands").</summary>
+    internal bool CastableFree(ObjectId id, PlayerId player) =>
+        State.Object(id) is { Card.IsLand: false } obj && TargetsAvailable(SpellSlots(obj.Card), player, id) && !Forbidden(player, obj);
 
     /// <summary>
     /// A card's plot cost: its own, or what plot was given to it with, or its mana cost when plot was given to it ("the top card of your
