@@ -6039,11 +6039,13 @@ public sealed partial class Game
 
         if (zone == Zone.Battlefield)
         {
-            // Compleated: "if life was paid, this planeswalker enters with two fewer loyalty counters."
+            // Compleated: "for each {G/P} paid with life, this planeswalker enters with two fewer loyalty counters." Printed loyalty X is the X paid.
             // 708.2: a permanent entering face down (manifested, cloaked) is a 2/2 with no loyalty or chapters: no counters for the card under it.
             var enteredFaceDown = State.Object(id) is { FaceDown: true };
-            if (!enteredFaceDown && obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
-                Emit(new CountersChanged(id, "loyalty", obj.WasCastWith(PhyrexianLifePaid) && obj.Card.Keywords.Contains("Compleated") ? Math.Max(0, loyalty - 2) : loyalty));
+            if (!enteredFaceDown && obj.Card.IsPlaneswalker && (obj.Card.Loyalty ?? (obj.Card.ManaCost.X > 0 ? obj.XPaid : null)) is { } loyalty)
+                Emit(new CountersChanged(id, "loyalty", obj.Card.Keywords.Contains("Compleated")
+                    ? Math.Max(0, loyalty - 2 * (obj.CastWith?.Select(x => x.StartsWith(PhyrexianLifePaid + ":", StringComparison.Ordinal) ? int.Parse(x[(PhyrexianLifePaid.Length + 1)..]) : 0).Sum() ?? 0))
+                    : loyalty));
             // A battle's defense counters, and a Siege's protector (Battles).
             BattleEnters(id, to);
             if (landEquilibriumSacrifice)
