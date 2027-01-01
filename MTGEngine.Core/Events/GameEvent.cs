@@ -980,12 +980,20 @@ public static class Reducer
                 if (state.Object(transformed.Object) is not { } facing)
                     return state;
                 // The uses this turn are counted by an ability's place among its face's abilities, so they don't carry to
-                // the other face — but for loyalty abilities, which a permanent activates once a turn whichever face it shows.
+                // the other face, but for loyalty abilities, which a permanent activates once a turn whichever face it shows.
                 if (UsesOf(state, facing.Id) is { Count: > 0 } uses)
                 {
                     var loyal = facing.Card.Abilities.Select((x, i) => x is LoyaltyAbility ? state.Activations.GetValueOrDefault($"{facing.Id}:{i}") : 0).Sum()
                         + state.Activations.GetValueOrDefault(LoyaltyUsesKey(facing.Id));
                     var kept = state.Activations.RemoveRange(uses);
+                    // What this face's abilities were used for is kept until it shows again: an ability that "triggers only
+                    // once each turn" has, though the permanent turned over and back since (the same object, the same ability).
+                    string Away(bool back) => $"{facing.Id}:{(back ? "back" : "front")}:";
+                    foreach (var use in uses)
+                        if (use.StartsWith(Away(!facing.Transformed), StringComparison.Ordinal))
+                            kept = kept.SetItem($"{facing.Id}:{use[Away(!facing.Transformed).Length..]}", state.Activations[use]);
+                        else if (int.TryParse(use.AsSpan($"{facing.Id}:".Length), out var place) && facing.Card.Abilities.ElementAtOrDefault(place) is not LoyaltyAbility)
+                            kept = kept.SetItem(Away(facing.Transformed) + place, state.Activations[use]);
                     state = state with { ActivationsThisTurn = loyal > 0 ? kept.SetItem(LoyaltyUsesKey(facing.Id), loyal) : kept };
                 }
                 if (facing.Transformed)
