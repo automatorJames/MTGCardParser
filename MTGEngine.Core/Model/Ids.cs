@@ -370,19 +370,11 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
             colored[color] = colored[color] - amount;
         }
 
-        foreach (var option in cost.Hybrid)
-        {
-            var paid = false;
-            foreach (var color in option.OrderByDescending(c => colored.GetValueOrDefault(c)))
-                if (colored.GetValueOrDefault(color) > 0)
-                {
-                    colored[color] = colored[color] - 1;
-                    paid = true;
-                    break;
-                }
-            if (!paid)
+        foreach (var taken in ForHybrids(colored.ToImmutable(), cost.Hybrid))
+            if (taken is { } color)
+                colored[color] = colored[color] - 1;
+            else
                 return null;
-        }
 
         for (var i = Math.Min(colorless, cost.Colorless); i < cost.Colorless; i++)
         {
@@ -407,5 +399,30 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
         }
 
         return generic == 0 ? new ManaPool(colored.ToImmutable(), colorless) : null;
+    }
+
+    /// <summary>
+    /// Which color each hybrid symbol takes of <paramref name="colored"/>, null for one left unpaid, so that as many as can be are paid:
+    /// {W}{U}{B}{G} pays {G/W}{G/U}{B/G}{R/G}, though a green mana taken for the first would leave none for the last.
+    /// </summary>
+    internal static ImmutableList<Color?> ForHybrids(ImmutableDictionary<Color, int> colored, ImmutableList<ImmutableArray<Color>> hybrid)
+    {
+        ImmutableList<Color?> best = null;
+        var most = -1;
+        void Try(ImmutableList<Color?> taken, int paid, ImmutableDictionary<Color, int> left)
+        {
+            if (most == hybrid.Count || paid + hybrid.Count - taken.Count <= most)
+                return;
+            if (taken.Count == hybrid.Count)
+            {
+                (best, most) = (taken, paid);
+                return;
+            }
+            foreach (var color in hybrid[taken.Count].Where(c => left.GetValueOrDefault(c) > 0).OrderByDescending(c => left[c]))
+                Try(taken.Add(color), paid + 1, left.SetItem(color, left[color] - 1));
+            Try(taken.Add(null), paid, left);
+        }
+        Try([], 0, colored);
+        return best;
     }
 }

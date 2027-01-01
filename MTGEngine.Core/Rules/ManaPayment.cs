@@ -1344,8 +1344,19 @@ public static class ManaPayment
         var poolColored = pool.Colored.ToBuilder();
         var poolColorless = pool.Colorless;
         List<ImmutableArray<Color?>> remaining = [];
+        Queue<Color?> hybrids = null;
         foreach (var requirement in requirements.OrderBy(x => x.Length))
         {
+            // (Several hybrid symbols: as many of them as the pool can pay together, not one after another.)
+            if (requirement.Length == 2 && cost.Hybrid.Count > 1)
+            {
+                hybrids ??= new(ManaPool.ForHybrids(poolColored.ToImmutable(), cost.Hybrid));
+                if (hybrids.Dequeue() is { } taken)
+                    poolColored[taken] = poolColored[taken] - 1;
+                else
+                    remaining.Add(requirement);
+                continue;
+            }
             var paid = false;
             foreach (var option in requirement)
             {
