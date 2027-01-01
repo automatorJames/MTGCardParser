@@ -4284,6 +4284,15 @@ public static class Interpreter
                     foreach (var named in (asThough.Objects is Union union ? union.Members : [asThough.Objects]).OfType<PlayerSelector>())
                         foreach (var by in asThough.By is null ? [ctx.Controller] : Resolver.Players(asThough.By, ctx))
                             game.Emit(new LifeGainBanned(new LifeGainBan(Resolver.Players(named, ctx).ToImmutableList(), until == -1 ? null : until, Game.TargetableDespiteHexproofBy(by))));
+                // "Creatures your opponents control with hexproof" (Detection Tower), "creatures you control with defender" (Wakestone Gargoyle): it
+                // changes nothing about them, so those that come later in the turn are among them (611.2c).
+                if (until != -1 && asThough.By is null or PlayerSelector { Kind: PlayerKind.You } && ctx.Source is { } stated)
+                    foreach (var named in (asThough.Objects is Union several ? several.Members : [asThough.Objects]).OfType<ObjectSelector>())
+                        if (RuleAboutAny(named, ctx) is { } general)
+                        {
+                            game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(asThough with { Objects = general, Duration = null, During = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                            objects = objects.RemoveRange(Resolver.Objects(named, ctx));
+                        }
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: allowed), effect, ctx)));
                 return ctx;
