@@ -853,7 +853,7 @@ public sealed partial class Game
             ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana, targets)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
         // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
-        return Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest);
+        return Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player, mana) is { } kindest && Affords(kindest);
     }
 
     /// <summary>Whether the life a spell's costs ask for with these targets ("3 life more to cast for each target") is more than its caster can pay.</summary>
@@ -873,11 +873,14 @@ public sealed partial class Game
             && MTGRulesIR.Lowering.NodeWalker.Nodes(less).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] }));
 
     /// <summary>
-    /// Targets a spell could be cast with, as many as each of its slots takes, different ones where there are enough
-    /// and creatures first: what a reduction for its targets counts most for.
+    /// Targets a spell could be cast with, as many as each of its slots takes, different ones where there are enough,
+    /// those it costs least for first ("spells your opponents cast that target this creature cost {1} less to cast")
+    /// and then creatures: what a reduction for its targets counts most for.
     /// </summary>
-    Dictionary<IrNode, ImmutableList<TargetRef>> KindestTargets(GameObject obj, PlayerId player)
+    Dictionary<IrNode, ImmutableList<TargetRef>> KindestTargets(GameObject obj, PlayerId player, ManaCost mana)
     {
+        int CostAt(TargetSlot slot, TargetRef target) =>
+            CostToCast(obj, player, mana, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slot.Selector] = [target] }).ManaValue;
         var slots = SpellSlots(obj.Card);
         if (slots.Count == 0)
             return null;
@@ -887,6 +890,7 @@ public sealed partial class Game
         {
             var candidates = TargetSlots.Candidates(slot, this, player, obj.Id)
                 .OrderBy(x => used.Contains(x) ? 1 : 0)
+                .ThenBy(x => CostAt(slot, x))
                 .ThenBy(x => x.IsObject && State.Object(x.Object.Value) is { } candidate && Characteristics.Of(State, candidate).IsCreature ? 0 : 1)
                 .Take(Math.Clamp(slot.Count, 1, 20)).ToImmutableList();
             if (candidates.Count == 0)
