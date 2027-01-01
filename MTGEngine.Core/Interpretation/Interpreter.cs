@@ -3907,6 +3907,10 @@ public static class Interpreter
                     : reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" or nameof(Zone.Hand), Quantifier: Quantifier.Count }
                     ? Resolver.ForEffect(reveal.What, revealing)
                     : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
+                // "Exactly two cards you own with different names from outside the game" (Extrapolate the Impossible): with fewer, none.
+                if (reveal.What is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var exactly }, Filter: { Zone.Zone: "OutsideTheGame", With: { } apart } } && apart.Any(x => x is Distinct { Characteristic: "Name" })
+                    && shown.Select(x => state.Object(x.Object.Value)?.Card.Name).Distinct().Count() < exactly)
+                    return ctx with { Last = [], Affected = [], LastAmount = 0 };
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 // "You may reveal up to two instant and/or sorcery cards from among them and put the revealed cards into your hand"
