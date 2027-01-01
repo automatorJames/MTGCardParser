@@ -106,11 +106,14 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
     /// </summary>
     public ImmutableList<ImmutableArray<Color>> Phyrexians => Phyrexian ?? ImmutableList<ImmutableArray<Color>>.Empty;
 
+    /// <summary>The colors of the symbols like {C/W}, paid with that color or with colorless mana (Ulalek, Fused Atrocity). Each is among <see cref="Colored"/> too.</summary>
+    public ImmutableList<Color> OrColorless { get; init; } = [];
+
     /// <summary>The life a Phyrexian symbol is paid with in place of its mana.</summary>
     public const int PhyrexianLife = 2;
 
     /// <summary>Whether some symbol may be paid in more than one way ({2/U}, {B/P}): see <see cref="WaysToPay"/>.</summary>
-    public bool HasAlternatives => TwoOrColors.Count > 0 || Phyrexians.Count > 0;
+    public bool HasAlternatives => TwoOrColors.Count > 0 || Phyrexians.Count > 0 || OrColorless.Count > 0;
 
     /// <summary>
     /// The ways this cost may be paid once each {2/U}-like symbol is taken as its color or as two generic mana, the ways
@@ -141,7 +144,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         }
         var symbols = TwoOrColors;
         if (symbols.Count == 0)
-            return [this];
+            return OrColorless.Count == 0 ? [this] : WithColorless();
         return Enumerable.Range(0, 1 << symbols.Count)
             .OrderByDescending(asColor => System.Numerics.BitOperations.PopCount((uint)asColor))
             .Select(asColor =>
@@ -154,7 +157,23 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
                     else
                         generic += 2;
                 return this with { Generic = generic, Colored = colored.ToImmutable(), TwoOrColor = null };
-            });
+            })
+            .SelectMany(way => way.OrColorless.Count == 0 ? [way] : way.WithColorless());
+    }
+
+    /// <summary>The ways this may be paid once each {C/W}-like symbol is taken as its color or as {C}, those with the most color first.</summary>
+    IEnumerable<ManaCost> WithColorless()
+    {
+        var symbols = OrColorless;
+        foreach (var asColorless in Enumerable.Range(0, 1 << symbols.Count).OrderBy(x => System.Numerics.BitOperations.PopCount((uint)x)))
+        {
+            var colored = Colored;
+            var taken = symbols.Where((_, i) => (asColorless & 1 << i) != 0).ToList();
+            foreach (var color in taken)
+                colored = colored.GetValueOrDefault(color) > 1 ? colored.SetItem(color, colored[color] - 1) : colored.Remove(color);
+            if (Colored.Values.Sum() - colored.Values.Sum() == taken.Count)
+                yield return this with { Colored = colored, Colorless = Colorless + taken.Count, OrColorless = [] };
+        }
     }
 
     public static readonly ManaCost Free = new(0, ImmutableDictionary<Color, int>.Empty, ImmutableList<ImmutableArray<Color>>.Empty);
@@ -171,6 +190,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         var hybrid = ImmutableList.CreateBuilder<ImmutableArray<Color>>();
         var twoOrColor = ImmutableList.CreateBuilder<Color>();
         var phyrexian = ImmutableList.CreateBuilder<ImmutableArray<Color>>();
+        var orColorless = ImmutableList.CreateBuilder<Color>();
 
         foreach (Match match in _symbol.Matches(text))
         {
@@ -194,7 +214,11 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
                 else if (parts.Length > 0 && symbol.EndsWith("/P"))
                     phyrexian.Add(parts);
                 else if (parts.Length == 1)
+                {
                     colored[parts[0]] = colored.GetValueOrDefault(parts[0]) + 1;
+                    if (symbol.StartsWith("C/"))
+                        orColorless.Add(parts[0]);
+                }
                 else if (parts.Length > 1)
                     hybrid.Add(parts);
                 else if (symbol.StartsWith("2/"))
@@ -205,7 +229,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         }
 
         return new ManaCost(generic, colored.ToImmutable(), hybrid.ToImmutable(), x, colorless, snow, twoOrColor.Count > 0 ? twoOrColor.ToImmutable() : null,
-            Phyrexian: phyrexian.Count > 0 ? phyrexian.ToImmutable() : null);
+            Phyrexian: phyrexian.Count > 0 ? phyrexian.ToImmutable() : null) { OrColorless = orColorless.ToImmutable() };
     }
 
     public int ManaValue => Generic + Colorless + Colored.Values.Sum() + Hybrid.Count + Snow + 2 * TwoOrColors.Count + Phyrexians.Count;
@@ -234,7 +258,8 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             colored[color] = colored.GetValueOrDefault(color) + amount;
         return new ManaCost(Generic + other.Generic, colored.ToImmutable(), Hybrid.AddRange(other.Hybrid), X + other.X, Colorless + other.Colorless, Snow + other.Snow,
             TwoOrColors.Count + other.TwoOrColors.Count > 0 ? TwoOrColors.AddRange(other.TwoOrColors) : null, XColor ?? other.XColor,
-            Phyrexians.Count + other.Phyrexians.Count > 0 ? Phyrexians.AddRange(other.Phyrexians) : null, Life + other.Life, XColors.IsDefaultOrEmpty ? other.XColors : XColors);
+            Phyrexians.Count + other.Phyrexians.Count > 0 ? Phyrexians.AddRange(other.Phyrexians) : null, Life + other.Life, XColors.IsDefaultOrEmpty ? other.XColors : XColors)
+            { OrColorless = OrColorless.AddRange(other.OrColorless) };
     }
 
     /// <summary>
@@ -264,7 +289,8 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             twoOr.Remove(color);
         var phyrexian = Less(Phyrexians, other.Phyrexians);
         return new ManaCost(Math.Max(0, Generic - other.Generic), colored.ToImmutable(), Less(Hybrid, other.Hybrid), Math.Max(0, X - other.X), Math.Max(0, Colorless - other.Colorless),
-            Math.Max(0, Snow - other.Snow), twoOr.Count > 0 ? twoOr.ToImmutableList() : null, X > other.X ? XColor : null, phyrexian.Count > 0 ? phyrexian : null, Life, X > other.X ? XColors : default);
+            Math.Max(0, Snow - other.Snow), twoOr.Count > 0 ? twoOr.ToImmutableList() : null, X > other.X ? XColor : null, phyrexian.Count > 0 ? phyrexian : null, Life, X > other.X ? XColors : default)
+            { OrColorless = other.OrColorless.Aggregate(OrColorless, (left, color) => left.Remove(color)) };
     }
 
     /// <summary>This cost with <paramref name="amount"/> more generic mana, or less when negative (never below none: reductions only take generic mana).</summary>
@@ -279,7 +305,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         for (var i = 0; i < Snow; i++) parts.Add("{S}");
         foreach (var color in Colors.All)
             for (var i = 0; i < Colored.GetValueOrDefault(color); i++)
-                parts.Add("{" + Symbol(color) + "}");
+                parts.Add((i < OrColorless.Count(x => x == color) ? "{C/" : "{") + Symbol(color) + "}");
         foreach (var option in Hybrid)
             parts.Add("{" + string.Join("/", option.Select(Symbol)) + "}");
         foreach (var color in TwoOrColors)
