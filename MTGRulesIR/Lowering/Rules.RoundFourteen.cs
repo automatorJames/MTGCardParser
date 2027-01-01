@@ -172,9 +172,7 @@ public sealed partial class Lowerer
                 _ => new Special("AnyNumber"),
             }));
         Rule<G.AlternativeCostsAbility>((g, ctx) =>
-            new ActivatedAbility(
-                [new CostChoice([new CompoundCost(LowerAllAs<Cost>(g.Costs, ctx)), new CompoundCost(LowerAllAs<Cost>(g.OtherCosts, ctx))])],
-                LowerAs<Effect>(g.Effect, ctx)));
+            new ActivatedAbility(EitherCosts(LowerAllAs<Cost>(g.Costs, ctx), LowerAllAs<Cost>(g.OtherCosts, ctx)), LowerAs<Effect>(g.Effect, ctx)));
 
         // Effects.
         Rule<G.SourceTriggersAgain>((g, ctx) => new AdditionalTriggers(null, null, LowerAs<Selector>(g.Source, ctx)));
@@ -284,6 +282,15 @@ public sealed partial class Lowerer
         Rule<G.ByPayingInstead>((g, ctx) => new PayMana(g.Mana.Items.Select(SymbolText).ToList()));
         Rule<G.UsingKeywordAbility>((g, ctx) => new KeywordCost(new KeywordInstance(g.Keyword.ToString())));
     }
+
+    /// <summary>
+    /// "{3}, {t} or {u}, {t}:" (Crystal Shard) is one set of costs or the other; in "{3}, {t}, sacrifice an artifact or discard a nonland card:"
+    /// (Bullseye, Death Dealer) the "or" is between the last two alone, as the second says no mana and no {t} of its own.
+    /// </summary>
+    static IReadOnlyList<Cost> EitherCosts(IReadOnlyList<Cost> costs, IReadOnlyList<Cost> others) =>
+        costs.Count > 1 && others is [ActionCost] && costs[^1] is ActionCost last
+            ? [.. costs.Take(costs.Count - 1), new CostChoice([last, others[0]])]
+            : [new CostChoice([new CompoundCost(costs), new CompoundCost(others)])];
 
     /// <summary>"5 or greater", "less than or equal to its power": a comparison and the amount compared against.</summary>
     (Comparison Comparison, Quantity Amount) BoundOf(object bound, LoweringContext ctx) =>
