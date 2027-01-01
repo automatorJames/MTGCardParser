@@ -4148,9 +4148,9 @@ public sealed partial class Game
             if (chosen.Count < min)
                 chosen = candidates.Take(min).ToList();
             // "With total mana value 8 or less": no more than that among them.
-            // ("With total mana value x or less" (Rampaging Yao Guai): the x chosen, or what "where x is …" says.)
+            // ("With total mana value x or less" (Rampaging Yao Guai): the x chosen, or what "where x is …" says, as the result of a roll (Ancient Brass Dragon).)
             if (slot.Selector is ObjectSelector { Filter: { } totaled } && Filters.WithinTotal(State, totaled, chosen, q => q is Fixed { Value: var v } ? v : q is not Variable { Name: "X" or "x" } ? null
-                    : slot.XDefined is { } means ? Quantities.Evaluate(means, new EffectContext(this, judge, source, chosenSoFar, x, TriggerSubject: about, Last: about is { } of ? [of] : null, LastAmount: amount)) : x) is var within && within.Count >= min)
+                    : slot.XDefined is { } means ? Quantities.Evaluate(means, new EffectContext(this, judge, source, chosenSoFar, x, TriggerSubject: about, Last: about is { } of ? [of] : null, LastAmount: amount)) ?? x : x) is var within && within.Count >= min)
                 chosen = within.ToList();
             targets.AddRange(chosen);
             if (chosen.Count > 0)
