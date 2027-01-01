@@ -318,6 +318,10 @@ public sealed partial class Game
             ? obj.Card.ManaCost.AdjustGeneric(-less.Sum(x => int.Parse(x.Trim('{', '}'))))
             : null;
 
+    /// <summary>Whether a permission is one "for as long as you control" the permanent that gave it, which ends for good as control of it is lost (611.2b).</summary>
+    internal static bool WhileControlling(Condition condition) =>
+        condition is Controls { Objects: Self, Negated: false } || condition is And { Conditions: { } all } && all.Any(WhileControlling);
+
     /// <summary>Whether a play's cost is "its mana cost, less generic mana" (<see cref="ItsCostLess"/>).</summary>
     public static bool CostsLess(Cost cost) =>
         cost is PayManaCostOf { Of: ObjectSelector { Quantifier: Quantifier.Those } or Self or Reference, Less: { Count: > 0 } less } && less.All(x => int.TryParse(x.Trim('{', '}'), out _));

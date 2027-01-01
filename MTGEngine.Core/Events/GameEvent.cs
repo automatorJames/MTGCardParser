@@ -1141,7 +1141,11 @@ public static class Reducer
                 // (Echo asks whoever a permanent came under the control of since their last upkeep, 702.30a: paid by another before, it's owed again.)
                 var underTheirs = state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true,
                     Counters = controlled.Controller != control.Controller && controlled.CountersOf("echo-paid") > 0 ? controlled.CounterMap.Remove("echo-paid") : controlled.Counters });
-                return state.Temporary.Any(Ended) ? underTheirs with { Temporary = underTheirs.Temporary.RemoveAll(Ended) } : underTheirs;
+                if (state.Temporary.Any(Ended))
+                    underTheirs = underTheirs with { Temporary = underTheirs.Temporary.RemoveAll(Ended) };
+                // ("For as long as you control Kotose, you may play one of the exiled cards": nor does the permission.)
+                bool Lapsed(PlayPermission x) => x.Source == control.Object && x.Player != control.Controller && Game.WhileControlling(x.If);
+                return state.PermissionList.Any(Lapsed) ? underTheirs with { Permissions = underTheirs.PermissionList.RemoveAll(Lapsed) } : underTheirs;
             }
 
             // An aura or equipment attached to an object gets a new timestamp (613.7e).
