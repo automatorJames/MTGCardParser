@@ -465,7 +465,8 @@ public sealed partial class Game
             (target.IsPlayer && Barred(target.Player.Value, "BeAttackedUnlessActiveLastTurn") && !WasActiveOnLastTurn(target.Player.Value))
             || traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 }
                 // "Creatures they control can't attack Jaces you control this turn": the permanents named, and nothing else.
-                && (r.By is null || target.Object is { } attacked && (among ?? State).Object(attacked) is { } named && RuleNames(among ?? State, r, named))
+                // ("… can't attack you or block creatures you control" (Storm, Windrider): those creatures are what it can't block.)
+                && (r.By is null || r.Recipient is not null || target.Object is { } attacked && (among ?? State).Object(attacked) is { } named && RuleNames(among ?? State, r, named))
                 && (r.Recipient == "APlayerItAttackedThisTurn" ? AttackedThisTurn(creature, target) : RecipientCovers(r.Recipient, r.Controller, target, among ?? State, State.Object(creature)?.Owner))
                 && (among is not null || !AboutThisCombat(r.If))
                 && RuleHolds(r, creature, among)));
