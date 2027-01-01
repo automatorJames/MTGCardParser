@@ -176,6 +176,9 @@ public static class Interpreter
         var game = ctx.Game;
         ctx = ThoseCards.Before(steps, index, ctx);
         var step = steps[index];
+        // "… repeat this process once. If you search your library this way, shuffle" (Claim Jumper): said after it all, and done once.
+        if (index > 0 && game is { RepeatsRemaining: > 0 } && step is Conditional { If: Happened { Span: "ThisWay", Event: PlayerAction { Action: "SearchedLibrary" } }, Then: Shuffle, Else: null })
+            return ctx;
         // "This aura deals 2 damage to that player. Prevent x of that damage, where x is the amount of mana that player
         // paid this way": the damage dealt with a shield of x on it, the prevention step then done with.
         if (game is not null && PreventsOfThatDamage(steps, index + 1))
