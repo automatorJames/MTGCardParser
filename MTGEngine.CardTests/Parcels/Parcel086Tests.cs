@@ -2126,6 +2126,18 @@ public sealed class Parcel086Tests : CardPlay
     }
 
     [Fact]
+    public void Strangling_Grasp_falls_off_what_its_controller_takes()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Foe(game);
+        var it = Put(game, "Vengeful Strangler // Strangling Grasp");
+        Dies(game, it);
+        Assert.Equal((foe, Zone.Battlefield), (game.State.Object(it).AttachedTo, In(game, it)));
+        As(game, "Act of Treason", "{2}{R}");
+        Assert.Equal((P0, Zone.Graveyard), (game.State.Object(foe).Controller, In(game, it)));
+    }
+
+    [Fact]
     public void Vengeful_Strangler_stays_dead_without_an_enemy()
     {
         var game = Start();
