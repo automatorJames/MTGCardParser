@@ -2995,8 +2995,9 @@ public static class Interpreter
                 // "Then put them back in any order" (Portent, Brainstorm's two): the player chooses the order, top first.
                 if (zone == Zone.Library && change.To.Order == "AnyOrder" && position is 0 or int.MaxValue && objects.Count > 1)
                     objects = InChosenLibraryOrder(game, ctx.Controller, objects, position == 0);
-                // "Shuffle that pile and put it back on top of your library".
-                else if (zone == Zone.Library && change.To.Order == "RandomOrder" && position == 0 && objects.Count > 1)
+                // "Shuffle that pile and put it back on top of your library", "the rest on the bottom of your library in a random order" (they lay there
+                // in the order they were looked at, for the player to know).
+                else if (zone == Zone.Library && change.To.Order == "RandomOrder" && position is 0 or int.MaxValue && objects.Count > 1)
                     objects = objects.OrderBy(_ => game.Rng.Next()).ToImmutableList();
                 // With no order given, their owner chooses it (401.4): Lim-Dûl's Vault put the five cards back as revealed.
                 else if (zone == Zone.Library && change.To.Order is null && position is 0 or int.MaxValue && objects.Count > 1
