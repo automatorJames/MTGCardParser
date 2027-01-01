@@ -85,7 +85,7 @@ public sealed record Characteristics(
     /// <summary>The counters that give the permanent they are on a keyword ability.</summary>
     public static readonly HashSet<string> KeywordCounters = new(StringComparer.OrdinalIgnoreCase)
     {
-        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance", "exalted", "decayed",
+        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance", "exalted", "decayed", "shadow",
         // As some lines name them, run together.
         "firststrike", "doublestrike",
     };
