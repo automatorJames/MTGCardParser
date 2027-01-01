@@ -3281,7 +3281,9 @@ public static class Interpreter
                 // step, this creature's owner shuffles it into their library" (Lightning Shrieker) is left in the graveyard.)
                 var objects = shuffle.Cards is Self && ctx.Source is { } itself && SourceIsAnother(game, state, itself)
                     && !(!SourceLeftSince(game, state, itself) && state.Object(itself) is { Zone: Zone.Graveyard } fallen && fallen.ZoneChangeCount == state.Stack.First(x => x.Id == game.ResolvingItem).SourceZoneChanges + 1)
-                    ? [] : Resolver.ForEffect(shuffle.Cards, ctx);
+                    ? [] : Resolver.ForEffect(shuffle.Cards, shuffle.Cards is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Controller: { Negated: false, Player: Reference whoseOwn } }
+                        // "They shuffle another creature they own into their library" (This Is How It Ends): which one is theirs to say.
+                        && Resolver.Players(whoseOwn, ctx) is [var shuffler] ? ctx with { Controller = shuffler, Acting = shuffler } : ctx);
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Library);
                 foreach (var owner in objects.Select(id => state.Object(id)?.Owner).Where(x => x is not null).Distinct())
