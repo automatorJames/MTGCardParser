@@ -5682,7 +5682,8 @@ public sealed partial class Game
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
                         ? trigger.SubjectZoneChanges >= 0 && subject.Zone != Zone.Battlefield ? trigger.SubjectZoneChanges : subject.ZoneChangeCount : -1,
                     // (A trigger set up by what was on the battlefield is no business of the new object it is once it has left and come back: 400.7, Stangg.)
-                    SourceZoneChanges: trigger.Delayed is { SourceZoneChanges: >= 0 and var setUp } && trigger.Source.Zone == Zone.Battlefield ? setUp : trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
+                    // (Nor does "return this artifact to its owner's hand at the beginning of the next end step" find it elsewhere: Rakalite.)
+                    SourceZoneChanges: trigger.Delayed is { SourceZoneChanges: >= 0 and var setUp } later && (trigger.Source.Zone == Zone.Battlefield || later is { When: PhaseEvent, Effect: ChangeZone { Objects: Self } }) ? setUp : trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
                 item = WithShares(item);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
