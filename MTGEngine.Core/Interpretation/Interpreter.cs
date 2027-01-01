@@ -762,7 +762,7 @@ public static class Interpreter
                     // spell": with what was sacrificed named since, "they" is the one who took up the choice before.
                     : optional.Chooser is Reference { Binding: null, Text: "they" } && game.LastOptionalTaken && game.LastOptionalTaker is { } previous ? [previous]
                     : [ctx.Controller];
-                // "Any player may …": each is asked in turn order until one does.
+                // "Any player may …": each is asked in turn order, and those after the first who does may do it too.
                 var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 // "You may exile this spell and four cards named {this} from your graveyard. If you do, …": with fewer than
                 // four there, it can't be done, nor done in part. (Nor "exile a black creature card other than this card" with
@@ -779,29 +779,29 @@ public static class Interpreter
                     return ctx;
                 }
                 PlayerId? taker = null;
-                foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
+                bool Takes(PlayerId chooser, bool inVain = false)
                 {
                     // "Any player may sacrifice two creatures of their choice" (Prowling Pangolin), "exile three cards from their graveyard"
                     // (Carrion Wurm), "discard three cards" (Phantasmagorian): one who has fewer can't.
                     if (several && DoneBy(optional.Effect, new PlayerSelector(PlayerKind.You)) is var own
                         && ctx with { Controller = chooser, Last = [TargetRef.Of(chooser)], Acting = chooser } is var theirs
                         && (!ExiledInFull(own, theirs) || NothingToChoose(own, theirs, chooser)))
-                        continue;
+                        return false;
                     // "That player may pay {r}{r}" (Chain Lightning) to a player with no way to make {r}{r}: nothing to ask.
                     if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } symbols } } && !symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase))
                         && ManaPayment.Plan(state, chooser, ManaCost.Parse(string.Concat(symbols))) is null)
-                        continue;
+                        return false;
                     // "You may pay {e}{e}" (Riparian Tiger) with fewer than two energy: nothing to ask either.
                     if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } energy }, PerEach: null } && energy.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase))
                         && state.Player(chooser).Energy < energy.Count)
-                        continue;
+                        return false;
                     // "You may put a land card from your hand onto the battlefield" with none there (Growth Spiral), "you may
                     // discard a card" with an empty hand: nothing to choose, so nothing to ask.
                     // (But "you may discard your hand. If you do, draw two cards" with an empty hand is a choice: a hand of no cards can be
                     // discarded (the rulings of Narset, Jeskai Waymaster, and Moonveil Regent). Only "draw that many cards" makes it pointless.)
                     if (DiscardsTheHand(optional.Effect) ? state.Player(chooser).Hand.Count == 0 && (!LineText.TryGetValue(optional, out var handLine) || handLine.Contains("that many", StringComparison.OrdinalIgnoreCase))
                         : NothingToChoose(optional.Effect, ctx, chooser))
-                        continue;
+                        return false;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(MayText.TryGetValue(optional, out var ownSentence) ? ownSentence : Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
                     // "Its controller may pay {1} or {2}" (Winter's Chill): asked for the one, then for the other, and each says which.
@@ -836,14 +836,16 @@ public static class Interpreter
                     // asked twice, once more after declining.)
                     var howMany = optional.Effect is Draw { UpTo: true } or Discard { UpTo: true, AtRandom: false }
                         || optional.Effect is PayCost { Times: not null, Cost: var each } && KeywordAbilities.CostOf(each) is PayMana { Symbols: var eachSymbols } && eachSymbols.All(x => !x.Contains('e', StringComparison.OrdinalIgnoreCase));
-                    var yes = howMany || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
+                    var yes = howMany || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost, Spoils = inVain }).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", howMany ? null : logged));
-                    if (yes)
+                    return yes;
+                }
+                foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
+                    if (Takes(chooser))
                     {
                         taker = chooser;
                         break;
                     }
-                }
                 if (taker is null)
                 {
                     game.LastOptionalTaken = false;
@@ -955,6 +957,15 @@ public static class Interpreter
                 game.LastOptionalTaker = taker;
                 if (game.LastOptionalTaken)
                     game.NoteDoneThisTurn();
+                // "As soon as any player performs the action, the spell is countered, but the remaining players still get the option" (Temporal
+                // Extortion, Dash Hopes, Argothian Wurm): nothing more comes of it, so a yes is seldom wise.
+                if (several && game.LastOptionalTaken)
+                {
+                    foreach (var later in askable.SkipWhile(x => x != taker).Skip(1).ToList())
+                        if (Takes(later, inVain: true))
+                            Execute(DoneBy(optional.Effect, new PinnedTargets([TargetRef.Of(later)])), ctx with { Last = [TargetRef.Of(later)], Acting = later });
+                    (game.LastOptionalTaken, game.LastOptionalTaker) = (true, taker);
+                }
                 return ctx;
             }
 
