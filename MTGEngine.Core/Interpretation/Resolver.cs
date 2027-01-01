@@ -1327,7 +1327,23 @@ public static partial class Resolver
         if (ctx.Chosen is { Count: > 0 } chosen && chosen.Any(x => x.IsObject) && ctx.Last is { Count: > 0 } && !ctx.Last.Any(x => x.IsObject)
             && reference.Text is not ("they" or "their" or "that player" or "that player's" or "that opponent"))
             return chosen;
-        return ctx.Last ?? [];
+        return TargetBeforeTheDraw(reference.Text, ctx) ?? ctx.Last ?? [];
+    }
+
+    /// <summary>
+    /// "Target creature gets -4/-0 until end of turn. Draw a card. … tap that creature" (Code of Constraint): a card in a hand or a library is no
+    /// creature, so after a draw that creature is the one targeted. Null where the steps before did something else.
+    /// </summary>
+    static ImmutableList<TargetRef> TargetBeforeTheDraw(string text, EffectContext ctx)
+    {
+        var noun = text?.EndsWith("'s", StringComparison.Ordinal) == true ? text[..^2] : text;
+        if (noun is not ("that creature" or "that artifact" or "that enchantment" or "that land" or "that permanent" or "that planeswalker")
+            || ctx.Last is not { Count: > 0 } drawn || !drawn.All(x => x.IsObject && ctx.State.Object(x.Object.Value) is { Zone: Zone.Hand or Zone.Library }))
+            return null;
+        var targets = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList();
+        if (targets.Count != 1 || drawn.Contains(targets[0]) || ctx.State.Object(targets[0].Object.Value) is not { Zone: not (Zone.Hand or Zone.Library or Zone.Stack) } what)
+            return null;
+        return noun is "that permanent" || (what.Zone == Zone.Battlefield ? Characteristics.Of(ctx.State, what).Types : what.Card.Types).Contains(char.ToUpperInvariant(noun[5]) + noun[6..]) ? [.. targets] : null;
     }
 
     /// <summary>Whether a trigger's subject is a spell: on the stack, or gone from there to somewhere other than the battlefield (countered in response).</summary>
