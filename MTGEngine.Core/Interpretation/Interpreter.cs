@@ -7438,6 +7438,8 @@ public static class Interpreter
         : node is Untap ? "Untap"
         : node is Tap ? "Tap"
         : node is Destroy ? "Destroy"
+        // ("You put two +1/+1 counters, opponent: draw a card", Gluntch: where the one names who does it, the other does too.)
+        : node is Sequence { Steps: [PlayerDoes { Player: PlayerSelector }, Draw { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.EachOpponent } } second] pair } ? $"{Describe(pair[0])}, {(Describe(new PlayerDoes(second.Player, second with { Player = null })) is var other ? char.ToLowerInvariant(other[0]) + other[1..] : "")}"
         // "Deal 1 damage, gain 1 life" (what Sanctum Lurker gives planeswalkers), not "Sequence".
         : node is Sequence { Steps: { Count: > 0 } steps } && steps.Select(Describe).ToList() is var said ? said[0] + string.Concat(said.Skip(1).Select(x => ", " + char.ToLowerInvariant(x[0]) + x[1..]))
         // "Exile the top card of your library" (Thought Lash's cumulative upkeep), not just "Exile".
