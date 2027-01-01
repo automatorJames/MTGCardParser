@@ -5469,7 +5469,13 @@ public static class Interpreter
                     game.MoveToZone(card.Id, Zone.Exile);
                     total += Game.EvidenceValue(evidence, card);
                     exiled.Add(TargetRef.Of(card.Id));
+                    // "From among cards exiled with it" (Kylox's Voltstrider): the evidence it collected for its own ability.
+                    if (ctx.Source is { } collector && state.Object(collector) is { Zone: Zone.Battlefield } holding && game.State.Object(card.Id) is { Zone: Zone.Exile } clue)
+                        game.Emit(new ExiledWith(new ExileLink(collector, holding.ZoneChangeCount, clue.Id, clue.ZoneChangeCount, ctx.Acting, ctx.Controller)));
                 }
+                // "Whenever you collect evidence" (Evidence Examiner) is for evidence collected as a cost too (Kylox's Voltstrider).
+                if (evidence.AsCost)
+                    game.Emit(new KeywordActionTaken("CollectEvidence", ctx.Controller));
                 return ctx with { Affected = exiled.ToImmutableList() };
             }
 

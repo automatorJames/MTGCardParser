@@ -76,9 +76,10 @@ public sealed record BlockersBeyondFirst : Quantity;
 /// <summary>Collect evidence N: exiling cards from your graveyard with total mana value N or more.</summary>
 /// <summary>
 /// Collect evidence N: exile cards from your graveyard with total mana value N or greater. Filter and Measure widen it (ExileFromGraveyardTotaling:
-/// "black cards … with fifteen or more black mana symbols among their mana costs", Measure "BlackManaSymbols").
+/// "black cards … with fifteen or more black mana symbols among their mana costs", Measure "BlackManaSymbols"). AsCost: a cost that says
+/// "collect evidence", which is collecting it ("whenever you collect evidence"); as an effect the keyword action says so itself.
 /// </summary>
-public sealed record CollectEvidence(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
+public sealed record CollectEvidence(int Total, ObjectFilter Filter = null, string Measure = null, bool AsCost = false) : Effect;
 
 /// <summary>Discarding the card whose ability this is (cycling).</summary>
 public sealed record DiscardThis(bool Cycling = true) : Cost;
@@ -867,7 +868,7 @@ public static class KeywordAbilities
             // "Blight X": X counters, X as the spell was cast with.
             KeywordCost { Keyword: { Keyword: "Blight", Amount: Fixed or Variable { Name: "X" or "x" } } } blighted =>
                 new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", blighted.Keyword.Amount))),
-            KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence)),
+            KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence, AsCost: true)),
             ActionCost { Action: ExileFromGraveyardTotaling totaling } => new ActionCost(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure)),
             // "Ward—pay 7 life" (Sire of Seven Deaths): the cost paid, as itself, so its payer is asked "Pay 7 life" and knows
             // the life it costs (the bot paid 7 at 8 life, asked only "pay cost").

@@ -650,7 +650,7 @@ public sealed partial class Game
             if (Evidence() > evidenceAvailable)
                 return;
             if (Evidence() > 0)
-                actions.Add(new CollectEvidence(Evidence()));
+                actions.Add(new CollectEvidence(Evidence(), AsCost: true));
         }
 
         // Cost changes are judged with the targets known ("costs {1} less if it targets a tapped creature", strive's "for each target beyond the first").
