@@ -5333,7 +5333,10 @@ public static class Interpreter
                             break;
                         }
                         // "Cumulative upkeep—sacrifice a creature" with three age counters: three creatures, all or none, one at a time.
-                        case ActionCost { Action: var action }:
+                        case ActionCost { Action: var stated }:
+                            // "Unless they sacrifice that many permanents" (Archfiend of Spite): how many is known before it's asked whether there are enough.
+                            var action = MTGRulesIR.Lowering.NodeWalker.Nodes(stated).Any(x => x is Special { Kind: "ThatMany" })
+                                ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(stated, x => x is Special { Kind: "ThatMany" } ? new Fixed(ctx.LastAmount) : x) : stated;
                             if (times == 0)
                                 paid = true;
                             else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, Unless($"{Plain(Describe(action), capital: true)}{(times > 1 ? $" {times} times" : "")}", unless, ctx))).Yes)
