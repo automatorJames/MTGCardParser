@@ -133,7 +133,13 @@ public static class History
             if (thisWay.Action == "SearchedLibrary")
                 // "Each player who searched their library this way": that player did (one who declined the search doesn't shuffle).
                 return thisWay.Player is Reference { Text: "who" } && ctx.Subject is { Player: { } asked } ? ctx.Game?.SearchersThisWay.Contains(asked) : ctx.Game?.SearchedThisWay;
-            var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+            // "If you exiled a land card this way, create a Dinosaur. If you exiled a nonland card this way, …" (Bonehoard Dracosaur): of the
+            // cards exiled, where a step since made or did something else.
+            var done = ctx.Affected ?? ctx.Last ?? [];
+            if (done.Count > 0 && ctx.Binds.GetValueOrDefault(Interpreter.ThisWayKey(Verb(thisWay.Action) + "ThisWay")) is { } earlier && !earlier.Any(done.Contains))
+                done = earlier;
+            static string Verb(string action) => action switch { "Exile" => "Exiled", "Sacrifice" => "Sacrificed", "Discard" => "Discarded", "Mill" => "Milled", "Destroy" => "Destroyed", _ => action };
+            var pool = done.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
             // "Each player who sacrificed a plains this way": what it was as it was sacrificed (a forest that was a plains then).
             if (thisWay.Action is "Sacrifice" or "Sacrificed")
                 pool = pool.Select(x => x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } was ? was with { Zone = Zone.Battlefield } : x).ToList();
