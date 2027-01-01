@@ -470,11 +470,13 @@ public static class SelfReferenceRepair
         bool Named(IrNode node) =>
             node is ObjectSelector { Quantifier: Quantifier.All, Count: null, Other: false, Filter: { Kinds: [{ } kind], Qualifiers: null or { Count: 0 }, Controller: null, With: null or { Count: 0 }, Zone: null } }
             && names.Contains(kind.Value);
-        var named = abilities.SelectMany(x => NodeWalker.Nodes(x)).Where(Named).Cast<ObjectSelector>().ToList();
+        // "The beast enters tapped with six stun counters on him" (The Beast, Deathless Prince): with its article it reads as something named before.
+        bool Called(IrNode node) => node is Reference { Binding: null, Text: { } said } && names.Contains(said);
+        var named = abilities.SelectMany(x => NodeWalker.Nodes(x)).Where(x => Named(x) || Called(x)).ToList();
         if (named.Count == 0)
             return abilities;
-        var bindings = named.Select(x => x.Binding).Where(x => x is not null).ToHashSet();
-        return abilities.Select(x => (Ability)Rewrite(x, node => Named(node) || node is Reference { Binding: { } binding } && bindings.Contains(binding) ? new Self() : node)).ToList();
+        var bindings = named.OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null).ToHashSet();
+        return abilities.Select(x => (Ability)Rewrite(x, node => Named(node) || Called(node) || node is Reference { Binding: { } binding } && bindings.Contains(binding) ? new Self() : node)).ToList();
     }
 
     /// <summary>The tree with <paramref name="fix"/> applied bottom-up; nodes whose children didn't change are kept as they are.</summary>
