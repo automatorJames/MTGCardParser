@@ -1038,7 +1038,8 @@ public sealed partial class Game
 
             // "You may have this creature assign its combat damage as though it weren't blocked": all of it to what it attacks, if
             // its controller has it so (each such ability is a "may" or a "can"; 510.1c).
-            if (blockers.Count > 0 && traits.Has("AssignsDamageAsThoughUnblocked")
+            if (blockers.Count > 0 && (traits.Has(AsThoughUnblocked)
+                    || State.PlayRestrictionList.Any(x => x.Verb == AsThoughUnblocked && x.What is ObjectSelector those && Filters.Matches(State, those.Filter, attacker, x.Controller, x.Source)))
                 && Decide(new YesNo(attacker.Controller, $"Have {attacker.Card.Name} assign its combat damage as though it weren't blocked?")).Yes)
             {
                 ToWhatItAttacks(attacker, traits, power);

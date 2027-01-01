@@ -1289,6 +1289,8 @@ public sealed partial class Game
     /// <summary>A rule about a player until their next untap step is over: what it names doesn't untap in it.</summary>
     internal const string HeldInUntapStep = "HeldInUntapStep";
 
+    internal const string AsThoughUnblocked = "AssignsDamageAsThoughUnblocked";
+
     /// <summary>A rule about a player for the turn: they skip the next step of the name after this.</summary>
     internal const string SkipsThisTurn = "SkipsThisTurn:";
 

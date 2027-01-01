@@ -2391,6 +2391,12 @@ public static class Interpreter
                 var until = UntilTurn(unblocked.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, unblocked, "duration not understood", ctx);
+                // "Creatures you control" (Predatory Focus): it changes nothing about them, so those that come later are among them (611.2c).
+                if (unblocked.Objects is ObjectSelector { Quantifier: Quantifier.All } those)
+                {
+                    game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.AsThoughUnblocked, those, ctx.Source, ctx.Controller, until == -1 ? null : until)));
+                    return ctx;
+                }
                 foreach (var id in unblocked.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unblocked.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: ["AssignsDamageAsThoughUnblocked"]), effect, ctx)));
                 return ctx;
