@@ -594,7 +594,7 @@ public static class Quantities
                 // A permanent that isn't a creature has no power or toughness, whatever is printed on it (208.3): a vehicle, a god without its devotion.
                 if (obj is { Zone: Zone.Battlefield } && characteristic.Characteristic is "Power" or "Toughness" && !Characteristics.Of(ctx.State, obj).IsCreature)
                     return 0;
-                return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
+                return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, characteristic.Characteristic == "ManaValue" ? Characteristics.AsCopied(ctx.State, obj) : obj, Characteristics.Of(ctx.State, obj));
             }
             // "For each {e} you've paid or lost this turn": the controller's energy that went down, paid or taken.
             case Special { Kind: "EnergyPaidOrLostThisTurn" }:

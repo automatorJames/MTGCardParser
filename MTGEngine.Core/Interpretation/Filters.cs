@@ -774,6 +774,8 @@ public static class Filters
 
     static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true, bool sharesWithItself = false)
     {
+        if (withStatics && predicate is CharacteristicBound { Characteristics: var weighed } && weighed.Contains("ManaValue"))
+            obj = Characteristics.AsCopied(state, obj);
         switch (predicate)
         {
             // "A spell with {x} in its mana cost".
@@ -1092,6 +1094,7 @@ public static class Filters
                 return each(target => Is(target, targeting.Target));
             }
             case Named named:
+                obj = Characteristics.AsCopied(state, obj);
                 return HasName(obj, named.Name) || named.Or?.Any(x => HasName(obj, x)) == true;
             // "If it's paired with a creature, that creature also gets +2/+2": the one paired with it, while both are on the battlefield.
             case PairedWith paired:

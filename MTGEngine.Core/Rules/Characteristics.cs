@@ -1086,6 +1086,28 @@ public sealed record Characteristics(
         finally { _judgingCondition--; }
     }
 
+    /// <summary>
+    /// A permanent with the name, mana cost and the rest of the card that a static ability has it be ("enchanted creature is a copy of the
+    /// chosen creature", Volrath's Shapeshifter), for what reads its card; its characteristics have been through that already.
+    /// </summary>
+    public static GameObject AsCopied(GameState state, GameObject obj)
+    {
+        if (_copying || obj is not { Zone: Zone.Battlefield, FaceDown: false } || !state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: BecomeCopy { Verb: "Becomes", Duration: null } })))
+            return obj;
+        _copying = true;
+        try
+        {
+            foreach (var (effect, objects, source) in StaticEffects(state))
+                if (effect is BecomeCopy { Verb: "Becomes", Duration: null } copy && Applies(state, objects, source, obj) && CopyModelOf(state, copy, source) is { } model)
+                    obj = obj with { Card = Game.WithExceptions(model.Card, obj, copy.Exceptions).Copy };
+            return obj;
+        }
+        finally { _copying = false; }
+    }
+
+    [ThreadStatic]
+    static bool _copying;
+
     /// <summary>The object a static <see cref="BecomeCopy"/> copies ("the chosen creature" on Metamorphic Alteration).</summary>
     static GameObject CopyModelOf(GameState state, BecomeCopy copy, GameObject source)
     {
