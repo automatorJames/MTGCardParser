@@ -413,7 +413,9 @@ public sealed record Characteristics(
             colors = colors.Union(card.Back.Colors);
         var lost = false;
 
-        var temporary = state.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(state)).ToList();
+        // (What has been made of a permanent since isn't of the spell it was cast as: The Fantasticar, an artifact creature by now, was a noncreature spell.)
+        var spellBefore = obj.Zone == Zone.Stack && state.Object(obj.Id) is { Zone: Zone.Battlefield };
+        var temporary = state.Temporary.Where(x => x.Target == obj.Id && !spellBefore && x.ActiveIn(state)).ToList();
         // A type change whose reach depends on the types an object has ("basic lands of the first chosen type are …") is
         // judged on the types as the other changes leave them, after them (613.8).
         var dependent = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => ReadsTypes(x.Objects) && TypeChangeOf(x.Effect, x.Source) is not null).ToList() : [];
