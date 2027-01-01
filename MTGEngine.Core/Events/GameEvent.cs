@@ -373,8 +373,9 @@ public static class Reducer
 
     static ImmutableDictionary<string, string> EntryChoices(GameObject obj, ZoneMoved moved)
     {
+        // (A creature type chosen as a cost of the spell is the permanent's chosen type: Caller of the Hunt.)
         var choices = moved.From == Zone.Stack
-            ? obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved).ToImmutableDictionary()
+            ? obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved or "CreatureType").ToImmutableDictionary()
             : null;
         if (moved.EntryChoices is { Count: > 0 } entry)
             return (choices ?? ImmutableDictionary<string, string>.Empty).SetItems(entry);
