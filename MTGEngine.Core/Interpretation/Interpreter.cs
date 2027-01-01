@@ -10,6 +10,9 @@ public static class Interpreter
     /// <summary>What a die showing its highest number is reported under, for "whenever you roll a die's highest natural result".</summary>
     public const string HighestNaturalResult = "Highest natural result";
 
+    /// <summary>Bound while the last "may" was for the controller of a target that wasn't chosen: nobody did, and nobody "didn't".</summary>
+    public const string NobodyAsked = "#nobodyAsked";
+
     /// <summary>What a player's own choice among options is recorded under, where each player makes one.</summary>
     public static string OptionOf(PlayerId player) => $"Option:{player.Value}";
 
@@ -730,6 +733,16 @@ public static class Interpreter
 
             case Optional optional:
             {
+                // "Choose up to one target nonland permanent. Its controller may sacrifice it. If they don't, this creature deals 5 damage
+                // to that player" (Star Athlete) with none chosen: there is nobody to ask, and no "that player".
+                ctx.Binds.Remove(NobodyAsked);
+                if (optional.Chooser is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: { } unchosen } } && ctx.Binds.TryGetValue(unchosen, out var none) && none.Count == 0)
+                {
+                    game.LastOptionalTaken = false;
+                    game.LastOptionalTaker = null;
+                    ctx.Binds[NobodyAsked] = [];
+                    return ctx with { Last = [], Affected = [] };
+                }
                 // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
                 ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named
                     // "That creature's controller may sacrifice a land of their choice. If the player does, they may copy this

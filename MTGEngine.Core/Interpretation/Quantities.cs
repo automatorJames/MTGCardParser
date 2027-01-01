@@ -1887,6 +1887,8 @@ public static class Conditions
             // "Each player who does draws seven cards", "each player who doesn't loses 3 life": each judged on their own answer.
             case OutcomeCondition { Result: "Did" or "DidNot", Player: Reference { Text: "who" } } answered when ctx.Subject is { IsPlayer: true, Player: { } asked } && ctx.Game?.LastOptionalTakers is { } takers:
                 return takers.Contains(asked) == (answered.Result == "Did");
+            case OutcomeCondition { Result: "Did" or "DidNot", Player: Reference } when ctx.Binds.ContainsKey(Interpreter.NobodyAsked):
+                return false;
             case OutcomeCondition { Result: "Did" }:
                 return ctx.Game?.LastOptionalTaken;
             // "Each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card"
