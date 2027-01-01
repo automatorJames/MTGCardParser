@@ -211,7 +211,15 @@ public static class Interpreter
         {
             case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or OpaqueEffect or Delayed or BidLife or SecretNumbers:
                 return Execute(step, ctx);
-            // "If you do, …. If you don't, …": the second asks about what the first did.
+            // "If they do, … you may cast a spell from their hand. If they don't, …" (Kuroki, Thief of Talents): both ask about the one choice, not
+            // the second about the choice within the first.
+            case Conditional { If: OutcomeCondition { Result: "Did" } } when steps[index + 1] is Conditional { If: OutcomeCondition { Result: "DidNot" } }:
+            {
+                var (taken, taker) = (game.LastOptionalTaken, game.LastOptionalTaker);
+                ctx = Execute(step, ctx);
+                (game.LastOptionalTaken, game.LastOptionalTaker) = (taken, taker);
+                return ctx;
+            }
             case Conditional when AsksWhetherDone(inner):
                 return Execute(step, ctx);
             // "You may sacrifice a Forest. If you sacrifice a snow Forest this way, …. If you don't sacrifice a Forest, …" (Gargantuan
