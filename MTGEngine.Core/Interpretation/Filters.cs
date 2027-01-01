@@ -825,7 +825,8 @@ public static class Filters
             {
                 var other = compared.Other switch
                 {
-                    Self => source is { } own ? state.Object(own) : null,
+                    // "With mana value less than or equal to this creature's power" as it dies (Gurgling Anointer) or once it is gone: its last power there.
+                    Self => source is { } own ? SourceAsItLeft(state, own) ?? state.Object(own) : null,
                     Reference { Text: "its" } => obj,
                     // "With toughness less than the exploited creature's toughness" (Profaner of the Dead), "less than or equal to that creature's
                     // power" of one that has died, a token too (Minn, Wily Illusionist): one that has just left, as it last was.
@@ -838,7 +839,8 @@ public static class Filters
                 _comparing++;
                 try
                 {
-                    var otherTraits = other.Id == obj.Id ? traits : TraitsAsItLeft(state, compared.Other, other.Id) ?? Characteristics.Of(state, other);
+                    var otherTraits = compared.Other is Self && SourceAsItLeft(state, other.Id) is not null ? state.LastKnownTraitsOf(other.Id) ?? Characteristics.Of(state, other)
+                        : other.Id == obj.Id ? traits : TraitsAsItLeft(state, compared.Other, other.Id) ?? Characteristics.Of(state, other);
                     return Compare(CharacteristicValue(compared.Characteristic, obj, traits), compared.Comparison, CharacteristicValue(compared.OtherCharacteristic ?? compared.Characteristic, other, otherTraits));
                 }
                 finally { _comparing--; }
@@ -851,13 +853,15 @@ public static class Filters
             {
                 // "Whenever you cast a spell, … with lesser mana value": that spell as it last was on the stack, should it have
                 // resolved or been countered since (EffectContext.AsItWas).
-                var anchor = ctx?.TriggerSubject is { IsObject: true } about ? ctx.AsItWas(about.Object.Value) : source is { } own ? state.Object(own) : null;
+                // "When this creature dies, return … with equal or lesser power" (Body Launderer): as it last was on the battlefield (608.2h).
+                var dead = ctx?.TriggerSubject is { IsObject: true } gone ? SubjectAsItLeft(ctx, gone.Object.Value) : null;
+                var anchor = dead ?? (ctx?.TriggerSubject is { IsObject: true } about ? ctx.AsItWas(about.Object.Value) : source is { } own ? state.Object(own) : null);
                 if (anchor is null || anchor.Id == obj.Id || _comparing > 2)
                     return false;
                 _comparing++;
                 try
                 {
-                    return Compare(CharacteristicValue(relative.Characteristic, obj, traits), relative.Comparison, CharacteristicValue(relative.Characteristic, anchor, Characteristics.Of(state, anchor)));
+                    return Compare(CharacteristicValue(relative.Characteristic, obj, traits), relative.Comparison, CharacteristicValue(relative.Characteristic, anchor, (dead is null ? null : state.LastKnownTraitsOf(anchor.Id)) ?? Characteristics.Of(state, anchor)));
                 }
                 finally { _comparing--; }
             }
@@ -1298,6 +1302,19 @@ public static class Filters
     static GameObject AsItLeft(GameState state, Selector said, ObjectId id) =>
         said is Reference reference && reference.Text?.Contains("card") != true && state.LastKnownOf(id) is { } known
             && (state.Object(id) is not { } now || now.Zone is not (Zone.Battlefield or Zone.Stack) && known.ZoneChangeCount == now.ZoneChangeCount - 1) ? known : null;
+
+    /// <summary>The source of an ability, no longer on the battlefield, as it last was there; null for one that is there, or never was.</summary>
+    static GameObject SourceAsItLeft(GameState state, ObjectId id) =>
+        state.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } ? null : state.LastKnownOf(id);
+
+    /// <summary>What a trigger is about, where it had left the battlefield as it triggered, as it last was there, wherever its card has gone since.</summary>
+    static GameObject SubjectAsItLeft(EffectContext ctx, ObjectId id)
+    {
+        if (ctx.State.LastKnownOf(id) is not { } known || ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack })
+            return null;
+        var then = ctx.SubjectAsTriggered is ({ } about, var changes) && about == id ? changes : ctx.State.Object(id)?.ZoneChangeCount;
+        return then is null || known.ZoneChangeCount == then - 1 ? known : null;
+    }
 
     /// <summary>Its characteristics as it last was there, likewise.</summary>
     static Characteristics TraitsAsItLeft(GameState state, Selector said, ObjectId id) => AsItLeft(state, said, id) is null ? null : state.LastKnownTraitsOf(id);

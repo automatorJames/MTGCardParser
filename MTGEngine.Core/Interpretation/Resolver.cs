@@ -1596,8 +1596,9 @@ public static class TargetSlots
     }
 
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
+    /// <param name="asTriggered">The zone-change count of what the trigger is about as it triggered, where its targets are checked again (<see cref="EffectContext.AsItWas"/>).</param>
     public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0,
-        ImmutableDictionary<string, ImmutableList<TargetRef>> bound = null)
+        ImmutableDictionary<string, ImmutableList<TargetRef>> bound = null, int asTriggered = -1)
     {
         var state = game.State;
         // "Target creature card with mana value x or less": judged with the x chosen; "target land that player
@@ -1614,7 +1615,7 @@ public static class TargetSlots
             x = Quantities.Evaluate(xDefinition, new EffectContext(game, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
                 TriggerSubject: about, Last: about is { } counted ? [counted] : null, LastAmount: amount)) ?? x;
         var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
-            Bindings: earlier, TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
+            Bindings: earlier, TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount) { SubjectAsTriggered = about is { IsObject: true } then && asTriggered >= 0 ? (then.Object.Value, asTriggered) : null };
 
         switch (slot.Selector)
         {
@@ -1627,7 +1628,7 @@ public static class TargetSlots
                 return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source, about is not null) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             // "Target player, planeswalker, or sliver creature" (Cautery Sliver): what each of them could be.
             case ObjectSelector { Filter: { With: { } listed } several } either when listed.Any(x => x is QualifiedKind { Kind: var kind } && (kind.Value == nameof(ObjectKind.Player) || kind.Vocabulary == "PlayerIdentity")):
-                return Filters.Alternatives(several).SelectMany(one => Candidates(slot with { Selector = either with { Filter = one } }, game, controller, source, x, chosen, about, amount, bound)).Distinct().ToImmutableList();
+                return Filters.Alternatives(several).SelectMany(one => Candidates(slot with { Selector = either with { Filter = one } }, game, controller, source, x, chosen, about, amount, bound, asTriggered)).Distinct().ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = NamingAbilities(objects.Filter);
