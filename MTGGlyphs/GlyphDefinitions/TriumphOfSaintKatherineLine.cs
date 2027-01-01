@@ -11,7 +11,8 @@ public class TriumphOfSaintKatherineLine : Glyph, ICardSpecific
         "Praesidium Protectiva",
         new Ir.TriggeredAbility(
             new Ir.ObjectEvent(ThisCard, ["Dies"]),
-            Steps(
+            // (With fewer than six cards there nothing is exiled, and nothing is done.)
+            new Ir.Conditional(new Ir.CountCondition(new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Library", You))), Ir.Comparison.GreaterOrEqual, 6), Steps(
                 new Ir.Exile(ThisCard, Manner: "FaceDown"),
                 new Ir.Conditional(
                     new Ir.OutcomeCondition(You, "Did"),
@@ -25,5 +26,5 @@ public class TriumphOfSaintKatherineLine : Glyph, ICardSpecific
                             Manner: "FaceDown"),
                         new Ir.ChangeZone(
                             new Ir.Union([ThisCard, new Ir.Reference("#1", "that pile")]),
-                            new("Library", You, "Top", "RandomOrder")))))));
+                            new("Library", You, "Top", "RandomOrder"))))))));
 }
