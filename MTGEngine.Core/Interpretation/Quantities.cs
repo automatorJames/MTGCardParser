@@ -1156,19 +1156,22 @@ public static class Conditions
         };
 
     /// <summary>The object an ability on the stack under <paramref name="stackId"/> is from: on the stack still, or, once countered, as it was put there.</summary>
-    internal static GameObject AbilitySource(EffectContext ctx, int stackId)
+    internal static GameObject AbilitySource(EffectContext ctx, int stackId) => AbilityItem(ctx, stackId)?.Source is { } id ? ctx.State.Object(id) : null;
+
+    /// <summary>An ability as it is on the stack, or as it was put there where it has left it.</summary>
+    internal static StackItem AbilityItem(EffectContext ctx, int stackId)
     {
-        var source = ctx.State.Stack.FirstOrDefault(x => x.Id == stackId)?.Source;
-        if (source is null && ctx.Game is { } game)
-            for (var i = game.Log.Count - 1; i >= 0 && source is null; i--)
-                source = game.Log[i] switch
+        var found = ctx.State.Stack.FirstOrDefault(x => x.Id == stackId);
+        if (ctx.Game is { } game)
+            for (var i = game.Log.Count - 1; i >= 0 && found is null; i--)
+                found = game.Log[i] switch
                 {
-                    Triggered { Item: var item } when item.Id == stackId => item.Source,
-                    AbilityActivated { Item: var item } when item.Id == stackId => item.Source,
-                    SpellCopied { Item: var item } when item.Id == stackId => item.Source,
+                    Triggered { Item: var item } when item.Id == stackId => item,
+                    AbilityActivated { Item: var item } when item.Id == stackId => item,
+                    SpellCopied { Item: var item } when item.Id == stackId => item,
                     _ => null,
                 };
-        return source is { } id ? ctx.State.Object(id) : null;
+        return found;
     }
 
     static List<GameObject> Bound(ObjectSelector selector, List<GameObject> found, EffectContext ctx)
