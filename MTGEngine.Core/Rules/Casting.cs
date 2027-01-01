@@ -835,9 +835,10 @@ public sealed partial class Game
     /// <summary>
     /// Spree and tiered: at least one mode is chosen, so its cost is due too, whichever can be chosen and paid: Three Steps Ahead's "+ {2}" off
     /// an island and two other lands, though "+ {1}{U}" is no dearer; not Phantom Interference's "+ {1} — counter target spell" with no spell there.
+    /// Without paying its mana cost too: a mode's cost is an additional one (118.9d).
     /// </summary>
     bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null) =>
-        permission?.Free != true && CostedModes(obj.Card) is { } modes
+        CostedModes(obj.Card) is { } modes
             ? modes.Any(mode => ModePossible(mode.Effect, player, obj.Id, 0) && CanAffordToCast(obj, player, permission, ManaCost.Parse(string.Concat(((PayMana)mode.Cost).Symbols))))
             : CanAffordToCast(obj, player, permission, null);
 
