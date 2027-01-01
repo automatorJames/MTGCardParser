@@ -177,6 +177,10 @@ public sealed partial class Game
         // "You may cast this spell as though it had flash if it targets a permanent you control": cast so, it must.
         if (_offered && AimedForFlash(obj, player) is { } aimedCard)
             card = aimedCard;
+        // "As an additional cost to cast this spell, sacrifice … with mana value x", cast without paying its mana cost: that x is still chosen and
+        // paid; only an x of the mana cost not paid is 0 (107.3b).
+        if (free && alternative == -1 && XInAdditionalCost(card))
+            maxX = AdditionalX(obj, player);
         // 601.2c: "destroy x target artifacts and/or creatures" can't have X more than there are targets for it to choose (the
         // bot cast Indomitable Creativity with X=4 at two). Not where the targets hang on another target chosen first (Suffer the
         // Past's "x target cards from target player's graveyard").
@@ -195,7 +199,7 @@ public sealed partial class Game
         if (!free && maxX > 0 && _offered && FlashForX(obj, player) is { } quick)
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(quick).ToList();
         // "Sacrifice an artifact or creature with mana value x": an x there is one for.
-        if (!free && maxX > 0 && alternative == -1 && XsOfWhatIsGiven(obj, player) is { } givenXs)
+        if (maxX > 0 && alternative == -1 && XsOfWhatIsGiven(obj, player) is { } givenXs)
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(givenXs.Contains).ToList();
         // "X can't be 0" (Mind Grind).
         if (!free && maxX > 0 && XCantBeZero(card))
