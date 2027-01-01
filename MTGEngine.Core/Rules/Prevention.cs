@@ -278,6 +278,9 @@ public sealed partial class Game
                                 ? other with { To = new PinnedTargets(Resolver.Targets(other.To, ctx).ToImmutableList()) } : x).ToList(),
                         },
                     };
+                // "Creatures target opponent controls" (Encircling Fissure): that opponent, kept with the shield.
+                if (group.Filter?.Controller is { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.ThatPlayer } or Reference } theirs)
+                    group = group with { Filter = group.Filter with { Controller = theirs with { Player = new PinnedTargets(Resolver.Players(theirs.Player, ctx).Select(TargetRef.Of).ToImmutableList()) } } };
                 return (null, group);
             case PlayerSelector { Kind: PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer } players:
                 return (null, players);

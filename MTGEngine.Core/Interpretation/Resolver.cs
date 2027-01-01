@@ -976,6 +976,7 @@ public static partial class Resolver
         selector switch
         {
             PlayerSelector player => PlayersOf(state, player, you, source, null),
+            PinnedTargets pinned => pinned.Refs.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList(),
             // "Each opponent who cast a spell this turn", in a standing rule: the players the state's history picks out.
             ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } => Players(selector, EffectContext.Snapshot(state, you, source)),
             _ => [],
