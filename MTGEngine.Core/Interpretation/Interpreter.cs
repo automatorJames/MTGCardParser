@@ -4576,7 +4576,8 @@ public static class Interpreter
                     var won = autoWin || Coin(game, flipper);
                     game.WonLastFlip = won;
                     game.LastOptionalTaken = won;
-                    game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
+                    // (Of a coin called heads or tails nobody wins or loses the flip, 705.2.)
+                    game.Emit(new ChoiceMade(flipper, "flip", CalledByItsFaces.TryGetValue(flip, out _) ? won ? "heads" : "tails" : won ? "won" : "lost"));
                     // (Five coins are flipped together; "until you lose a flip", one after another.)
                     if (flip.UntilLost || !chanced)
                         game.TakesAChance(flipper, "coins");
@@ -7384,6 +7385,9 @@ public static class Interpreter
 
     /// <summary>The printed line a "you may" or "unless" came from (CardDefinition.From notes it as the card's lines are read).</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();
+
+    /// <summary>Coins flipped for heads or tails ("if both coins come up heads", Two-Headed Giant), not to win the flip.</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FlipCoin, string> CalledByItsFaces = new();
 
     /// <summary>Face-down exiles whose card says "(you can't look at it.)": the card is known to no one (CardDefinition.NoteModeTexts).</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> Unlooked = new();

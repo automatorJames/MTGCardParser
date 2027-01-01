@@ -394,6 +394,9 @@ public sealed record CardDefinition(
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid or ChoiceOf))
                 Interpreter.LineText.AddOrUpdate(node, said);
         Interpreter.NoteMayTexts(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Optional>(), said);
+        if (System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(heads|tails)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            foreach (var coin in line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<FlipCoin>())
+                Interpreter.CalledByItsFaces.AddOrUpdate(coin, text);
         // "Exile the top card of your library face down. (You can't look at it.)" (Bomat Courier, Connecting the Dots): a card
         // no one knows, its exiler included.
         if (text.Contains("can't look at it", StringComparison.OrdinalIgnoreCase))
