@@ -1946,7 +1946,9 @@ public static class Interpreter
                     if ((ctx.Source is { } causing && (state.Object(causing) ?? state.LastKnownOf(causing)) is { } cause ? cause.Controller : ctx.Controller) != player && game.Barred(player, Game.BeMadeToSacrifice))
                         continue;
                     // "Each opponent sacrifices a creature with the greatest power among creatures that player controls": "that player" is the one sacrificing.
-                    var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)], Acting = player } : ctx, "Sacrifice", mustControl: true);
+                    var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)], Acting = player } : ctx, "Sacrifice", mustControl: true,
+                        // "Destroy target land. If that land was legendary, its controller sacrifices another land" (Feast of Worms): a spell's "another" is another than its targets, which may still be there.
+                        taken: sacrifice.Objects is ObjectSelector { Other: true } && ctx.Source is { } spell && state.Object(spell) is { Zone: Zone.Stack } ? [.. ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => x.Object.Value)] : null);
                     foreach (var id in chosen)
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
