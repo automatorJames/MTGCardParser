@@ -36,8 +36,9 @@ public sealed record CardDefinition(
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         if (spell)
             rules = LineBindings.Apart(rules);
+        var unseen = ExilesUnseen(rules.Lines);
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => SaidTogether(FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line)))))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name, unseen)).SelectMany(line => SaidTogether(FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line)))))))))).Select(Unwrap))
             .Select(TargetForEachPlayer)
             .Select(TargetForEachOf)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
@@ -381,7 +382,7 @@ public sealed record CardDefinition(
     /// bullet after its first are part of that mode, not spell abilities that happen whichever mode is chosen.
     /// </summary>
     /// <summary>"• Destroy target artifact.": the bullet's printed text, noted for what a player choosing modes is shown (Modal.LineText).</summary>
-    static LineRules NoteModeTexts(LineRules line, string name = null)
+    static LineRules NoteModeTexts(LineRules line, string name = null, bool unseen = false)
     {
         if (line.Text is not { } text)
             return line;
@@ -402,11 +403,23 @@ public sealed record CardDefinition(
                 Interpreter.CalledByItsFaces.AddOrUpdate(coin, text);
         // "Exile the top card of your library face down. (You can't look at it.)" (Bomat Courier, Connecting the Dots): a card
         // no one knows, its exiler included.
-        if (text.Contains("can't look at it", StringComparison.OrdinalIgnoreCase))
+        if (unseen || text.Contains("can't look at it", StringComparison.OrdinalIgnoreCase))
             foreach (var ability in line.Abilities)
                 foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<Exile>().Where(x => x.Manner == "FaceDown"))
                     Interpreter.Unlooked.AddOrUpdate(node, text);
         return line;
+    }
+
+    /// <summary>
+    /// Whether a card exiles cards face down and lets no one look at, play or cast them (Necropotence, Bottled Cloister, Suppress,
+    /// Memory Jar): no player may look at them then (406.3), not even at those of their own hand. (A pile that is manifested or cloaked
+    /// is looked at as the permanents it becomes.)
+    /// </summary>
+    static bool ExilesUnseen(IReadOnlyList<LineRules> lines)
+    {
+        var text = string.Join("\n", lines.Select(x => x.Text));
+        return text.Contains("face down", StringComparison.OrdinalIgnoreCase)
+            && !System.Text.RegularExpressions.Regex.IsMatch(text, @"(?<!can't )\blook(s|ed)? at\b|(?<!was )\b(play|cast)\b(?! this)|\b(manifest|cloak)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     /// <summary>
