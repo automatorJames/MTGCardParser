@@ -7668,7 +7668,7 @@ public static class Interpreter
                 return typed;
             if (!open || string.IsNullOrWhiteSpace(answer.Text) || attempt == 2)
                 return seen.Count == 0 ? null : seen[Math.Clamp(answer.Index, 0, seen.Count - 1)];
-            prompt = $"\"{answer.Text.Trim()}\" isn't a {Choices.Describe(kind)}'s name. Name a {Choices.Describe(kind)}";
+            prompt = $"\"{answer.Text.Trim()}\" {(Choices.Describe(kind) is var what && what.Contains(" other than ") ? $"isn't the name of a {what}" : $"isn't a {what}'s name")}. Name a {Choices.Describe(kind)}";
         }
     }
 
