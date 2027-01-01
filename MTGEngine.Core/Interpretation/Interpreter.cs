@@ -7044,7 +7044,7 @@ public static class Interpreter
                 ? cards.Where(id => game.State.Object(id) is { Card: { Layout: CardLayout.Adventure, Back: not null } }).ToImmutableList()
                 : cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
                     !(p.Verb == "Cast" && card.Card.IsLand)
-                    && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
+                    && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null && named.Kinds is not [{ Value: "Land" }] || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
         // "You may play lands and cast spells from among cards exiled this way without paying their mana costs" (Gix):
         // with no duration, offer to play any exiled lands now (if land plays remain) before casting spells free now.
         if (from.Free && from.Duration is null && from.Plays.Any(p => p.Verb == "Play" && p.What is ObjectSelector { Filter.Kinds: [{ Value: "Land" }] }))
