@@ -2696,8 +2696,10 @@ public static class Interpreter
                     game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.AsThoughUnblocked, those, ctx.Source, ctx.Controller, until == -1 ? null : until)));
                     return ctx;
                 }
+                // "X target blocked creatures assign their combat damage this turn as though they weren't blocked" (Outmaneuver): no "may", so they do.
+                var always = unblocked.Objects is ObjectSelector { Quantifier: Quantifier.Target };
                 foreach (var id in unblocked.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unblocked.Objects, ctx))
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: ["AssignsDamageAsThoughUnblocked"]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [always ? Game.AlwaysAsThoughUnblocked : Game.AsThoughUnblocked]), effect, ctx)));
                 return ctx;
             }
 

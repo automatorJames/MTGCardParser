@@ -1336,6 +1336,9 @@ public sealed partial class Game
 
     internal const string AsThoughUnblocked = "AssignsDamageAsThoughUnblocked";
 
+    /// <summary>The same without a "may": it assigns its combat damage so, and no one is asked.</summary>
+    internal const string AlwaysAsThoughUnblocked = "AlwaysAssignsDamageAsThoughUnblocked";
+
     /// <summary>A rule about a player for the turn: they skip the next step of the name after this.</summary>
     internal const string SkipsThisTurn = "SkipsThisTurn:";
 
