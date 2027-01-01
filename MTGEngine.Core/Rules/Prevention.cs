@@ -65,6 +65,10 @@ public sealed partial class Game
     /// when the event ends.
     /// </summary>
     int _damageEventDepth;
+
+    /// <summary>Which damage event is open now: the same number on all damage dealt at one time (<see cref="DamageDealt.Together"/>).</summary>
+    int _damageEventNumber;
+
     readonly HashSet<int> _spentThisDamageEvent = [];
 
     /// <summary>
@@ -85,7 +89,8 @@ public sealed partial class Game
     /// <summary>Opens a simultaneous damage event, closed when the result is disposed.</summary>
     public DamageEventScope DamageEvent()
     {
-        _damageEventDepth++;
+        if (_damageEventDepth++ == 0)
+            _damageEventNumber++;
         return new DamageEventScope(this);
     }
 

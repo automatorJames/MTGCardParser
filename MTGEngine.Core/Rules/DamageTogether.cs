@@ -21,7 +21,7 @@ public sealed partial class Game
     /// <summary>
     /// Makes one trigger of those that <paramref name="triggered"/> has for damage dealt at one time (<paramref name="damage"/>: the damage each
     /// is about), with its whole amount: all the combat damage of a step dealt to one creature or player, or by one creature
-    /// ("whenever this creature deals combat damage"); of other damage, what several sources deal it. (One source's damage twice in a
+    /// ("whenever this creature deals combat damage", "whenever an instant or sorcery spell you control deals damage"); of other damage, what several sources deal it. (One source's damage twice in a
     /// resolution is dealt one after the other: twice.) What makes an ability trigger an additional time does so once for it all too.
     /// </summary>
     static void PutDamageTogether(List<PendingTrigger> triggered, IReadOnlyDictionary<PendingTrigger, DamageDealt> damage)
@@ -34,13 +34,15 @@ public sealed partial class Game
             if (!damage.TryGetValue(trigger, out var dealt))
                 continue;
             var taken = OnBeingDealtDamage(trigger.Ability.Trigger);
-            if (!taken && (trigger.Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } || trigger is { Bound: null, Delayed: null }))
+            if (!taken && (trigger.Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } and not ObjectEvent { Events: ["DealsDamage"], Other: null, Exactly: null } || trigger is { Bound: null, Delayed: null }))
                 continue;
             var key = (trigger.Source.Id, trigger.Ability, trigger.Bound, taken ? dealt.Target : (TargetRef?)null, trigger.Delayed?.Id);
             if (!made.TryGetValue(key, out var those))
                 made[key] = those = [];
             // The same trigger again is an additional one (Wayta, Trainer Prodigy; Felix Five-Boots), a trigger of its own.
             var at = those.FindIndex(x => !x.Of.Exists(y => ReferenceEquals(y, trigger))
+                // (A spell that deals damage and then deals damage again does so twice: Blaze Commando.)
+                && (taken || dealt.Combat || dealt.Together == damage[x.Of[0]].Together)
                 && (!taken || dealt.Combat && damage[x.Of[0]].Combat || !x.Of.Exists(y => damage[y].Source == dealt.Source)));
             if (at < 0)
             {

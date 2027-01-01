@@ -6559,6 +6559,7 @@ public sealed partial class Game
         amount = Prevent(source, target, amount, combat);
         if (amount <= 0)
             return;
+        var together = _damageEventDepth > 0 ? _damageEventNumber : 0;
         var dealer = source is { } s ? State.Object(s) : null;
         // A spell deals damage with what it was given ("that spell gains deathtouch and lifelink") …
         var traits = DealerTraits(dealer);
@@ -6574,7 +6575,7 @@ public sealed partial class Game
         {
             if (State.Player(target.Player.Value).Lost)
                 return;
-            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch));
+            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, Together: together));
             if (infect)
                 Emit(new PoisonChanged(target.Player.Value, amount));
             // "Damage that would reduce your life total to less than 1 reduces it to 1 instead": the damage is dealt all the same.
@@ -6603,7 +6604,7 @@ public sealed partial class Game
             var singleCreatureSpell = dealer is { Zone: Zone.Stack } && (dealer.Card.Types.Contains("Instant") || dealer.Card.Types.Contains("Sorcery"))
                 && isCreature && State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { } stackSpell
                 && stackSpell.Targets.Count == 1 && stackSpell.Targets[0] == target;
-            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch), singleCreatureSpell));
+            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch), singleCreatureSpell, together));
             // "If damage dealt to it would result in all loyalty counters on it being removed, instead all but one of those counters are removed."
             // (By what it is now: one that is a creature and no planeswalker for a while loses none, Kaito, Bane of Nightmares.)
             if (victimTraits.Types.Contains("Planeswalker"))
