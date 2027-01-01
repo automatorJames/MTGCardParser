@@ -273,6 +273,15 @@ public sealed class ParcelR13Tests : CardPlay
         Assert.Equal(whose, "P" + game.State.Object(foe).Controller.Value);
     }
 
+    [Fact]
+    public void Triskelavite_says_what_its_ability_does()
+    {
+        var game = Start();
+        var it = Play(game, "Triskelavus", "{7}");
+        Pay(game, it, "{1}");
+        Assert.Equal("Sacrifice this token: This token deals 1 damage to any target", Assert.Single(Abilities(game, Assert.Single(Tokens(game)).Id, P0)).Text);
+    }
+
     // ---- Equinox and the computer ----
 
     [Theory]
