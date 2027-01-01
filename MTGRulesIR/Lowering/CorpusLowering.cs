@@ -531,6 +531,8 @@ public sealed class CorpusLowering
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // "Clash with an opponent. … Otherwise, that player gains control" (ClashedWith).
         abilities = ClashedWith.Restore(abilities, line.SourceText.FormattedText);
+        // "Whenever a Mountain you control enters, if you control at least five other Mountains": than that one (OthersThanTheOneEntering).
+        abilities = OthersThanTheOneEntering.Restore(abilities);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
         abilities = OwnerReturnedTo.Restore(abilities, line.SourceText.FormattedText);
