@@ -4361,7 +4361,8 @@ public static class Interpreter
             {
                 var objects = transform.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(transform.Objects, ctx);
                 foreach (var id in objects)
-                    game.Transform(id);
+                    if (id != ctx.Source || !game.TransformedSinceResolvingBegan(id))
+                        game.Transform(id);
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
