@@ -1851,6 +1851,9 @@ public static class Interpreter
             // "Exchange target opponent's life total with this creature's toughness": the life total becomes the toughness and the toughness the life total.
             case ExchangeLifeWithStat exchange:
             {
+                // With the creature gone nothing is exchanged: no total changes for what it was.
+                if (exchange.Stat.Of is Self && ctx.Source is { } its && (state.Object(its) is not { Zone: Zone.Battlefield } || SourceIsAnother(game, state, its)))
+                    return ctx;
                 if (Resolver.Players(exchange.Player, ctx) is not [var player] || Quantities.Evaluate(exchange.Stat, ctx) is not { } stat)
                     return ctx;
                 var life = state.Player(player).Life;
