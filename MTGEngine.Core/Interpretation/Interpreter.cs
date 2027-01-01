@@ -3394,6 +3394,9 @@ public static class Interpreter
             case Shuffle shuffle:
             {
                 var players = shuffle.Player is null ? [ctx.Controller] : Resolver.Players(shuffle.Player, ctx);
+                // "Put this creature and each creature blocking … it on top of their owners' libraries, then those players shuffle" (Vortex Elemental): those owners.
+                if (players.Count == 0 && shuffle.Player is Reference { Binding: null, Text: "those players" })
+                    players = [.. (ctx.Last ?? []).Where(x => x.IsObject).Select(x => game.State.Object(x.Object.Value)?.Owner).OfType<PlayerId>().Distinct()];
                 foreach (var player in players)
                     game.Shuffle(player);
                 return ctx;
