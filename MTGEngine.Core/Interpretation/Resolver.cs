@@ -935,7 +935,7 @@ public static partial class Resolver
             {
                 var named = Referenced(reference, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
                 // (A linked "that player" with nothing noted names no one.)
-                if (named.Count > 0 || reference.Text is not ("that player" or "the player") || reference.Binding is not null && !ctx.Binds.ContainsKey(reference.Binding) && Game.Linked(reference, ctx) is not null)
+                if (named.Count > 0 || reference.Text is not ("that player" or "the player" or "that opponent") || reference.Binding is not null && !ctx.Binds.ContainsKey(reference.Binding) && Game.Linked(reference, ctx) is not null)
                     return named;
                 // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
                 // those creatures": no player was named, so it is the one who controls what was.
