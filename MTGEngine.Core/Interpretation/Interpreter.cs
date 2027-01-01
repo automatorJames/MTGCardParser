@@ -1363,6 +1363,9 @@ public static class Interpreter
                         : each && source is { } dealing && portion.To is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: null } or Self } whose
                             && !(whose.Of is Reference { Text: ['t', 'h', 'a', 't', ' ', ..] hurt } && damage.Source is Reference { Text: ['t', 'h', 'a', 't', ' ', ..] dealtBy } && hurt != dealtBy)
                             && game.State.Object(dealing) is { } dealingObject ? [TargetRef.Of(whose.Kind == PlayerKind.ControllerOf ? dealingObject.Controller : dealingObject.Owner)]
+                        // "To the creature with the least toughness. If two or more creatures are tied, you choose one of them" (Purging Scythe).
+                        : portion.To is ObjectSelector { Quantifier: Quantifier.Any, Count: Fixed { Value: 1 }, Filter.With: { } extreme } ofThose && extreme.Any(x => x is HasExtreme)
+                            ? Resolver.ForEffect(ofThose with { Quantifier = Quantifier.Count }, ctx).Select(TargetRef.Of).ToImmutableList()
                         // "Each aura attached to a creature deals 2 damage to the creature it's attached to" (Aura Barbs): what the one dealing is on.
                         : each && source is { } worn && portion.To is ObjectSelector { Quantifier: Quantifier.Attached } ? (game.State.Object(worn)?.AttachedTo is { } wearer ? [TargetRef.Of(wearer)] : [])
                         // "… to the other": of two that each deal damage, the one that isn't dealing.

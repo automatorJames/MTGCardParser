@@ -1489,6 +1489,8 @@ public static class Conditions
                 return objects.Count > 0;
             }
             // "If two or more creatures are tied for least power, you choose one of them": the choice is made where the one with the least is picked.
+            case TiedForExtreme { Characteristic: "Power" or "Toughness" }:
+                return false;
             case TiedForExtreme extreme:
             {
                 if (extreme.Characteristic == "ManaValue" && ctx.Subject is { IsObject: true } objRef && state.Object(objRef.Object.Value) is { } testedObj)
