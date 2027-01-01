@@ -407,22 +407,27 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
     /// </summary>
     internal static ImmutableList<Color?> ForHybrids(ImmutableDictionary<Color, int> colored, ImmutableList<ImmutableArray<Color>> hybrid)
     {
-        ImmutableList<Color?> best = null;
-        var most = -1;
-        void Try(ImmutableList<Color?> taken, int paid, ImmutableDictionary<Color, int> left)
+        var left = colored.ToDictionary(x => x.Key, x => x.Value);
+        var taken = new Color?[hybrid.Count];
+        // A symbol takes the color there is most of; where all of its colors are taken, another symbol's, if that one can take another.
+        // (A cost may have twenty of them: "spend only black and/or red mana on X".)
+        bool Take(int symbol, HashSet<Color> asked)
         {
-            if (most == hybrid.Count || paid + hybrid.Count - taken.Count <= most)
-                return;
-            if (taken.Count == hybrid.Count)
+            foreach (var color in hybrid[symbol].OrderByDescending(x => left.GetValueOrDefault(x)))
             {
-                (best, most) = (taken, paid);
-                return;
+                if (!asked.Add(color))
+                    continue;
+                if (left.GetValueOrDefault(color) > 0)
+                    left[color]--;
+                else if (!Enumerable.Range(0, taken.Length).Any(other => other != symbol && taken[other] == color && Take(other, asked)))
+                    continue;
+                taken[symbol] = color;
+                return true;
             }
-            foreach (var color in hybrid[taken.Count].Where(c => left.GetValueOrDefault(c) > 0).OrderByDescending(c => left[c]))
-                Try(taken.Add(color), paid + 1, left.SetItem(color, left[color] - 1));
-            Try(taken.Add(null), paid, left);
+            return false;
         }
-        Try([], 0, colored);
-        return best;
+        for (var symbol = 0; symbol < taken.Length; symbol++)
+            Take(symbol, []);
+        return [.. taken];
     }
 }

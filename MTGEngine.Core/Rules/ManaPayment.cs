@@ -1348,9 +1348,9 @@ public static class ManaPayment
         foreach (var requirement in requirements.OrderBy(x => x.Length))
         {
             // (Several hybrid symbols: as many of them as the pool can pay together, not one after another.)
-            if (requirement.Length == 2 && cost.Hybrid.Count > 1)
+            // (They come first among the requirements that two kinds of mana can pay.)
+            if (requirement.Length == 2 && cost.Hybrid.Count > 1 && (hybrids ??= new(ManaPool.ForHybrids(poolColored.ToImmutable(), [.. cost.Hybrid.Where(x => x.Length == 2)]))).Count > 0)
             {
-                hybrids ??= new(ManaPool.ForHybrids(poolColored.ToImmutable(), cost.Hybrid));
                 if (hybrids.Dequeue() is { } taken)
                     poolColored[taken] = poolColored[taken] - 1;
                 else

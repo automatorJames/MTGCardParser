@@ -2630,6 +2630,9 @@ public sealed class Parcel111Tests : CardPlay
     [InlineData("{R/W}{R/G}", "{W}{R}", true)]
     [InlineData("{R/W}{W/B}{R/G}", "{B}{R}{W}", true)]
     [InlineData("{R/W}{W/B}{R/G}", "{B}{B}{W}", false)]
+    // (Twenty of them, as "spend only black and/or red mana on X" makes: answered at once, with one mana short too.)
+    [InlineData("{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}", "{R}{R}{R}{R}{R}{R}{R}{R}{R}{R}{W}{W}{W}{W}{W}{W}{W}{W}{W}{W}", true)]
+    [InlineData("{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}{R/W}{R/G}", "{R}{R}{R}{R}{R}{R}{R}{R}{R}{W}{W}{W}{W}{W}{W}{W}{W}{W}{W}{W}", false)]
     public void Floating_mana_pays_every_hybrid_symbol_it_can(string cost, string pool, bool castable)
     {
         var game = Open();
