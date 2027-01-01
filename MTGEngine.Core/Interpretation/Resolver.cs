@@ -1337,6 +1337,11 @@ public static partial class Resolver
                     // card": about the source itself, the player the effect has acted on or targeted.
                     if (subject.IsObject && subject.Object == ctx.Source && ThatPlayer(ctx) is { Count: > 0 } that)
                         return that.Select(TargetRef.Of).ToImmutableList();
+                    // "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to
+                    // its mana value" (Brainstealer Dragon): that owner.
+                    if (subject.IsObject && reference.Text is "they" or "their"
+                        && (ctx.State.Object(subject.Object.Value) ?? ctx.State.LastKnownOf(subject.Object.Value)) is { } lent && lent.Owner != ctx.Controller)
+                        return [TargetRef.Of(lent.Owner)];
                 }
                 return controller is { } player ? [TargetRef.Of(player)] : [];
             }
