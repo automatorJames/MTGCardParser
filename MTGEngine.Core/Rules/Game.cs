@@ -471,6 +471,9 @@ public sealed partial class Game
         }
         if (evt is TemporaryEffectAdded { Effect: { While: { } lasting } begun } && NeverBegins(lasting, begun.WhileSource) || evt is ControlEffectCreated { Effect: { While: { } taking } taken } && NeverBegins(taking, taken.Source))
             return;
+        // "Creatures your opponents control can't have or gain deathtouch": what gives it to one of them now doesn't.
+        if (evt is TemporaryEffectAdded { Effect: { Keywords.Count: > 0 } giving } && WithoutBarred(giving) is { } allowed)
+            evt = new TemporaryEffectAdded(allowed);
         var before = State;
         State = Reducer.Apply(State, evt);
         _log.Add(evt);
