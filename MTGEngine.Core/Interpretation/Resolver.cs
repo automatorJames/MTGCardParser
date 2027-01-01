@@ -461,6 +461,10 @@ public static partial class Resolver
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
                 return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy.Split('@')[0], out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
+            // "At the beginning of your end step, exile up to one target artifact … and up to one target creature …. Then return them" (Don &
+            // Leo): objects are asked for, so the ones just acted on, not the player the trigger is about.
+            case Reference { Binding: null, Text: "them" } when ctx.Acting is null && ctx.TriggerSubject is { IsPlayer: true } && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } those:
+                return those.Select(x => x.Object.Value).ToImmutableList();
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
