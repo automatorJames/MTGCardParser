@@ -88,7 +88,7 @@ public static class Prompts
                 // Nykthos, Shrine to Nyx's devotion ability sharing a permanent with "{t}: add {c}"). Filter sources
                 // (Fetid Heath, Signets) carry their exact AbilityIndex.
                 var ability = state.Object(activate.Source) is { } src ? Characteristics.AbilitiesOf(state, src).ElementAtOrDefault(activate.Index) as ActivatedAbility : null;
-                var autoPay = autoSources.Any(s => s.Id == activate.Source && (s.AbilityIndex == activate.Index || s.AbilityIndex < 0 && ability is not null && ManaPayment.PaysAutomatically(ability)));
+                var autoPay = autoSources.Any(s => s.Id == activate.Source && (s.AbilityIndex == activate.Index || s.AbilityIndex < 0 && ability is not null && (ManaPayment.PaysAutomatically(ability) || ManaPayment.ForAPlayerChosen(ability.Effect) is not null)));
                 return new ActionOption(i, "mana", activate.Source.Value,
                     string.IsNullOrWhiteSpace(activate.Text) ? $"Activate {Name(state, activate.Source)}" : activate.Text,
                     AbilityIndex: activate.Index, AutoPay: autoPay);

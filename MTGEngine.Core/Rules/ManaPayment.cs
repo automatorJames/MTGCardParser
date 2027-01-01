@@ -391,6 +391,10 @@ public static class ManaPayment
             : state.Battlefield.Where(x => among.Filter is null || Filters.Matches(state, among.Filter with { Zone = null }, x, source.Controller, source.Id))
             .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x);
 
+    /// <summary>What "choose a player. That player adds one mana of any color they choose" (Spectral Searchlight) has the chosen player add; null for any other effect.</summary>
+    public static AddMana ForAPlayerChosen(Effect effect) =>
+        effect is Sequence { Steps: [ChooseEffect { Kinds: [nameof(ObjectKind.Player)] }, PlayerDoes { Player: Reference, Effect: AddMana theirs }] } ? theirs : null;
+
     public static bool PaysAutomatically(ActivatedAbility ability)
     {
         if (!ability.Costs.All(x => x is TapSelf))
@@ -688,6 +692,8 @@ public static class ManaPayment
                     restrictedFits = purpose is not null;
                     effect = restricted;
                 }
+                // "A player of your choice adds {c}" (Victory Chimes): its controller, paying with it; for the other player it's activated by hand.
+                effect = ForAPlayerChosen(effect) ?? effect;
                 IReadOnlyList<Effect> rider = null;
                 // (What it does to the spell the mana is spent on, "if that mana is spent on a creature spell, …", goes with it the same way.)
                 // (And what it sets up for later, "an opponent gains control of this land at the beginning of the next end step"
