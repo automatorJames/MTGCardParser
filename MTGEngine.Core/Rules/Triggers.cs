@@ -1794,6 +1794,9 @@ public static partial class Triggers
                         : null,
                 "BecomesRenowned" when evt is ChoiceRecorded { Kind: "Renowned" } renowned =>
                     Subject(trigger, renowned.Object, source, after, before),
+                // (The keyword keeps it as a marker counter.)
+                "BecomesRenowned" when evt is CountersChanged { Kind: "renowned", Delta: > 0 } marked =>
+                    Subject(trigger, marked.Object, source, after, before),
                 "IsTurnedFaceUp" when evt is TurnedFace { FaceDown: false } turnedUp =>
                     Subject(trigger, turnedUp.Object, source, after, before),
                 "Mutates" when evt is Mutated mutated =>
