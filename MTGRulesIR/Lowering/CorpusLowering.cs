@@ -263,7 +263,10 @@ public sealed class CorpusLowering
                         // "Flip a coin. When you win the flip, copy that spell." "Regenerate it. When it regenerates this way, …"
                         // A "when" on what the ability before it just did is part of that ability, not a state trigger.
                         if (ability is TriggeredAbility { Trigger: ConditionEvent { Condition: OutcomeCondition or WasAffectedThisWay } reflexive, If: null } whenDone
-                            && abilities.Count > 0 && reminders[^1] == reminder && Continue(abilities[^1], new Conditional(reflexive.Condition, whenDone.Effect)) is { } joined)
+                            && abilities.Count > 0 && reminders[^1] == reminder && Continue(abilities[^1],
+                                // ("When it connives this way, return up to one target nonland permanent to its owner's hand" (Psychic Pickpocket): a trigger of its own, its target chosen once it has.)
+                                reflexive.Condition is WasAffectedThisWay { Action: "Connives" or "Exiled" } && NodeWalker.Nodes(whenDone.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Target })
+                                    ? new WhenDone(new PlayerSelector(PlayerKind.You), whenDone.Effect, reflexive.Condition) : new Conditional(reflexive.Condition, whenDone.Effect)) is { } joined)
                         {
                             ctx.Record(joined, glyph);
                             abilities[^1] = joined;
