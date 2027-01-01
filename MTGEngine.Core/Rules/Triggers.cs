@@ -1284,6 +1284,13 @@ public static partial class Triggers
                 if (played.Filter?.Kinds is { Count: > 0 } asked && asked.All(x => x.Value == nameof(ObjectKind.Spell)))
                     return null;
                 var filter = played.Filter with { Kinds = played.Filter.Kinds?.Where(x => x.Value is not (nameof(ObjectKind.Card) or nameof(ObjectKind.Spell))).ToList() is { Count: > 0 } kinds ? kinds : null };
+                // "When you play a card exiled with this creature" (Voltaic Visionary): the card it was in exile.
+                if (filter.With?.FirstOrDefault(x => x is Related { Relation: Relation.ExiledWith, To: Self }) is { } withThis)
+                {
+                    if (land.From != Zone.Exile || !ExileLinks.Of(after, source.Id, null).Any(x => x.Card == land.Land && x.CardZoneChanges == landObj.ZoneChangeCount - 1))
+                        return null;
+                    filter = filter with { With = filter.With.Where(x => !ReferenceEquals(x, withThis)).ToList() };
+                }
                 // "Whenever you play a card with the same name as one of the exiled cards": judged in a context, as a cast is.
                 return new Matched(Filters.Matches(after, filter, landObj, source.Controller, source.Id, played.Other ? source.Id : null, ctx: JudgingPlayed(filter, after, source, land.Land)), TargetRef.Of(land.Land));
             }
