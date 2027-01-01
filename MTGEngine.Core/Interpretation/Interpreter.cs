@@ -239,6 +239,13 @@ public static class Interpreter
         var before = game.Log.Count;
         var exileWanted = inner is Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: { } exileCount, UpTo: false } }
             ? Quantities.Evaluate(exileCount, ctx) : null;
+        // "Exile two cards from your graveyard. If you can't, …" (Egon, God of Death): with one there, it stays.
+        if (exileWanted is > 1 && inner is Exile { Objects: ObjectSelector { Count: Fixed, Filter.Zone.Zone: nameof(Zone.Graveyard) } buried } && steps[index + 1] is Conditional { If: OutcomeCondition { Result: "Cannot" } }
+            && Resolver.Objects(buried with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx).Count < exileWanted)
+        {
+            game.LastOptionalTaken = false;
+            return ctx with { Affected = [], Last = [], LastAmount = 0 };
+        }
         ctx = Execute(step, ctx);
         var did = false;
         for (var i = before; i < game.Log.Count && !did; i++)
