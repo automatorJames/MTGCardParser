@@ -1250,6 +1250,9 @@ public static partial class Triggers
             {
                 if (!PlayerIs(play.Player, land.Player, source) || after.Object(land.Land) is not { } landObj)
                     return null;
+                // "Whenever you play a card from exile" (Prosper, Tome-Bound).
+                if (play.From is { } from && from != land.From.ToString())
+                    return null;
                 // "When a player casts a spell" (Standstill): a land played isn't one.
                 if (played.Filter?.Kinds is { Count: > 0 } asked && asked.All(x => x.Value == nameof(ObjectKind.Spell)))
                     return null;
@@ -1268,6 +1271,7 @@ public static partial class Triggers
                         Qualifiers = cast.Filter.Kinds?.Any(x => x is { Value: nameof(ObjectKind.Card), Vocabulary: nameof(ObjectKind) }) == true
                             ? [.. cast.Filter.Qualifiers ?? [], new Qualifier("Nontoken", Vocabulary: "Kind")]
                             : cast.Filter.Qualifiers,
+                        With = castPlay.From is { } castFrom ? [.. cast.Filter.With ?? [], new CastFrom(new ZoneRef(castFrom))] : cast.Filter.With,
                     },
                 }), evt, source, after, before);
 
