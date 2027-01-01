@@ -271,9 +271,10 @@ public static class LogFormatter
             // Only a permanent transforms. A card turned to its back face or second half to be cast (Ice of Fire // Ice, a
             // disturb card), or turned back as the cast falls through, is the engine's bookkeeping.
             Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object))?.Zone is not Zone.Battlefield => (null, null, null),
-            // A modal double-faced card never transforms: its back face played as a land (Lavaglide Pathway) is told by the play.
+            // A modal double-faced card's back face played as a land (Lavaglide Pathway) is told by the play.
             // (Turned already, the object is its back face, whose own layout isn't the modal card's: Searstep Pathway.)
-            Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object)) is { } turned && (turned.Card.Layout == CardLayout.Modal || turned.FrontFace?.Layout == CardLayout.Modal) => (null, null, null),
+            Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object)) is { } turned && (turned.Card.Layout == CardLayout.Modal || turned.FrontFace?.Layout == CardLayout.Modal)
+                && (turned.Card.IsLand || turned.Card.Back?.IsLand == true) => (null, null, null),
             Transformed t => ("zone", $"{Obj(t.Object)} transformed", Ids(t.Object)),
             // (Not a text changed or a card merged, which the engine makes a copy effect too.)
             BecameCopy b when (state.Object(b.Object) ?? state.LastKnownOf(b.Object)) is { } copier && (copier.OriginalCard ?? copier.FrontFace ?? copier.Card).Name is var itself && itself != b.Copy.Name

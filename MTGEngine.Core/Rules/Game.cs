@@ -5851,8 +5851,10 @@ public sealed partial class Game
         // A single-faced card that is a copy of one with two faces has no other face to turn to (Clone of an Enduring Angel).
         if (!obj.IsToken && obj.OriginalCard is { Back: null })
             return false;
-        // Only a transforming card turns over: a modal or split card, an adventure or a room has two faces but never transforms.
-        if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
+        // A split card, an adventure or a room has two faces but never transforms. A modal card does, since Marvel's Spider-Man, if its other face
+        // is a permanent's (the rulings of Gwen Stacy).
+        if ((obj.FrontFace ?? obj.Card) is var front && front.Layout is not (CardLayout.Transform or CardLayout.Single)
+            && !(front.Layout == CardLayout.Modal && (obj.Transformed ? front : front.Back)?.IsPermanentCard == true))
             return false;
         Emit(new Transformed(id));
         // "As this permanent transforms into Curse of Leeches, attach it to a player": its controller chooses which.

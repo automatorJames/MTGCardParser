@@ -143,7 +143,7 @@ public sealed record CardDefinition(
 
     /// <summary>
     /// How a two-faced card's faces relate, from what the lowering knows of them. Transforming (and flipping, daybound,
-    /// disturb) when the text turns the card over or the back face has no cost of its own and isn't a land; otherwise
+    /// disturb) when the back face has no cost of its own and the text turns the card over or it isn't a land; otherwise
     /// by the back face's subtype (adventure, omen, room), a split card when both halves are instants or sorceries,
     /// a permanent whose spell half is cast only as a copy while it's prepared, and modal for the rest.
     /// </summary>
@@ -156,7 +156,8 @@ public sealed record CardDefinition(
             return CardLayout.Meld;
         var backTypes = Split(back.Types);
         var backCost = back.Info?.ManaCost;
-        if (Transforms(rules) || backCost is null && !backTypes.Contains("Land"))
+        // (King T'Challa says "transform" too, but his back face has a cost of its own: it can be cast, as any modal card's.)
+        if (backCost is null && (Transforms(rules) || !backTypes.Contains("Land")))
             return CardLayout.Transform;
         var backSubtypes = Split(back.Info?.Subtypes);
         if (backSubtypes.Contains("Adventure"))
@@ -1634,7 +1635,7 @@ public sealed record CardDefinition(
 
 /// <summary>
 /// How a two-faced card's faces relate. <see cref="Transform"/>: one object that turns over (transform, flip, daybound,
-/// disturb). <see cref="Modal"/>: either face may be cast or played from the hand. <see cref="Split"/>: two instant or
+/// disturb). <see cref="Modal"/>: either face may be cast or played from the hand, and it turns over as well if told to. <see cref="Split"/>: two instant or
 /// sorcery halves, either cast from the hand (both at once with fuse; the second only from the graveyard with aftermath).
 /// <see cref="Adventure"/> and <see cref="Omen"/>: a permanent whose spell half may be cast first, after which the card is
 /// exiled (and the permanent cast from there) or shuffled into the library. <see cref="Room"/>: a permanent cast as
