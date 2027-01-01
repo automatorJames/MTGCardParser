@@ -1223,7 +1223,11 @@ public sealed partial class Game
         var card = obj.Card;
         var withX = OneOfEachColorX(card) ? kicker with { XColors = [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green] } : kicker;
         var most = Math.Max(0, PayableXOrNone(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost.Plus(withX), null), SpellPurpose(PaidAs(obj, ["Kicked"])))));
-        return OneOfEachColorX(card) ? Math.Min(most, 5) : most;
+        if (!OneOfEachColorX(card))
+            return most;
+        // (Two red mana are one of the x, not two: as many colors as can be paid beside the spell itself.)
+        for (most = Math.Min(most, 5); most > 0 && KickerWithX(card, kicker, most, player, obj, card.ManaCost) is null; most--) ;
+        return most;
     }
 
     /// <summary>The kicker with the x chosen in it: plain, or one mana of each of x different colors the caster can pay (null if they can't).</summary>
