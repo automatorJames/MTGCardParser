@@ -118,7 +118,13 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls from <paramref name="source"/>: as below, and not one they have protection from.</summary>
     public static bool Targetable(GameState state, PlayerId player, PlayerId by, ObjectId? source, bool triggered = false) =>
-        Targetable(state, player, by) && (triggered || !PlayerHas(state, player, Characteristics.TargetedBySpellsOrActivated)) && !(source is { } from && state.Object(from) is { } origin && PlayerProtectedFrom(state, player, origin));
+        Targetable(state, player, by) && (triggered || !PlayerHas(state, player, Characteristics.TargetedBySpellsOrActivated)) && !(source is { } from && state.Object(from) is { } origin
+            && (PlayerProtectedFrom(state, player, origin) || player != by && HexproofFrom(state, player, origin) && !TargetableDespiteHexproof(state, player, by)));
+
+    /// <summary>"You gain hexproof from blue and from black until end of turn" (Veil of Summer): whether <paramref name="source"/> is of such a quality.</summary>
+    static bool HexproofFrom(GameState state, PlayerId player, GameObject source) =>
+        state.LifeGainBanList.Any(ban => ban.Action is { } held && held.StartsWith(PlayerKeyword + KeywordAbilities.HexproofFrom, StringComparison.Ordinal) && ban.Players.Contains(player)
+            && Keywords.QualityCovers(state, held[(PlayerKeyword + KeywordAbilities.HexproofFrom).Length..], source, Characteristics.Of(state, source), player, null, null));
 
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls: not with shroud, and with hexproof only their own.</summary>
     public static bool Targetable(GameState state, PlayerId player, PlayerId by) =>

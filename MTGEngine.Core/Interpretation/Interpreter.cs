@@ -2250,14 +2250,25 @@ public static class Interpreter
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }
 
+            // "You and permanents you control gain hexproof until end of turn" (Surge of Salvation): the player's as well as the permanents'.
+            case Pump { Objects: Union { Members: { } together }, Remove: false, Keywords.Count: > 0, Duration: not null } shared
+                when together.Any(x => x is PlayerSelector) && !together.All(x => x is PlayerSelector):
+            {
+                foreach (var player in together.OfType<PlayerSelector>())
+                    ctx = Execute(shared with { Objects = player }, ctx);
+                var others = together.Where(x => x is not PlayerSelector).ToList();
+                return Execute(shared with { Objects = others is [var alone] ? alone : new Union(others, Connective.And) }, ctx);
+            }
+
             // "You gain shroud until end of turn": the player's keyword, held for the time (Game.PlayerHas).
             case Pump { Objects: PlayerSelector gaining, Remove: false, Keywords: { Count: > 0 } gained, Duration: not null } playerPump
-                when gained.All(k => k.Parameter is null && CardDefinition.Normalize(k.Keyword) is "Hexproof" or "Shroud") && UntilTurn(playerPump.Duration, state, ctx.Controller) is { } gainedUntil:
+                when gained.All(k => CardDefinition.Normalize(k.Keyword) is "Hexproof" || k.Parameter is null && CardDefinition.Normalize(k.Keyword) is "Shroud") && UntilTurn(playerPump.Duration, state, ctx.Controller) is { } gainedUntil:
             {
                 var players = Resolver.Players(gaining, ctx);
                 if (players.Count > 0)
-                    foreach (var keyword in gained)
-                        game.Emit(new LifeGainBanned(new LifeGainBan(players, gainedUntil == -1 ? null : gainedUntil, Game.PlayerKeyword + CardDefinition.Normalize(keyword.Keyword))));
+                    // ("Hexproof from blue and from black", Veil of Summer, is a name for each: "HexproofFromBlue".)
+                    foreach (var keyword in gained.SelectMany(KeywordAbilities.NamesOf))
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, gainedUntil == -1 ? null : gainedUntil, Game.PlayerKeyword + keyword)));
                 return ctx;
             }
 
