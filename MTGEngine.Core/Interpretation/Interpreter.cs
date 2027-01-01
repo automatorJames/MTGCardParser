@@ -4843,7 +4843,7 @@ public static class Interpreter
             }
 
             // (Not "for each card you've discarded this turn", Living Laser, Jiang Yanggu: those are counted, and "it" is what it was before.)
-            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
+            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding || IsEachChosen(r, each)):
             {
                 var firstMade = state.NextObjectId;
                 ImmutableList<TargetRef> forAll = null;
@@ -4857,6 +4857,8 @@ public static class Interpreter
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
                     if (each.Binding is { } binding)
                         bindings[binding] = [item];
+                    foreach (var chosenOne in MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Where(r => IsEachChosen(r, each)))
+                        bindings[chosenOne.Binding] = [item];
                     // "Put a number of time counters on that card equal to its mana value" (The Parting of the Ways): "that card" is this one too.
                     if (each.Quantifier == Quantifier.Those && item.IsObject && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [], Qualifiers: null or [], With: null or [] } }))
                         ctx = ctx with { Affected = [item] };
@@ -7465,6 +7467,13 @@ public static class Interpreter
             MayText.AddOrUpdate(choices[i], string.Join(" ", sentences[starts[i]..end]).TrimEnd('.'));
         }
     }
+
+    /// <summary>
+    /// "Choose target artifact creature you control. For each creature chosen this way, create a token that's a copy of it" (March of Progress, overloaded):
+    /// whether a reference to what was chosen is to each of them in turn, and not to the first one only.
+    /// </summary>
+    static bool IsEachChosen(Reference reference, ObjectSelector each) =>
+        reference is { Binding: not null, Text: "it" or "its" } && each is { Quantifier: Quantifier.Those, Filter.Qualifiers: [{ Quality: "ChosenThisWay" }] };
 
     public static string MaySentence(string line)
     {
