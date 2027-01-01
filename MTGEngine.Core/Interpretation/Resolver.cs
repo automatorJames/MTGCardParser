@@ -1322,6 +1322,9 @@ public static partial class Resolver
             && (many is "them" || many.StartsWith("those ", StringComparison.Ordinal))
             && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } several && !(several.Count == 1 && several[0].Equals(single)))
             return several;
+        // "… reveals that many cards from their hand. You choose one of them" with none revealed (Vizkopa Confessor): none of none, not the thing the trigger is about.
+        if (ctx is { TriggerSubject.IsObject: true, Last.Count: 0, Affected.Count: 0 } && reference is { Binding: null, Antecedent: null, Text: "those" })
+            return [];
         // "Whenever a pirate you control attacks, … exile the top card of your library. You may play it this turn": "it" right
         // after one other card was exiled is that card, not the attacker the trigger is about (Breeches, Eager Pillager's land
         // couldn't be played).

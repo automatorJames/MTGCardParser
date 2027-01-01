@@ -119,10 +119,11 @@ public static class Interpreter
     /// </summary>
     /// <summary>
     /// "Look at the top card of your library. … put it into your hand" with no cards in that library: "it" is no card, not what "it" was before
-    /// (Wickerfolk Thresher, attacking, was returned to its owner's hand).
+    /// (Wickerfolk Thresher, attacking, was returned to its owner's hand). "Target opponent reveals that many cards from their hand. You choose one of
+    /// them and exile it" with none revealed: none of them (Vizkopa Confessor exiled itself).
     /// </summary>
     static EffectContext NoneFound(Selector what, EffectContext ctx) =>
-        what is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Library) } ? ctx with { Last = [], Affected = [], LastAmount = 0 } : ctx;
+        what is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Library) } or ObjectSelector { Filter.Zone.Zone: nameof(Zone.Hand), Quantifier: Quantifier.Count } ? ctx with { Last = [], Affected = [], LastAmount = 0 } : ctx;
 
     static bool OfTheSacrifice(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } && said.Any(q => q.Quality == "SacrificedThisWay");
 
