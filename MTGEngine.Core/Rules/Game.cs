@@ -6210,6 +6210,10 @@ public sealed partial class Game
                     var self = enters.Objects is null or Self;
                     if (self ? source.Id != obj.Id : !Applies(enters.Objects, source, entering))
                         return;
+                    // 614.12: what a permanent says of a class it belongs to itself isn't said of its own entering: "nontoken creatures
+                    // you control enter with …" (Gorma, the Gullet), "artifacts, creatures, and lands enter tapped" (Root Maze's like).
+                    if (enters.Objects is ObjectSelector && source.Id == obj.Id)
+                        return;
                     // 614.12: another permanent's "each other warrior you control enters with an additional +1/+1 counter" applies
                     // only if that permanent is on the battlefield already, not entering with this one (Bramblewood Paragon and
                     // Ezuri put in together by Genesis Wave, one at a time).
