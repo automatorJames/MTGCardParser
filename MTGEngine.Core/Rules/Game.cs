@@ -5485,6 +5485,7 @@ public sealed partial class Game
             var extra = AdditionalTriggersFor(evt, fromEvent, after, lookBack is null ? [] : before.Object((evt as ZoneMoved)?.Object ?? default) is { } itself ? lookBack.Append((itself, before)) : lookBack);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
+            triggered.AddRange(Triggers.OfThoseBuriedWith(pending, at));
             if (evt is DamageDealt damage)
                 foreach (var t in fromEvent)
                     ofDamage[t] = damage;
