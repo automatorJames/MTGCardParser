@@ -834,20 +834,20 @@ public static class ManaPayment
                 continue;
 
             // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
-            if (options.Count > 0 && snowAsAny && obj.Card.Supertypes.Contains("Snow"))
+            if (options.Count > 0 && snowAsAny && traits.Supertypes.Contains("Snow"))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             // "You may spend colorless mana as though it were mana of any color to cast that spell."
             if (colorlessAsAny && options.Contains(null))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             var (extra, again) = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList(), mixed is not null, purpose, ref forPurpose) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits,
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, traits.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits,
                     Combines: combines is null || changing ? default : [.. combines.Where(options.Contains)]));
             if (fewer is { Count: > 0 })
-                sources.Add(new Source(obj.Id, [.. fewer], fewerAmount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Where(r => fewer.Contains(r.Item1)).ToImmutableArray() is { Length: > 0 } fewerRiders ? fewerRiders : default,
+                sources.Add(new Source(obj.Id, [.. fewer], fewerAmount, traits.Supertypes.Contains("Snow"), Riders: riders.Where(r => fewer.Contains(r.Item1)).ToImmutableArray() is { Length: > 0 } fewerRiders ? fewerRiders : default,
                     LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits, ColorsOnly: colorsOnly));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, traits.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits, ColorsOnly: colorsOnly));
         }
 
 #if VERIFY_QUIET
@@ -1006,7 +1006,7 @@ public static class ManaPayment
                         && CanPayLife(state, player, payment)
                         && StaticMana(lifeOption) is { Colors: not null } lifeMade)
                     {
-                        yield return new Source(obj.Id, [.. lifeMade.Colors], lifeMade.Amount, obj.Card.Supertypes.Contains("Snow"),
+                        yield return new Source(obj.Id, [.. lifeMade.Colors], lifeMade.Amount, traits.Supertypes.Contains("Snow"),
                             Mixed: lifeMade.Mixed, LifeCost: payment, AbilityIndex: index, Untapped: true, Animated: traits.IsCreature);
                         break;
                     }
@@ -1021,7 +1021,7 @@ public static class ManaPayment
                         if (ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var own }] } && own.Select(SymbolColor).ToList() is { } kinds
                             && kinds.All(x => x.Known) && kinds.Select(x => x.Color).Distinct().Count() == 1)
                         {
-                            yield return new Source(obj.Id, [kinds[0].Color], kinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [counter], AbilityIndex: index, Untapped: true);
+                            yield return new Source(obj.Id, [kinds[0].Color], kinds.Count, traits.Supertypes.Contains("Snow"), Spends: [counter], AbilityIndex: index, Untapped: true);
                             break;
                         }
                         continue;
@@ -1035,7 +1035,7 @@ public static class ManaPayment
                         && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
                     {
                         for (var i = 0; i < Math.Min(held / countersNeeded, 5); i++)
-                            yield return new Source(obj.Id, [.. removedMade.Colors], removedMade.Amount, obj.Card.Supertypes.Contains("Snow"), Mixed: removedMade.Mixed, Spends: [remove], AbilityIndex: index, Untapped: true);
+                            yield return new Source(obj.Id, [.. removedMade.Colors], removedMade.Amount, traits.Supertypes.Contains("Snow"), Mixed: removedMade.Mixed, Spends: [remove], AbilityIndex: index, Untapped: true);
                         break;
                     }
                     // "Sacrifice this creature: add {c}" (Eldrazi Scion), "sacrifice this creature: add one mana of any color" (Wild
@@ -1046,7 +1046,7 @@ public static class ManaPayment
                         && StaticMana(sacOption) is { Colors: not null } sacMade
                         && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
                     {
-                        yield return new Source(obj.Id, [.. sacMade.Colors], sacMade.Amount, obj.Card.Supertypes.Contains("Snow"), Mixed: sacMade.Mixed, Spends: [bare], AbilityIndex: index, Untapped: true);
+                        yield return new Source(obj.Id, [.. sacMade.Colors], sacMade.Amount, traits.Supertypes.Contains("Snow"), Mixed: sacMade.Mixed, Spends: [bare], AbilityIndex: index, Untapped: true);
                         break;
                     }
                     // "Tap two untapped elves you control: add one mana of any color" (Birchlore Rangers), "tap three untapped elves you
@@ -1068,7 +1068,7 @@ public static class ManaPayment
                             if (crewed.Count < needed)
                                 break;
                             reserved.UnionWith(crewed);
-                            yield return new Source(obj.Id, [.. crewMade.Colors], crewMade.Amount, obj.Card.Supertypes.Contains("Snow"), AbilityIndex: index, Untapped: true, Tapping: [.. crewed]);
+                            yield return new Source(obj.Id, [.. crewMade.Colors], crewMade.Amount, traits.Supertypes.Contains("Snow"), AbilityIndex: index, Untapped: true, Tapping: [.. crewed]);
                         }
                         break;
                     }
@@ -1142,7 +1142,7 @@ public static class ManaPayment
                     continue;
                 if (fodder is { } kept)
                     reserved.Add(kept);
-                yield return new Source(obj.Id, [.. made.Colors], made.Amount, obj.Card.Supertypes.Contains("Snow"),
+                yield return new Source(obj.Id, [.. made.Colors], made.Amount, traits.Supertypes.Contains("Snow"),
                     Riders: rest is { Count: > 0 } ? [.. made.Colors.Select(c => (c, rest))] : default, Mixed: made.Mixed, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped is { } one ? [one] : default);
                 break;
             }
