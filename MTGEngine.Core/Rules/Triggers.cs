@@ -384,7 +384,9 @@ public static partial class Triggers
         // Persist and undying: a creature that died without a -1/-1 (or +1/+1) counter returns with one.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died && before.Object(died.Object) is { } fallen)
         {
-            var traits = Characteristics.Of(before, fallen);
+            // (Had from a permanent that left with it, "other non-Human creatures you control … have undying": as they stood together, 603.10a.)
+            var traits = lookBack is [var (_, standing), ..] && standing.Object(fallen.Id) is { Zone: Zone.Battlefield } stood && stood.ZoneChangeCount == fallen.ZoneChangeCount
+                ? Characteristics.Of(standing, stood) : Characteristics.Of(before, fallen);
             foreach (var (keyword, counter) in new[] { ("Persist", "-1/-1"), ("Undying", "+1/+1") })
                 if (traits.IsCreature && traits.HasKeyword(keyword) && fallen.CountersOf(counter) == 0)
                     yield return new PendingTrigger(fallen, new TriggeredAbility(new NamedEvent(keyword),
