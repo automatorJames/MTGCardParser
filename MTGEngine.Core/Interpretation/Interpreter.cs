@@ -8287,6 +8287,9 @@ public static class Interpreter
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
+        // "If you would draw a card, you may instead put the top card of the pile you exiled into your hand" (Parallel Thoughts): with no
+        // card left in the pile the draw may be given up all the same, by its ruling.
+        ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: nameof(Zone.Exile) } } when ctx.Game?.ReplacingADraw == true => false,
         // "You may remove a +1/+1 counter from each of two creatures you control" (Dyadrine) with one that has any.
         RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: var needed }, UpTo: false } countered } =>
             Resolver.Objects(countered with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count < needed,

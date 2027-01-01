@@ -31,6 +31,9 @@ public sealed partial class Game
     /// </summary>
     readonly List<object> _drawReplacing = [];
 
+    /// <summary>Whether what is carried out now stands in for a draw.</summary>
+    internal bool ReplacingADraw => _drawReplacing.Count > 0;
+
     /// <summary>True while the active player draws their draw step's card.</summary>
     bool _drawStepDraw;
 
