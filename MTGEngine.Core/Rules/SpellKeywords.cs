@@ -45,7 +45,27 @@ public sealed partial class Game
                 || grant.Verb == SpellsHave && grant.What is ObjectSelector { Filter: { } each } && Filters.Matches(state, each, asSpell, grant.Controller, grant.Source, ctx: EffectContext.Snapshot(state, grant.Controller, grant.Source))))
                 foreach (var keyword in grant.Keywords)
                     yield return CostedFor(keyword, spell.Card);
+        foreach (var keyword in OwnKeywords(state, asSpell, controller, inGraveyard: false))
+            yield return keyword;
     }
+
+    /// <summary>
+    /// The keywords a card says it has itself under a condition: "this spell has cascade as long as there are four or more card types among
+    /// cards in your graveyard" (Bloodbraid Marauder), "as long as an opponent has three or more poison counters and this card is in your
+    /// graveyard, it has flashback {2}{g}" (Viral Spawning).
+    /// </summary>
+    static IEnumerable<KeywordInstance> OwnKeywords(GameState state, GameObject card, PlayerId controller, bool inGraveyard)
+    {
+        foreach (var ability in card.Card.Abilities)
+            if (ability is StaticAbility { While: { } condition, Effect: Pump { Remove: false, Objects: null or Self, Keywords: { Count: > 0 } given } } && SaysGraveyard(condition) == inGraveyard
+                && Conditions.Evaluate(condition, EffectContext.Snapshot(state, controller, card.Id)) == true)
+                foreach (var keyword in given)
+                    yield return CostedFor(keyword, card.Card);
+    }
+
+    /// <summary>Whether a condition asks that the card itself be in a graveyard.</summary>
+    static bool SaysGraveyard(Condition condition) =>
+        condition is And { Conditions: { } all } ? all.Any(SaysGraveyard) : condition is IsInZone { Object: Self, Place.Zone: "Graveyard" };
 
     /// <summary>What a permission given says when it is keywords for the next spell cast: "the next spell you cast this turn has convoke".</summary>
     public const string NextSpellHas = "NextSpellHas";
@@ -137,6 +157,9 @@ public sealed partial class Game
         foreach (var lasting in state.Temporary.Where(x => x.Target == card.Id && x.KeywordCosts is not null && x.ActiveIn(state)))
             foreach (var keyword in lasting.KeywordCosts)
                 yield return CostedFor(keyword, card.Card);
+        if (card.Zone == Zone.Graveyard)
+            foreach (var keyword in OwnKeywords(state, card, card.Owner, inGraveyard: true))
+                yield return keyword;
         if (!state.Answers.GrantsInZones(state))
             yield break;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
