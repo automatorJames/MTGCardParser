@@ -342,6 +342,7 @@ public static class Interpreter
         try
         {
             game.RepeatsRemaining = 0;
+            game.InTurn = steps.SelectMany(x => x is Sequence { Steps: { } inner } ? inner : [x]).ToList() is var all && all.Any(x => x is PlayerDoes) && all.Any(x => x is Conditional { Then: Repeat });
             for (var pass = 0; pass < 50; pass++)
             {
                 game.RepeatPass = pass;
@@ -357,6 +358,7 @@ public static class Interpreter
             game.ProcessDepth = 0;
             game.RepeatPass = 0;
             game.RepeatsRemaining = 0;
+            game.InTurn = false;
             foreach (var key in game.ProcessChoices.Keys.Where(x => x.Source == ctx.Source).ToList())
                 game.ProcessChoices.Remove(key);
         }
@@ -2368,6 +2370,8 @@ public static class Interpreter
                         foreach (var (key, picked) in own)
                             theirs.Binds[key[..^ChoiceOf(player).Length]] = picked;
                     }
+                    if (game.InTurn)
+                        game.EntersApart();
                     var done = Execute(does.Effect, theirs);
                     last.AddRange(done.Last ?? []);
                     affected.AddRange(done.Affected ?? done.Last ?? []);

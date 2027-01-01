@@ -6358,7 +6358,7 @@ public sealed partial class Game
     List<ObjectId> EnteringTogether()
     {
         List<ObjectId> together = [];
-        for (var i = _log.Count - 1; i >= 0; i--)
+        for (var i = _log.Count - 1; i >= _apart; i--)
         {
             if (_log[i] is ZoneMoved { To: Zone.Battlefield } moved)
                 together.Add(moved.Object);

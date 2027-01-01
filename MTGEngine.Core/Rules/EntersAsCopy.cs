@@ -26,13 +26,24 @@ public sealed partial class Game
     {
         List<ObjectId> together = [];
         var at = _log.Count - 1;
-        while (at >= 0 && !(_log[at] is ZoneMoved { To: Zone.Battlefield } own && own.Object == entering))
+        while (at >= _apart && !(_log[at] is ZoneMoved { To: Zone.Battlefield } own && own.Object == entering))
             at--;
-        for (at--; at >= 0 && _log[at] is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy or ChoiceRecorded or ChoiceMade; at--)
+        for (at--; at >= _apart && _log[at] is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy or ChoiceRecorded or ChoiceMade; at--)
             if (_log[at] is ZoneMoved other)
                 together.Add(other.Object);
         return together;
     }
+
+    /// <summary>
+    /// Whether the effect under way has the players put permanents onto the battlefield one after another, in turns that go on ("starting with
+    /// you, each player may put …. Repeat this process", Hypergenesis): none of those enters together with another.
+    /// </summary>
+    internal bool InTurn { get; set; }
+
+    int _apart;
+
+    /// <summary>What enters from here on doesn't enter together with anything before it.</summary>
+    internal void EntersApart() => _apart = _log.Count;
 
     /// <summary>
     /// "As this creature enters, you may choose a nonland permanent" (Scheming Fence): chosen before it is on the battlefield (614.12a),
