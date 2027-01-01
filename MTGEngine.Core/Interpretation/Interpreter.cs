@@ -842,7 +842,7 @@ public static class Interpreter
                     game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is SpellCast or LandPlayed);
                 else if (optional.Effect is not Sequence { Steps: [_, .., PayCost] })
                     game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 }
-                        || DiscardsTheHand(optional.Effect);
+                        || DiscardsTheHand(optional.Effect) || ExilesTheHand(optional.Effect);
                 game.LastOptionalTaker = taker;
                 if (game.LastOptionalTaken)
                     game.NoteDoneThisTurn();
@@ -8005,6 +8005,9 @@ public static class Interpreter
 
     /// <summary>"Discard your hand", which a player with no cards in it can do too.</summary>
     static bool DiscardsTheHand(Effect effect) => effect is Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" }, Filter: null };
+
+    /// <summary>"You may exile your hand. If you do, draw three cards" (Herigast by its ruling, Moonring Mirror, Duplicity): a hand of no cards can be exiled too.</summary>
+    static bool ExilesTheHand(Effect effect) => effect is Exile { Objects: ObjectSelector { Count: Special { Kind: "All" }, Filter: { Qualifiers: null or [], With: null or [], Zone: { Zone: nameof(Zone.Hand), Owner: PlayerSelector { Kind: PlayerKind.You } } } } };
 
     /// <summary>What "any player may" do, done by the one player who does.</summary>
     static Effect DoneBy(Effect effect, Selector player) => (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(effect, node => node switch
