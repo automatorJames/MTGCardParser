@@ -5618,6 +5618,12 @@ public sealed partial class Game
                 // "Whenever this creature or equipped creature deals combat damage to a player, you may sacrifice it" (Ogre-Head Helm): whichever of them did.
                 else if (trigger.Bound is { } either && trigger.Ability.Trigger is ObjectEvent { Subject: Union { Conjunction: Connective.Or, Members: var eachOf } } && eachOf.OfType<ObjectSelector>().FirstOrDefault(x => x.Binding is not null) is { } saidOfEither)
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(saidOfEither.Binding, [TargetRef.Of(either)]);
+                // "Whenever {this} or another Spirit you control becomes the target of a spell, it phases out" (King of the Oathbreakers): the
+                // text names it, and what triggers gives it no name: whichever of them it was, and not the spell the trigger is about.
+                else if (trigger.Bound is { } whichOfThem && trigger.Ability.Trigger is ObjectEvent { Subject: Union { Conjunction: Connective.Or }, Events: ["BecomesTarget"] }
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(trigger.Ability.Effect).ToList() is var said
+                    && said.OfType<Reference>().FirstOrDefault(x => x.Binding is not null && !said.OfType<ObjectSelector>().Any(y => y.Binding == x.Binding)) is { } unnamed)
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(unnamed.Binding, [TargetRef.Of(whichOfThem)]);
                 // "Whenever this equipment becomes attached to a creature, … that creature": the creature is what the other binding names.
                 else if (trigger.Bound is { } host && trigger.Ability.Trigger is ObjectEvent { Subject: Self, Events: ["BecomesAttached" or "BecomesUnattached"], Other: ObjectSelector { Binding: { } hostBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(hostBinding, [TargetRef.Of(host)]);
