@@ -2177,6 +2177,11 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "The active player adds {C}{C} for each of your opponents who lost life this turn" (Belbe, Corrupted Observer): your
+            // opponents, counted as the ability's controller sees them and not as the player who adds does.
+            case PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.ThatPlayer }, Effect: ForEachOf { Effect: AddMana, Count: CountOf { Of: ObjectSelector { Filter.Qualifiers: [{ Quality: "Opponent", Vocabulary: "PlayerIdentity" }] } } counted } each } adds:
+                return Execute(adds with { Effect = each with { Count = new Fixed(Quantities.Evaluate(counted, ctx) ?? 0) } }, ctx);
+
             case PlayerDoes does:
             {
                 List<TargetRef> last = [], affected = [], chosen = [];
