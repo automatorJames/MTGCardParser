@@ -70,10 +70,14 @@ public sealed partial class Game
         return item with { Shares = [.. item.Targets.Select((x, n) => item.Targets.IndexOf(x) == n && targets.IndexOf(x) is >= 0 and var at ? shares[at] : 0)] };
     }
 
+    /// <summary>"Damage equal to its power divided as you choose" (Living Inferno): as much as the power was when it was divided, whatever it is by now.</summary>
+    static bool DividesACharacteristic(StackItem item) =>
+        item.Effects.SelectMany(e => MTGRulesIR.Lowering.NodeWalker.Nodes(e, x => x is not (Ability or WhenDone or Delayed))).Any(x => x is DealDamage { Divided: "AsYouChoose", Portions: [{ Amount: CharacteristicOf }] });
+
     /// <summary>What each of <paramref name="among"/> gets of <paramref name="total"/>: as it was divided when the resolving item was put on the stack (what a target now illegal was to get is lost), or divided now.</summary>
     public IReadOnlyList<int> SharesOf(PlayerId player, int total, IReadOnlyList<TargetRef> among, ObjectId? source, int least = 1)
     {
-        if (State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Shares: { } said } item && said.Count == item.Targets.Count && said.Sum() == total && among.All(item.Targets.Contains))
+        if (State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Shares: { } said } item && said.Count == item.Targets.Count && (said.Sum() == total || DividesACharacteristic(item)) && among.All(item.Targets.Contains))
             return [.. among.Select(x => said[item.Targets.IndexOf(x)])];
         return Divide(player, total, among, source, least);
     }
