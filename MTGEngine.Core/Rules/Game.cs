@@ -4818,6 +4818,7 @@ public sealed partial class Game
                 return;
             if (Madness())
                 continue;
+            LookAtWhatIsExiledWith();
             if (!PutTriggersOnStack())
                 return;
         }
