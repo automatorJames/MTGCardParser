@@ -8,6 +8,7 @@ namespace MTGRulesIR.Lowering;
 /// Tutor), "unless target opponent pays 3 life" (Athreos): who is asked to pay, as the text says it. The record didn't say, and
 /// whoever was asked was a guess: the controller of a target, else always the opponent. (An action done as the price, "unless they
 /// sacrifice a creature", is SelfReferenceRepair.UnlessTheyPay's; a spell countered or life lost is its own answer.)
+/// "Whenever this creature attacks, it deals 3 damage to you unless you pay {2}" (Hasran Ogress): its controller, whom nothing else names.
 /// </summary>
 public static class WhoPays
 {
@@ -45,6 +46,7 @@ public static class WhoPays
         {
             "any player" => new PlayerSelector(PlayerKind.AnyPlayer),
             "an opponent" or "any opponent" => new PlayerSelector(PlayerKind.AnyOpponent),
+            "you" => NamesYou(unless) ? null : new PlayerSelector(PlayerKind.You),
             _ when unless.Effect is CounterSpell or LoseLife or Discard => null,
             "they" or "that player" or "the player" => Against(unless.Effect) ?? theirs,
             _ when who.EndsWith("controller", StringComparison.Ordinal) => ActedOn(unless.Effect) is { } one ? new PlayerSelector(PlayerKind.ControllerOf, one) : null,
@@ -56,6 +58,13 @@ public static class WhoPays
         var cost = (Cost)SelfReferenceRepair.Rewrite(unless.Payment.Cost, x => x is Reference { Binding: null, Text: "they" or "that player" or "the player" } ? new PlayerSelector(PlayerKind.You) : x);
         return unless with { Payment = unless.Payment with { Player = payer, Cost = cost } };
     }
+
+    /// <summary>Whether the record says by itself that you are asked: the loss is yours alone to bear, or the price is something you do or something of yours.</summary>
+    static bool NamesYou(UnlessPaid unless) =>
+        unless.Effect is Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You } } or Discard { Player: PlayerSelector { Kind: PlayerKind.You } } or LoseLife { Player: PlayerSelector { Kind: PlayerKind.You } }
+        || unless.Payment.Cost is ActionCost { Action: var action }
+            && (action.GetType().GetProperty("Player")?.GetValue(action) is PlayerSelector { Kind: PlayerKind.You }
+                || NodeWalker.Nodes(action).OfType<ObjectFilter>().Any(x => x.Controller is { Player: PlayerSelector { Kind: PlayerKind.You }, Negated: false }));
 
     /// <summary>The player the effect is done to, or whose thing it takes, as a name for them; null where it names no one.</summary>
     static Selector Against(Effect effect) => effect switch
