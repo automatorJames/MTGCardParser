@@ -204,7 +204,11 @@ public sealed partial class Game
     {
         var obj = State.Object(id);
         if (obj is not { FaceDown: true } || CantBeTurnedFaceUp(obj))
+        {
+            if (obj is { FaceDown: true } && !obj.Card.IsPermanentCard)
+                Emit(new Revealed([id]));
             return;
+        }
         var keyword = FaceUpKeyword(obj.Card);
         var paidX = 0;
         if (pay)

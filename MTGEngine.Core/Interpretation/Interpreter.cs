@@ -283,6 +283,9 @@ public static class Interpreter
         // "Exile that many cards from your graveyard instead. If you can't, you lose the game" (Nefarious Lich).
         if (exileWanted is > 0 && (ctx.Affected?.Count ?? 0) < exileWanted)
             did = false;
+        // "Turn this creature face up. If you can't, exile it" (Etrata, Deadly Fugitive): a cloaked instant or sorcery is revealed and stays face down.
+        if (inner is TurnFace { Direction: "Up" or "FaceUp" } && ctx.Affected?.Any(x => x.IsObject && game.State.Object(x.Object.Value) is { Zone: Zone.Battlefield, FaceDown: true }) == true)
+            did = false;
         game.LastOptionalTaken = did;
         // "Create a 2/1 token. When you do, …", "put a +1/+1 counter on it. When you do, …" with Doubling Season: once for each (Ajani,
         // Nacatl Pariah and Etched Slith by their rulings).
