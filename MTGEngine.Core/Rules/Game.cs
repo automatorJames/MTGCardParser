@@ -6841,7 +6841,7 @@ public sealed partial class Game
         {
             var placing = CounterPlacer;
             CounterPlacer = dealtBy ?? placing;
-            Emit(counters);
+            Emit(counters is CountersChanged { By: null } put ? put with { By = dealtBy } : counters);
             CounterPlacer = placing;
         }
 
