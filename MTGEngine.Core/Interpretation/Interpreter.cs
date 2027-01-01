@@ -5297,7 +5297,10 @@ public static class Interpreter
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
                     for (var i = 0; i < times; i++)
                     {
-                        var pick = game.Decide(new ChooseOne(game.VoteChooser(voter), vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", i == 0 ? [.. vote.Options] : [.. vote.Options, "Don't vote again"]));
+                        // ("Votes for a player" (Círdan the Shipwright): "you" and "opponent" are the controller's words, and the other way round for whoever else is asked.)
+                        var chooser = game.VoteChooser(voter);
+                        ImmutableList<string> said = chooser != ctx.Controller && vote.Options is ["you", "opponent"] ? ["opponent", "you"] : [.. vote.Options];
+                        var pick = game.Decide(new ChooseOne(chooser, vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", i == 0 ? said : said.Add("Don't vote again")));
                         if (i > 0 && pick.Index == vote.Options.Count)
                             break;
                         votes.Add(new VoteCast(voter, vote.Options[Math.Clamp(pick.Index, 0, vote.Options.Count - 1)]));

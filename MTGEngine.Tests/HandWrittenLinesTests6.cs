@@ -644,11 +644,11 @@ public sealed class HandWrittenLinesTests6
     }
 
     [Theory]
-    [InlineData("you", 2, 1)]
-    [InlineData("opponent", 0, 2)]
-    public void Cirdan_gives_who_had_no_vote_a_permanent(string vote, int drawn, int kind)
+    [InlineData("you", "opponent", 2, 1)]
+    [InlineData("opponent", "you", 0, 2)]
+    public void Cirdan_gives_who_had_no_vote_a_permanent(string vote, string theirVote, int drawn, int kind)
     {
-        var game = Start(new Do(says: vote), new Do(says: vote));
+        var game = Start(new Do(says: vote), new Do(says: theirVote));
         var mine = Put(game, Creature("Mine"), P0, Zone.Hand); var theirs = Put(game, Creature("Theirs"), P1, Zone.Hand);
         var hand = Hand(game); var other = Hand(game, P1);
         Enter(game, "Círdan the Shipwright");
