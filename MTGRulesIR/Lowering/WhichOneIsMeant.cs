@@ -56,6 +56,9 @@ public static class WhichOneIsMeant
             // "That player may put a +1/+1 counter on this creature. If they do, they add {C} for each counter on it" (Cheering Crowd): that player.
             Conditional { If: OutcomeCondition { Result: "Did", Player: Reference { Binding: { } player, Text: "they" } they }, Then: ForEachOf { Effect: AddMana } adds } did when text.Contains("they add ") =>
                 did with { Then = new PlayerDoes(they, adds) },
+            // "Target creature an opponent controls gets -2/-2 until end of turn if that opponent controls no other creatures" (Skulking Killer): than that creature, whose controller it is.
+            Conditional { If: Controls { Player: Reference { Text: "that opponent" or "that player" }, Objects: ObjectSelector { Other: true } another } held, Then: Pump { Objects: ObjectSelector { Quantifier: Quantifier.Target, Binding: { } aimed } } } only =>
+                only with { If = held with { Player = new PlayerSelector(PlayerKind.ControllerOf, Of: new Reference(aimed, "that creature")), Objects = OtherThan(another, new Reference(aimed, "that creature")) } },
             Sequence { Steps: [ChangeZone { To.Zone: "Battlefield" }, LoseLife { Amount: CharacteristicOf { Of: Reference { Binding: null, Text: "that permanent" } } paid } lose] steps } put =>
                 put with { Steps = [steps[0], lose with { Amount = paid with { Of = new ObjectSelector(Quantifier.Those, null) } }] },
             _ => node,
