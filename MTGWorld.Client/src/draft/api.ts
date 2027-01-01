@@ -9,7 +9,7 @@ export interface SealedView { id: number; set: string; name: string; count: numb
 export interface PacksView { coins: number; shelf: PackOffer[]; sealed: SealedView[] }
 export interface OpenedView { set: string; name: string; cards: PackCard[]; worth: number; new: string[]; packs: PacksView; /** What the player had before these came. */ had?: Player | null }
 export interface Prize { place: number; packs: number; coins: number; words: string; free: number }
-export interface OfferView { set: string; name: string; fee: number; /** Of which set the packs of each round are, how many of them everyone opens together, and how many cards one picks in all. */ packs: string[]; atOnce: number; cards: number; /** The ways the packs are shared out: "8-4" and "4-3-2-2". */ splits: { name: string; prizes: Prize[] }[]; lent: { fee: number; keep: number; prizes: Prize[] } }
+export interface OfferView { set: string; name: string; fee: number; year: number; /** Of which set the packs of each round are, how many of them everyone opens together, and how many cards one picks in all. */ packs: string[]; atOnce: number; cards: number; /** The ways the packs are shared out: "8-4" and "4-3-2-2". */ splits: { name: string; prizes: Prize[] }[]; lent: { fee: number; keep: number; prizes: Prize[] } }
 export interface DrafterView { seat: number; name: string; you: boolean; habit: string | null; picks: number; mood: number }
 export interface PairingView { a: number; b: number; nameA: string; nameB: string; winsA: number; winsB: number; winner: number | null; how: string | null; for: string }
 export interface StandingView { seat: number; name: string; you: boolean; won: number; lost: number; best: number; worst: number }
@@ -18,7 +18,7 @@ export interface DraftView {
   round: number; pick: number; left: boolean; pack: PackCard[]; pool: PackCard[]; table: DrafterView[]
   deck: Entry[] | null; rounds: { number: number; tables: PairingView[] }[]; standings: StandingView[]
   foe: string | null; match: string | null; canPlay: boolean; othersPlaying: boolean; place: number | null; prize: Prize | null; coins: number
-  lent: boolean; keep: { count: number; free: number; worth: number[] } | null
+  lent: boolean; /** Begun from the menu: in no game, for nothing. */ practice?: boolean; keep: { count: number; free: number; worth: number[] } | null
   /** What the player has laid aside, by the places in the pool. */
   aside: number[]
 }

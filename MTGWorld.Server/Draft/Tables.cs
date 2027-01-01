@@ -93,6 +93,16 @@ public sealed class Tables
         return (status is { Phase: not "error" }, status is null ? null : Result(status));
     }
 
+    /// <summary>The games of a match, as far as they have been played; with the one that is being played, as lost, if the player is getting up from it.</summary>
+    public IReadOnlyList<GameResult> Games(string id, bool leaving)
+    {
+        if (Find(id) is not { } match)
+            return [];
+        var status = match.Status();
+        return leaving && status.Phase == "playing" && status.GameNumber > status.Games.Count && match.FlushedLogName() is { } log
+            ? [.. status.Games, new GameResult(status.GameNumber, 1, "You left the match", match.CurrentTurn, log)] : status.Games;
+    }
+
     /// <summary>
     /// How a match ended, or null if it hasn't: one closed under the player, by a server that stops or tidies up, isn't over for that.
     /// One that neither won in as many games as they may play is settled by a coin.

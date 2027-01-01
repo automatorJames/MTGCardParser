@@ -15,7 +15,7 @@ public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int C
 /// <see cref="Extras"/> are the cards that came with the deck, for a new game only. <see cref="Figure"/> is what the player looks like: 0 for a man and 1 for a woman of their color's noble calling, 2 and 3 for those of its base one.
 /// </summary>
 public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, int Released, IReadOnlyList<Pile> Cards, IReadOnlyList<DeckView> Decks, Dictionary<string, object> Parts,
-    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null, int Figure = 0);
+    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null, int Figure = 0, bool Practice = false);
 
 /// <summary>A duel that is over: whom it was with by what the world knows them by (Actor.post there), if they are one of a kind, and the card that changed hands.</summary>
 public sealed record LastDuel(int Id, string Post, bool? Won, string Card, string Foe);
@@ -99,7 +99,7 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     {
         var copies = store.Copies(x.PlayerId);
         var piles = copies.GroupBy(c => c.Name).Select(c => new Pile(c.Key, c.Count(), [.. Best(c).Select(View)])).ToList();
-        return new(x.PlayerId, x.Color, x.Seed, x.Coins, copies.Sum(market.Seems), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId), Figure: x.Figure);
+        return new(x.PlayerId, x.Color, x.Seed, x.Coins, copies.Sum(market.Seems), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId), Figure: x.Figure, Practice: x.Practice);
     }
 
     CopyView View(Copy x) => new(x.Id, x.Set, x.Foil, x.Fake ? x.Flaw ?? Fakes.Make(new Random(x.Id), 0) : null, x.Wear, Condition.Of(x.Wear).Name, market.Seems(x), x.Stored, x.Sleeve, x.SleeveLeft, x.How, x.From, DateTime.SpecifyKind(x.Got, DateTimeKind.Utc), x.Played, x.Won);

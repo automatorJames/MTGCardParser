@@ -11,6 +11,9 @@ import { Face, type Look, OneCard, type Tile, useTiles } from './parts.tsx'
 const ROUNDS = ['Round one', 'Round two', 'Round three'], th = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
 const nameOf = (seat: number, name: string) => (seat === 0 ? null : name)
 
+/** What is said of a place that there is no prize for. */
+const FOR_NOTHING = ['First place! Nobody at the table did better.', 'Second place. Only one player did better.', 'Third place. You won more than you lost.', 'Fourth place. A respectable finish.', 'Fifth place, just below the middle.', 'Sixth place. The next deck will be better.', 'Seventh place. Somebody did worse.', 'Last place. It happens to everyone once.']
+
 /** What the hall is told of a draft, or of any other tournament of eight. */
 export type HallView = Pick<DraftView, 'name' | 'town' | 'set' | 'games' | 'rounds' | 'standings' | 'foe' | 'match' | 'canPlay' | 'othersPlaying' | 'place' | 'prize'>
 interface HallProps {
@@ -83,7 +86,7 @@ function Pairing({ t, now }: { t: PairingView; now: boolean }) {
 
 /** One's place, and what is handed over for it. */
 function Prizes({ view, packs, choose, onChoose, onPacks, onHome }: Pick<HallProps, 'view' | 'packs' | 'choose' | 'onChoose' | 'onPacks' | 'onHome'>) {
-  const p = view.prize!, best = view.standings.filter(s => s.best === s.worst && s.best <= 3)
+  const p = view.prize ?? { place: view.place!, packs: 0, coins: 0, words: FOR_NOTHING[view.place! - 1] }, best = view.standings.filter(s => s.best === s.worst && s.best <= 3)
   return (
     <section className={`desk prize-giving place-${p.place}`} aria-label="Prizes">
       {best.length === 3 ? <div className="steps">{[1, 0, 2].map(i => <span key={i} className={`step s${i + 1}`}><Face name={nameOf(best[i].seat, best[i].name)} scale={4} /><b>{i + 1}</b></span>)}</div> : <Face name={null} scale={6} />}
@@ -96,7 +99,7 @@ function Prizes({ view, packs, choose, onChoose, onPacks, onHome }: Pick<HallPro
         {view.othersPlaying ? <p className="quiet">The others are still playing for the places above and below.</p> : null}
         <div className="buttons">
           {choose ? <button className="go" autoFocus onClick={onChoose}>{choose}</button> : p.packs ? <button className="go" onClick={onPacks}>Open {p.packs === 1 ? 'the pack' : 'the packs'}</button> : null}
-          {choose ? null : <button className={p.packs ? '' : 'go'} onClick={onHome}>Shake hands and go</button>}
+          {choose ? null : <button className={p.packs ? '' : 'go'} onClick={onHome}>{view.prize ? 'Shake hands and go' : 'Done'}</button>}
         </div>
       </div>
     </section>

@@ -43,6 +43,8 @@ public sealed class Draft : Bracket
     public bool Kept { get; set; }
     /// <summary>How the packs for the best are shared out, of a draft whose packs were bought (<see cref="Prize.Splits"/>). Null is one from before there was a choice.</summary>
     public string Split { get; set; }
+    /// <summary>A draft begun from the menu, which is in no game: it costs nothing, and there is nothing to win by it but the draft.</summary>
+    public bool Practice { get; set; }
     /// <summary>Which cards of their pool the player has laid aside, by their places in it.</summary>
     public List<int> Aside { get; set; } = [];
     /// <summary>Whether the cards of a draft that was paid for have been handed over. Null is a draft from before they were kept back until the first match.</summary>

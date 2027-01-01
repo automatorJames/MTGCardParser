@@ -26,6 +26,9 @@ public sealed class DraftHallTests : IDisposable
     readonly List<int> _begun = [];
     MatchRegistry _matches;
     DraftModule _module;
+    RecordsModule _records;
+    Accounts _accounts;
+    readonly List<int> _accountsMade = [];
     Drafts Hall => _module.Drafts;
 
     public DraftHallTests(Cards cards, ITestOutputHelper output)
@@ -38,9 +41,11 @@ public sealed class DraftHallTests : IDisposable
     void Start()
     {
         _module?.Dispose();
+        _records?.Dispose();
         var settings = new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 };
         _matches = new MatchRegistry(new(_cards.Decks), settings, new NoHub(), new EngineInfo("test"), null);
         _module = new DraftModule(_cards.Store, _cards.Services.GetRequiredService<Calendar>(), _cards.Market, _cards.Pool, _cards.Services.GetRequiredService<CardCatalog>(), _cards.Decks, _matches);
+        _records = new RecordsModule(_cards.Store, _cards.Services.GetRequiredService<Calendar>(), _module, settings, _cards.Decks);
         _matches.Restore();
     }
 
@@ -49,8 +54,11 @@ public sealed class DraftHallTests : IDisposable
         _module.Dispose();
         foreach (var match in _matches.All.ToList())
             _matches.Discard(match.Id);
+        _records.Dispose();
         foreach (var id in _begun)
             _cards.Store.End(id);
+        foreach (var id in _accountsMade)
+            _accounts.Delete(Visitor.Here, id);
         try
         {
             Directory.Delete(_folder, true);
@@ -259,6 +267,103 @@ public sealed class DraftHallTests : IDisposable
         Assert.Equal((1, 8), (_cards.Ledger.Count(x, "draft", "alpha"), _cards.Ledger.First(x, "draft").Get<int>("place")));
         Hall.Leave(x);
         Assert.Null(Hall.Current(x));
+    }
+
+    /// <summary>Somebody elsewhere with an account of their own, so that nothing here gets among what this computer's owner has drafted.</summary>
+    Visitor Somebody()
+    {
+        _accounts ??= new Accounts(_cards.Store);
+        var name = $"drafter-{Guid.NewGuid():N}"[..24];
+        var id = _accounts.Create(new UserInput($"{name}@example.com", name));
+        _accountsMade.Add(id);
+        return new Visitor(id, name, false, $"{name}@example.com");
+    }
+
+    [Fact]
+    public void From_the_menu_any_set_is_drafted_for_nothing_and_every_game_can_be_looked_at_again()
+    {
+        var (who, other) = (Somebody(), Somebody());
+        var x = _records.Practice(who);
+        Assert.Equal(x, _records.Practice(who));
+        Assert.NotEqual(x, _records.Practice(other));
+        Assert.True(_cards.Store.Owns(who, x) && !_cards.Store.Owns(other, x));
+        // It is no game to go on with.
+        Assert.Empty(_cards.Store.Players(who));
+        var calendar = _cards.Services.GetRequiredService<Calendar>();
+        Assert.Equal(calendar.Sets.Count, Hall.Offers(x).Count);
+        var set = calendar.Sets[^1].Code;
+        var view = Hall.Begin(x, new SignUp("Anywhere", set, 1, true));
+        Assert.Equal((true, false, 0, Drafts.AtHome), (view.Practice, view.Lent, view.Coins, view.Town));
+        Assert.Equal((set, true, false, null, 0), _records.All(who).Select(r => (r.Set, r.Menu, r.Over, r.Place, r.Matches.Count)).Single());
+        while (view.Phase == "picking")
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        view = Hall.Submit(x, Hall.Suggest(x));
+        for (var round = 1; round <= 3; round++)
+        {
+            Until(() => (view = Hall.Current(x)).Rounds.Count == round && view.CanPlay, "the round never came");
+            view = Hall.Play(x);
+            var match = _matches.Get(view.Match);
+            Asked(match);
+            // One is conceded and looked at a while longer, and the others are got up from.
+            if (round == 1)
+            {
+                match.Concede(0);
+                Until(() => _records.All(who)[0].Matches[0].Games.Count == 1, "the game was never written down");
+            }
+            Hall.GetUp(x);
+        }
+        Until(() => (view = Hall.Current(x)).Phase == "over", "the tournament was never over");
+        Assert.Equal((8, null, 0), (view.Place, view.Prize, view.Coins));
+        Hall.Leave(x);
+        Assert.Empty(_cards.Store.Copies(x));
+        Assert.Equal((0, 0), (Hall.Packs(x).Sealed.Count, _cards.Ledger.Count(x, "draft")));
+
+        var record = Assert.Single(_records.All(who));
+        Assert.Equal((true, 8, 3), (record.Over, record.Place, record.Matches.Count));
+        Assert.Matches("^[WUBRG]{1,5}$", record.Colors);
+        Assert.All(record.Matches, m => Assert.Equal((false, 0, 1, 1, false, true), (m.Won, m.GamesWon, m.GamesLost, m.Games.Count, m.Games[0].Won, m.Games[0].Replay)));
+        Assert.Equal(record.Matches.Count, record.Matches.Select(m => m.Foe).Distinct().Count());
+        Assert.Equal((view.Pool.Count, 40), (_records.One(who, record.Id).Pool.Count, _records.One(who, record.Id).Deck.Sum(c => c.Count)));
+        foreach (var reveal in new[] { false, true })
+        {
+            using var zip = new System.IO.Compression.GZipStream(File.OpenRead(_records.Game(who, record.Matches[1].Games[0].Id, reveal)), System.IO.Compression.CompressionMode.Decompress);
+            var frames = JsonDocument.Parse(zip).RootElement;
+            Assert.True(frames.GetArrayLength() > 0);
+            // One's own hand is open, and the other's only where that was asked for.
+            var hands = frames[0].GetProperty("view").GetProperty("objects").EnumerateArray().Where(o => o.GetProperty("zone").GetString() == "Hand").ToLookup(o => o.GetProperty("hidden").GetBoolean());
+            Assert.Equal((true, !reveal), (hands[false].Any(), hands[true].Any()));
+        }
+        // None of it is anybody else's.
+        Assert.Empty(_records.All(other));
+        Refused(() => _records.One(other, record.Id));
+        Refused(() => _records.Game(other, record.Matches[0].Games[0].Id, true));
+    }
+
+    [Fact]
+    public void The_drafts_of_a_game_are_remembered_when_the_game_is_forgotten()
+    {
+        var who = Somebody();
+        var x = _cards.Begin(4, 7, who).Id;
+        _cards.Store.Grant(x, 5000);
+        _cards.Services.GetRequiredService<SavesModule>().Keep(x, new SaveNote("Old Thunder"));
+        Drafted(x);
+        Hall.Play(x);
+        Asked(_matches.Get(Hall.Current(x).Match));
+        Hall.GetUp(x);
+        var before = Assert.Single(_records.All(who));
+        Assert.Equal((false, "Old Thunder", "Nether Wallop", false), (before.Menu, before.Game, before.Town, before.Over));
+        Assert.True(_cards.Store.End(x, drafts: true));
+        var after = Assert.Single(_records.All(who));
+        Assert.Equal((before.Id, false, "Old Thunder", true, 1), (after.Id, after.Menu, after.Game, after.Over, after.Matches[0].Games.Count));
+        Assert.Empty(_cards.Store.Players(who));
+        // It isn't in the way of the next one from the menu.
+        Assert.Null(Hall.Current(_records.Practice(who)));
+        // And nothing is left where that isn't wanted.
+        var y = _cards.Begin(4, 7, who).Id;
+        Hall.Begin(y, new SignUp("Nether Wallop", "lea", 1, true));
+        Assert.Equal(2, _records.All(who).Count);
+        _cards.Store.End(y);
+        Assert.Single(_records.All(who));
     }
 
     [Fact]

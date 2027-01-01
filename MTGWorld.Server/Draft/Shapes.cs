@@ -21,6 +21,12 @@ namespace MTGWorld.Server;
 //   POST draft/keep     KeepBody       DraftView    of a draft with lent cards: those of the pool the player takes home, once their place is settled
 //   POST draft/leave                   nothing      goes home, or shuts the door behind one that is over; ask for the draft again, as one with lent cards may still have some to choose
 //
+// And these, which are no game's but the visitor's (RecordsModule):
+//   POST /api/world/practice               { id }         the player they draft as from the menu, for whom all of the above holds: every set is out and nothing costs anything
+//   GET  /api/world/drafts                 DraftRecord[]  every draft of theirs, in any game or none, the latest first
+//   GET  /api/world/drafts/{draft}         DraftDetail    one of them, with its pool and deck
+//   GET  /api/world/drafts/games/{game}?reveal=           a game of one as the replay viewer has it, frame by frame; reveal: with both hands open
+//
 // There are two ways to draft. One buys the packs, and everything picked is the player's. In the other the shop lends the cards:
 // it costs little, and in the end the player keeps three of their own choice. Each of those is free up to what their place is
 // good for (Prize.Free); of a dearer one they pay the rest.
@@ -43,7 +49,7 @@ public sealed record BuyPack(string Set, int Price);
 public sealed record OpenedView(string Set, string Name, IReadOnlyList<PackCard> Cards, int Worth, IReadOnlyList<string> New, PacksView Packs);
 
 /// <summary>A draft one can sit down to. <see cref="Packs"/> says which set the packs of each round are of, <see cref="AtOnce"/> how many of them everyone opens together and <see cref="Cards"/> how many cards one picks in all; <see cref="Lent"/> is the same draft with cards the shop lends.</summary>
-public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, int AtOnce, int Cards, IReadOnlyList<SplitOffer> Splits, LentOffer Lent);
+public sealed record OfferView(string Set, string Name, int Fee, IReadOnlyList<string> Packs, int AtOnce, int Cards, IReadOnlyList<SplitOffer> Splits, LentOffer Lent, int Year);
 
 /// <summary>One of the ways the packs are shared out (<see cref="Prize.Splits"/>), and what each place gets by it.</summary>
 public sealed record SplitOffer(string Name, IReadOnlyList<Prize> Prizes);
@@ -68,6 +74,17 @@ public sealed record KeepView(int Count, int Free, IReadOnlyList<int> Worth);
 
 public sealed record DraftDeck(IReadOnlyList<DeckEntry> Main);
 
+/// <summary>
+/// A draft looked back on. <see cref="Game"/> is what the game was called it was in, null of one begun from the menu (<see cref="Menu"/>) or in a game without a name.
+/// <see cref="Over"/> without a <see cref="Place"/>: they left before the tournament. <see cref="Colors"/> are those of the deck.
+/// </summary>
+public sealed record DraftRecord(int Id, string Set, string Name, int Number, bool Menu, string Game, string Town, DateTime Began, DateTime Changed, string Phase, bool Over, int? Place, int BestOf, bool Lent, string Colors, IReadOnlyList<MatchRecord> Matches);
+
+/// <summary>A match of the player's: <see cref="Won"/> is null while it is open. <see cref="Games"/> are those that were written down, which those from before there were records weren't.</summary>
+public sealed record MatchRecord(int Round, string For, string Foe, string Colors, bool? Won, int GamesWon, int GamesLost, string How, IReadOnlyList<GameRecord> Games);
+public sealed record GameRecord(int Id, int Game, bool? Won, string Reason, int Turns, DateTime At, bool Replay);
+public sealed record DraftDetail(DraftRecord Draft, IReadOnlyList<PackCard> Pool, IReadOnlyList<DeckEntry> Deck, IReadOnlyList<StandingView> Standings);
+
 /// <summary>Someone at the table; seat 0 is the player. Seats 1 to 7 sit round to the left. <see cref="Mood"/>, 0 to 3, is how they liked what they were passed last.</summary>
 public sealed record DrafterView(int Seat, string Name, bool You, string Habit, int Picks, int Mood);
 
@@ -89,4 +106,4 @@ public sealed record StandingView(int Seat, string Name, bool You, int Won, int 
 public sealed record DraftView(int Id, string Phase, string Town, string Set, string Name, int Games, IReadOnlyList<string> Packs, int AtOnce,
     int Round, int Pick, bool Left, IReadOnlyList<PackCard> Pack, IReadOnlyList<PackCard> Pool, IReadOnlyList<DrafterView> Table,
     IReadOnlyList<DeckEntry> Deck, IReadOnlyList<RoundView> Rounds, IReadOnlyList<StandingView> Standings,
-    string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, bool Lent, KeepView Keep, IReadOnlyList<int> Aside);
+    string Foe, string Match, bool CanPlay, bool OthersPlaying, int? Place, Prize Prize, int Coins, bool Lent, KeepView Keep, IReadOnlyList<int> Aside, bool Practice);

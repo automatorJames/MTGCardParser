@@ -28,7 +28,7 @@ public sealed class Accounts(WorldStore store)
     const string Row = "select UserId, Name, Email, IsOwner, IsEnabled, LastSignIn from WorldUser";
 
     public IReadOnlyList<UserView> All() => store.Together(w => w.Query<UserView>("""
-        select u.UserId Id, u.Name, u.Email, u.IsOwner Owner, u.IsEnabled Enabled, u.LastSignIn LastHere, (select count(*) from WorldPlayer p where p.UserId = u.UserId or u.IsOwner = 1 and p.UserId is null) Games
+        select u.UserId Id, u.Name, u.Email, u.IsOwner Owner, u.IsEnabled Enabled, u.LastSignIn LastHere, (select count(*) from WorldPlayer p where p.Practice = 0 and (p.UserId = u.UserId or u.IsOwner = 1 and p.UserId is null)) Games
         from WorldUser u order by u.IsOwner desc, u.Name
         """)).Select(x => x with { LastHere = x.LastHere is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null }).ToList();
 

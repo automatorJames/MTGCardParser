@@ -17,6 +17,7 @@ export class TitleMusic {
   private readonly tune: Synth
   private readonly voices = new Map<number, Voice>()
   private color: number | null = null
+  private hushed = false
   private readonly timer: number
   private readonly unheard: () => void
   private readonly stop = new AbortController()
@@ -41,7 +42,10 @@ export class TitleMusic {
     this.timer = window.setInterval(() => this.write(), 60)
   }
 
-  private apply() { const s = settings.get(); this.all.gain.setTargetAtTime(hasMusic(s) ? s.music ** 2 * 1.5 : 0, this.ctx.currentTime, 0.05) }
+  /** Has it be still while a match is played, or heard again. */
+  hush(on: boolean) { this.hushed = on; this.apply() }
+
+  private apply() { const s = settings.get(); this.all.gain.setTargetAtTime(hasMusic(s) && !this.hushed ? s.music ** 2 * 1.5 : 0, this.ctx.currentTime, 0.05) }
 
   /** Has the music of a color be heard from now on. */
   play(color: number) {

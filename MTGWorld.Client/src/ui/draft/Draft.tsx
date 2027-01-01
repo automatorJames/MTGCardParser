@@ -24,7 +24,7 @@ interface Read { town: string; id: number; day: number }
 const played = (v: DraftView) => v.rounds[0]?.tables.some(t => (t.a === 0 || t.b === 0) && t.winner !== null) ?? false
 
 /** A draft from its poster to its prizes, wherever in it the player is: all of it is kept by the server, and gone on with from there. */
-export default function Draft({ with: at, onClose, open, say, game }: ScreenProps) {
+export default function Draft({ with: at, onClose, open, say, game }: Omit<ScreenProps, 'game'> & { /** What makes its noises, and leaves the table to a match. */ game: Pick<ScreenProps['game'], 'noise' | 'table'> }) {
   const read = at as Read | undefined, { pool, error } = useCards(), [view, setView] = useState<DraftView | null | undefined>(undefined), [trouble, setTrouble] = useState<string | null>(null)
   const [busy, setBusy] = useState(false), [match, setMatch] = useState<string | null>(null), [rebuilding, setRebuilding] = useState(false), [choosing, setChoosing] = useState(false), [sure, setSure] = useState(false), [look, setLook] = useState<Looked | null>(null)
   const noise = useCallback((name: string, force?: number) => game.noise(name, force), [game]), onLook = useCallback<Look>((tile, x = 0) => setLook(tile ? { tile, x } : null), [])
@@ -53,21 +53,21 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
   const home = () => void act(hall.leave, v => { if (!v) onClose() })
   useEscape(() => { if (!match) onClose() })
 
-  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense>{silent ? <Silent /> : null}</div>
-  const over = view?.phase === 'over', going = !!view && !over, fresh = !view || over && !view.keep && !!read && view.prize === null
+  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit={view?.practice ? 'Back to the table' : 'Back to the hall'} /></Suspense>{silent ? <Silent /> : null}</div>
+  const over = view?.phase === 'over', going = !!view && !over, fresh = !view || over && !view.keep && !!read && view.prize === null && !view.practice
   const building = !!view && (view.phase === 'building' || rebuilding && view.canPlay)
   return (
     <div className={`sheet draft ${fresh ? 'poster-up' : building ? 'at-building' : view.phase === 'picking' ? 'at-picking' : 'at-hall'}`} role="dialog" aria-label="Draft">
       {trouble && view ? <p className="draft-says" role="alert">{trouble}</p> : null}
       <header>
         <h2>{fresh ? 'The poster by the door' : `Draft at ${view.town}`}</h2>
-        {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
+        {!fresh ? <span className="quiet">{view.practice ? 'Nothing to pay, and nothing to take home' : view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
         <span className="grow" />
         {view?.phase === 'picking' ? <ClicksToggle /> : null}
         <MusicToggle />
-        {!fresh ? <Coins n={view.coins} /> : null}
-        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really leave? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what you picked in the first round') : 'Drop out'}</button> : null}
-        <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>
+        {!fresh && !view.practice ? <Coins n={view.coins} /> : null}
+        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really leave? You take the last place still open' : view.practice ? 'Really leave?' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what you picked in the first round') : 'Drop out'}</button> : null}
+        <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? view.practice ? 'Go on later' : 'Step outside' : 'Close'}</button>
       </header>
       {view === undefined || !pool ? <p className="trouble">{trouble ?? error ?? 'Pulling up a chair\u2026'}</p>
         : fresh ? (read ? <Poster {...read} onIn={v => { setView(v); noise('cardsPass') }} /> : <p className="trouble">{trouble ?? 'You aren’t in a draft. There’s a board about it by the door of every card shop.'}</p>)

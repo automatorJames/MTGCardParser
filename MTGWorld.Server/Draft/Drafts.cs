@@ -24,6 +24,12 @@ public sealed class Drafts
         _tables.Over += MatchOver;
     }
 
+    /// <summary>Games of a draft have been written down: the files they can be played again from.</summary>
+    public event Action<IReadOnlyList<string>> Played;
+
+    /// <summary>What a draft is at that is begun from the menu.</summary>
+    public const string AtHome = "the kitchen table";
+
     Lock Of(int player) => _locks.GetOrAdd(player, _ => new());
 
     int Coins(int player) => (_world.Player(player) ?? throw new RefusedException("There is no such game.")).Coins;
@@ -116,7 +122,7 @@ public sealed class Drafts
     {
         var mix = Mix.Of(x, _calendar);
         var (fee, lent) = (mix.Fee(_market), mix.LentFee(_market));
-        return new OfferView(x.Code, x.Name, fee, mix.Names, mix.AtOnce, mix.Cards, [.. Prize.Splits.Select(s => new SplitOffer(s, Prizes(p => Prize.Of(s, p, Pack.IsSmall(x)))))], new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
+        return new OfferView(x.Code, x.Name, fee, mix.Names, mix.AtOnce, mix.Cards, [.. Prize.Splits.Select(s => new SplitOffer(s, Prizes(p => Prize.Of(s, p, Pack.IsSmall(x)))))], new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))), x.Released.Year);
     })];
 
     /// <summary>The draft the player is in, or null. One whose other tables were being played when a server stopped has them played again.</summary>
@@ -143,13 +149,18 @@ public sealed class Drafts
             if (last is not null && Draft.Load(last.State).Choosing)
                 throw new RefusedException("Choose the cards you keep from the last one first.");
             var mix = Mix.Of(set, _calendar);
-            var town = body.Town?.Trim() is { Length: > 0 } named ? named[..Math.Min(named.Length, 100)] : "Somewhere";
+            var practice = _world.Player(player).Practice;
+            var town = practice ? AtHome : body.Town?.Trim() is { Length: > 0 } named ? named[..Math.Min(named.Length, 100)] : "Somewhere";
             var draft = Draft.Begin(mix, town, body.Games >= 3 ? 3 : 1, Random.Shared.Next());
-            draft.Lent = body.Lent;
-            draft.Split = body.Lent ? null : body.Split ?? Prize.Splits[^1];
+            draft.Practice = practice;
+            draft.Lent = body.Lent && !practice;
+            draft.Split = body.Lent || practice ? null : body.Split ?? Prize.Splits[^1];
             if (draft.Split is { } split && !Prize.Splits.Contains(split))
                 throw new RefusedException("Nobody shares out the prizes like that.");
-            draft.Fee = body.Lent ? mix.LentFee(_market) : mix.Fee(_market);
+            draft.Fee = practice ? 0 : body.Lent ? mix.LentFee(_market) : mix.Fee(_market);
+            // As though all of it had been handed over already: there is nothing to hand over.
+            if (practice)
+                (draft.Given, draft.Paid) = (true, true);
             var id = _world.Together(w =>
             {
                 if (last is not null)
@@ -244,15 +255,41 @@ public sealed class Drafts
     });
 
     /// <summary>The player gets up from the table: a match that isn't over is lost, but one that the server lost or that broke down is begun again.</summary>
-    public DraftView GetUp(int player) => Change(player, (_, draft) =>
+    public DraftView GetUp(int player)
     {
-        if (draft.Match is not { } match)
-            return;
-        var ((there, result), playing) = (_tables.Leave(match), draft.Playing);
-        draft.Match = null;
-        if (playing && there)
-            draft.Settle(result ?? (false, draft.Games / 2 + 1, 0, "left"));
-    });
+        Record record = null;
+        var view = Change(player, (row, draft) =>
+        {
+            if (draft.Match is not { } match)
+                return;
+            record = Noted(row, draft, match, true);
+            var ((there, result), playing) = (_tables.Leave(match), draft.Playing);
+            draft.Match = null;
+            if (playing && there)
+                draft.Settle(result ?? (false, draft.Games / 2 + 1, 0, "left"));
+        }, also: (w, _) => Write(w, record));
+        Tell(record);
+        return view;
+    }
+
+    /// <summary>The games of a match, to be written down.</summary>
+    sealed record Record(int Draft, int Round, string Match, string Foe, IReadOnlyList<MTGDuel.Server.Play.GameResult> Games);
+
+    /// <param name="leaving">Whether the player is getting up, so that the game they are in the middle of is over.</param>
+    Record Noted(WorldDraftRow row, Draft draft, string match, bool leaving) => draft.Rounds.ElementAtOrDefault(draft.MatchRound - 1)?.Single(x => x.Has(0)) is { } table
+        ? new(row.DraftId, draft.MatchRound, match, draft.Table[table.Other(0)].Name, _tables.Games(match, leaving && draft.Playing)) : null;
+
+    static void Write(Work w, Record record)
+    {
+        if (record is not null)
+            DraftStore.AddGames(w, record.Draft, record.Round, record.Match, record.Foe, record.Games);
+    }
+
+    void Tell(Record record)
+    {
+        if (record is { Games.Count: > 0 })
+            Played?.Invoke([.. record.Games.Select(x => Path.GetFileName(x.LogPath))]);
+    }
 
     /// <summary>Of a draft with lent cards, those the player takes home; the shop has the others back.</summary>
     public DraftView Keep(int player, KeepBody body) => Change(player, (_, _) => { }, also: (w, draft) =>
@@ -263,16 +300,24 @@ public sealed class Drafts
     });
 
     /// <summary>The player goes home, though not without choosing their cards if they were lent and there has been a tournament. Between their last match and the end of the others' there is nothing to lose by it.</summary>
-    public void Leave(int player) => Change(player, (_, draft) =>
+    public void Leave(int player)
     {
-        if (draft.Choosing)
-            throw new RefusedException("Choose the cards you keep first.");
-        if (draft.Match is { } match)
-            _tables.Leave(match);
-        draft.Match = null;
-        if (draft.Phase != "over")
-            draft.Leave();
-    }, close: true);
+        Record record = null;
+        Change(player, (row, draft) =>
+        {
+            if (draft.Choosing)
+                throw new RefusedException("Choose the cards you keep first.");
+            if (draft.Match is { } match)
+            {
+                record = Noted(row, draft, match, true);
+                _tables.Leave(match);
+            }
+            draft.Match = null;
+            if (draft.Phase != "over")
+                draft.Leave();
+        }, close: true, also: (w, _) => Write(w, record));
+        Tell(record);
+    }
 
     // ---- The tables -------------------------------------------------------------------------------------------
 
@@ -281,11 +326,16 @@ public sealed class Drafts
     {
         if (_store.PlayerOf(match) is not { } player)
             return;
-        Change(player, (_, draft) =>
+        Record record = null;
+        Change(player, (row, draft) =>
         {
-            if (draft.Match == match && draft.Playing)
+            if (draft.Match != match)
+                return;
+            record = Noted(row, draft, match, false);
+            if (draft.Playing)
                 draft.Settle(result);
-        });
+        }, also: (w, _) => Write(w, record));
+        Tell(record);
     }
 
     /// <summary>Has the tables of this round played that nobody is at yet.</summary>
@@ -308,7 +358,7 @@ public sealed class Drafts
             draft.Table[0].Deck,
             draft.RoundViews(), draft.StandingViews(),
             mine is null ? null : draft.Called(mine.Other(0)), draft.Playing ? draft.Match : null, mine is { Winner: null }, mine is { Winner: not null },
-            draft.Place, draft.Place is { } place ? draft.PrizeFor(place) : null, Coins(player),
-            draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null, draft.Aside);
+            draft.Place, draft.Place is { } place && !draft.Practice ? draft.PrizeFor(place) : null, Coins(player),
+            draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null, draft.Aside, draft.Practice);
     }
 }

@@ -403,8 +403,14 @@ button.hand-count:hover { border-color: #ffd98a; background: linear-gradient(#3b
 .replay { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
 .replay .duel { height: 100%; }
 .replay-bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: #0d0f12; border-bottom: 1px solid var(--line); }
-.replay-bar input[type=range] { width: 320px; }
-.replay-pos { color: var(--muted); font-size: 12px; flex: 1; }
+.replay-bar input[type=range] { flex: 1 1 160px; min-width: 90px; max-width: 380px; }
+.replay .duel:has(> .replay-hand) { padding-top: 130px; }
+.replay-hand { position: absolute; inset: 0 0 auto; height: 130px; display: flex; align-items: center; gap: 8px; padding: 4px 14px; background: #0d0f12; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.replay-hand > span { flex: none; width: 110px; font-size: 13px; color: var(--muted); }
+.replay-bar button { white-space: nowrap; }
+.replay-bar .replay-play { min-width: 62px; }
+.replay-bar label { white-space: nowrap; font-size: 13px; }
+.replay-pos { color: var(--muted); font-size: 12px; flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Debug assistant ------------------------------------------------------------------------------------- */
 

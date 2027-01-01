@@ -14,6 +14,11 @@ public sealed class DraftStore(WorldStore store)
             DraftId int identity not null constraint PK_WorldDraft primary key, PlayerId int not null constraint FK_WorldDraft_Player references WorldPlayer on delete cascade,
             SetCode varchar(8) not null, Town nvarchar(100) not null, Phase varchar(12) not null, Place tinyint null, MatchId varchar(32) null, State nvarchar(max) not null,
             Version int not null, Closed bit not null, Began datetime2 not null, Changed datetime2 not null, index IX_WorldDraft_Player (PlayerId));
+        if col_length('WorldDraft', 'Game') is null alter table WorldDraft add Game nvarchar(40) null;
+        if object_id('WorldDraftGame') is null create table WorldDraftGame (
+            GameId int identity not null constraint PK_WorldDraftGame primary key, DraftId int not null constraint FK_WorldDraftGame_Draft references WorldDraft on delete cascade,
+            Round tinyint not null, MatchId varchar(32) not null, Game tinyint not null, Foe nvarchar(100) not null, Won bit null, Reason nvarchar(400) not null, Turns int not null,
+            LogFile varchar(160) not null, At datetime2 not null, constraint UX_WorldDraftGame unique (DraftId, MatchId, Game));
         """;
 
     public IReadOnlyList<WorldPackRow> Packs(int player) =>
@@ -41,6 +46,16 @@ public sealed class DraftStore(WorldStore store)
         insert WorldDraft (PlayerId, SetCode, Town, Phase, State, Version, Closed, Began, Changed) output inserted.DraftId
         values (@player, @Set, @Town, @Phase, @state, 1, 0, sysutcdatetime(), sysutcdatetime())
         """, new { player, draft.Set, draft.Town, draft.Phase, state = draft.Save() });
+
+    /// <summary>Writes down the games of a match of the player's, each once however often it is told.</summary>
+    public static void AddGames(Work w, int draft, int round, string match, string foe, IReadOnlyList<MTGDuel.Server.Play.GameResult> games)
+    {
+        foreach (var x in games)
+            w.Execute("""
+                insert WorldDraftGame (DraftId, Round, MatchId, Game, Foe, Won, Reason, Turns, LogFile, At) select @draft, @round, @match, @GameNumber, @foe, @won, @reason, @Turns, @file, sysutcdatetime()
+                where not exists (select 1 from WorldDraftGame with (updlock, holdlock) where DraftId = @draft and MatchId = @match and Game = @GameNumber)
+                """, new { draft, round, match, x.GameNumber, foe, won = x.WinnerSeat is { } seat ? seat == 0 : (bool?)null, reason = x.Reason is { Length: > 400 } much ? much[..400] : x.Reason ?? "", x.Turns, file = Path.GetFileName(x.LogPath) });
+    }
 
     /// <summary>Saves a draft as it has become. Refuses where someone else has saved it since it was read: another server on the same database.</summary>
     public static void Update(Work w, WorldDraftRow row, Draft draft, bool closed)

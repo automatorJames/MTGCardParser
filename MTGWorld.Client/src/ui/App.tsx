@@ -26,7 +26,9 @@ export function App() {
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
   useEffect(() => localStorage.setItem('overworld.figure', String(figure)), [figure])
   useEffect(() => { const t = setTimeout(() => { void play() }, 300); return () => clearTimeout(t) }, [])
-  const open = async (id: number) => { setColor((await world.open(id)).color); setPlaying(true) }
+  /** Whether the draft room of the menu is open: there one is a player without a game. */
+  const [room, setRoom] = useState(false)
+  const open = async (id: number) => { const p = await world.open(id); if (p.practice) { setRoom(true); return } setColor(p.color); setPlaying(true) }
   // If there is no such game, the menu stays.
   useEffect(() => { const id = one; one = null; if (id) void open(id).catch(() => {}) }, [])
   const begin = async (name: string, on: number) => {
@@ -44,5 +46,5 @@ export function App() {
     setPlaying(true)
   }
   if (playing) return <Suspense fallback={null}><Play color={current()?.color ?? color} figure={current() ? current()!.figure ?? 0 : figure} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} /></Suspense>
-  return <Menu color={color} onColor={setColor} figure={figure} onFigure={setFigure} asked={asked} onBegin={begin} onOpen={open} />
+  return <Menu color={color} onColor={setColor} figure={figure} onFigure={setFigure} asked={asked} onBegin={begin} onOpen={open} room={room} onRoom={setRoom} />
 }

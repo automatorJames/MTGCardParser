@@ -9,7 +9,7 @@ using MTGDuel.Server.Play;
 namespace MTGWorld.Server;
 
 /// <summary>A saved game: who is playing, and with what money. <see cref="DeckId"/> is the deck they carry. One not yet <see cref="Moved"/> has its cards as they were kept before each copy was a thing of its own. <see cref="UserId"/> is whose game it is (<see cref="Visitor.Games"/>), null for this computer's owner.</summary>
-public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, int? UserId = null, int Figure = 0);
+public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, int? DeckId, DateTime Created, DateTime Played, bool Moved, int? UserId = null, int Figure = 0, bool Practice = false);
 
 /// <summary>
 /// What a duel is for, and how it went. While it is being played <see cref="Won"/> is null and <see cref="MatchId"/> is the match;
@@ -50,6 +50,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         if indexproperty(object_id('WorldUser'), 'UX_WorldUser_Email', 'IndexID') is null exec('create unique index UX_WorldUser_Email on WorldUser (Email) where Email is not null');
         if col_length('WorldPlayer', 'UserId') is null alter table WorldPlayer add UserId int null constraint FK_WorldPlayer_User references WorldUser;
         if col_length('WorldPlayer', 'Figure') is null alter table WorldPlayer add Figure tinyint not null constraint DF_WorldPlayer_Figure default 0;
+        if col_length('WorldPlayer', 'Practice') is null alter table WorldPlayer add Practice bit not null constraint DF_WorldPlayer_Practice default 0;
         if object_id('WorldCard') is null create table WorldCard (
             PlayerId int not null constraint FK_WorldCard_Player references WorldPlayer on delete cascade, Name nvarchar(256) not null,
             Count int not null constraint CK_WorldCard_Count check (Count > 0), Got datetime2 not null, constraint PK_WorldCard primary key (PlayerId, Name));
@@ -217,14 +218,14 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             : db.Query<CardValue>("select Name, convert(int, Rarity) Rarity, Strength, Price, Joke from WorldCardValue").ToList());
     }
 
-    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, UserId, convert(int, Figure) Figure from WorldPlayer";
+    const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved, UserId, convert(int, Figure) Figure, Practice from WorldPlayer";
 
     const string TheirOwn = "(UserId = @Games or UserId is null and @Games is null)";
 
     /// <summary>The games of one visitor, the one played last first.</summary>
     public IReadOnlyList<WorldPlayer> Players(Visitor who)
     {
-        return Look(db => db.Query<WorldPlayer>($"{PlayerRow} where {TheirOwn} order by Played desc", new { who.Games }).ToList());
+        return Look(db => db.Query<WorldPlayer>($"{PlayerRow} where {TheirOwn} and Practice = 0 order by Played desc", new { who.Games }).ToList());
     }
 
     /// <summary>Whether there is such a game and it is theirs.</summary>
@@ -251,6 +252,28 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         return w.Single<WorldPlayer>(PlayerRow + " where PlayerId = @id", new { id });
     });
 
+    /// <summary>
+    /// Whoever it is that a visitor drafts as from the menu, without a game: a player like any other, whom the list of games leaves out, and with every set
+    /// out. Drafts of games that were thrown away are kept with them too (<see cref="End"/>). There is one for each visitor, made when it is first asked for.
+    /// </summary>
+    /// <param name="latest">The place of the latest set of all.</param>
+    public WorldPlayer Practice(Visitor who, int latest) => Together(w =>
+    {
+        var id = w.Scalar<int>(Practicing + " select @to;", new { user = who.Games });
+        if (w.Released(id) != latest)
+            w.Put(id, ReleasedKey, latest.ToString());
+        return w.Single<WorldPlayer>(PlayerRow + " where PlayerId = @id", new { id });
+    });
+
+    /// <summary>Sets @to to the practice player of @user, who is made if there is none yet.</summary>
+    const string Practicing = """
+        declare @to int = (select top 1 PlayerId from WorldPlayer with (updlock, holdlock) where Practice = 1 and (UserId = @user or UserId is null and @user is null) order by PlayerId);
+        if @to is null begin
+            insert WorldPlayer (Color, Seed, Coins, Created, Played, Moved, UserId, Practice) values (4, 0, 0, sysutcdatetime(), sysutcdatetime(), 1, @user, 1);
+            set @to = scope_identity();
+        end
+        """;
+
     /// <summary>What the player looks like from now on.</summary>
     public void Dress(int id, int figure) => Look(db => db.Execute("update WorldPlayer set Figure = @figure where PlayerId = @id", new { id, figure }));
 
@@ -261,16 +284,22 @@ public sealed partial class WorldStore(string connectionString, Printings printi
 
     /// <remarks>To take a player's rows out of every table the database locks those beside them as well, which are other players'. So games are
     /// ended one at a time, and whenever that gets in the way of somebody who is playing it is this that gives way and is done again.</remarks>
-    public bool End(int id) => Look(db => db.ExecuteScalar<int>("""
+    /// <param name="drafts">Whether its drafts are kept all the same, for their player to look back on: then they go to whom that visitor drafts as from the menu.</param>
+    public bool End(int id, bool drafts = false) => Look(db => db.ExecuteScalar<int>($"""
         set xact_abort on; set deadlock_priority low;
         begin tran;
         exec sp_getapplock @Resource = 'WorldPlayer.End', @LockMode = 'Exclusive', @LockTimeout = 30000;
+        if @drafts = 1 and exists (select 1 from WorldDraft where PlayerId = @id) and exists (select 1 from WorldPlayer where PlayerId = @id and Practice = 0) begin
+            declare @user int = (select UserId from WorldPlayer where PlayerId = @id);
+            {Practicing}
+            update WorldDraft set PlayerId = @to, Closed = 1, MatchId = null, Game = (select Name from WorldSave where PlayerId = @id) where PlayerId = @id;
+        end
         delete WorldPlayer where PlayerId = @id;
         declare @gone int = @@rowcount;
         commit;
         set deadlock_priority normal; set xact_abort off;
         select @gone;
-        """, new { id }), most: 40) > 0;
+        """, new { id, drafts }), most: 40) > 0;
 
     /// <summary>Coins from nowhere: for whoever is working on the game.</summary>
     public void Grant(int player, int coins) => Together(w =>

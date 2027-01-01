@@ -1,0 +1,68 @@
+.draft-room { position: fixed; z-index: 8; inset: 0; background: #17131f; }
+.sheet.room { background: #221a2c; }
+.room .tabs { display: flex; gap: 6px; }
+.room .tabs .tab { background: none; border: 0; border-bottom: 3px solid #0000; padding: 7px 14px; font-size: 18px; color: #cfc3b4; }
+.room .tabs .tab[aria-selected='true'] { color: #fff3cf; border-color: #ffd98a; }
+.room .bad { color: #f0a08c; }
+.room .going { margin: auto; display: flex; align-items: center; gap: 40px; }
+.room .going h3, .room .chosen h3 { margin: 0; font-weight: 400; font-size: 30px; }
+.room .going p { margin: 10px 0 22px; color: #cfc3b4; }
+.room .going button { display: block; margin-top: 10px; }
+
+.room .choose { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
+.room .choose .sets { min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px 0; }
+.room .find { display: flex; gap: 10px; }
+.room .find input { flex: 0 1 300px; }
+.room .all { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; align-content: start; padding: 2px 8px 22px 2px; scrollbar-width: thin; scrollbar-color: #55465f #0000; }
+.room .all button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; text-align: left; padding: 9px 12px; }
+.room .all button b { font-weight: 400; font-size: 16px; }
+.room .all button small { color: #a99dab; }
+.room .all button[aria-checked='true'] { background: #4a3860; border-color: #ffd98a; }
+.room .chosen { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 30px; background: #1d1628; border-left: 1px solid #55465f; text-align: center; }
+.room .chosen p { margin: 0; line-height: 1.45; color: #d9cbb8; }
+.room .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.room .ways button { padding: 10px; }
+.room .ways b, .room .ways small { display: block; font-weight: 400; }
+.room .ways small { margin-top: 4px; color: #a99dab; font-size: 13px; }
+.room .ways button[aria-checked='true'] { background: #4a3860; border-color: #ffd98a; }
+
+.room .records { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px 22px 0; }
+.room .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.room .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #a99dab; }
+.room .figures { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.room .figures div { background: #1d1628; border: 1px solid #55465f; border-radius: 6px; padding: 10px 14px; }
+.room .figures b { display: block; font: 400 40px/1 'Jersey 10', monospace; color: #ffd98a; }
+.room .figures span { font-size: 14px; color: #cfc3b4; }
+.room .columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 22px; }
+.room .columns > * { min-height: 0; overflow-y: auto; padding-bottom: 20px; scrollbar-width: thin; scrollbar-color: #55465f #0000; }
+.room .columns ul { list-style: none; margin: 0; padding: 0 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.room .columns li { background: #1d1628; border: 1px solid #55465f; border-radius: 6px; }
+.room .columns li.open { border-color: #a48b5f; }
+.sheet.sheet.room .line { width: 100%; display: grid; grid-template-columns: minmax(0, auto) 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 14px; background: none; border: 0; text-align: left; }
+.room .line b { font-weight: 400; font-size: 19px; }
+.room .line .place { font-size: 17px; text-align: right; } .room .line .place.first { color: #ffd98a; }
+.room .line small { color: #a99dab; font-size: 13.5px; }
+.room .line small:first-of-type { grid-column: 1 / 3; }
+.room .line .count { text-align: right; } .room .line .when { grid-column: 1 / -1; }
+.room .mana { display: inline-flex; gap: 3px; vertical-align: middle; }
+.room .mana .mana-symbol { width: 17px; height: 17px; }
+.room .inside { padding: 4px 14px 14px; border-top: 1px solid #3c3147; }
+.room .match { display: grid; grid-template-columns: 74px minmax(0, 1fr) 150px minmax(120px, auto); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid #33293f; }
+.room .match > b { font-weight: 400; } .room .match .won { color: #a8dc8f; } .room .match .lost { color: #f0a08c; }
+.room .match div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
+.sheet.sheet.room .match button { padding: 5px 10px; font-size: 14px; }
+.room .match small { margin-left: 6px; color: #a99dab; }
+.room .deck .which { display: flex; gap: 6px; margin: 12px 0 10px; }
+.room .deck .which button[aria-pressed='true'] { border-color: #ffd98a; color: #fff3cf; }
+.room .deck .cards { display: flex; flex-wrap: wrap; gap: 8px; }
+/* What is allowed in tournaments is no matter here. */
+.room .deck .law { display: none; }
+.room .deck figure { position: relative; margin: 0; }
+.room .deck figcaption { position: absolute; right: -4px; top: -5px; min-width: 22px; text-align: center; background: #17131f; border: 1px solid #ffd98a; border-radius: 11px; font-size: 14px; color: #ffd98a; }
+.room aside h3 { margin: 16px 0 8px; font-weight: 400; font-size: 18px; } .room aside h3:first-child { margin-top: 0; }
+.room aside table { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.room aside th { font-weight: 400; color: #a99dab; } .room aside td, .room aside th { padding: 5px 6px; text-align: center; border-bottom: 1px solid #33293f; }
+.room aside .none { color: #6d6076; }
+.room aside .by td, .room aside .by thead th { text-align: right; } .room aside .by tbody th { text-align: left; color: #f4ead2; }
+.sheet.room.watching > header { display: none; }
+.room .replaying { flex: 1; min-height: 0; }

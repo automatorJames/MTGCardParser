@@ -19,6 +19,8 @@ export interface Player { id: number; color: number; seed: number; coins: number
   released: number
   /** What the player looks like: a man (0) or a woman (1). */
   figure?: number
+  /** Whoever the visitor drafts as from the menu, in no game (ui/room). */
+  practice?: boolean
   /** What the parts of the game that stand on their own have to say, by their keys (the server's IWorldModule). */
   parts: Record<string, unknown>
   /** What was kept for this game with world.save, by key. */
@@ -100,7 +102,7 @@ let lately: { card: string; coins: number; copy: number | null } | null = null
 /** Lets the server know whether duels on the road are to begin with lands in play, as it is set now: as a game is opened, as that is changed, and before every duel. */
 async function lay(): Promise<void> {
   const want = settings.get().lands ? 2 : 0
-  if (player?.state && (player.state.lands ?? 2) !== want) await world.save('lands', want)
+  if (player?.state && !player.practice && (player.state.lands ?? 2) !== want) await world.save('lands', want)
 }
 settings.subscribe(() => void lay().catch(() => {}))
 

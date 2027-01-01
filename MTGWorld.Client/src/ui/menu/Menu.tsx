@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { ASLEEP, world } from '../../cards/world.ts'
 import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
@@ -15,6 +15,7 @@ import { me as whoami, type Me } from './users.ts'
 import './menu.css'
 
 const Report = lazy(() => import('../aids/Report.tsx'))
+const Room = lazy(() => import('../room/Room.tsx'))
 const Users = lazy(() => import('./Users.tsx').then(m => ({ default: m.Users })))
 const Title = lazy(() => import('./Title.tsx').then(m => ({ default: m.Title })))
 
@@ -37,10 +38,14 @@ interface Props {
   asked: number | null
   onBegin: (name: string, seed: number) => Promise<void>
   onOpen: (id: number) => Promise<void>
+  /** The draft room: drafts of any set, and the records of all there have been. */
+  room: boolean
+  onRoom: (open: boolean) => void
 }
 
 /** The title: the games there are to go on with, and a new one. */
-export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen }: Props) {
+export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen, room, onRoom }: Props) {
+  const hush = useCallback((on: boolean) => music.current?.hush(on), [])
   const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false), [reporting, setReporting] = useState(false)
   const [me, setMe] = useState<Me | null>(null), [managing, setManaging] = useState(false)
   // Without its server there is nobody to be.
@@ -104,6 +109,14 @@ export function Menu({ color, onColor, figure, onFigure, asked, onBegin, onOpen 
           ))}</ul>
         </section>
       ) : null}
+      {games && !(trouble === ASLEEP) ? (
+        <section className="to-room" aria-label="Booster drafts">
+          <h2>Booster draft</h2>
+          <p>Any set, against seven others. It is in no game and costs nothing.</p>
+          <button className="go" onClick={() => onRoom(true)}>Draft and records</button>
+        </section>
+      ) : null}
+      {room && <Suspense fallback={null}><Room onHush={hush} onClose={() => onRoom(false)} /></Suspense>}
       {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server isn\u2019t answering, so there are no cards, shops or duels just now. You can still walk about.' : trouble}</p>}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {reporting && <Suspense fallback={null}><Report from="menu" onClose={() => setReporting(false)} /></Suspense>}
