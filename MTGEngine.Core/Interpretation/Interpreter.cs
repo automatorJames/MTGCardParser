@@ -3854,6 +3854,10 @@ public static class Interpreter
                     && attach.To is ObjectSelector chosenHost
                     ? game.ChooseHost(chosenHost with { Quantifier = Quantifier.Any, Count = null }, attachments.Select(game.State.Object).Where(x => x is not null).ToList(), ctx)
                     : Resolver.Objects(attach.To, ctx);
+                // "Return target Equipment card … to the battlefield, then attach it to that token" (Ratonhnhaké꞉ton): the last this made, if it's still there.
+                if (hosts.Count == 0 && attach is { Attachment: Reference { Text: "it" }, To: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: "Token" }] } } && ctx.Source is { } arming
+                    && game.Log.OfType<ChoiceRecorded>().LastOrDefault(x => x.Kind == "CreatedWith" && x.Value.StartsWith($"{arming.Value}@")) is { Object: var newest } && game.State.Object(newest) is { Zone: Zone.Battlefield })
+                    hosts = [newest];
                 // "Can be attached only to a legendary creature", an aura onto something it couldn't enchant: it stays where it is (701.3b).
                 if (hosts.Count > 0)
                     foreach (var id in attachments)

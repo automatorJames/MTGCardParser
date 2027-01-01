@@ -9,7 +9,8 @@ namespace MTGRulesIR.Lowering;
 /// then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield" (Chaos Warp): the token
 /// just made or the card just turned up is what "it" means, not the target or the trigger's subject named before. Read in order,
 /// through "you may", "if you do" and "otherwise", and from one sentence of a spell to the next. After "reveal cards from the top of
-/// your library until you reveal a land card", "that card" is the land card, not every card revealed (Clifftop Lookout).
+/// your library until you reveal a land card", "that card" is the land card, not every card revealed (Clifftop Lookout). "Return target
+/// Equipment card from your graveyard to the battlefield, then attach it to that token" (Ratonhnhaké꞉ton): the Equipment, not the card itself.
 /// </summary>
 public static class WhatWasMade
 {
@@ -55,6 +56,9 @@ public static class WhatWasMade
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
                 node is Conditional { If: CompareCount { Count: CharacteristicOf { Of: Reference { Binding: null, Text: "ThatSpell" } } measured } compared, Then: Optional { Effect: PlayCard } } asked
                     ? asked with { If = compared with { Count = measured with { Of = new Reference(null, "it") } } } : node)).ToList();
+        abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+            node is Sequence { Steps: [ChangeZone { Objects: ObjectSelector { Filter.Qualifiers: { } kinds }, To.Zone: "Battlefield" } back, Attach { Attachment: Self } attach] } && kinds.Any(x => x is { Quality: "Equipment", Negated: false })
+                ? new Sequence([back, attach with { Attachment = new Reference(null, "it") }]) : node)).ToList();
         Selector latest = null;
         return abilities.Select(ability =>
         {
