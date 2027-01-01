@@ -561,10 +561,12 @@ public sealed record Characteristics(
         if (withStatics && obj.Zone == Zone.Battlefield && (everyCreatureType || !types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes) || !colors.SetEquals(card.Colors)))
         {
             var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes, Colors = colors, Keywords = everyCreatureType ? card.Keywords.Add("Changeling") : card.Keywords } };
-            statics.RemoveAll(x => x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(x.Effect, x.Source) is null
+            // ("Skeletons you control and other zombies you control" (Death Baron): each part so.)
+            static bool OfAKind(Selector objects) => objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } || objects is Union { Members: { Count: > 0 } parts } && parts.All(OfAKind);
+            statics.RemoveAll(x => OfAKind(x.Objects) && TypeChangeOf(x.Effect, x.Source) is null
                 && !SaidWithATypeChange(x.Effect, x.Objects, x.Source, typeChangers) && !Reaches(x, retyped));
             foreach (var late in StaticEffects(state))
-                if (late.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(late.Effect, late.Source) is null
+                if (OfAKind(late.Objects) && TypeChangeOf(late.Effect, late.Source) is null
                     && !statics.Contains(late) && !dependent.Contains(late) && Reaches(late, retyped))
                     statics.Add(late);
         }
