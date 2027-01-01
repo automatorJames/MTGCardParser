@@ -42,6 +42,9 @@ static class GivingUp
             return 50;
         worth += ForOthers(state, me, obj);
         var returned = paying?.Action is ChangeZone { To.Zone: "Hand" };
+        // (Nor what the opponent is about to take for good.)
+        if (Thefts.Lost(state, me, obj))
+            return -0.5;
         if (obj.Controller != obj.Owner && state.ControlEffectList.Any(x => x.Object == obj.Id && x.Player == me && x.ExpiresAfterTurn is { } last && last <= state.Turn))
             return state.ActivePlayer == me && state.Step < Step.DeclareAttackers && !obj.Tapped ? 0.3 * Math.Max(0, Characteristics.Of(state, obj).Power) : -0.5;
         if (obj.AttachedTo is { } on && state.Object(on) is { Zone: MTGEngine.Core.Zone.Battlefield } bearer && Characteristics.Of(state, bearer) is { IsCreature: true } traits)

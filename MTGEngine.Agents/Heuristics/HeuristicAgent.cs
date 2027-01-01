@@ -159,7 +159,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             PassPriority => true,
             ActivateAbility a when Restraint.Pointless(state, me, a) => false,
-            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.SpendsLifeSaver(state, me, x) && !Restraint.SpendsCombatAnswer(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !FightersOnly.ForNothing(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.ReturnsOnlyItself(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
+            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.SpendsLifeSaver(state, me, x) && !Restraint.SpendsCombatAnswer(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !FightersOnly.ForNothing(state, me, x) && !Thefts.NoAnswer(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.ReturnsOnlyItself(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
         }).ToList();
         if (kept.Count == action.Options.Count || kept.Count == 0)
             return Act(state, action);
@@ -1080,6 +1080,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
         var worth = Worth(state, target);
         var ours = Mine(state, target, me);
+        // No help for one that the opponent is taking, but what stops that.
+        if (purpose is { Intent: Intent.Help, Untaps: false } && ours && state.Stack.Count > 0 && state.Object(target.Object.Value) is { Zone: Core.Zone.Battlefield } going && source is { } helper && state.Object(helper) is { } helping
+            && Thefts.HelpsTheThief(state, me, going, helping.Zone == Core.Zone.Battlefield ? Characteristics.AbilitiesOf(state, helping).Where(a => slot is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => ReferenceEquals(n, slot))) : helping.Card.Abilities, lasts: !purpose.Brief && !purpose.Evades))
+            return -1 - worth;
         // "Can't be blocked" is worth what the creature hits for.
         if (purpose.Evades)
             return ours && state.Object(target.Object.Value) is { } evader && Characteristics.Of(state, evader) is { IsCreature: true } fast

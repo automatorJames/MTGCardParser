@@ -430,7 +430,7 @@ public static class Restraint
                 .Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature && (filter is null || Filters.Matches(state, filter, x, me, source.Id))).ToList(),
             _ => null,
         };
-        return reach is not null && !reach.Any(x => Threatened(state, me, x) || x.Attacking || x.Blocking is not null);
+        return reach is not null && !reach.Any(x => (Threatened(state, me, x) || x.Attacking || x.Blocking is not null) && !Thefts.HelpsTheThief(state, me, x, [pump]));
     }
 
     /// <summary>Whether this one creature faces something a shield could stop: aimed at by an opponent's spell or ability, a sweeper on the stack, or in a fight in combat.</summary>
@@ -735,7 +735,7 @@ public static class Restraint
             || LeavesSomething(card) && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Sacrifice)));
     }
 
-    static bool AnswersCasts(GameState state, PlayerId me) =>
+    internal static bool AnswersCasts(GameState state, PlayerId me) =>
         state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut).Any(x => Characteristics.AbilitiesOf(state, x).OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Events: var events } && events.Any(e => e is "Cast" or "BecomesTarget")));
 
     /// <summary>Whether what the trick adds to its attack this turn could win the game, unblocked.</summary>
@@ -889,7 +889,7 @@ public static class Restraint
         && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(a.Index) is ActivatedAbility { Effect: Attach { Attachment: Self } };
 
     /// <summary>Whether all a spell does is boost creatures for the turn (what it does as one dies this turn included).</summary>
-    static bool OnlyForAFight(CardDefinition card) =>
+    internal static bool OnlyForAFight(CardDefinition card) =>
         CardRoles.Of(card) == Role.Trick
         && card.Abilities.OfType<SpellAbility>().ToList() is { Count: > 0 } spell
         && spell.All(x => Passing(x.Effect, false));
@@ -1241,7 +1241,7 @@ public static class Restraint
                 return true;
             // On itself ("pay 4 life: this creature gains indestructible until end of turn"): only for its own danger, an attacker
             // unblocked or a creature no one aims at needs none, nor one that has it already.
-            if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source)))
+            if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source) || Thefts.HelpsTheThief(state, me, source, [shield])))
                 return true;
         }
         // Haste with no attack it could make (Spontaneous Artist's "pay {e}: target creature gains haste" in its controller's
@@ -1268,8 +1268,9 @@ public static class Restraint
             return true;
         // A pump for the turn with no creature it could reach in a fight (Mishra's Factory, animated and left home, tapped to
         // give an Assembly-Worker +1/+1 while only another creature attacks): the boost does nothing, and the creature is tapped.
+        // (Not where a creature is given up for it that the opponent is taking, or that is to go back to them.)
         if (effect is Pump { Remove: false, Keywords: null or { Count: 0 }, Duration: not null } boost && (Sign(boost.Power) > 0 || Sign(boost.Toughness) > 0)
-            && PumpReachesNoFight(state, me, source, boost))
+            && !Thefts.Takes(state, me, action, Thefts.Going(state, me)) && PumpReachesNoFight(state, me, source, boost))
             return true;
         // A card discarded to pump a creature that isn't in a fight (Wild Mongrel discarding Counterspell while only a flier it
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
