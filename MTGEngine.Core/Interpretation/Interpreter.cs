@@ -5722,7 +5722,7 @@ public static class Interpreter
                 // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
                 // "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn": likewise.
                 // ("Scry 3 at the beginning of your first upkeep", said before the game's first turn: whichever turn that is.)
-                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } or CombatEncounterEvent || delayed.When is PhaseEvent { At.Next: false } && state.Turn > 0 || delayed.When is SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }
+                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } or CombatEncounterEvent || delayed.When is PhaseEvent { At.Next: false } && state.Turn > 0 || delayed.When is SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true } or PlayerEvent { Timing: MTGRulesIR.Lowering.SetUpLater.Next }
                     || delayed.When is EitherEvent { Events: var either } && either.Any(x => x is SpellCastEvent { NextThisTurn: true }) ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.

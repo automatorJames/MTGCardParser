@@ -10,7 +10,10 @@ namespace MTGRulesIR.Lowering;
 /// </summary>
 public static class SetUpLater
 {
-    /// <summary>How "you next attack this turn" and "you attack this turn" are told apart until they are set up (<see cref="PlayerEvent.Timing"/>).</summary>
+    /// <summary>
+    /// How "you next attack this turn" and "you attack this turn" are told apart (<see cref="PlayerEvent.Timing"/>): the first is kept, and is
+    /// gone with the turn if nothing attacks in it (All-Out Assault); the second is said by how long the trigger lasts.
+    /// </summary>
     public const string Next = "NextThisTurn", Each = "EachThisTurn";
 
     /// <summary><paramref name="merge"/> is whether abilities may be joined.</summary>
@@ -97,8 +100,6 @@ public static class SetUpLater
     {
         switch (node)
         {
-            case Delayed { When: PlayerEvent { Timing: Next } next } once:
-                return once with { When = next with { Timing = null } };
             case Delayed { When: PlayerEvent { Timing: Each } each } always:
                 return new Lasting(always with { When = each with { Timing = null } }, new ThisTurn());
             case Delayed { When: ObjectEvent { Only: "ThisCombat", Subject: Reference } when } always:
