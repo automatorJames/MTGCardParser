@@ -946,6 +946,12 @@ public sealed partial class Game
         {
             var lethal = among.Select(x => Math.Max(0, LethalThreshold(Characteristics.Of(state, x)) - x.Damage))
                 .Select(x => Math.Max(1, traits.HasKeyword("Deathtouch") ? Math.Min(x, 1) : x)).ToList();
+            // Before any tramples over, what others assign to the same creature at the same time counts (702.19b): two with trample in a band, or
+            // blocked by a creature that blocks both.
+            if (!keepsRest)
+                for (var i = 0; i < among.Count; i++)
+                    if (assignments.Where(x => x.Item2 == TargetRef.Of(among[i].Id)).ToList() is { Count: > 0 } also)
+                        lethal[i] = also.Any(x => state.Object(x.Item1) is { } other && Characteristics.Of(state, other).HasKeyword("Deathtouch")) ? 0 : Math.Max(0, lethal[i] - also.Sum(x => x.Item3));
             ImmutableList<int> chosen = null;
             if (among.Count > 1 && damage < lethal.Sum())
             {
