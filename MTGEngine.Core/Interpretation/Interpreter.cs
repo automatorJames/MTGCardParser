@@ -2959,9 +2959,10 @@ public static class Interpreter
                         continue;
                     // "Return this artifact to its owner's hand at the beginning of the next end step" (Rakalite), "return this creature to its
                     // owner's hand", of one that has died since: another object (400.7). An aura is found in the graveyard it followed what it
-                    // enchanted to ("when enchanted creature dies, return this card to its owner's hand": 400.7f).
+                    // enchanted to ("when enchanted creature dies, return this card to its owner's hand": 400.7f), also once the same ability has brought that back (Journey to Eternity).
                     if (change.Objects is Self && SourceLeftSince(game, state, id)
-                        && !(obj is { Zone: Zone.Graveyard, Card.IsAura: true } && ctx.TriggerSubject is { IsObject: true } dead && state.Object(dead.Object.Value) is not { Zone: Zone.Battlefield }))
+                        && !(obj is { Zone: Zone.Graveyard, Card.IsAura: true } && ctx.TriggerSubject is { IsObject: true } dead
+                            && (state.Object(dead.Object.Value) is not { Zone: Zone.Battlefield } || game.MovedWhileResolving(dead.Object.Value))))
                         continue;
                     // "You may exile it. If you do, return target Spirit permanent card from your graveyard" (Iname as One), itself the
                     // target: it's in the graveyard no more.
