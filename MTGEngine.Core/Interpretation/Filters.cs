@@ -1159,6 +1159,12 @@ public static class Filters
                 var withItself = shares is { With: Self, Characteristic: "Name" }
                     || sharesWithItself && shares is { With: Reference or ObjectSelector { Quantifier: Quantifier.Attached }, Characteristic: "CreatureType" or "Color", Negated: false }
                     || shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
+                // "Put target permanent you own on the bottom of your library. Reveal cards … until you reveal a card that shares a card
+                // type with that permanent" (Reality Scramble): that card itself, when it comes to it.
+                withItself |= shares is { With: Reference, Characteristic: "CardType" or "PermanentType" } && state.Object(obj.Id) is { Zone: Zone.Library };
+                // "… that don't share a creature type with the chosen creature they control" (Winnowing): with the chosen one alone.
+                if (ctx?.Chosen is { } picked && shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } of } && of.Any(q => q is { Vocabulary: "Provenance", Quality: "Chosen", Negated: false }))
+                    others = others.Where(x => picked.Contains(TargetRef.Of(x.Id))).ToList();
                 var candidates = others.Where(other => withItself || other.Id != obj.Id).ToList();
                 bool MatchesOther(GameObject other)
                 {
