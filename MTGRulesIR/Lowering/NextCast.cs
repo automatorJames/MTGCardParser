@@ -17,6 +17,15 @@ public static class NextCast
         var result = new List<Ability>();
         for (var i = 0; i < abilities.Count; i++)
         {
+            // "If you attacked this turn, when you next cast …, copy that spell an additional time. You may choose new targets for
+            // the copy" (Howl of the Horde): under a condition, the trigger has its place already, and the choice is its copy's too.
+            if (merge && i + 1 < abilities.Count && abilities[i + 1] is SpellAbility { Effect: Optional { Effect: ChangeTargets } }
+                && Conditioned(abilities[i]) is { } conditioned)
+            {
+                result.Add(conditioned);
+                i++;
+                continue;
+            }
             if (!merge || abilities[i] is not TriggeredAbility { Trigger: (SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }) and var when, Effect: var effect, If: null })
             {
                 result.Add(abilities[i]);
@@ -58,6 +67,16 @@ public static class NextCast
         }
         return result.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, Retargeted)).ToList();
     }
+
+    /// <summary>A spell's conditional "when you next cast …, copy that spell", with new targets for the copy; null for any other ability.</summary>
+    static Ability Conditioned(Ability ability) =>
+        ability switch
+        {
+            LabeledAbility { Ability: var inner } labeled when Conditioned(inner) is { } within => labeled with { Ability = within },
+            SpellAbility { Effect: Conditional { Then: Delayed { When: SpellCastEvent, Effect: CopySpell { NewTargets: not true } copy } delayed, Else: null } conditional } spell =>
+                spell with { Effect = conditional with { Then = delayed with { Effect = copy with { NewTargets = true } } } },
+            _ => null,
+        };
 
     static Effect Join(Effect first, Effect then) =>
         new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. then is Sequence { Steps: var more } ? more : [then]]);
