@@ -5249,7 +5249,7 @@ public static class Interpreter
                 foreach (var voter in voters)
                 {
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
-                    for (var i = 0; i < times; i++)
+                    for (var i = 0; i < times && (i == 0 || game.Decide(new YesNo(game.VoteChooser(voter), "Vote an additional time?")).Yes); i++)
                         foreach (var id in ChooseFromSelector(candidates, game.VoteChooser(voter), ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false, mayPass: candidates is ObjectSelector { UpTo: true }).Take(1))
                             votes.Add(new VoteCast(voter, game.State.Object(id)?.Card.Name ?? id.ToString(), id));
                 }
@@ -5263,11 +5263,13 @@ public static class Interpreter
                 var votes = ImmutableList.CreateBuilder<VoteCast>();
                 foreach (var voter in voters)
                 {
-                    // "While voting, you may vote an additional time" (Ballot Broker): one more vote for each such permanent.
+                    // "While voting, you may vote an additional time" (Ballot Broker): one more vote for each such permanent, or none.
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
                     for (var i = 0; i < times; i++)
                     {
-                        var pick = game.Decide(new ChooseOne(game.VoteChooser(voter), vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", vote.Options.ToImmutableList()));
+                        var pick = game.Decide(new ChooseOne(game.VoteChooser(voter), vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", i == 0 ? [.. vote.Options] : [.. vote.Options, "Don't vote again"]));
+                        if (i > 0 && pick.Index == vote.Options.Count)
+                            break;
                         votes.Add(new VoteCast(voter, vote.Options[Math.Clamp(pick.Index, 0, vote.Options.Count - 1)]));
                     }
                 }
