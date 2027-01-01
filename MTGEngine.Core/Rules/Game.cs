@@ -5450,6 +5450,7 @@ public sealed partial class Game
         // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger": the attackers' own triggers.
         HashSet<PendingTrigger> fromAttacking = new(ReferenceEqualityComparer.Instance);
         Dictionary<PendingTrigger, DamageDealt> ofDamage = new(ReferenceEqualityComparer.Instance);
+        DamageDealt hurt = null;
         // 603.10a: permanents that left the battlefield earlier in the same event (one resolution, or one check of the state-based
         // actions), as each was just before it left.
         List<(GameObject Object, GameState Before)> leftTogether = [];
@@ -5527,7 +5528,10 @@ public sealed partial class Game
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
             triggered.AddRange(Triggers.OfThoseBuriedWith(pending, at));
-            if (evt is DamageDealt damage)
+            // (What a player loses and gets by damage follows it at once: the life, the poison counters.)
+            if (evt is DamageDealt { Target.IsPlayer: true } hurting)
+                hurt = hurting;
+            if ((evt as DamageDealt ?? (evt is LifeChanged { Delta: < 0, Reason: "damage", Player: var loser } && hurt?.Target.Player == loser || evt is PoisonChanged { Delta: > 0, Player: var poisoned } && hurt?.Target.Player == poisoned ? hurt : null)) is { } damage)
                 foreach (var t in fromEvent)
                     ofDamage[t] = damage;
             if (evt is ZoneMoved { To: Zone.Battlefield })

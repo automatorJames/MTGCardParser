@@ -22,7 +22,7 @@ public sealed partial class Game
     /// Makes one trigger of those that <paramref name="triggered"/> has for damage dealt at one time (<paramref name="damage"/>: the damage each
     /// is about), with its whole amount: all the combat damage of a step dealt to one creature or player, or by one creature
     /// ("whenever this creature deals combat damage", "whenever an instant or sorcery spell you control deals damage"); of other damage, what several sources deal it. (One source's damage twice in a
-    /// resolution is dealt one after the other: twice.) What makes an ability trigger an additional time does so once for it all too.
+    /// resolution is dealt one after the other: twice.) The life lost to such damage is lost at one time as well, and the poison counters it gives are given so. What makes an ability trigger an additional time does so once for it all too.
     /// </summary>
     static void PutDamageTogether(List<PendingTrigger> triggered, IReadOnlyDictionary<PendingTrigger, DamageDealt> damage)
     {
@@ -33,7 +33,7 @@ public sealed partial class Game
             var trigger = triggered[i];
             if (!damage.TryGetValue(trigger, out var dealt))
                 continue;
-            var taken = OnBeingDealtDamage(trigger.Ability.Trigger);
+            var taken = OnBeingDealtDamage(trigger.Ability.Trigger) || trigger.Ability.Trigger is PlayerEvent { Event: "LosesLife" } or EffectEvent { Effect: PutCounters };
             if (!taken && (trigger.Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } and not ObjectEvent { Events: ["DealsDamage"], Other: null, Exactly: null } || trigger is { Bound: null, Delayed: null }))
                 continue;
             var key = (trigger.Source.Id, trigger.Ability, trigger.Bound, taken ? dealt.Target : (TargetRef?)null, trigger.Delayed?.Id);
