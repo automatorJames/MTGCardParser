@@ -610,6 +610,10 @@ public static partial class Triggers
             return null;
         if (trigger.Subject is ObjectSelector { Count: Special { Kind: "OneOrMore" } })
             return new Matched(true, by, bounds[0]);
+        // ("Whenever you and/or at least one permanent you control becomes the target": once for a spell, whatever it's aimed at, Leyline of Combustion.)
+        if (trigger.Subject is Union { Conjunction: Connective.AndOr })
+            return new Matched(true, by, bounds.Count > 0 ? bounds[0] : null);
+
         var all = bounds.Select(x => (ObjectId?)x).Concat(Enumerable.Repeat((ObjectId?)null, players)).ToImmutableList();
         return new Matched(true, by, all[0], Others: all.Count == 1 ? null : Enumerable.Repeat(by, all.Count - 1).ToImmutableList()) { OtherBounds = all.Count == 1 ? null : all.RemoveAt(0) };
     }
