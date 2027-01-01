@@ -737,6 +737,11 @@ public static partial class Resolver
         // "You may choose new targets for target instant or sorcery spell. Then copy that spell" (Wild Ricochet): the one targeted, its targets changed or not.
         if (filter.Kinds is [{ Vocabulary: "CopiedSpell", Value: "ThatSpell" }] && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 } && ctx.TriggerSubject is null)
             return ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => x.Object.Value).Distinct().Where(id => ctx.State.Object(id) is { Zone: Zone.Stack }).ToImmutableList();
+        // "Whenever a player casts a spell that targets Speedball, he gets +2/+2 until end of turn. You may choose new targets for that spell":
+        // the spell that set the trigger off, and not what was done something to since.
+        if (filter.Kinds is [{ Value: "ThatSpell" }] && ctx.TriggerSubject is { IsObject: true } thatSpell && ctx.State.Object(thatSpell.Object.Value) is { Zone: Zone.Stack }
+            && ctx.Last?.Any(x => x.IsObject && ctx.State.Object(x.Object.Value) is { Zone: Zone.Stack }) != true)
+            return [thatSpell.Object.Value];
         // "The copy", "the copies": what the step before made.
         if (filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true)
             return (ctx.Last ?? ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
