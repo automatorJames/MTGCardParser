@@ -3078,14 +3078,16 @@ public static class Interpreter
                         attachTo = game.ChooseHost(each, [obj with { Controller = under ?? obj.Controller }], ctx, under) is [var mine, ..] ? mine : null;
                     // 303.4f: an aura put onto the battlefield without being cast goes onto something it could enchant: the host
                     // the effect names, else one its controller chooses (Game.ChooseEnteringHost). With none, it stays where it is.
-                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown && !faceDown && change.States?.Contains(Game.NonAura) != true)
+                    // (Returned transformed, it is its back face that is an aura, Accursed Witch's, or none any more, Skin Invasion's.)
+                    var enters = change.States?.Contains("Transformed") == true && obj.Card.Back is { } otherFace ? obj with { Card = otherFace } : obj;
+                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && enters.Card.IsAura && !obj.FaceDown && !faceDown && change.States?.Contains(Game.NonAura) != true)
                     {
                         if (attachTo is null && onto is null)
-                            (attachTo, attachToPlayer) = game.ChooseEnteringHost(obj, under ?? obj.Controller);
+                            (attachTo, attachToPlayer) = game.ChooseEnteringHost(enters, under ?? obj.Controller);
                         // "Put it onto the battlefield attached to that player" (a curse searched for).
                         else if (attachTo is null && onto is PlayerSelector cursed && Resolver.Players(cursed, ctx) is [var enchantedPlayer, ..])
                             attachToPlayer = enchantedPlayer;
-                        if (attachTo is { } enchanting ? game.State.Object(enchanting) is not { } enchanted || !game.CouldEnchant(obj, enchanted, under) : attachToPlayer is null)
+                        if (attachTo is { } enchanting ? game.State.Object(enchanting) is not { } enchanted || !game.CouldEnchant(enters, enchanted, under) : attachToPlayer is null)
                         {
                             stayed.Add(id);
                             continue;
