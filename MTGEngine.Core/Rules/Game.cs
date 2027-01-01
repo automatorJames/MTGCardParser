@@ -3145,6 +3145,8 @@ public sealed partial class Game
         || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect)
         // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower), read as
         // a choice of the two.
+        // "Add one mana of that color unless any player pays {1}" (Rhystic Cave).
+        || effect is UnlessPaid { Effect: AddMana }
         || effect is Conditional { Then: var then, Else: var otherwise } && IsManaEffect(then) && (otherwise is null || IsManaEffect(otherwise));
 
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
