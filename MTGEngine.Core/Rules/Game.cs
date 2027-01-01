@@ -3243,6 +3243,17 @@ public sealed partial class Game
         || effect is UnlessPaid { Effect: AddMana }
         || effect is Conditional { Then: var then, Else: var otherwise } && IsManaEffect(then) && (otherwise is null || IsManaEffect(otherwise));
 
+    /// <summary>
+    /// Whether an activated ability is a mana ability: not one that moves cards to or from a library (605.1a), by its cost ("{t}, mill a card: add {c}")
+    /// or its effect ("add {u}{b}. draw a card"). That one uses the stack.
+    /// </summary>
+    public static bool IsManaAbility(ActivatedAbility ability)
+    {
+        return IsManaEffect(ability.Effect) && !ability.Costs.Any(x => x is ActionCost { Action: var paid } && MovesLibraryCards(paid)) && !MovesLibraryCards(ability.Effect);
+
+        static bool MovesLibraryCards(Effect effect) => effect is MTGRulesIR.Model.Draw or Mill || effect is Sequence { Steps: { } steps } && steps.Any(MovesLibraryCards);
+    }
+
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
     bool AbilityIs(Qualifier kind, GameObject source, Effect effect)
     {
@@ -3922,7 +3933,7 @@ public sealed partial class Game
         }
         // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
         int? removedByCost = ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removed) ? removed : null;
-        if (IsManaEffect(effect) && targets.Count == 0)
+        if (IsManaAbility(ability with { Effect = effect }) && targets.Count == 0)
         {
             // "Add {r}. When you do, this creature deals 1 damage to each opponent" (Rubble Rouser): the mana now, the rest a trigger that waits.
             var reflexive = effect is Sequence { Steps: { } written } ? written.OfType<WhenDone>().Where(x => x.If is null).ToList() : [];
@@ -7337,7 +7348,7 @@ public sealed partial class Game
         for (var round = 0; round < 12 && !ManaPayment.CanPay(State, payer, cost, purpose: purpose); round++)
         {
             var mana = LegalActions(payer).Where(x => x is ActivateAbility a && State.Object(a.Source) is { } source
-                && Characteristics.AbilitiesOf(State, source).ElementAtOrDefault(a.Index) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect)).ToList();
+                && Characteristics.AbilitiesOf(State, source).ElementAtOrDefault(a.Index) is ActivatedAbility ability && IsManaAbility(ability)).ToList();
             if (mana.Count == 0)
                 return;
             ImmutableList<LegalAction> actions = [new PassPriority(), .. mana];

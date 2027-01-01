@@ -872,8 +872,8 @@ public sealed record Characteristics(
             var keeping = false;
             foreach (var ability in abilities)
             {
-                if (ability is ActivatedAbility { Effect: var made })
-                    keeping = Game.IsManaEffect(made);
+                if (ability is ActivatedAbility made)
+                    keeping = Game.IsManaAbility(made);
                 else if (ability is not (ActivationLimits or StaticAbility { Effect: ManaRestriction }))
                     keeping = false;
                 if (keeping)
@@ -1735,7 +1735,7 @@ public sealed record Characteristics(
         // "Has all activated abilities of lands your opponents control except mana abilities", each with the limits stated after it.
         if (gained.Category == ActivatedNonMana)
             return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities.SelectMany((ability, i) =>
-                ability is ActivatedAbility activated && !Game.IsManaEffect(activated.Effect)
+                ability is ActivatedAbility activated && !Game.IsManaAbility(activated)
                     ? x.Card.Abilities.Skip(i + 1).TakeWhile(next => next is ActivationLimits).Prepend(ability) : [])).ToList();
         return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities.Concat(OfLandTypes(state, x))).Where(x => gained.Category switch
         {

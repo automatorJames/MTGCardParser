@@ -571,7 +571,7 @@ public static class Filters
                 (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) switch
                 {
                     LoyaltyAbility => true,
-                    ActivatedAbility activated => !Game.IsManaEffect(activated.Effect),
+                    ActivatedAbility activated => !Game.IsManaAbility(activated),
                     _ => false,
                 }),
             // "Nonlands with activated abilities": any, mana abilities too.
@@ -582,7 +582,7 @@ public static class Filters
                 (traits?.Abilities ?? obj.Card.Abilities).Count(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility) >= 2,
             "AbilityPresence" when qualifier.Quality == ManaAbility =>
                 traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
-                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)
+                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility made && Game.IsManaAbility(made)
                     // A triggered mana ability is one too (605.1b: Gauntlet of Power).
                     || x is TriggeredAbility triggered && ManaPayment.IsManaTrigger(triggered)),
             "AbilityPresence" when qualifier.Quality == TapActivatedAbility =>

@@ -2060,12 +2060,14 @@ public sealed class Parcel007Tests : CardPlay
     }
 
     [Fact]
-    public void Darkwater_Egg_makes_its_mana_and_draws_at_once()
+    public void Darkwater_Egg_makes_its_mana_and_draws_by_way_of_the_stack()
     {
         var game = Start();
         var it = Play(game, "Darkwater Egg", "{1}");
-        Assert.Null(Makes(game, it, mana: "{1}"));
-        Assert.Equal(("UB", 1, Zone.Graveyard), (Makes(game, it, mana: "{2}"), Hand(game), In(game, it)));
+        Pay(game, it, "{2}{T}", settle: false);
+        Assert.Equal((1, 0, 0, Zone.Graveyard), (game.State.Stack.Count, game.P0().Pool.Total, Hand(game), In(game, it)));
+        Settle(game);
+        Assert.Equal((1, 1, 2, 1), (game.P0().Pool.Of(Color.Blue), game.P0().Pool.Of(Color.Black), game.P0().Pool.Total, Hand(game)));
     }
 
     [Theory]
