@@ -5559,14 +5559,10 @@ public static class Interpreter
 
             case CollectEvidence evidence:
             {
-                var total = 0;
                 List<TargetRef> exiled = [];
-                foreach (var card in Game.EvidenceCards(evidence, ctx.Controller, ctx.Source, ctx).OrderByDescending(x => Game.EvidenceValue(evidence, x)).ToList())
+                foreach (var card in game.ChooseEvidence(evidence, ctx))
                 {
-                    if (total >= evidence.Total)
-                        break;
                     game.MoveToZone(card.Id, Zone.Exile);
-                    total += Game.EvidenceValue(evidence, card);
                     exiled.Add(TargetRef.Of(card.Id));
                     // "From among cards exiled with it" (Kylox's Voltstrider): the evidence it collected for its own ability.
                     if (ctx.Source is { } collector && state.Object(collector) is { Zone: Zone.Battlefield } holding && game.State.Object(card.Id) is { Zone: Zone.Exile } clue)
