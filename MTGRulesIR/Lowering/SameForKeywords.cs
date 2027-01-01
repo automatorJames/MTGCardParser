@@ -4,7 +4,7 @@ namespace MTGRulesIR.Lowering;
 
 /// <summary>
 /// "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for fear, first strike, …" (Cairn
-/// Wanderer): it has each of them that such a card has (<see cref="SharesKeywords"/>). "Creatures you control gain flying until end of turn if a
+/// Wanderer): it has each of them that such a card has (<see cref="SharesKeywords"/>), and so for "a card exiled with this creature". "Creatures you control gain flying until end of turn if a
 /// creature you control has flying. The same is true for …" (Odric, Lunarch Marshal): the same step again for each of them.
 /// </summary>
 public static class SameForKeywords
@@ -22,8 +22,8 @@ public static class SameForKeywords
 
     static Ability Joined(Ability first, IReadOnlyList<KeywordInstance> more) => first switch
     {
-        StaticAbility { Effect: Pump { Objects: Self, Power: null, Toughness: null, Duration: null, Remove: false, Keywords: [{ Parameter: null } had] }, While: { } asked }
-            when Asked(asked, had.Keyword) is { } among => new StaticAbility(new SharesKeywords(new Self(), among, [had.Keyword, .. more.Select(x => x.Keyword)])),
+        StaticAbility { Effect: Pump { Objects: { } who, Power: null, Toughness: null, Duration: null, Remove: false, Keywords: [{ Parameter: null } had] }, While: { } asked }
+            when (who is Self || asked is HasKeywordsCondition) && Asked(asked, had.Keyword) is { } among => new StaticAbility(new SharesKeywords(who, among, [had.Keyword, .. more.Select(x => x.Keyword)])),
         TriggeredAbility { Effect: Conditional { Else: null, Then: Pump { Keywords: [{ Parameter: null } given] } pump } step } trigger when Asked(step.If, given.Keyword) is not null =>
             trigger with { Effect = new Sequence([step, .. more.Select(x => step with { If = For(step.If, x.Keyword), Then = pump with { Keywords = [x] } })]) },
         _ => null,
@@ -35,6 +35,8 @@ public static class SameForKeywords
         ThereAre { Objects: ObjectSelector any } => Without(any, keyword),
         Controls { Player: PlayerSelector { Kind: PlayerKind.You } you, Negated: false, Objects: ObjectSelector any } => Without(any, keyword) is { } mine
             ? mine with { Filter = mine.Filter with { Controller = new Controlled(you, "Control") } } : null,
+        // "As long as a card exiled with this creature has flying" (Death-Mask Duplicant): each landwalk and protection of its own comes along.
+        HasKeywordsCondition { Negated: false, Object: ObjectSelector { Quantifier: Quantifier.Any } any, Keywords: [var one] } when one == keyword => any with { Quantifier = Quantifier.All, Binding = null },
         _ => null,
     };
 
