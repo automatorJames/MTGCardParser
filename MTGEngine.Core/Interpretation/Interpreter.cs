@@ -6190,6 +6190,10 @@ public static class Interpreter
                     return ctx;
                 // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
                 // "… can't cause their controller to search their library": the effect's own controller, in a library of their own.
+                // "Search that player's library …, then that player shuffles" (Mimeofacture): whose library it was, and not who controls what was
+                // found in it by then.
+                if (search is { Searcher: Reference whoseLibrary, Ending: Shuffle { Player: Reference whoShuffles } } && whoseLibrary == whoShuffles)
+                    search = search with { Ending = new Shuffle(null) };
                 // "Search that player's library": the player who searches isn't the library's owner.
                 PlayerId? searchedBy = search.By is null ? null : Resolver.Players(search.By, ctx).FirstOrDefault(ctx.Controller);
                 var searching = searchers.Where(x => game.CanSearchLibrary(searchedBy ?? x)
