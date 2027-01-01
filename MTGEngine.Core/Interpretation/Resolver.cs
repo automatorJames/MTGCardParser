@@ -1153,6 +1153,7 @@ public static partial class Resolver
     /// "That player", "their": the players the step before acted on; else the one player the
     /// effect targets ("target opponent loses half their life"), or the player the trigger is about.
     /// </summary>
+
     static ImmutableList<PlayerId> ThatPlayer(EffectContext ctx)
     {
         if (ctx is null)
@@ -1243,6 +1244,10 @@ public static partial class Resolver
         }
         if (SpellTargetNamed(reference, ctx) is { } targetedByIt)
             return targetedByIt;
+        // "Whenever you cast your first spell each turn, choose an opponent at random. … to that player" (Vial Smasher), "at the beginning of
+        // your upkeep, choose a player at random. That player exiles …" (Wildfire Devils): the one chosen, not whom the trigger is about.
+        if (ctx.Acting is null && reference is { Binding: null, Text: "that player" or "that player's" or "that opponent" } && ctx.Binds.TryGetValue(ChosenPlayer, out var drawnOrPicked))
+            return drawnOrPicked;
         // "Defending player exiles two permanents they control": in what a player does, that player.
         // ("Target player chooses three cards from their hand and puts them on top of their library": "them" after a choice of
         // cards is those cards.)

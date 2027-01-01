@@ -1344,7 +1344,7 @@ public static class Interpreter
                         : each && source is { } worn && portion.To is ObjectSelector { Quantifier: Quantifier.Attached } ? (game.State.Object(worn)?.AttachedTo is { } wearer ? [TargetRef.Of(wearer)] : [])
                         // "… to the other": of two that each deal damage, the one that isn't dealing.
                         : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
-                        : Resolver.Targets(portion.To, ctx);
+                        : OneOfTheTwo.Of(portion.To, ctx) ?? Resolver.Targets(portion.To, ctx);
                     // "It deals that much damage to each other creature and each player": other than what deals it, where
                     // that isn't the effect's own source (which "other" is read against).
                     if (source is { } otherThan && otherThan != ctx.Source && (portion.To is ObjectSelector { Other: true } || portion.To is Union { Members: var members } && members.Any(m => m is ObjectSelector { Other: true })))
@@ -8400,6 +8400,7 @@ public static class Interpreter
                 game.Emit(new ChoiceMade(chooser, "Player", state.Player(drawn).Name));
                 if (ctx.Source is { } randomHolder)
                     game.Emit(new ChoiceRecorded(randomHolder, "Player", drawn.Value.ToString()));
+                ctx.Binds[Resolver.ChosenPlayer] = [TargetRef.Of(drawn)];
                 return ctx with { Last = [TargetRef.Of(drawn)] };
             }
             if (kind is "Opponent" or "Player")
@@ -8413,6 +8414,7 @@ public static class Interpreter
                 var picked = opponents.Count == 1 ? opponents[0] : opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
+                ctx.Binds[Resolver.ChosenPlayer] = [TargetRef.Of(picked)];
                 return ctx with { Last = [TargetRef.Of(picked)] };
             }
             // "You and an opponent each choose a card name": each in turn from names they know, the second kept beside the first.
