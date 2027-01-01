@@ -4538,7 +4538,8 @@ public static class Interpreter
 
             case TurnFace turn:
             {
-                var turning = Resolver.Objects(turn.Objects, ctx);
+                // "You may turn a face-down creature you control face up" (Ugin's Mastery, Bustle): one of them, and not all.
+                var turning = Resolver.ForEffect(turn.Objects, ctx);
                 foreach (var id in turning)
                     if (turn.Direction is "Up" or "FaceUp" && game.State.Object(id) is { Zone: Zone.Exile })
                         game.Emit(new TurnedFace(id, FaceDown: false));
