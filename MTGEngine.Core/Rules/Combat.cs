@@ -109,43 +109,7 @@ public sealed partial class Game
         _attackersThisCombat = true;
         Emit(new AttackersDeclared(active, attackers, attackers.ToImmutableDictionary(id => id, id => targets[id])));
         AsTheyAttack(attackers, active);
-        FormBand(attackers);
-    }
-
-    /// <summary>
-    /// Banding: the attackers with banding attack as one band, with up to one attacker without it (the strongest, whose damage
-    /// the band then shields); the band is blocked as a group and its controller assigns the blockers' damage among it.
-    /// </summary>
-    /// <summary>The keyword "bands with other legendary creatures" (Mountain Stronghold).</summary>
-    public const string BandsWithOtherLegendary = "BandsWithOtherLegendaryCreatures";
-
-    /// <summary>The keyword "bands with other creatures named [name]", the name's words run together after it (Master of the Hunt).</summary>
-    public const string BandsWithOtherNamed = "BandsWithOtherNamed";
-
-    void FormBand(ImmutableList<ObjectId> attackers)
-    {
-        var banding = attackers.Where(id => State.Object(id) is { } attacker && Characteristics.Of(State, attacker).HasKeyword("Banding")).ToList();
-        // "Bands with other legendary creatures": with one attacker that has it, the legendary attackers attack as one band.
-        if (banding.Count == 0 && attackers.Any(id => State.Object(id) is { } with && Characteristics.Of(State, with).HasKeyword(BandsWithOtherLegendary))
-            && attackers.Where(id => State.Object(id) is { } legend && Characteristics.Of(State, legend).Supertypes.Contains("Legendary")).ToList() is { Count: >= 2 } legends)
-        {
-            Emit(new BandFormed(legends.ToImmutableList()));
-            return;
-        }
-        // "Bands with other creatures named Wolves of the Hunt" (BandsWithOtherNamedWolvesOfTheHunt): the attackers so named band.
-        if (banding.Count == 0 && attackers.Select(id => State.Object(id) is { } with ? Characteristics.Of(State, with).Keywords.FirstOrDefault(k => k.StartsWith(BandsWithOtherNamed, StringComparison.Ordinal)) : null)
-                .FirstOrDefault(k => k is not null) is { } named
-            && attackers.Where(id => State.Object(id) is { } one && BandsWithOtherNamed + CardDefinition.Normalize(one.Card.Name) == named).ToList() is { Count: >= 2 } namesakes)
-        {
-            Emit(new BandFormed(namesakes.ToImmutableList()));
-            return;
-        }
-        if (banding.Count == 0 || attackers.Count < 2)
-            return;
-        var other = attackers.Where(id => !banding.Contains(id)).Select(State.Object).Where(x => x is not null).OrderByDescending(x => Characteristics.Of(State, x).Power).FirstOrDefault();
-        var members = other is null ? banding : [.. banding, other.Id];
-        if (members.Count >= 2)
-            Emit(new BandFormed(members.ToImmutableList()));
+        FormBand(attackers, active);
     }
 
     /// <summary>"You may exert this creature as it attacks": asked for each attacker with such a line, as the attack is declared; its "when you do" is a trigger (Triggers.For).</summary>
@@ -1066,6 +1030,13 @@ public sealed partial class Game
                 continue;
             }
 
+            // Blocked by a creature with banding: the defending player divides its damage among the creatures blocking it, and none tramples over.
+            if (DividedByTheBanded(blockers))
+            {
+                assignments.AddRange(DividedAmongTheBanded(attacker, blockers, power));
+                continue;
+            }
+
             // "Rather than the attacking player, you assign the combat damage of each creature attacking you. You can divide that
             // creature's combat damage as you choose among any of the creatures blocking it": the defending player divides it, each
             // blocker but the last given what they choose (with trample, at least lethal to each, the rest to what it attacks).
@@ -1103,12 +1074,11 @@ public sealed partial class Game
             var attacked = blocker.BlockingAll.Select(state.Object).Where(x => x is { Attacking: true }).ToList();
             if (CombatDamageOf(traits) <= 0 || attacked.Count == 0)
                 continue;
-            // Banding: the attacking player assigns a blocker's damage among the band it blocks; here all of it to the member they choose.
-            if (attacked.Count > 1 && state.BandList.FirstOrDefault(b => attacked.Any(a => b.Contains(a.Id))) is { } band)
+            // Banding: the attacking player divides the damage of a blocker among the creatures it blocks.
+            if (DividedByTheBanded(attacked))
             {
-                var members = attacked.Where(a => band.Contains(a.Id)).Select(a => TargetRef.Of(a.Id)).ToImmutableList();
-                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Choose which of your band takes {blocker.Card.Name}'s combat damage", members, 1, 1)).Targets?.Where(members.Contains).Select(x => (TargetRef?)x).FirstOrDefault() ?? members[0];
-                attacked = attacked.Where(a => a.Id == picked.Object.Value).ToList();
+                assignments.AddRange(DividedAmongTheBanded(blocker, attacked, CombatDamageOf(traits)));
+                continue;
             }
             // A creature blocking several attackers divides its damage among them in the same way.
             Divided(blocker, traits, attacked, CombatDamageOf(traits), keepsRest: true);
