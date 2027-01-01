@@ -615,12 +615,17 @@ public sealed partial class Game
         };
     }
 
-    /// <summary>"Draw a card at the beginning of the next turn's upkeep" (Heal), "discard three cards at the beginning of the next end step" (Ideas Unbound): about no object, whatever the spell did to one before.</summary>
+    /// <summary>
+    /// "Draw a card at the beginning of the next turn's upkeep" (Heal), "discard three cards at the beginning of the next end step" (Ideas Unbound): about no object, whatever the spell did to one before.
+    /// So are "pay {2}{G}{G}. If you don't, you lose the game" (Summoner's Pact, once the creature it found was cast) and "exile seven cards from your graveyard" (False Memories).
+    /// </summary>
     static bool AboutPlayersAlone(Effect effect) =>
-        effect is MTGRulesIR.Model.Draw or MTGRulesIR.Model.Discard or GainLife or LoseLife or CreateTokens
+        effect is MTGRulesIR.Model.Draw or MTGRulesIR.Model.Discard or GainLife or LoseLife or CreateTokens or GameOutcome
+            or Sequence { Steps: [PayCost, Conditional { If: OutcomeCondition, Then: GameOutcome, Else: null }] }
+            or Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Filter: { Zone.Zone: nameof(Zone.Graveyard), With: null or { Count: 0 }, Qualifiers: null or { Count: 0 } } } }
         && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).All(x => x is not Selector || x is PlayerSelector { Kind: PlayerKind.You or PlayerKind.EachPlayer or PlayerKind.EachOpponent, Of: null }
             // ("Where x is the number of lands you control at that time", Hazezon Tamar, gone by then.)
-            || x is ObjectSelector { Quantifier: Quantifier.All });
+            || x is ObjectSelector { Quantifier: Quantifier.All } || effect is Exile { Objects: var named } && ReferenceEquals(x, named));
 
     void ForgetMovedSubjects(ObjectId moved)
     {
