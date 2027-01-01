@@ -3472,6 +3472,9 @@ public static class Interpreter
                         chosen = game.ChooseSharing(player, hand, count, share.Aspect);
                     else if (upTo && !discard.AtRandom && take > 0)
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 0, take)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? [];
+                    // "Discard any number of cards at random" (Rites of Initiation): how many is the player's choice, which ones isn't.
+                    else if (upTo && take > 0)
+                        chosen = hand.OrderBy(_ => game.Rng.Next()).Take(Math.Clamp(game.Decide(new ChooseNumber(player, "Discard how many cards at random?", 0, take, ctx.Source)).Number, 0, take));
                     else if (oneOrMore && hand.Count > 1)
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 1, hand.Count)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().ToList() is { Count: > 0 } some ? some : hand.Take(1);
                     else if (take >= hand.Count)
