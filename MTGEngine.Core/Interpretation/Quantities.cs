@@ -1855,15 +1855,15 @@ public static class Conditions
             case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
                 return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftNotPromised" }:
-                return ctx.Source is { } ungifted && state.Object(ungifted)?.WasCastWith("GiftPromised") != true;
+                return ctx.Source is { } ungifted && AsCast(state, ungifted)?.WasCastWith("GiftPromised") != true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
-                return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
+                return ctx.Source is { } gifted && AsCast(state, gifted)?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:
-                return ctx.Source is { } evidenced && state.Object(evidenced)?.WasCastWith("EvidenceCollected") == true;
+                return ctx.Source is { } evidenced && AsCast(state, evidenced)?.WasCastWith("EvidenceCollected") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "TributeNotPaid" }:
-                return ctx.Source is { } untributed && state.Object(untributed)?.Chosen("Tribute") == "NotPaid";
+                return ctx.Source is { } untributed && Choices.Holder(state, untributed)?.Chosen("Tribute") == "NotPaid";
             case MTGRulesIR.Model.ChoiceMade { Choice: "TributePaid" }:
-                return ctx.Source is { } tributed && state.Object(tributed)?.Chosen("Tribute") == "Paid";
+                return ctx.Source is { } tributed && Choices.Holder(state, tributed)?.Chosen("Tribute") == "Paid";
             // "If khans was chosen": an option recorded on the source as it entered (ChooseOption).
             case MTGRulesIR.Model.ChoiceMade made:
                 return ctx.Source is { } chooser && state.Object(chooser)?.Choices?.ContainsValue(made.Choice) == true;
@@ -1944,6 +1944,11 @@ public static class Conditions
                 return null;
         }
     }
+
+    /// <summary>The object whose cast is asked about: as it is, or, gone since it was a permanent or a spell, as it last was one.</summary>
+    static GameObject AsCast(GameState state, ObjectId id) =>
+        state.Object(id) is not { } now || now.Zone is Zone.Battlefield or Zone.Stack ? state.Object(id)
+            : new[] { state.LastOnStackOf(id), state.LastKnownOf(id) }.FirstOrDefault(x => x is not null && x.ZoneChangeCount == now.ZoneChangeCount - 1) ?? now;
 
     /// <summary>Whether a spell was cast during the phase named: a main phase of its caster's turn, or a turn of someone's (Casting records which).</summary>
     /// <summary>Whether <paramref name="obj"/> was cast, from where and when <paramref name="wasCast"/> says (what it negates aside).</summary>
