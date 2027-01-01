@@ -1746,7 +1746,9 @@ public static class Conditions
                     && (ReferenceEquals(first, inZone) || first is Or { Conditions: var either } && either.Any(x => ReferenceEquals(x, inZone))))
                     return false;
                 return objects.Count == 0 ? (inZone.Object is Reference or PinnedObjects ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
-                    && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x)));
+                    && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x))
+                        // "If this card is exiled with an egg counter on it" (Darigaaz Reincarnated, All Hallow's Eve): not exiled otherwise.
+                        && (inZone.Place.WithCounters is not { Kind: { } marked } with || x.CountersOf(marked) >= (Quantities.Evaluate(with.Count, ctx) ?? 1)));
             }
             case DuringCombatNumber { Number: var numbered }:
                 return Game.IsCombatStep(state.Step) && Game.CombatsBegun(state) == numbered;
