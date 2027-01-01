@@ -4817,6 +4817,11 @@ public static class Interpreter
                 return Execute(let.Effect, ctx with { X = value.Value }) with { X = ctx.X };
             }
 
+            // "You choose a nonland card from it for each card discarded this way. That player discards those cards" (Last Rites): so many different
+            // ones chosen together, and none of them where none was discarded.
+            case ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those } }, Effect: ChooseCards { Count: Fixed { Value: 1 }, UpTo: false, From: not null } chooseEach } choosing:
+                return Quantities.Evaluate(choosing.Count, ctx) is > 0 and var chosenInAll ? Execute(chooseEach with { Count = new Fixed(chosenInAll) }, ctx) : ctx with { Affected = [], Last = [], Chosen = [] };
+
             // "For each creature target player controls, create a token that's a copy of that creature": once for each, about it.
             // "For each color among permanents you control, add one mana of that color": one of each of those colors.
             case ForEachOf { Count: DistinctCount { Aspect: "Color" or "Colors", Among: { } colored }, Effect: AddMana { Options: [ManaChoice { Choice: "ThatColor" } ofEach] } }:
