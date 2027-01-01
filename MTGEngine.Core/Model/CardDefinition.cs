@@ -761,6 +761,15 @@ public sealed record CardDefinition(
                 list.RemoveAt(i);
                 continue;
             }
+            // "{1}{b}: Choose a color. Whenever this creature becomes blocked by a creature of that color this turn, destroy that creature" (Zombie Boa):
+            // no ability of the card's own, but one set up for the turn.
+            if (list[i - 1] is ActivatedAbility thenOn && list[i] is TriggeredAbility { If: null, Trigger: CombatEncounterEvent met } meets
+                && line.Text is { } said && System.Text.RegularExpressions.Regex.IsMatch(said, @"\bwhenever [^.,]*\bblock(s|ed)\b[^.,]* this turn,", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                list[i - 1] = thenOn with { Effect = new Sequence([thenOn.Effect, new Lasting(new Delayed(met, meets.Effect), new ThisTurn())]) };
+                list.RemoveAt(i);
+                continue;
+            }
             if (list[i] is not TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn" } when } trigger
                 || (when.Subject as Reference ?? when.Other as Reference) is not { Binding: { } binding } named)
                 continue;

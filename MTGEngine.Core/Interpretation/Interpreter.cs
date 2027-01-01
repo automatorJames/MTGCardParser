@@ -1069,6 +1069,16 @@ public static class Interpreter
                         : x is Related { Relation: Relation.DealtDamageBy, To: Reference dealer } dealtBy ? dealtBy with { To = new PinnedObjects(Resolver.Objects(dealer, ctx)) } : x),
                 };
                 scoped = scoped with { When = DamagedThisWay.Fixed(scoped.When, ctx), Effect = AsManyAsWerePut(scoped.Effect, ctx) };
+                // "Choose a color. Whenever this creature becomes blocked by a creature of that color this turn" (Zombie Boa): the color chosen now, whatever
+                // is chosen after it.
+                if (scoped.When is CombatEncounterEvent { Other: ObjectSelector { Filter: { With: { } ofColor } met } whom } meeting
+                    && ofColor.OfType<OfChosen>().FirstOrDefault(x => x is { Characteristic: "OfThatColor", Negated: false }) is { } thatColor
+                    && Choices.ChosenColors(ctx.Source is { } chosenBy ? state.Object(chosenBy) : null).ToList() is [var colorNow])
+                    scoped = scoped with { When = meeting with { Other = whom with { Filter = met with
+                    {
+                        With = ofColor.Where(x => !ReferenceEquals(x, thatColor)).ToList(),
+                        Qualifiers = [.. met.Qualifiers ?? [], new Qualifier(colorNow.ToString(), Vocabulary: "ManaColor")],
+                    } } } };
                 // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.When).Any(x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer })
                     && Resolver.Players(new PlayerSelector(PlayerKind.DefendingPlayer), ctx).FirstOrDefault(ctx.Controller) is var defending)
