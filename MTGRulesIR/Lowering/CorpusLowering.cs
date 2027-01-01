@@ -550,6 +550,8 @@ public sealed class CorpusLowering
         abilities = abilities.Select(TokensOwn.Restore).ToList();
         // "A card from each graveyard", "otherwise, scry 2, then draw two cards", "if this spell was cast from a graveyard, exile it" (SaidInTurn).
         abilities = SaidInTurn.Restore(abilities, line.SourceText.FormattedText);
+        // "Each player puts a vow counter on a creature they control and sacrifices the rest" (KeepsTheOne).
+        abilities = KeepsTheOne.Restore(abilities);
         // "If it has seven or more ember counters on it, remove them", "if they don't, they can't attack you" (WhatTheConditionAsked).
         abilities = WhatTheConditionAsked.Restore(abilities, line.SourceText.FormattedText);
         var byHand = _overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written);
