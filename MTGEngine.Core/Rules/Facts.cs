@@ -37,8 +37,8 @@ sealed class CardFacts
     /// <summary>The color it asks about having been spent to cast it, and how much of it.</summary>
     public readonly (Color Color, int Amount)[] SpentWanted;
 
-    /// <summary>What casting it asks to be paid by waterbending (ManaPayment.WaterbendIn): so much, and so many times its X.</summary>
-    public readonly int Waterbent, WaterbentX;
+    /// <summary>What casting it asks to be paid by waterbending (ManaPayment.WaterbendIn): so much, so many times its X, and so much where its caster chooses to.</summary>
+    public readonly int Waterbent, WaterbentX, MayWaterbend;
 
     /// <summary>It changes what permanents tapped for mana produce; it adds to it when they are tapped.</summary>
     public readonly bool ChangesMana, AddsMana;
@@ -71,6 +71,7 @@ sealed class CardFacts
         SpentWanted = ManaPayment.SpentWanted(card);
         Waterbent = ManaPayment.WaterbentBy(card);
         WaterbentX = ManaPayment.WaterbentXBy(card);
+        MayWaterbend = ManaPayment.MayWaterbendBy(card);
         TriggersInExile = Triggers.HasSuspendedTriggers(card) || card.Abilities.OfType<TriggeredAbility>().Any(Triggers.WorksFromExile);
         ChangesMana = statics.Any(x => x.Effect is ManaProductionChange);
         AddsMana = card.Abilities.OfType<TriggeredAbility>().Any(ManaPayment.IsManaTrigger);

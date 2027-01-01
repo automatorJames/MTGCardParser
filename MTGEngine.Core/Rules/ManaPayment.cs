@@ -881,8 +881,8 @@ public static class ManaPayment
 
     /// <summary>
     /// How much of what is paid for is a waterbend cost, which tapped artifacts and creatures help pay: all of an ability's mana,
-    /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says, or the X it is cast for ("you may waterbend"
-    /// isn't told apart from the rest of the spell's cost, so it's paid in mana).
+    /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says ("you may waterbend {6}", where it does), or the X
+    /// it is cast for.
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
@@ -890,7 +890,8 @@ public static class ManaPayment
             return purpose.Bends;
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
-        return purpose?.Spell is { } spell && CardFacts.Of(spell.Card) is var facts ? facts.Waterbent + facts.WaterbentX * purpose.X : 0;
+        return purpose?.Spell is { } spell && CardFacts.Of(spell.Card) is var facts
+            ? facts.Waterbent + facts.WaterbentX * purpose.X + (spell.CastWith?.Contains(Game.WaterbentOption) == true ? facts.MayWaterbend : 0) : 0;
     }
 
     static IEnumerable<PayMana> Bent(Cost cost) => cost switch
@@ -903,6 +904,10 @@ public static class ManaPayment
     internal static int WaterbentBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic);
 
     internal static int WaterbentXBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).X);
+
+    /// <summary>"You may waterbend {6}": what it asks for where it is paid.</summary>
+    internal static int MayWaterbendBy(CardDefinition card) => Game.AdditionalCostsOf(card).OfType<ActionCost>().Select(x => x.Action).OfType<Optional>()
+        .Sum(x => x.Effect is KeywordAction { Actions: [{ Keyword: "Waterbend", Cost: PayMana mana }] } ? ManaCost.Parse(string.Concat(mana.Symbols)).Generic : 0);
 
     /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>
     static int TapPainOf(Characteristics traits) =>

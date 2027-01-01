@@ -43,7 +43,7 @@ public sealed partial class Game
     static bool RidesAbilities(ManaSpentRider rider) => rider.On is ObjectSelector { Filter.Kinds: [{ Vocabulary: "StackAbilityKind", Value: "SpellOrAbility" }] };
 
     /// <summary>A spell cast paying its optional waterbend cost.</summary>
-    const string WaterbentOption = "Waterbent";
+    internal const string WaterbentOption = "Waterbent";
 
     HashSet<string> FloatingManaFrom(PlayerId player) =>
         State.Player(player).Pool.IsEmpty ? [] : _floatingManaKinds.Where(x => x.Player == player).Select(x => x.Kind).ToHashSet();
@@ -84,9 +84,14 @@ public sealed partial class Game
     /// <summary>The permanents being sacrificed for the spell's own reduction, which make none of its mana: a Treasure is spent once, for one or the other.</summary>
     ImmutableHashSet<ObjectId> _heldForCost;
 
-    /// <summary>The spell as it is being paid for: kicked, where a kicker is among its <paramref name="options"/>, for mana "only to cast kicked spells".</summary>
+    /// <summary>
+    /// The spell as it is being paid for: kicked, where a kicker is among its <paramref name="options"/>, for mana "only to cast kicked spells";
+    /// with its optional waterbend cost, which artifacts and creatures tapped help pay (ManaPayment.WaterbendIn).
+    /// </summary>
     static GameObject PaidAs(GameObject spell, IEnumerable<string> options) =>
-        options.Contains("Kicked") ? spell with { CastWith = (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("Kicked") } : spell;
+        options.Where(x => x is "Kicked" or WaterbentOption).ToList() is { Count: > 0 } paid ? spell with { CastWith = (spell.CastWith ?? ImmutableHashSet<string>.Empty).Union(paid) } : spell;
+
+    static bool Waterbends(Cost cost) => cost is KeywordCost { Keyword.Keyword: "Waterbend" } or ActionCost { Action: KeywordAction { Actions: [{ Keyword: "Waterbend" }] } };
 
     ManaPayment.Purpose SpellPurpose(GameObject spell, AlternativeCost cast = null, int x = 0) => new(Spell: spell, Held: _heldForCost, From: cast?.ManaFrom as ObjectSelector) { X = x };
 
@@ -1591,7 +1596,7 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="added"/>'s mana can be paid on top of <paramref name="mana"/>, what the spell being cast costs so far, for some targets it could have.</summary>
     bool AffordsOnTop(Cost added, ManaCost mana, PlayerId player, ObjectId spell) =>
-        ManaIn(added) is var more && (more.IsFree || State.Object(spell) is not { } obj || AffordsMana(obj, player, mana.Plus(more)));
+        ManaIn(added) is var more && (more.IsFree || State.Object(spell) is not { } obj || AffordsMana(Waterbends(added) ? PaidAs(obj, [WaterbentOption]) : obj, player, mana.Plus(more)));
 
     static ManaCost AdditionalManaOf(CardDefinition card) =>
         AdditionalCostsOf(card).Select(KeywordAbilities.CostOf).OfType<PayMana>().Aggregate(ManaCost.Free, (sum, mana) => sum.Plus(ManaCost.Parse(string.Concat(mana.Symbols))));
@@ -2249,7 +2254,7 @@ public sealed partial class Game
                 return State.Player(player).Energy >= energies.Count;
             case PayMana symbols:
                 // (Waterbend {5}: what is tapped to help pays for it as part of this spell.)
-                return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)), purpose: cost is KeywordCost { Keyword.Keyword: "Waterbend" } && State.Object(spell) is { } bent ? new ManaPayment.Purpose(Spell: bent) : null);
+                return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)), purpose: Waterbends(cost) && State.Object(spell) is { } bent ? new ManaPayment.Purpose(Spell: PaidAs(bent, [WaterbentOption])) : null);
             // Paying 0 life is always possible ("3 life more for each target", with none chosen).
             case PayLife life:
                 return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLifeAsCost(player);
