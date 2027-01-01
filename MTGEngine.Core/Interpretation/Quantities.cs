@@ -1349,7 +1349,9 @@ public static class Conditions
                     if (hand.ComparedTo is { } compared)
                     {
                         var comparison = compared.Comparison switch { "More" or "Greater" => Comparison.Greater, "Fewer" or "Less" => Comparison.Less, _ => Comparison.Equal };
-                        return Resolver.Players(compared.Than, ctx).Where(o => o != p).All(o => Filters.Compare(Noted(size, state.Player(o).Hand.Count), comparison, state.Player(o).Hand.Count));
+                        // ("If that player has more cards in hand than each other player": the others are those other than that player.)
+                        var others = compared.Than is PlayerSelector { Kind: PlayerKind.EachOtherPlayer } ? state.PlayersInGame : Resolver.Players(compared.Than, ctx);
+                        return others.Where(o => o != p).All(o => Filters.Compare(Noted(size, state.Player(o).Hand.Count), comparison, state.Player(o).Hand.Count));
                     }
                     return hand.Size switch
                     {
@@ -1446,7 +1448,9 @@ public static class Conditions
                     return asked.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent ? each.All(x => x == true) : each.Any(x => x == true);
                 }
                 var count = Quantities.Evaluate(compare.Count, ctx);
-                var threshold = Quantities.Evaluate(compare.Threshold, ctx);
+                // "If that player has more life than each other player" (Battle Angels of Tyr): than each player other than that one.
+                var threshold = compare is { Count: LifeTotal { Player: { } whose }, Threshold: LifeTotal { Player: PlayerSelector { Kind: PlayerKind.EachOtherPlayer } } } && Resolver.Players(whose, ctx) is [var one]
+                    ? Quantities.Evaluate(compare.Threshold, ctx with { Controller = one }) : Quantities.Evaluate(compare.Threshold, ctx);
                 return count is null || threshold is null ? null : Filters.Compare(count.Value, compare.Comparison, threshold.Value);
             }
             // "If it shares a creature type with this creature" (Leaf-Crowned Elder's kinship), "if it shares a card type with the exiled card":
