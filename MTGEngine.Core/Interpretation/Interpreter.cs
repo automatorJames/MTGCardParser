@@ -199,11 +199,12 @@ public static class Interpreter
         if (game is null || index + 1 >= steps.Count || !AsksWhetherDone(steps[index + 1]))
             return Execute(step, ctx);
         var inner = step;
-        while (inner is LetVariable or Lasting)
-            inner = inner is LetVariable let ? let.Effect : ((Lasting)inner).Effect;
+        // ("Instead return a creature card from your graveyard to the battlefield. If you can't, you lose the game", Out of the Tombs: what is done instead.)
+        while (inner is LetVariable or Lasting or Instead)
+            inner = inner switch { LetVariable let => let.Effect, Lasting lasting => lasting.Effect, _ => ((Instead)inner).Effect };
         switch (inner)
         {
-            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed or BidLife or SecretNumbers:
+            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or OpaqueEffect or Delayed or BidLife or SecretNumbers:
                 return Execute(step, ctx);
             // "If you do, …. If you don't, …": the second asks about what the first did.
             case Conditional when AsksWhetherDone(inner):
