@@ -35,6 +35,10 @@ public static class ThisWay
             if (Unlabeled(abilities[i - 1]) is EffectLine { Effect: Optional { Effect: MayPlayFrom { Among: { } among } } }
                 && abilities[i] is EffectLine { Effect: Optional { Effect: SpendManaAsThough { For: [{ What: ObjectSelector { Quantifier: Quantifier.Those } or Reference } played] } spend } allowed })
                 abilities[i] = new EffectLine(allowed with { Effect = spend with { For = [played with { What = among }] } });
+        // "Turn target creature face down. It's a 2/2 cyberman artifact creature", a spell's two sentences (Cyber Conversion).
+        for (var i = 1; i < abilities.Count; i++)
+            if (abilities[i - 1] is SpellAbility { Effect: TurnFace turn } && abilities[i] is SpellAbility { Effect: Animate shown } after)
+                abilities[i] = after with { Effect = WhileFaceDown(new Sequence([turn, shown]), after).Steps[1] };
         for (var i = 1; i < abilities.Count; i++)
         {
             Ability joined = abilities[i] switch
@@ -95,8 +99,12 @@ public static class ThisWay
     /// </summary>
     static Sequence WhileFaceDown(Sequence said, Ability ability)
     {
-        var turned = said.Steps.ToList().FindIndex(x => x is TurnFace { Direction: "FaceDown" } || x is ChangeZone { To.Zone: "Battlefield", States: { } states } && states.Contains("FaceDown"));
-        if (turned < 0 || turned + 1 >= said.Steps.Count || said.Steps[turned + 1] is not Animate { Duration: null, Objects: Reference them } shown)
+        // ("You may return it to the battlefield face down": Yedora. "They're …" of the top two cards of a library: Cybership.)
+        var turned = said.Steps.Select(x => x is Optional may ? may.Effect : x).ToList()
+            .FindIndex(x => x is TurnFace { Direction: "FaceDown" } || x is ChangeZone { To.Zone: "Battlefield", States: { } states } && states.Contains("FaceDown"));
+        if (turned < 0 || turned + 1 >= said.Steps.Count || said.Steps[turned + 1] is not Animate { Duration: null } shown)
+            return said;
+        if ((shown.Objects as Reference ?? (shown.Objects is ObjectSelector { Quantifier: Quantifier.Those } ? new Reference(null, "they") : null)) is not { } them)
             return said;
         var steps = said.Steps.ToList();
         // "Put all creature cards milled this way onto the battlefield face down. They're …": those cards, by a name of their own.
