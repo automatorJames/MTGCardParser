@@ -21,6 +21,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>"With mana value 2 or less": the largest X a card with {X} in its cost may be cast for; null for any.</summary>
     public int? MostX { get; init; }
 
+    /// <summary>"With mana value 4 or greater": the least X such a card may be cast for.</summary>
+    public int LeastX { get; init; }
+
     /// <summary>"You may cast that card", never play it as a land (a modal double-faced card's land face).</summary>
     public bool CastOnly { get; init; }
 
@@ -696,13 +699,13 @@ public sealed partial class Game
                 yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, open.ExpiresAfterTurn, false), card);
         if (you.Library.Count > 0 && State.Object(you.Library[0]) is { } top)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
-                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
+                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && XsPermitted(fromTop.Plays, top, player, source.Id, LifeForMana(fromTop.Using)) is { } xs)
                 {
                     // "Once each turn, you may cast an instant or sorcery spell from the top of your library": not again this turn.
                     var once = OnceEachTurn(source, fromTop);
                     if (once && UsedThisTurn(source))
                         continue;
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { MostX = MostXPermitted(fromTop.Plays, top, player, source.Id) }, top);
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { MostX = xs.Most, LeastX = xs.Least }, top);
                     break;
                 }
         // "You may play the top card of their library" (Xanathar): an opponent's library, its top card (two players, so the one opponent).
@@ -744,10 +747,10 @@ public sealed partial class Game
                 foreach (var card in State.All.Where(x => x.Zone == zone && !x.FaceDown && (!yours || AsInGraveyardOf(player, x)) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     // "A permanent spell of each permanent type": one spell cast as each type a turn (Muldrotha).
                     // ("From among cards you own in exile with croak counters on them": only those of the cards there, Grolnok.)
-                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id))
+                    if (XsPermitted(elsewhere.Plays, card, player, source.Id, LifeForMana(elsewhere.Using)) is { } xs
                         && (elsewhere.Among is not ObjectSelector { Filter: { } named } || Filters.Matches(State, named, card, player, source.Id))
                         && (elsewhere.OnePerPermanentType != true || TypesLeft(State, source.Id, player, card, permanents: true).Count > 0))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null, MostX = MostXPermitted(elsewhere.Plays, card, player, source.Id) }, card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null, MostX = xs.Most, LeastX = xs.Least }, card);
             }
             else if (effect is MayPlayFrom { From: null } among && (source.Controller == player || EachTheirOwn(among)) && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
@@ -767,9 +770,9 @@ public sealed partial class Game
                 // The cards this permanent exiled, still in exile, face down too ("exile the top card of that player's library face
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in ExileLinks.Of(State, source.Id).ToList())
-                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
+                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && XsPermitted(among.Plays, card, player, source.Id, among.Free || LifeForMana(among.Using)) is { } xs
                         && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!own || card.Owner == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { MostX = MostXPermitted(among.Plays, card, player, source.Id) }, card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { MostX = xs.Most, LeastX = xs.Least }, card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
             {

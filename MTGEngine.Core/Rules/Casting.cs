@@ -201,6 +201,9 @@ public sealed partial class Game
         // "Sacrifice an artifact or creature with mana value x": an x there is one for.
         if (maxX > 0 && alternative == -1 && XsOfWhatIsGiven(obj, player) is { } givenXs)
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(givenXs.Contains).ToList();
+        // "Spells with mana value 4 or greater from the top of your library" (Glarb): the least x that makes it one.
+        if (!free && maxX > 0 && alternative is -1 or BackFaceCast && obj.Zone is not Zone.Hand && PermissionOf(new CastSpell(id, 0, Alternative: alternative), player) is { LeastX: > 0 and var leastPermitted })
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n >= leastPermitted).ToList();
         // "X can't be 0" (Mind Grind).
         if (!free && maxX > 0 && XCantBeZero(card))
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n > 0).ToList();

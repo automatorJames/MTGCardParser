@@ -53,13 +53,16 @@ public sealed partial class Game
                 || !(sorcerySpeed || back.IsInstant || back.Keywords.Contains("Flash") || AsThoughFlash(player, asBack))
                 || !TargetsAvailable(SpellSlots(back), player, obj.Id) || !ModesAvailable(back, player, obj.Id))
                 continue;
-            if (permission is { Free: false, ForLife: false })
+            if (permission is { Free: false, ForLife: false, LeastX: 0 })
                 foreach (var (index, alternative) in Alternatives(back).Concat(GrantedAlternatives(asBack, player)))
                     if (CanAffordAlternative(asBack, player, alternative, permission))
                         yield return new CastSpell(obj.Id, 0, Alternative: BackAlternative + index);
             if (CanAffordToCast(asBack, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
-                yield return new CastSpell(obj.Id, permission is { Free: false, ForLife: false } && back.ManaCost.X > 0
-                    ? PayableX(asBack, player, AtMost(MaxXReduced(asBack, player, back.ManaCost), permission)) : 0, permission.Free, BackFaceCast);
+            {
+                var x = permission is { Free: false, ForLife: false } && back.ManaCost.X > 0 ? PayableX(asBack, player, AtMost(MaxXReduced(asBack, player, back.ManaCost), permission)) : 0;
+                if (x >= permission.LeastX)
+                    yield return new CastSpell(obj.Id, x, permission.Free, BackFaceCast);
+            }
         }
     }
 

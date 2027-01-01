@@ -1943,7 +1943,7 @@ public sealed partial class Game
             // cost, for a card cast by permission from where it is.
             // (And the card's own: "you may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost"
             // applies wherever it's cast from. Never beside a cost the permission names itself, one alternative cost being all.)
-            if (permission is { Free: false, Cost: null, ForLife: false } && TargetsAvailable(SpellSlots(card), player, obj.Id))
+            if (permission is { Free: false, Cost: null, ForLife: false, LeastX: 0 } && TargetsAvailable(SpellSlots(card), player, obj.Id))
             {
                 foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
                     if (CanAffordAlternative(obj, player, alternative, permission))
@@ -1958,7 +1958,7 @@ public sealed partial class Game
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;
             var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, AtMost(MaxXReduced(obj, player, card.ManaCost), permission)) : 0;
-            if (permittedX >= 0)
+            if (permittedX >= permission.LeastX)
                 actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
         actions.AddRange(PermittedBackActions(player, sorcerySpeed).Where(x => !actions.Contains(x)).ToList());

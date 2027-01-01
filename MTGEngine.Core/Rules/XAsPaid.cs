@@ -49,21 +49,26 @@ public sealed partial class Game
         PossibleTargets(obj, player) is null || PaidForATarget(obj, player, XCostOf(obj.Card), x, HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
 
     /// <summary>
-    /// The largest X a permission allows a card to be cast for ("a permanent spell with mana value 2 or less from your
-    /// graveyard", Lurrus of the Dream-Den); null where it asks nothing of it.
+    /// The X's a permission allows a card to be cast for: up to a largest ("a permanent spell with mana value 2 or less from your
+    /// graveyard", Lurrus of the Dream-Den), null where there is none, and from a least ("spells with mana value 4 or greater from the top
+    /// of your library", Glarb, Calamity's Augur), 0 for a card without an X. Null where it allows the card for none of them; where the mana
+    /// cost is <paramref name="unpaid"/>, X is 0 (107.3b).
     /// </summary>
-    int? MostXPermitted(IReadOnlyList<Playable> plays, GameObject card, PlayerId player, ObjectId source)
+    (int Least, int? Most)? XsPermitted(IReadOnlyList<Playable> plays, GameObject card, PlayerId player, ObjectId source, bool unpaid)
     {
-        var face = _permittingBacks && HasBackToPlay(card) ? AsBackFace(card) : card;
-        if (face.Card.ManaCost.X == 0 || _permittingFaceDown)
-            return null;
         bool Allowed(int x) => plays.Any(p => PlayableBy(p, ForX(card, x), player, source));
-        if (Allowed(XAskedUpTo))
+        var face = _permittingBacks && HasBackToPlay(card) ? AsBackFace(card) : card;
+        if (face.Card.ManaCost.X == 0 || _permittingFaceDown || unpaid)
+            return plays.Any(p => PlayableBy(p, card, player, source)) ? (0, null) : null;
+        var least = Enumerable.Range(0, XAskedUpTo + 1).FirstOrDefault(Allowed, -1);
+        if (least < 0)
             return null;
-        var most = 0;
+        if (Allowed(XAskedUpTo))
+            return (least, null);
+        var most = least;
         while (Allowed(most + 1))
             most++;
-        return most;
+        return (least, most);
     }
 
     static int AtMost(int x, PlayPermission permission) => permission.MostX is { } most ? Math.Min(x, most) : x;
