@@ -4679,7 +4679,7 @@ public static class Interpreter
             case GuessWhether guess:
             {
                 var guesser = Resolver.Players(guess.Player, ctx).FirstOrDefault(ctx.Controller);
-                var said = game.Decide(new YesNo(guesser, "Guess: is it so?")).Yes;
+                var said = game.Decide(new YesNo(guesser, GuessPrompt.For(guess.Statement, ctx)) { Source = ctx.Source }).Yes;
                 var truth = Conditions.Evaluate(guess.Statement, ctx) ?? false;
                 game.Emit(new ChoiceMade(guesser, "guess", said ? "yes" : "no"));
                 game.GuessedRight = said == truth;
