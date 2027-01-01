@@ -81,6 +81,9 @@ public sealed partial class Game
         ImmutableList<ObjectId> picked = [];
         if (legal.Count == 1 && !wanted.UpTo)
             picked = legal;
+        // "Choose a creature at random this aura can enchant. Return this card to the battlefield attached to that creature" (Infectious Rage): no one chooses.
+        else if (legal.Count > 0 && wanted.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
+            picked = [legal[Rng.Next(legal.Count)]];
         else if (legal.Count > 0)
         {
             var chooser = wanted.Filter?.With?.OfType<ChosenBy>().FirstOrDefault() is { } by ? Resolver.Players(by.Player, ctx).FirstOrDefault(ctx.Controller) : ctx.Controller;
