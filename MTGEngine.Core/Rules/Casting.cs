@@ -196,11 +196,11 @@ public sealed partial class Game
         if (openX is not null)
             maxX = openX[^1];
         var x = 0;
-        // (A flashback cost naming X: chosen as the cost can be paid, and not 0.)
+        // (A flashback cost naming X: chosen as the cost can be paid.)
         if (maxX > 0 && (((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) || alternative == Flashback))
         {
             var back = alternative == Flashback;
-            var leastX = back ? 1 : openX?[0] ?? 0;
+            var leastX = back ? LeastFlashbackX(card, FlashbackCostOf(obj)) : openX?[0] ?? 0;
             if (AskForX(new ChooseNumber(player, "Choose X", leastX, maxX, back ? null : obj.Id)) is not { } wanted)
                 return;
             x = Math.Clamp(wanted, leastX, maxX);
@@ -1433,6 +1433,10 @@ public sealed partial class Game
         }
         return low;
     }
+
+    /// <summary>The least X a flashback cost may be paid for: 1 where the card says "if you cast this spell this way, x can't be 0".</summary>
+    static int LeastFlashbackX(CardDefinition card, Cost flashback) =>
+        HasX(flashback) && card.Abilities.OfType<ActivationLimits>().Any(x => x.ForCasting && x.Timings.Any(t => t is { Kind: "XCantBeZero", Keyword: "Flashback" })) ? 1 : 0;
 
     internal static bool XInAdditionalCost(CardDefinition card) =>
         XCostOf(card).X == 0 && AdditionalCostsOf(card).Any(cost => MTGRulesIR.Lowering.NodeWalker.Nodes(cost).Any(n => n is Variable { Name: "X" or "x" }));

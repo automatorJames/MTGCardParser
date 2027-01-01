@@ -1845,9 +1845,10 @@ public sealed partial class Game
                 && KeywordCastPayable(flashback, obj, player) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             {
-                // "Flashback—{3}{r}, remove x loyalty counters from among planeswalkers you control. … x can't be 0": X is what the cost can be paid for.
+                // "Flashback—{3}{r}, remove x loyalty counters from among planeswalkers you control. … x can't be 0" (Light Up the Night): X is what the
+                // cost can be paid for, and 0 where nothing says it can't be (Devil's Play).
                 var flashbackX = HasX(flashback) ? FlashbackX(obj, player, flashback) : 0;
-                if (!HasX(flashback) || flashbackX >= 1)
+                if (flashbackX >= LeastFlashbackX(obj.Card, flashback))
                     actions.Add(new CastSpell(obj.Id, flashbackX, Alternative: Flashback));
             }
             // Disturb: the back face, a creature or an aura, cast from the graveyard at sorcery speed.

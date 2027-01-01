@@ -5,7 +5,7 @@ namespace MTGRulesIR.Lowering;
 
 /// <summary>
 /// "{x}{g}: until end of turn, this land becomes an x/x …. X can't be 0" (Lair of the Hydra): a limit of the ability the line
-/// states, beside any other it has, or of casting the spell (Mind Grind) or kicking it (Thieving Skydiver). A suspend cost and a flashback cost with x are never paid for 0.
+/// states, beside any other it has, or of casting the spell (Mind Grind), kicking it (Thieving Skydiver) or casting it for its flashback cost (Light Up the Night). A suspend cost with x is never paid for 0.
 /// </summary>
 public static class XNotZero
 {
@@ -39,8 +39,8 @@ public static class XNotZero
         // (On a line of its own, Ertai's Meddling, as well.)
         else if ((result.Count == 0 || result.Any(x => x is SpellAbility)) && !result.Any(x => x is KeywordLine))
             result.Add(new ActivationLimits([new Timing(Kind)], ForCasting: true));
-        else if (result.OfType<KeywordLine>().Any(x => x.Keywords.Any(k => k.Keyword == "Kicker")))
-            result.Add(new ActivationLimits([new Timing(Kind, Keyword: "Kicker")], ForCasting: true));
+        else if (result.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(k => k.Keyword is "Kicker" or "Flashback") is { } paid)
+            result.Add(new ActivationLimits([new Timing(Kind, Keyword: paid.Keyword)], ForCasting: true));
         return result;
     }
 }
