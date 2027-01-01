@@ -1548,8 +1548,12 @@ public static partial class Triggers
                 // you sacrificed yourself, nor one your own spell destroyed.
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when trigger.ByController is { } causedBy && evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } caused
                     && (caused.EffectOf is not { } causer || Resolver.Players(after, causedBy.Player, source.Controller, source.Id).Contains(causer) == causedBy.Negated) => null,
+                // "Whenever a creature you control with one or more counters on it dies, exile that many cards" (Shadow Urchin): as many as it had.
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died =>
-                    Subject(trigger, died.Object, source, after, before),
+                    Subject(trigger, died.Object, source, after, before) is { Fires: true } dead
+                        ? trigger.Subject is ObjectSelector { Filter.With: { } had } && had.OfType<WithCounters>().FirstOrDefault()?.Counters is { Count: not Fixed { Value: 0 } } counted && before.Object(died.Object) is { } asItWas
+                            ? dead with { Amount = counted.Kind is { } kind ? asItWas.CountersOf(kind) : asItWas.CountersInAll } : dead
+                        : null,
                 // "Whenever a permanent you control is put into a graveyard" (Aetherworks Marvel, Patron of the Nezumi, Prince of
                 // Thralls): only a permanent, so from the battlefield; a milled Marvel gave energy for itself.
                 "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard, From: not Zone.Battlefield }
