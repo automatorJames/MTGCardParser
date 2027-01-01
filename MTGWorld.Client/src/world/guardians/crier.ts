@@ -59,6 +59,21 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['Good Morningtide to you all! It’s ten at night? Well, nobody tells me anything!', 'Everyone in it has a trade now: rogue, soldier, wizard. No criers. I’ve written to them.'],
   ['You asked for shadow! You asked for moor! Now you’re all asking for a lamp!', 'Pay in this color or that one, it isn’t fussy! Nor are the scarecrows. One has my coat on.'],
   ['It’s Eventide! I’ve had a look, and it isn’t even! It’s much higher on the left!', 'You can cast some of them again if you throw away a field. The farmer would like a word.'],
+  ['Alara! Alara! No, nothing’s on fire! That’s its name! Do mind the shards!', 'It was one world once, and now it’s in five pieces. It was like that when I got here.'],
+  ['Everything’s running together! It’s the ink, mostly! I left my notes out in the rain!', 'Five worlds have run into each other, and every one of them says it had the right of way.'],
+  ['It’s a world! A bouncing baby world! Mother and shards are doing well!', 'Every single card in it is gold! I bit one, to be sure. It’s cardboard.'],
+  ['It’s got next year’s date on it already! I wish they’d do that with the fish!', 'Half of it’s old friends, and half you’ve never met. It’s a wedding, and it’s yearly now.'],
+  ['Landfall! Mind your heads! It isn’t the leaves this year, it’s the hills!', 'There’s treasure in some of the packs, they say! I got a map. It leads to another pack.'],
+  ['Shh! Not so loud! It’s… oh. It’s awake. That was me, wasn’t it?', 'The lands in it get up and go for a walk! If you meet my garden, tell it that supper’s ready.'],
+  ['All rise! No, sit down, sit down! It’s them that are rising!', 'One of them costs fifteen, and eats everything you own! I’ve a boy of fifteen just like it.'],
+  ['Five Titans! You can’t see any? Well, that’s a foot you’re leaning on!', 'It lets you scry! That’s like what I do, only quieter, and you find something out.'],
+  ['Mirrodin’s back, and it’s got scars! It says we should see the other plane!', 'Some of it’s poisonous, but you’re only dead at ten. I’m at nine, and I feel grand.'],
+  ['Mirrodin’s besieged! Nobody gets in or out! These packs came over the wall by catapult!', 'They ask whose side I’m on, the Mirrans’ or the Phyrexians’. I said the sunny side.'],
+  ['It’s New Phyrexia! It’s the same old Mirrodin, only they’ve had the decorators in!', 'If you’re short of mana, you may pay with your life. I told them that the bell’s had mine.'],
+  ['It’s got bloodthirst! I offered it tea! I offered it lemonade! It only looks at my neck!', 'Some of the monsters in it aren’t real, and they’re gone if you point! Oh, now you’ve pointed.'],
+  ['Everybody in! It’s Innistrad! Nobody stays out after dark in it, or not for long!', 'The cards have two sides now! I said they would, years ago, and everybody laughed!'],
+  ['It’s a dark ascension! I’ve had those! It’s when the candle goes out on the stairs!', 'Whatever dies in it comes back one size larger. My sweaters only ever go the other way.'],
+  ['Avacyn’s been restored! I had a chair restored once! It came back with no wings at all!', 'It’s a miracle if it’s the first card you draw. If it’s the second, it’s only expensive.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']

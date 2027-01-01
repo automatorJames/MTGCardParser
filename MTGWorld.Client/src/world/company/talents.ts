@@ -24,29 +24,29 @@ export const TALENTS: Record<Talent, { is: string; says: string[] }> = {
 /** Who has which. */
 const WHO: Record<Talent, readonly string[]> = {
   // Reach, and whatever has more hands than it needs: spiders, apes, lizards, and those that are mostly claws.
-  climb: ['giantSpider', 'gargantuanGorilla', 'kirdApe', 'uktabiOrangutan', 'karplusanYeti', 'baskingRootwalla', 'clickslither', 'atog', 'psychatog', 'sneakyHomunculus', 'muscleSliver', 'arcboundRavager', 'iwamori', 'adamaro', 'stalkingYeti', 'magusOfTheMoon', 'chameleonColossus'],
+  climb: ['giantSpider', 'gargantuanGorilla', 'kirdApe', 'uktabiOrangutan', 'karplusanYeti', 'baskingRootwalla', 'clickslither', 'atog', 'psychatog', 'sneakyHomunculus', 'muscleSliver', 'arcboundRavager', 'iwamori', 'adamaro', 'stalkingYeti', 'magusOfTheMoon', 'chameleonColossus', 'sproutingThrinax', 'gravecrawler'],
   // Merfolk and all that lives in the sea; islandwalk and swampwalk; frogs, snakes and hydras.
-  swim: ['lordOfAtlantis', 'leviathan', 'homarid', 'giantOyster', 'polarKraken', 'chromeshellCrab', 'chamberedNautilus', 'aboshan', 'sporeFrog', 'bullHippo', 'hammerheadShark', 'aquamoeba', 'manOWar', 'ancientHydra', 'mysticSnake', 'ophidian', 'solkanar', 'braids', 'wistfulSelkie'],
+  swim: ['lordOfAtlantis', 'leviathan', 'homarid', 'giantOyster', 'polarKraken', 'chromeshellCrab', 'chamberedNautilus', 'aboshan', 'sporeFrog', 'bullHippo', 'hammerheadShark', 'aquamoeba', 'manOWar', 'ancientHydra', 'mysticSnake', 'ophidian', 'solkanar', 'braids', 'wistfulSelkie', 'lorescaleCoatl', 'merfolkSovereign', 'lotusCobra', 'lorthosTheTidemaker', 'sheoldred', 'primordialHydra'],
   // Flying, on wings or by hot air, and light enough to hold on to somebody.
-  drift: ['stormCrow', 'goblinBalloonBrigade', 'airElemental', 'ornithopter', 'killerBees', 'kangee', 'wonder', 'lieutenantKirtar', 'spiketailHatchling', 'tradewindRider', 'serendibEfreet', 'mahamotiDjinn', 'cavernHarpy', 'freneticEfreet', 'teferisImp', 'skitteringSkirge', 'selenia', 'broodstar', 'meloku', 'oboroBreezecaller', 'arashi', 'isperia', 'avatarOfDiscord', 'mirriTheCursed', 'mulldrifter', 'reveillark', 'swansOfBrynArgoll'],
+  drift: ['stormCrow', 'goblinBalloonBrigade', 'airElemental', 'ornithopter', 'killerBees', 'kangee', 'wonder', 'lieutenantKirtar', 'spiketailHatchling', 'tradewindRider', 'serendibEfreet', 'mahamotiDjinn', 'cavernHarpy', 'freneticEfreet', 'teferisImp', 'skitteringSkirge', 'selenia', 'broodstar', 'meloku', 'oboroBreezecaller', 'arashi', 'isperia', 'avatarOfDiscord', 'mirriTheCursed', 'mulldrifter', 'reveillark', 'swansOfBrynArgoll', 'broodmateDragon', 'emeriaAngel', 'emrakul', 'steelHellkite', 'consecratedSphinx', 'phantasmalDragon', 'oliviaVoldaren', 'restorationAngel'],
   // Trample, and great beasts on foot.
-  trample: ['juggernaut', 'crawWurm', 'forceOfNature', 'colossusOfSardia', 'orgg', 'woollyMammoths', 'phantomNishoba', 'twoHeadedGiant', 'lesserGargadon', 'krosanTusker', 'huntedWumpus', 'krosanCloudscraper', 'hurloonMinotaur', 'spiritmonger', 'obsianusGolem', 'balduvianHorde', 'clockworkBeast', 'gallowbraid', 'suChi', 'blastoderm', 'darksteelColossus', 'heartlessHidetsugu', 'golgariGraveTroll', 'borborygmos', 'jotunGrunt', 'countrysideCrusher', 'primalcrux'],
+  trample: ['juggernaut', 'crawWurm', 'forceOfNature', 'colossusOfSardia', 'orgg', 'woollyMammoths', 'phantomNishoba', 'twoHeadedGiant', 'lesserGargadon', 'krosanTusker', 'huntedWumpus', 'krosanCloudscraper', 'hurloonMinotaur', 'spiritmonger', 'obsianusGolem', 'balduvianHorde', 'clockworkBeast', 'gallowbraid', 'suChi', 'blastoderm', 'darksteelColossus', 'heartlessHidetsugu', 'golgariGraveTroll', 'borborygmos', 'jotunGrunt', 'countrysideCrusher', 'primalcrux', 'thraximundar', 'ulamog', 'wurmcoilEngine', 'blightsteelColossus', 'vorinclex', 'craterhoofBehemoth'],
   // Dogs, cats and bears, and whatever else goes by its nose.
-  scent: ['wildMongrel', 'savannahLions', 'grizzlyBears', 'jeditOjanen', 'spectralLynx', 'blurredMongoose', 'brushwagg', 'kezzerdrix', 'tsaboTavoc', 'leoninAbunas', 'rakshaGoldenCub', 'isamaru', 'watchwolf', 'ohranViper', 'tarmogoyf', 'kitchenFinks'],
+  scent: ['wildMongrel', 'savannahLions', 'grizzlyBears', 'jeditOjanen', 'spectralLynx', 'blurredMongoose', 'brushwagg', 'kezzerdrix', 'tsaboTavoc', 'leoninAbunas', 'rakshaGoldenCub', 'isamaru', 'watchwolf', 'ohranViper', 'tarmogoyf', 'kitchenFinks', 'wildNacatl', 'masterOfTheWildHunt', 'bloodlordOfVaasgoth'],
   // Goblins, thieves, and those who covet.
-  coins: ['thievingMagpie', 'goblinLackey', 'goblinKing', 'goblinLegionnaire', 'goblinWelder', 'squee', 'covetousDragon', 'cateranOverlord', 'slobadGoblinTinkerer', 'kikiJiki', 'teysa', 'vendilionClique'],
+  coins: ['thievingMagpie', 'goblinLackey', 'goblinKing', 'goblinLegionnaire', 'goblinWelder', 'squee', 'covetousDragon', 'cateranOverlord', 'slobadGoblinTinkerer', 'kikiJiki', 'teysa', 'vendilionClique', 'goblinGuide', 'creepyDoll'],
   // Fire, angels, clerics, and what glows by itself.
-  light: ['serraAngel', 'archangel', 'akroma', 'blinkingSpirit', 'bogardanPhoenix', 'ballLightning', 'blisteringFirecat', 'motherOfRunes', 'academyRector', 'orderOfLeitbur', 'preacher', 'glitteringLion', 'karonaFalseGod', 'platinumAngel', 'cosmicLarva', 'kataki', 'razia', 'akromaAngelOfFury', 'oriss', 'ashlingThePilgrim', 'figureOfDestiny'],
+  light: ['serraAngel', 'archangel', 'akroma', 'blinkingSpirit', 'bogardanPhoenix', 'ballLightning', 'blisteringFirecat', 'motherOfRunes', 'academyRector', 'orderOfLeitbur', 'preacher', 'glitteringLion', 'karonaFalseGod', 'platinumAngel', 'cosmicLarva', 'kataki', 'razia', 'akromaAngelOfFury', 'oriss', 'ashlingThePilgrim', 'figureOfDestiny', 'nobleHierarch', 'baneslayerAngel', 'omnathLocusOfMana', 'sunTitan', 'kuldothaPhoenix', 'chandrasPhoenix', 'snapcasterMage', 'thalia', 'avacyn'],
   // Shroud, fear and shadow; vampires, assassins, and those who come in the night.
-  hush: ['nantukoShade', 'autumnWillow', 'hypnoticSpecter', 'sengirVampire', 'baronSengir', 'crovaxTheCursed', 'royalAssassin', 'nekrataal', 'orderOfTheEbonHand', 'elvesOfDeepShadow', 'facelessButcher', 'phyrexianRager', 'chitteringRats', 'mephidrossVampire', 'ninjaOfTheDeepHours', 'inkEyes', 'darkConfidant', 'szadek', 'teferi', 'calciderm', 'venser', 'shriekmaw', 'ashlingTheExtinguisher'],
+  hush: ['nantukoShade', 'autumnWillow', 'hypnoticSpecter', 'sengirVampire', 'baronSengir', 'crovaxTheCursed', 'royalAssassin', 'nekrataal', 'orderOfTheEbonHand', 'elvesOfDeepShadow', 'facelessButcher', 'phyrexianRager', 'chitteringRats', 'mephidrossVampire', 'ninjaOfTheDeepHours', 'inkEyes', 'darkConfidant', 'szadek', 'teferi', 'calciderm', 'venser', 'shriekmaw', 'ashlingTheExtinguisher', 'uril', 'vampireNocturnus', 'vampireNighthawk', 'kalastriaHighborn', 'phyrexianCrusader', 'grandAbolisher', 'geistOfSaintTraft'],
   // Horses, those who ride them, haste, and people who live on the road.
-  gallop: ['pearledUnicorn', 'zebraUnicorn', 'nightmare', 'workhorse', 'whiteKnight', 'paladinEnVec', 'knightOfStromgald', 'tradeCaravan', 'nomadsEnKor', 'linSivvi', 'anger', 'giantSolifuge', 'haakon', 'norinTheWary', 'timbermare', 'demigodOfRevenge'],
+  gallop: ['pearledUnicorn', 'zebraUnicorn', 'nightmare', 'workhorse', 'whiteKnight', 'paladinEnVec', 'knightOfStromgald', 'tradeCaravan', 'nomadsEnKor', 'linSivvi', 'anger', 'giantSolifuge', 'haakon', 'norinTheWary', 'timbermare', 'demigodOfRevenge', 'knightOfTheReliquary', 'bloodbraidElf', 'goblinChieftain', 'goblinRoughrider', 'heroOfBladehold', 'urabrask', 'hellrider'],
   // Demons, the djinn, the dead and the dragons: whoever has only to be seen.
-  awe: ['lordOfThePit', 'shivanDragon', 'juzamDjinn', 'nicolBolas', 'rith', 'draco', 'bladewingTheRisen', 'eternalDragon', 'alabasterDragon', 'spiritOfTheNight', 'lordOfTresserhorn', 'phage', 'volrath', 'phyrexianNegator', 'phyrexianPlaguelord', 'avatarOfWoe', 'visara', 'maraxusOfKeld', 'dakkonBlackblade', 'carnophage', 'balthorTheDefiled', 'reiverDemon', 'kokusho', 'kagemaro', 'rakdosTheDefiler', 'korlash', 'oona', 'divinityOfPride'],
+  awe: ['lordOfThePit', 'shivanDragon', 'juzamDjinn', 'nicolBolas', 'rith', 'draco', 'bladewingTheRisen', 'eternalDragon', 'alabasterDragon', 'spiritOfTheNight', 'lordOfTresserhorn', 'phage', 'volrath', 'phyrexianNegator', 'phyrexianPlaguelord', 'avatarOfWoe', 'visara', 'maraxusOfKeld', 'dakkonBlackblade', 'carnophage', 'balthorTheDefiled', 'reiverDemon', 'kokusho', 'kagemaro', 'rakdosTheDefiler', 'korlash', 'oona', 'divinityOfPride', 'progenitus', 'malfegor', 'abyssalPersecutor', 'kozilek', 'graveTitan', 'skithiryx', 'eleshNorn', 'mikaeus', 'griselbrand'],
   // Tap: one damage to any target. And those who throw, spit or say no.
-  ping: ['prodigalSorcerer', 'triskelion', 'anabaShaman', 'moggFanatic', 'kamahl', 'grimLavamancer', 'catapultMaster', 'flametongueKavu', 'spittingHydra', 'masticore', 'ertai', 'meddlingMage', 'nivMizzet', 'gelectrode', 'mangara', 'goldmeadowHarrier'],
+  ping: ['prodigalSorcerer', 'triskelion', 'anabaShaman', 'moggFanatic', 'kamahl', 'grimLavamancer', 'catapultMaster', 'flametongueKavu', 'spittingHydra', 'masticore', 'ertai', 'meddlingMage', 'nivMizzet', 'gelectrode', 'mangara', 'goldmeadowHarrier', 'qasaliPridemage', 'infernoTitan', 'vexingDevil'],
   // Elves, forestwalk, and those who are trees themselves, or were.
-  woods: ['llanowarElves', 'erhnamDjinn', 'mirri', 'derangedHermit', 'nemata', 'forgottenAncient', 'liegeOfTheHollows', 'genesis', 'glissaSunseeker', 'eternalWitness', 'sakuraTribeElder', 'momirVig', 'spectralForce', 'doran'],
+  woods: ['llanowarElves', 'erhnamDjinn', 'mirri', 'derangedHermit', 'nemata', 'forgottenAncient', 'liegeOfTheHollows', 'genesis', 'glissaSunseeker', 'eternalWitness', 'sakuraTribeElder', 'momirVig', 'spectralForce', 'doran', 'mayael', 'vengevine', 'primevalTitan', 'ezuri', 'thrun', 'stranglerootGeist'],
 }
 
 /** Those who have no talent that is of use to anybody, and mean well. */
@@ -75,6 +75,13 @@ export const MEANS_WELL: Record<string, string> = {
   stuffyDoll: 'is very good to hug, if you mind the pins',
   maralen: 'would fetch you whatever you wanted, but it would hurt, and it is fond of you',
   reaperKing: 'has scared off every crow for a mile. You had nothing against crows',
+  etherswornCanonist: 'allows you one mistake a day, and you have had today’s',
+  masterTransmuter: 'could turn your spoon into something wonderful, if only you had brought a spoon',
+  stoneforgeMystic: 'has found the right sword for you, and will tell you which hill it is in',
+  wallOfOmens: 'knows what is coming, and would stand in front of it for you, if only it were faster',
+  frostTitan: 'has frozen the road, so that you can slide down it. The road goes up',
+  jinGitaxias: 'has had seven ideas about how to help you, and you would not like any of them',
+  championOfTheParish: 'is as brave as there are people standing behind him, and so far that is you',
 }
 
 let known: Map<string, Talent> | null = null

@@ -194,4 +194,64 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['Figure of Destiny from Eventide costs one mana, and it’s a one-one. I keep paying, and it ends up as an eight-eight that flies and strikes first.', 'With retrace in Eventide, I can discard a land and cast Raven’s Crime again from my graveyard. I’ve never been so glad to draw my ninth Swamp.'],
     against: ['Stigma Lasher from Eventide hit me once, and I couldn’t gain life for the rest of the game. My whole deck is about gaining life.', 'The hybrid cards in Eventide are all colors that don’t get along, like blue with red. My deck is green and white, so it got next to nothing.'],
   },
+  'Shards of Alara': {
+    for: ['Each shard in Shards of Alara has three colors. I play Naya, and my Woolly Thoctar is a five-four for three mana.', 'With exalted in Shards of Alara, I send one creature out alone, and everyone at home makes it bigger. My Akrasan Squire hit somebody for five.'],
+    against: ['Cruel Ultimatum from Shards of Alara cost me a creature, three cards and five life. They got all of that for themselves, and they read it out slowly.', 'Blightning from Shards of Alara did three damage to me, and I had to discard two cards. I was only holding two.'],
+  },
+  'Conflux': {
+    for: ['Path to Exile from Conflux gets rid of any creature I can target, for one white mana. They may fetch a land for it, and I think that’s only polite.', 'Conflux is for people who want all five colors. My Fusion Elemental takes one mana of each, and it’s an eight-eight for five.'],
+    against: ['Progenitus from Conflux has protection from everything, and it hits for ten. I looked through my whole deck, and it’s all something.', 'Volcanic Fallout from Conflux can’t be countered, and it does two damage to every creature and both players. I play faeries, or I did.'],
+  },
+  'Alara Reborn': {
+    for: ['With cascade in Alara Reborn, one spell brings another along for nothing. I cast Bloodbraid Elf, and a Lightning Bolt fell out of my deck after her.', 'Every card in Alara Reborn has more than one color, down to the last common. I laid mine out in a row, and it looked like market day.'],
+    against: ['Maelstrom Pulse from Alara Reborn destroys a card, and every other card with its name. I had three Wild Nacatls on the table, and then I had a table.', 'I’ve only ever played green, and every card in Alara Reborn wants a second color. I opened five packs, and I can hardly cast a thing.'],
+  },
+  'Magic 2010': {
+    for: ['Lightning Bolt is back in Magic 2010! It’s one red mana for three damage, and my grandfather and I finally play the same card.', 'Magic 2010 is the first core set in years with new cards in it. I opened a Serra Angel I’ve known all my life, and a Baneslayer Angel I’d never seen.'],
+    against: ['They cast Sleep from Magic 2010, and all my creatures lay down until the turn after next. I was hit twice, and I was the only one awake for it.', 'After Magic 2010, there’s to be a new core set every year. I sold my cart for four Baneslayer Angels, and next summer they’ll want the horse.'],
+  },
+  'Zendikar': {
+    for: ['With landfall in Zendikar, I’m glad of every land I draw. I play an Arid Mesa, I use it, and my little Steppe Lynx hits for four.', 'Bloodghast from Zendikar is never gone for long. I play a land, and it’s back from the graveyard, and I don’t pay any mana for it.'],
+    against: ['Goblin Guide from Zendikar hits me for two on the very first turn. Now and then it finds me a land, which is kind of it, but I’m still losing.', 'They cast Spreading Seas from Zendikar on my only Mountain, and it’s an Island now. They even got to draw a card for it.'],
+  },
+  'Worldwake': {
+    for: ['Celestial Colonnade from Worldwake is a land that turns into a four-four and flies. When I’ve nothing else to do with my mana, I hit people with a building.', 'I love multikicker in Worldwake. I keep on paying for Joraga Warcaller as I cast it, and with nine mana every other elf I have gets plus four.'],
+    against: ['They had Jace, the Mind Sculptor from Worldwake, and he looked at my next card every turn. If it was any good, it went to the bottom.', 'Stoneforge Mystic from Worldwake finds their best Equipment, and then puts it down for two mana. It was an Umezawa’s Jitte, and I’d hoped I was done with those.'],
+  },
+  'Rise of the Eldrazi': {
+    for: ['Student of Warfare from Rise of the Eldrazi costs one mana, and then I pay to level it up, turn by turn. At level seven it’s a four-four with double strike.', 'Rise of the Eldrazi has huge creatures, and I get to live to cast them. I sat behind my Overgrown Battlement, and then out came Ulamog’s Crusher.'],
+    against: ['Emrakul, the Aeons Torn from Rise of the Eldrazi costs fifteen mana, so I didn’t worry. They’d found a way not to pay, and one attack cost me six permanents.', 'I put twelve levels on my Transcendent Master from Rise of the Eldrazi, one at a time. Somebody paid one blue mana, and it was back in my hand without any.'],
+  },
+  'Magic 2011': {
+    for: ['Scry is back in Magic 2011. For one blue mana, Preordain lets me put the top two cards on the bottom if I don’t like them, and then I draw.', 'There’s a Titan for every color in Magic 2011, and each does something when it comes in and again when it attacks. My Sun Titan got me back two White Knights.'],
+    against: ['They cast Primeval Titan from Magic 2011 and fetched two lands. It attacked, they fetched two more, and I was still looking for my fourth.', 'Leyline of Sanctity from Magic 2011 can start the game on the table if it’s in their first hand. I play burn, and I couldn’t aim any of it at them.'],
+  },
+  'Scars of Mirrodin': {
+    for: ['I love metalcraft in Scars of Mirrodin. Once I have three artifacts, my Galvanic Blast does four damage instead of two, and it still costs one mana.', 'Wurmcoil Engine from Scars of Mirrodin is a six-six, and I gain life whenever it hits. They finally destroyed mine, and then I had two smaller ones.'],
+    against: ['With infect in Scars of Mirrodin, ten poison counters and I’m out. I still had all twenty of my life, and it was no use to me.', 'Skinrender from Scars of Mirrodin is a three-three, and it shrinks a creature of mine by three as it comes in. I’ve stopped getting attached to them.'],
+  },
+  'Mirrodin Besieged': {
+    for: ['Green Sun’s Zenith from Mirrodin Besieged puts a green creature from my deck right onto the table. Then it shuffles itself back in, so I may draw it again.', 'I love battle cry in Mirrodin Besieged. My Signal Pest has no power at all, but when it attacks, everybody who came along hits for one more.'],
+    against: ['I was hit with a Sword of Feast and Famine from Mirrodin Besieged. I had to discard a card, and all their lands untapped, so the famine was mine.', 'Inkmoth Nexus from Mirrodin Besieged is a land, until it gets up, flies over and poisons me. I can’t even trust the scenery.'],
+  },
+  'New Phyrexia': {
+    for: ['In New Phyrexia, a lot of cards let me pay two life in place of a colored mana. I play green, and I still get to cast Dismember.', 'Batterskull from New Phyrexia brings along its own germ to carry it, and that makes a four-four with lifelink. If they kill the germ, I hand it to somebody else.'],
+    against: ['Mental Misstep from New Phyrexia counters any spell that costs one, and two life will pay for it. They stopped my first turn before they’d played a land.', 'Karn Liberated from New Phyrexia can start the whole game over. I was losing the first one, so I didn’t mind, and then I lost the second.'],
+  },
+  'Magic 2012': {
+    for: ['Bloodthirst is back in Magic 2012. My Goblin Fireslinger does one damage to you, and then my Stormblood Berserker comes in as a three-three for two mana.', 'Phantasmal Bear from Magic 2012 is a two-two for one blue mana, but it’s gone if anybody targets it. With Lord of the Unreal out, you can’t.'],
+    against: ['I let their Primordial Hydra from Magic 2012 live, because it was only a two-two. Three turns later it was a sixteen-sixteen with trample.', 'All five Titans are in Magic 2012 again, so that’s another year of Frost Titan. My best creature hasn’t untapped since last summer.'],
+  },
+  'Innistrad': {
+    for: ['Snapcaster Mage from Innistrad lets me cast a spell again from my graveyard. I’ve stopped two dragons with the same Mana Leak.', 'The werewolves in Innistrad are printed on both sides. If nobody casts a spell for a whole turn, night falls, and I turn them over.'],
+    against: ['They put a Butcher’s Cleaver on an Invisible Stalker from Innistrad. I couldn’t block it or aim at it, and they gained life every time it hit me.', 'Liliana of the Veil from Innistrad makes us both discard a card, turn after turn. They’d planned for that, and I’d grown fond of my hand.'],
+  },
+  'Dark Ascension': {
+    for: ['Lingering Souls from Dark Ascension makes two Spirits that fly, and with flashback it makes two more. That’s four creatures on one card!', 'I love undying in Dark Ascension. My Strangleroot Geist dies, and it’s back at once with a counter on it, as a three-two.'],
+    against: ['I play spells, not creatures, and Thalia from Dark Ascension makes each of them cost one more. I was a land short until it was over.', 'I killed the same Gravecrawler from Dark Ascension four times in one game. As long as they have another Zombie, they pay one black mana and it’s back.'],
+  },
+  'Avacyn Restored': {
+    for: ['A miracle in Avacyn Restored is cheap if it’s the first card I draw in a turn. I turned up Entreat the Angels when I needed it, and I got three angels!', 'With soulbond in Avacyn Restored, two creatures pair up, and both get better. I paired Wolfir Silverheart with a little elf, and the elf hit for five.'],
+    against: ['They drew Bonfire of the Damned from Avacyn Restored, and it cost them next to nothing. It burned me and every creature I had, and none of theirs.', 'I play blue, and Cavern of Souls from Avacyn Restored is a land that stops me from countering their creatures. My Mana Leaks may as well stay at home.'],
+  },
 }

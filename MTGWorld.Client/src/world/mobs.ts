@@ -1,18 +1,24 @@
 import { FULL, shares } from './season.ts'
 import type { Look } from './sim.ts'
 import { Colorless, COLORS, isNeutral, Works } from './area.ts'
+import { ALARA } from './rivals/alara.ts'
 import { ALLIANCES } from './rivals/alliances.ts'
 import { ALPHA } from './rivals/alpha.ts'
 import { ANTIQUITIES } from './rivals/antiquities.ts'
 import { APOCALYPSE } from './rivals/apocalypse.ts'
 import { ARABIAN } from './rivals/arabian.ts'
+import { AVACYN } from './rivals/avacyn.ts'
+import { BESIEGED } from './rivals/besieged.ts'
 import { BETRAYERS } from './rivals/betrayers.ts'
 import { CHAMPIONS } from './rivals/champions.ts'
 import { COLDSNAP } from './rivals/coldsnap.ts'
+import { CONFLUX } from './rivals/conflux.ts'
 import { DARK } from './rivals/dark.ts'
+import { DARKASCENSION } from './rivals/darkascension.ts'
 import { DARKSTEEL } from './rivals/darksteel.ts'
 import { DESTINY } from './rivals/destiny.ts'
 import { DISSENSION } from './rivals/dissension.ts'
+import { ELDRAZI } from './rivals/eldrazi.ts'
 import { EVENTIDE } from './rivals/eventide.ts'
 import { EXODUS } from './rivals/exodus.ts'
 import { FALLEN } from './rivals/fallen.ts'
@@ -21,25 +27,32 @@ import { FUTURESIGHT } from './rivals/futuresight.ts'
 import { GUILDPACT } from './rivals/guildpact.ts'
 import { HOMELANDS } from './rivals/homelands.ts'
 import { ICE_AGE } from './rivals/iceage.ts'
+import { INNISTRAD } from './rivals/innistrad.ts'
 import { INVASION } from './rivals/invasion.ts'
 import { JUDGMENT } from './rivals/judgment.ts'
 import { LEGACY } from './rivals/legacy.ts'
 import { LEGENDS } from './rivals/legends.ts'
 import { LEGIONS } from './rivals/legions.ts'
 import { LORWYN } from './rivals/lorwyn.ts'
+import { MAGIC2010 } from './rivals/magic2010.ts'
+import { MAGIC2011 } from './rivals/magic2011.ts'
+import { MAGIC2012 } from './rivals/magic2012.ts'
 import { MASQUES } from './rivals/masques.ts'
 import { MIRAGE } from './rivals/mirage.ts'
 import { MIRRODIN } from './rivals/mirrodin.ts'
 import { MORNINGTIDE } from './rivals/morningtide.ts'
 import { NEMESIS } from './rivals/nemesis.ts'
+import { NEWPHYREXIA } from './rivals/newphyrexia.ts'
 import { ODYSSEY } from './rivals/odyssey.ts'
 import { ONSLAUGHT } from './rivals/onslaught.ts'
 import { PLANARCHAOS } from './rivals/planarchaos.ts'
 import { PLANESHIFT } from './rivals/planeshift.ts'
 import { PROPHECY } from './rivals/prophecy.ts'
 import { RAVNICA } from './rivals/ravnica.ts'
+import { REBORN } from './rivals/reborn.ts'
 import { SAGA } from './rivals/saga.ts'
 import { SAVIORS } from './rivals/saviors.ts'
+import { SCARS } from './rivals/scars.ts'
 import { SCOURGE } from './rivals/scourge.ts'
 import { SHADOWMOOR } from './rivals/shadowmoor.ts'
 import { STRONGHOLD } from './rivals/stronghold.ts'
@@ -48,6 +61,8 @@ import { TIMESPIRAL } from './rivals/timespiral.ts'
 import { TORMENT } from './rivals/torment.ts'
 import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
+import { WORLDWAKE } from './rivals/worldwake.ts'
+import { ZENDIKAR } from './rivals/zendikar.ts'
 import { grown, hasLearned } from './learned.ts'
 import type { Rng } from './rng.ts'
 import { AMBUSHERS, COURIERS, GUARD_LIFE, GUARDS } from './waylayers.ts'
@@ -153,6 +168,10 @@ const SETS = {
   'Ravnica: City of Guilds': RAVNICA, 'Guildpact': GUILDPACT, 'Dissension': DISSENSION, 'Coldsnap': COLDSNAP,
   'Time Spiral': TIMESPIRAL, 'Planar Chaos': PLANARCHAOS, 'Future Sight': FUTURESIGHT,
   'Lorwyn': LORWYN, 'Morningtide': MORNINGTIDE, 'Shadowmoor': SHADOWMOOR, 'Eventide': EVENTIDE,
+  'Shards of Alara': ALARA, 'Conflux': CONFLUX, 'Alara Reborn': REBORN,
+  'Magic 2010': MAGIC2010, 'Zendikar': ZENDIKAR, 'Worldwake': WORLDWAKE, 'Rise of the Eldrazi': ELDRAZI,
+  'Magic 2011': MAGIC2011, 'Scars of Mirrodin': SCARS, 'Mirrodin Besieged': BESIEGED, 'New Phyrexia': NEWPHYREXIA,
+  'Magic 2012': MAGIC2012, 'Innistrad': INNISTRAD, 'Dark Ascension': DARKASCENSION, 'Avacyn Restored': AVACYN,
 }
 export type SetName = keyof typeof SETS
 /** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */
@@ -206,11 +225,15 @@ export function sizeOf(life: number): number {
 
 export type Rolled = Traits & { look: Look; name: string }
 
+/** What a mob can't be made without, and whatever else is known. The first are left out of the second: every look crossed with every look is more than the compiler will do. */
+type Needed = 'look' | 'name' | 'life' | 'pace' | 'poise'
+type Given = Pick<Rolled, Needed> & Partial<Omit<Rolled, Needed>>
+
 const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 
 /** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. how is how long that has been out, and how many of each set's cards the player has (season.ts). */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1, how: { days: number; fours: readonly number[] } = { days: FULL, fours: [] }): Rolled {
-  const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
+  const mob = (t: Given): Rolled =>
     ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: behavior === 'guard' ? sizeOf(Math.max(t.life, GUARD_LIFE[0])) * GUARD_SIZE : sizeOf(t.life) })
   switch (behavior) {
     case 'roam': {

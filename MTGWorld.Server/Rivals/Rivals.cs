@@ -48,6 +48,10 @@ public static class Rivals
         .. RavnicaRivals.All, .. GuildpactRivals.All, .. DissensionRivals.All, .. ColdsnapRivals.All,
         .. TimeSpiralRivals.All, .. PlanarChaosRivals.All, .. FutureSightRivals.All,
         .. LorwynRivals.All, .. MorningtideRivals.All, .. ShadowmoorRivals.All, .. EventideRivals.All,
+        .. AlaraRivals.All, .. ConfluxRivals.All, .. RebornRivals.All,
+        .. Magic2010Rivals.All, .. ZendikarRivals.All, .. WorldwakeRivals.All, .. EldraziRivals.All,
+        .. Magic2011Rivals.All, .. ScarsRivals.All, .. BesiegedRivals.All, .. NewPhyrexiaRivals.All,
+        .. Magic2012Rivals.All, .. InnistradRivals.All, .. DarkAscensionRivals.All, .. AvacynRivals.All,
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);

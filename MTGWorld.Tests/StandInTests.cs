@@ -79,9 +79,9 @@ public sealed class StandInTests(Cards cards) : IDisposable
         var x = cards.Begin(3, 7);
         _begun.Add(x.Id);
         var module = new StandInModule(cards.Store, cards.Game, cards.Market, cards.Pool);
-        // One more than the player has: the one that is lost.
+        // One more than the player has: the one that is lost. It is one without a spare among the cards that came with the deck.
         var (deck, own) = (x.Decks[0], cards.Store.Copies(x.Id));
-        var lost = deck.Main.First(c => !Starters.IsFree(c.Name)).Name;
+        var lost = deck.Main.First(c => !Starters.IsFree(c.Name) && own.Count(o => o.Name == c.Name) == c.Count).Name;
         cards.Store.Together(w => w.Gain(x.Id, new NewCopy("Sol Ring", "found")));
         var copy = own.First(c => c.Name == lost).Id;
         var ante = cards.Store.Stake(x.Id, "Juggernaut", lost, "Juggernaut", "m-" + x.Id, new Staked([copy], copy, deck.Id, deck.Name, "The Gatekeeper", 1, null));

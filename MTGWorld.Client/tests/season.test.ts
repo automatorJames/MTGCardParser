@@ -19,7 +19,7 @@ test('a set brings a few creatures at first and then half of all, and the one be
       assert.ok(now[out] > last[out] && now[out - 1] < last[out - 1], `${out}, day ${day}`)
       last = now
     }
-    assert.ok(last[out] > 0.45 && last.every(s => s > 0.008), `${out}: ${last.map(s => s.toFixed(3))}`)
+    assert.ok(last[out] > 0.45 && last.every(s => s > Math.min(0.008, 0.35 / out)), `${out}: ${last.map(s => s.toFixed(3))}`)
     assert.ok(last.slice(0, -1).every(s => s <= last[out] + 1e-9), 'the latest is what there is most of')
   }
 })

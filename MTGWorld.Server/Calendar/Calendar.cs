@@ -48,7 +48,7 @@ public sealed class Calendar : ICalendar
     public IReadOnlyList<CardSet> Sets => _pages.Value.Sets;
 
     /// <summary>The last set that is ready to come out: those after it have their cards and packs, but not yet all of their creatures, tournament rules, decks and news.</summary>
-    public const string Last = "eve";
+    public const string Last = "avr";
 
     public Calendar(CardPool pool) : this(pool, false) { }
 

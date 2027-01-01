@@ -90,5 +90,7 @@ if '-v' in sys.argv:
         print(a, b, price, x['name'], x['colors'])
 if fine:
     out.sort(key=lambda x: (x[0], x[3]['kind'], x[3]['name']))
+    names = [x[3]['name'] for x in out]
+    assert len(set(names)) == len(names), sorted({n for n in names if names.count(n) > 1})
     (SERVER / 'Cup/decks.json').write_text('[\n' + ',\n'.join('  ' + json.dumps(x[3], ensure_ascii=False) for x in out) + '\n]\n', encoding='utf8', newline='\n')
     print(len(out), 'decks')

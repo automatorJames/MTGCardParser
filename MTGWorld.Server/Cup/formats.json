@@ -48,6 +48,21 @@
   {"set": "lrw", "asOf": "2007-11-11", "name": "Standard", "word": "Ravnica, Guildpact and Dissension have left, and Tenth Edition is the core set.", "sets": ["10e", "csp", "tsp", "tsb", "plc", "fut", "lrw"]},
   {"set": "mor", "asOf": "2008-03-02", "name": "Standard", "word": "Morningtide joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "csp", "tsp", "tsb", "plc", "fut", "lrw", "mor"]},
   {"set": "shm", "asOf": "2008-06-01", "name": "Standard", "word": "Shadowmoor joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "csp", "tsp", "tsb", "plc", "fut", "lrw", "mor", "shm"]},
-  {"set": "eve", "asOf": "2008-08-24", "name": "Standard", "word": "Eventide joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "csp", "tsp", "tsb", "plc", "fut", "lrw", "mor", "shm", "eve"]}
+  {"set": "eve", "asOf": "2008-08-24", "name": "Standard", "word": "Eventide joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "csp", "tsp", "tsb", "plc", "fut", "lrw", "mor", "shm", "eve"]},
+  {"set": "ala", "asOf": "2008-11-02", "name": "Standard", "word": "Coldsnap, Time Spiral, Planar Chaos and Future Sight have left.", "sets": ["10e", "lrw", "mor", "shm", "eve", "ala"]},
+  {"set": "con", "asOf": "2009-03-08", "name": "Standard", "word": "Conflux joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "lrw", "mor", "shm", "eve", "ala", "con"]},
+  {"set": "arb", "asOf": "2009-05-31", "name": "Standard", "word": "Alara Reborn joins the sets that are allowed, and none of the others leaves.", "sets": ["10e", "lrw", "mor", "shm", "eve", "ala", "con", "arb"]},
+  {"set": "m10", "asOf": "2009-08-16", "name": "Standard", "word": "Magic 2010 is a core set with new cards in it, the first in many years. Tenth Edition has left.", "sets": ["lrw", "mor", "shm", "eve", "ala", "con", "arb", "m10"]},
+  {"set": "zen", "asOf": "2009-11-01", "name": "Standard", "word": "Lorwyn, Morningtide, Shadowmoor and Eventide have left.", "sets": ["m10", "ala", "con", "arb", "zen"]},
+  {"set": "wwk", "asOf": "2010-03-07", "name": "Standard", "word": "Worldwake joins the sets that are allowed, and none of the others leaves.", "sets": ["m10", "ala", "con", "arb", "zen", "wwk"]},
+  {"set": "roe", "asOf": "2010-05-23", "name": "Standard", "word": "Rise of the Eldrazi joins the sets that are allowed, and none of the others leaves.", "sets": ["m10", "ala", "con", "arb", "zen", "wwk", "roe"]},
+  {"set": "m11", "asOf": "2010-08-15", "name": "Standard", "word": "Magic 2011 joins the sets that are allowed, and Magic 2010 stays until the autumn.", "sets": ["m10", "ala", "con", "arb", "zen", "wwk", "roe", "m11"]},
+  {"set": "som", "asOf": "2010-10-31", "name": "Standard", "word": "Magic 2010 and the three sets of Alara have left.", "sets": ["m11", "zen", "wwk", "roe", "som"]},
+  {"set": "mbs", "asOf": "2011-03-06", "name": "Standard", "word": "Mirrodin Besieged joins the sets that are allowed, and none of the others leaves.", "sets": ["m11", "zen", "wwk", "roe", "som", "mbs"]},
+  {"set": "nph", "asOf": "2011-07-01", "name": "Standard", "word": "Jace, the Mind Sculptor and Stoneforge Mystic were in nearly every deck that won, so both are banned.", "sets": ["m11", "zen", "wwk", "roe", "som", "mbs", "nph"], "banned": ["Jace, the Mind Sculptor", "Stoneforge Mystic"]},
+  {"set": "m12", "asOf": "2011-08-14", "name": "Standard", "word": "Magic 2012 joins the sets that are allowed, and Magic 2011 stays until the autumn.", "sets": ["m11", "zen", "wwk", "roe", "som", "mbs", "nph", "m12"], "banned": ["Jace, the Mind Sculptor", "Stoneforge Mystic"]},
+  {"set": "isd", "asOf": "2011-10-30", "name": "Standard", "word": "Magic 2011, Zendikar, Worldwake and Rise of the Eldrazi have left.", "sets": ["m12", "som", "mbs", "nph", "isd"]},
+  {"set": "dka", "asOf": "2012-03-04", "name": "Standard", "word": "Dark Ascension joins the sets that are allowed, and none of the others leaves.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka"]},
+  {"set": "avr", "asOf": "2012-06-03", "name": "Standard", "word": "Avacyn Restored joins the sets that are allowed, and none of the others leaves.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka", "avr"]}
 ]
 }

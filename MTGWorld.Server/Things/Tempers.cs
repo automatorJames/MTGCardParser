@@ -15,6 +15,10 @@ public static class Tempers
         "Borborygmos", "Rakdos the Defiler",
         "Akroma, Angel of Fury",
         "Countryside Crusher", "Demigod of Revenge",
+        "Malfegor",
+        "Vengevine",
+        "Inferno Titan", "Vorinclex, Voice of Hunger",
+        "Vexing Devil",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -28,6 +32,10 @@ public static class Tempers
         "Dark Confidant", "Szadek, Lord of Secrets", "Teysa, Orzhov Scion", "Grand Arbiter Augustin IV", "Isperia the Inscrutable",
         "Teferi, Mage of Zhalfir", "Mangara of Corondor", "Venser, Shaper Savant", "Oriss, Samite Guardian",
         "Goldmeadow Harrier", "Vendilion Clique", "Maralen of the Mornsong", "Oona, Queen of the Fae", "Swans of Bryn Argoll",
+        "Ethersworn Canonist", "Knight of the Reliquary", "Master Transmuter", "Qasali Pridemage",
+        "Baneslayer Angel", "Stoneforge Mystic", "Kozilek, Butcher of Truth", "Wall of Omens",
+        "Sun Titan", "Steel Hellkite", "Consecrated Sphinx", "Elesh Norn, Grand Cenobite", "Jin-Gitaxias, Core Augur",
+        "Grand Abolisher", "Bloodlord of Vaasgoth", "Snapcaster Mage", "Creepy Doll", "Thalia, Guardian of Thraben", "Griselbrand",
     };
 
     /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>

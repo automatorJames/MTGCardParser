@@ -16,7 +16,7 @@ public sealed class CalendarTests(Cards cards)
             "Urza's Saga", "Urza's Legacy", "Urza's Destiny", "Mercadian Masques", "Nemesis", "Prophecy", "Invasion", "Planeshift", "Apocalypse", "Odyssey", "Torment", "Judgment", "Onslaught", "Legions", "Scourge"], _calendar.Sets.Take(30).Select(x => x.Name));
         Assert.Equal(Calendar.Last, _calendar.Sets[^1].Code);
         Assert.Equal(_calendar.Sets.Select(x => x.Released).Order(), _calendar.Sets.Select(x => x.Released));
-        Assert.Equal((0, 0, 0, 7, -1, -1), (_calendar.IndexOf("lea"), _calendar.IndexOf("2ed"), _calendar.IndexOf("alpha"), _calendar.IndexOf("hml"), _calendar.IndexOf("m10"), _calendar.IndexOf(null)));
+        Assert.Equal((0, 0, 0, 7, -1, -1), (_calendar.IndexOf("lea"), _calendar.IndexOf("2ed"), _calendar.IndexOf("alpha"), _calendar.IndexOf("hml"), _calendar.IndexOf("10e"), _calendar.IndexOf(null)));
     }
 
     /// <summary>As the sets were printed, without basic lands; a few of a set's cards the engine can't run (ante, dexterity) may be missing.</summary>
