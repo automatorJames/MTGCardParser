@@ -896,7 +896,7 @@ public sealed partial class Game
                 Show(shown);
             }
         }
-        foreach (var held in State.LifeGainBanList.Where(x => x.Action == HidingTheirHand && State.Object(x.WhileOn.Value) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges).ToList())
+        foreach (var held in State.LifeGainBanList.Where(x => x.Action == HidingTheirHand && (x.WhileOn is not { } on || State.Object(on) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges)).ToList())
             foreach (var player in held.Players)
                 Show(State.Player(player).Hand);
 

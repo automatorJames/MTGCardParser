@@ -25,6 +25,9 @@ public sealed partial class Game
     /// <summary>"Play with their hand revealed for as long as this creature remains on the battlefield": what such a player can't do.</summary>
     public const string HidingTheirHand = "HideTheirHand";
 
+    /// <summary>"You may play lands and cast spells from that player's hand this turn": what such a player can't do, <paramref name="by"/> playing from it.</summary>
+    internal static string KeepingTheirHandFrom(PlayerId by) => $"KeepTheirHandFrom:{by.Value}";
+
     /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
     public const string LosingLife = "LoseLife";
 

@@ -2664,6 +2664,12 @@ public static class Interpreter
                     game.Emit(new LifeGainBanned(new LifeGainBan(opened, null, Game.HidingTheirHand, there.Id, there.ZoneChangeCount)));
                 return ctx;
 
+            // "This turn, that player … plays with their hand revealed" (Sen Triplets): what they draw later in the turn too.
+            case PlayWithHandRevealed { Duration: ThisTurn } openThisTurn:
+                if (Resolver.Players(openThisTurn.Player, ctx) is { Count: > 0 } shownAll)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(shownAll, state.Turn, Game.HidingTheirHand)));
+                return ctx;
+
             case PlayWithHandRevealed:
                 return ctx;
 
@@ -4896,6 +4902,12 @@ public static class Interpreter
             case MayPlayFrom { Among: null, Free: false, Using: null, OnePerPermanentType: null, Player: PlayerSelector { Kind: PlayerKind.You }, From: { Zone: nameof(Zone.Graveyard), Position: null, Owner: PlayerSelector { Kind: PlayerKind.You } },
                 Duration: ThisTurn or UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } } } buried when ctx.Source is { } opening && buried.Plays.All(x => x.What is ObjectSelector { Quantifier: Quantifier.All }):
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(opening, 0, 0, [], state.Turn, Abilities: [new StaticAbility(buried with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
+            // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets): also what they draw later in the turn.
+            case MayPlayFrom { From: { Zone: nameof(Zone.Hand), Owner: { } theirs }, Player: PlayerSelector { Kind: PlayerKind.You }, Duration: ThisTurn, Free: false, Using: null } when theirs is not PlayerSelector { Kind: PlayerKind.You }:
+                if (Resolver.Players(theirs, ctx) is { Count: > 0 } playedFrom)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(playedFrom, state.Turn, Game.KeepingTheirHandFrom(ctx.Controller))));
                 return ctx;
 
             case MayPlayFrom from when PlaysFromHandled(from):

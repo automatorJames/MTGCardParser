@@ -18,11 +18,7 @@ public class SenTripletsLine : Glyph, ICardSpecific
                 new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Spell])),
                 OrActivate: new Ir.AbilitiesOf(),
                 Duration: new Ir.ThisTurn()),
-            new Ir.Reveal(
-                new Ir.Reference("#1", "that player"),
-                new Ir.ObjectSelector(
-                    Ir.Quantifier.All,
-                    new([Ir.ObjectKind.Card], Zone: new("Hand", new Ir.Reference("#1", "that player"))))),
+            new Ir.PlayWithHandRevealed(new Ir.Reference("#1", "that player"), new Ir.ThisTurn()),
             new Ir.MayPlayFrom(
                 You,
                 [

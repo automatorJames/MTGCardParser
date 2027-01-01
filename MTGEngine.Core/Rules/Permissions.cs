@@ -691,6 +691,9 @@ public sealed partial class Game
     IEnumerable<(PlayPermission Permission, GameObject Card)> StaticPermitted(PlayerId player)
     {
         var you = State.Player(player);
+        foreach (var open in State.LifeGainBanList.Where(x => x.Action == KeepingTheirHandFrom(player)))
+            foreach (var card in open.Players.SelectMany(x => State.InZone(Zone.Hand, x)).ToList())
+                yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, open.ExpiresAfterTurn, false), card);
         if (you.Library.Count > 0 && State.Object(you.Library[0]) is { } top)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
                 if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
