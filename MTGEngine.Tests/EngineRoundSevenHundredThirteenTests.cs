@@ -109,12 +109,10 @@ public sealed class EngineRoundSevenHundredThirteenTests
     }
 
     [Fact]
-    public void LegendsSharingANameCountOnce()
+    public void LegendsSharingANameCountOnceAndFewerThanFourAreNotFound()
     {
-        var game = Setup(Legend("Leo"), Legend("Leo"), Legend("Raph"), Creature("Foot Soldier", "{1}", 1, 1, "Ninja"));
+        var game = Setup(Legend("Leo"), Legend("Leo"), Legend("Raph"), Legend("Donnie"), Creature("Foot Soldier", "{1}", 1, 1, "Ninja"));
 
-        var hand = Hand(game).Where(n => n is "Leo" or "Raph").ToList();
-        Assert.Equal(2, hand.Count);
-        Assert.Equal(2, hand.Distinct().Count());
+        Assert.DoesNotContain(Hand(game), n => n is "Leo" or "Raph" or "Donnie");
     }
 }
