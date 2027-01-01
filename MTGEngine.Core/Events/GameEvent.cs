@@ -172,6 +172,8 @@ public sealed record StackXChanged(int StackId, int X) : GameEvent;
 public sealed record StackEffectsChanged(int StackId, ImmutableList<Effect> Effects) : GameEvent;
 /// <summary>An object becoming a copy (layer 1) until a turn ends, for good, or for as long as <paramref name="Lasts"/> says (Copies.cs).</summary>
 public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn, CopyLayer Lasts = null) : GameEvent;
+/// <summary>The creature a permanent makes another a copy of was chosen: what is copied is what that creature is now (Metamorphic Alteration).</summary>
+public sealed record CopyModelNoted(ObjectId Object, CardDefinition Model) : GameEvent;
 /// <summary>A copy effect that lasted "for as long as …" or "until this leaves the battlefield" ending: the object is what the copies under it make it.</summary>
 public sealed record CopyEnded(ObjectId Object, CopyLayer Layer) : GameEvent;
 /// <param name="KnownBy">"Exile it face down": the one player who knows the card (the one who exiled it).</param>
@@ -540,6 +542,7 @@ public static class Reducer
                     FrontFace = entersTransformed ? obj.Card : keepsFace ? obj.FrontFace : null,
                     CopyUntilTurn = null,
                     CopyLayers = null,
+                    Model = null,
                     Zone = moved.To,
                     Controller = moved.Controller,
                     Tapped = entering && moved.Tapped,
@@ -951,6 +954,9 @@ public static class Reducer
                     // Control effects that run out end at the next check, which gives the permanent back.
                     ControlEffects = state.ControlEffects?.Select(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn ? x with { Expired = true } : x).ToImmutableList(),
                 };
+
+            case CopyModelNoted noted:
+                return state.Object(noted.Object) is { } copying ? state.WithObject(copying with { Model = noted.Model }) : state;
 
             case BecameCopy copied:
             {

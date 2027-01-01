@@ -1126,6 +1126,12 @@ public sealed record Characteristics(
     [ThreadStatic]
     static bool _copying;
 
+    /// <summary>Whether a static ability of it makes something a copy of the creature chosen for it ("enchanted creature is a copy of the chosen creature").</summary>
+    internal static bool CopiesTheChosen(GameObject source) => source?.Card.Abilities.Any(a => a is StaticAbility { Effect: BecomeCopy { Verb: "Becomes", Duration: null, Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: [{ Value: not "Card" }], Qualifiers: { } q } } } } && q.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" })) == true;
+
+    /// <summary>A permanent's copiable values (707.2): its card, or what it is a copy of; a face-down one is a 2/2 without a name.</summary>
+    internal static CardDefinition Copiable(GameState state, GameObject obj) => obj.FaceDown ? FaceDownAs(obj) : AsCopied(state, obj).Card;
+
     /// <summary>The object a static <see cref="BecomeCopy"/> copies ("the chosen creature" on Metamorphic Alteration).</summary>
     static GameObject CopyModelOf(GameState state, BecomeCopy copy, GameObject source)
     {
@@ -1137,6 +1143,8 @@ public sealed record Characteristics(
             // "The last chosen card": the card where it lies, not the permanent it was.
             if (copy.Of is ObjectSelector { Filter.Kinds: [{ Value: "Card" }] })
                 return state.Object(id);
+            if (source.Model is { } locked)
+                return (state.Object(id) ?? state.LastKnownOf(id) ?? source) with { Card = locked };
             return (state.Object(id) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(id)) ?? state.Object(id);
         }
         if (copy.Of is ObjectSelector && _judgingCondition <= 2)

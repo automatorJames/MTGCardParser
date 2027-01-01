@@ -33,6 +33,7 @@ public sealed record GameObject(
     ImmutableDictionary<string, int> CounterStamps = null,
     ImmutableList<CopyLayer> CopyLayers = null,
     GameObject MeldedWith = null,
+    CardDefinition Model = null,
     TargetRef? AttackTarget = null,
     ImmutableDictionary<ObjectId, int> DamageBySource = null,
     ImmutableHashSet<TargetRef> DealtDamageTo = null)
@@ -45,6 +46,7 @@ public sealed record GameObject(
     // Timestamp: when the permanent entered the battlefield or was last attached (613.7), from GameState.Clock; the
     // order its static abilities' effects apply in among others of the same layer. CounterStamps: when a keyword
     // counter of each kind was last put on it ("put a flying counter on that creature" after it lost all abilities).
+    // Model: what "the chosen creature" was as it was chosen, for what makes another a copy of it (Metamorphic Alteration).
     // MeldedWith: a melded permanent's other card (Game.MeldPair), held in it while it's on the battlefield; both cards
     // go wherever the permanent goes.
 
