@@ -222,7 +222,7 @@ public static class KeywordActions
                     var candidates = mine.Where(x => Characteristics.Of(ctx.State, x).Toughness == least).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Bolster", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     if (chosen.IsObject)
-                        game.Emit(new CountersChanged(chosen.Object.Value, "+1/+1", amount));
+                        game.Emit(new CountersChanged(chosen.Object.Value, "+1/+1", amount, ctx.Controller));
                     break;
                 }
                 // Time travel: "for each suspended card you own and each permanent you control with a time counter on it, you may add
@@ -256,7 +256,7 @@ public static class KeywordActions
                         {
                             if (pick.Object is { } id && game.State.Object(id) is { Zone: Zone.Battlefield } obj)
                                 foreach (var kind in obj.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).Select(x => x.Key).ToList())
-                                    game.Emit(new CountersChanged(obj.Id, kind, 1));
+                                    game.Emit(new CountersChanged(obj.Id, kind, 1, ctx.Controller));
                             else if (pick.Player is { } player)
                             {
                                 var state = game.State.Player(player);
@@ -697,7 +697,7 @@ public static class KeywordActions
                     var supported = candidates.Count == 0 ? new List<TargetRef>()
                         : game.Decide(new ChooseTargets(ctx.Controller, $"Support {amount}: choose up to {amount} other creatures", candidates, 0, Math.Min(amount, candidates.Count))).Targets?.Where(candidates.Contains).Distinct().Take(amount).ToList() ?? new List<TargetRef>();
                     foreach (var target in supported)
-                        game.Emit(new CountersChanged(target.Object.Value, "+1/+1", 1));
+                        game.Emit(new CountersChanged(target.Object.Value, "+1/+1", 1, ctx.Controller));
                     ctx = ctx with { Affected = supported.ToImmutableList(), Last = supported.ToImmutableList() };
                     break;
                 }

@@ -1919,7 +1919,7 @@ public static class Interpreter
                     var receivers = put.Objects is null ? [] : Resolver.ForEffect(put.Objects, ctx);
                     foreach (var id in receivers)
                         foreach (var (each, have) in counters)
-                            game.Emit(new CountersChanged(id, each, have));
+                            game.Emit(new CountersChanged(id, each, have, ctx.Controller));
                     return ctx with { Last = receivers.Select(TargetRef.Of).ToImmutableList() };
                 }
                 if (kind is null)
@@ -2441,7 +2441,7 @@ public static class Interpreter
                 var given = game.Divide(ctx.Controller, total, picked.Select(TargetRef.Of).ToList(), ctx.Source);
                 var share = picked.Select((x, i) => (x, given[i])).ToDictionary(x => x.x, x => x.Item2);
                 foreach (var (id, count) in share.Where(x => x.Value > 0))
-                    game.Emit(new CountersChanged(id, spreadKind, count));
+                    game.Emit(new CountersChanged(id, spreadKind, count, ctx.Controller));
                 return ctx with { Affected = share.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
             }
 
@@ -2460,7 +2460,7 @@ public static class Interpreter
                     foreach (var (id, share) in targets.Zip(game.SharesOf(ctx.Controller, total, targets.Select(TargetRef.Of).ToList(), ctx.Source)))
                         each[id] = share;
                 foreach (var (id, count) in each.Where(x => x.Value > 0))
-                    game.Emit(new CountersChanged(id, kind, count));
+                    game.Emit(new CountersChanged(id, kind, count, ctx.Controller));
                 return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total, DistributedCounts = each };
             }
 
@@ -2675,7 +2675,7 @@ public static class Interpreter
                     foreach (var (kind, taken) in CounterRemoval.Choose(game, ctx.Controller, only.Card.Name, only.Controller, only.CounterMap, move.Counters.Bound == "OrMore" ? int.MaxValue : count, upTo: false, only.Id, "Move", atLeast: count))
                     {
                         game.Emit(new CountersChanged(only.Id, kind, -taken));
-                        game.Emit(new CountersChanged(to[0], kind, taken));
+                        game.Emit(new CountersChanged(to[0], kind, taken, ctx.Controller));
                         moved += taken;
                     }
                     return ctx with { LastAmount = moved };
@@ -2698,7 +2698,7 @@ public static class Interpreter
                         }
                         if (live && !move.Copy)
                             game.Emit(new CountersChanged(holder.Id, kind, -amount));
-                        game.Emit(new CountersChanged(to[0], kind, amount, move.Copy ? ctx.Controller : null));
+                        game.Emit(new CountersChanged(to[0], kind, amount, ctx.Controller));
                         moved += amount;
                     }
                 return ctx with { LastAmount = moved };
@@ -2724,7 +2724,7 @@ public static class Interpreter
                     }
                 foreach (var obj in objects.Select(state.Object).Where(x => x is not null).ToList())
                     foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && !Game.IsMarkerCounter(c.Key) && c.Value > 0).ToList())
-                        game.Emit(new CountersChanged(obj.Id, kind, count));
+                        game.Emit(new CountersChanged(obj.Id, kind, count, ctx.Controller));
                 return ctx;
             }
 
