@@ -6163,6 +6163,19 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Each opponent chooses a creature card in their graveyard. Put those cards onto the battlefield" (Dredge the Mire): each in turn, from
+            // their own; all that were chosen are those cards, and all that weren't the rest (Worldpurge).
+            case ChooseCards { Chooser: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.EachPlayer } all, From: ObjectSelector { Filter.Zone.Owner: PlayerSelector { Kind: PlayerKind.ThatPlayer } } } eachChooses:
+            {
+                ImmutableList<TargetRef> byAll = [], left = [];
+                foreach (var player in Resolver.Players(all, ctx).ToList())
+                {
+                    var after = Execute(eachChooses with { Chooser = new PlayerSelector(PlayerKind.ThatPlayer) }, ctx with { Acting = player, Affected = null, Last = null, Chosen = null, Rest = null });
+                    (byAll, left) = (byAll.AddRange(after.Affected ?? []), left.AddRange(after.Rest ?? []));
+                }
+                return ctx with { Affected = byAll, Last = byAll, Chosen = byAll, Rest = left };
+            }
+
             case ChooseCards choose:
             {
                 var choosers = Resolver.Players(choose.Chooser, ctx);
