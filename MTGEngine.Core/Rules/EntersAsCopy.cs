@@ -17,4 +17,16 @@ public sealed partial class Game
                     return copy with { Objects = new Self(), Of = new PinnedObjects([original]) };
         return null;
     }
+
+    /// <summary>
+    /// "As this creature enters, you may choose a nonland permanent" (Scheming Fence): chosen before it is on the battlefield (614.12a),
+    /// so never itself.
+    /// </summary>
+    static Effect ChosenBeforeItEnters(Effect asEnters) =>
+        MTGRulesIR.Lowering.NodeWalker.Nodes(asEnters).Any(AnyPermanent)
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(asEnters, node => AnyPermanent(node) ? (ChooseEffect)node with { From = [(ObjectSelector)((ChooseEffect)node).From[0] with { Other = true }] } : node)
+            : asEnters;
+
+    static bool AnyPermanent(IrNode node) =>
+        node is ChooseEffect { From: [ObjectSelector { Other: false, Quantifier: Quantifier.Any, Filter: { Zone: null, Kinds: [{ Value: nameof(ObjectKind.Permanent) }] } }] };
 }

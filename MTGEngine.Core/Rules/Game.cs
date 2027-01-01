@@ -6372,7 +6372,7 @@ public sealed partial class Game
                 }
                 // "As this creature enters or is turned face up": as it enters face up here, as it's turned up in Game.TurnFaceUp.
                 case AsEventHappens { When: ObjectEvent { Subject: Self or null } when } happens when when.Events.Any(x => x is "EntersTheBattlefield" or "EntersOrTransforms" or "Enters" || x == "EntersOrIsTurnedFaceUp" && !obj.FaceDown) && source.Id == obj.Id:
-                    onEntry.Add(happens.Effect);
+                    onEntry.Add(ChosenBeforeItEnters(happens.Effect));
                     return;
             }
         }
