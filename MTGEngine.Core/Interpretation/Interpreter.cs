@@ -7457,7 +7457,7 @@ public static class Interpreter
         if (pump.BaseStats is { Power: null, Toughness: Fixed } or { Power: Fixed, Toughness: null })
             parts.Add(pump.BaseStats.Power is Fixed { Value: var basePower } ? $"base power {basePower}" : $"base toughness {((Fixed)pump.BaseStats.Toughness).Value}");
         if (pump.Keywords is { Count: > 0 } kws)
-            parts.Add((pump.Remove ? "loses " : "gains ") + string.Join(", ", kws.Select(k => k.Keyword.ToLowerInvariant())));
+            parts.Add((pump.Remove ? "loses " : "gains ") + string.Join(", ", kws.Select(k => Plain(k.Keyword))));
         if (parts.Count == 0)
             return "Pump";
         var suffix = pump.Duration is UntilPhase { Phase.Phase: "EndOfTurn" } ? " until end of turn" : "";
