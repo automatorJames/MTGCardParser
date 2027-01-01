@@ -6216,7 +6216,12 @@ public static class Interpreter
                             game.Shuffle(searcher);
                     else
                         ctx = Execute(search.Ending, ctx);
-                    return Execute(search.Placement, ctx);
+                    ctx = Execute(search.Placement, ctx);
+                    // Shuffled and then laid on top, they're known there: to who found them, or to all where they were revealed.
+                    foreach (var (finder, laid) in foundBy.Select(x => (x.Key, x.Value.Where(t => t.Object is { } id && game.State.Object(id) is { Zone: Zone.Library }).Select(t => t.Object.Value).ToImmutableList())).Where(x => x.Item2.Count > 0).ToList())
+                        foreach (var knowing in search.Reveal ? [.. state.PlayerIds] : ImmutableList.Create(finder))
+                            game.Emit(new Revealed(laid, knowing, ctx.Source));
+                    return ctx;
                 }
                 else if (search.Placement is not null)
                     ctx = Execute(search.Placement, ctx);
