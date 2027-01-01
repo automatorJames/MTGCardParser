@@ -5709,7 +5709,13 @@ public sealed partial class Game
                 }
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
+                {
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
+                    // "Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2"
+                    // (Garruk, Curse Breaker): in a trigger an effect sets up, "those creatures" may name no binding.
+                    if (trigger.Delayed is not null)
+                        bindings = bindings.SetItem(EffectContext.EventObjects, group);
+                }
                 // "… creatures you control and/or creature cards in your graveyard are put into exile, you may choose a creature card from among them" (Kaya, Spirits' Justice): of both halves.
                 else if (trigger.Group is { Count: > 0 } ofEither && trigger.Ability.Trigger is EitherEvent { Events: var halves })
                     foreach (var half in halves.OfType<ObjectEvent>().Select(x => x.Subject).OfType<ObjectSelector>().Where(x => x is { Binding: not null, Count: Special { Kind: "OneOrMore" } }))
