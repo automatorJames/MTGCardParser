@@ -8670,7 +8670,9 @@ public static class Interpreter
         {
             var isNonbasic = nameFilter.Qualifiers?.Any(q => q is { Quality: "Basic", Negated: true }) == true;
             var isLand = nameFilter.Qualifiers?.Any(q => q is { Quality: "Land", Negated: false }) == true;
-            var nameKind = isNonbasic && isLand ? Choices.NonbasicLandsName : "CardName";
+            // ("Choose a creature card name", "an artifact card name", "a land card name": one of that type.)
+            var nameKind = isNonbasic && isLand ? Choices.NonbasicLandsName
+                : nameFilter.Qualifiers is [{ Quality: "Creature" or "Artifact" or "Land", Negated: false } ofType] ? ofType.Quality + "CardName" : "CardName";
             if (NameChosen(game, chooser, nameKind, Choices.Options(nameKind, chooser, ctx, choose.Except) ?? [], ctx.Source) is not { } value)
                 return Skipped(game, choose, $"choice of {nameKind}", ctx);
             game.Emit(new ChoiceMade(chooser, nameKind, value));
