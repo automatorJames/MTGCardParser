@@ -163,6 +163,15 @@ public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) :
                 Done.Set();
         }
 
+        // A long pause lasts until the bot has played something out, for the first time longer: on a busy computer four seconds may not be enough.
+        static async Task Pause(Match match, bool pauses)
+        {
+            await Task.Delay(300);
+            var (idle, since) = (match.Bot(1).Idle, System.Diagnostics.Stopwatch.StartNew());
+            while (pauses && since.Elapsed < TimeSpan.FromSeconds(idle.Playouts > 0 ? 4 : 15))
+                await Task.Delay(100);
+        }
+
         public void Prompt(Match match, int seat, PromptView prompt)
         {
             if (prompt is null)
@@ -173,7 +182,7 @@ public sealed class IdleThinkingTests(Corpus corpus, ITestOutputHelper output) :
                 match.Human(seat).Abandon("conceded");
                 return;
             }
-            Task.Delay(prompt.Kind == "action" && ++_actions % 5 == 0 ? 4000 : 300).ContinueWith(_ => match.Human(seat).Answer(prompt.Kind switch
+            Pause(match, prompt.Kind == "action" && ++_actions % 5 == 0).ContinueWith(_ => match.Human(seat).Answer(prompt.Kind switch
             {
                 "action" => new PromptAnswer(prompt.Seq, Index: (prompt.Actions.FirstOrDefault(x => x.Kind is "land" or "cast" && !x.Disabled && !x.ViaLand) ?? prompt.Actions.First(x => x.Kind == "pass")).Index),
                 "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),

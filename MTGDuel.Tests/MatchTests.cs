@@ -142,8 +142,10 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         var game = Assert.Single(status.Games);
         Assert.True(sink.Prompts > 10);
         Assert.Contains(sink.Lines, x => x.Kind == "cast");
-        // The human never sees the bot's hand.
-        Assert.All(sink.Views, v => Assert.All(v.Objects.Where(o => o.Zone == "Hand" && o.Owner != v.Viewer), o => Assert.True(o.Hidden)));
+        // The human never sees the bot's hand, but for a card the bot has shown them (found with Enlightened Tutor and drawn since).
+        var shown = sink.Lines.Where(x => x.Kind is "reveal" or "search" && x.Text is not null).Select(x => x.Text).ToList();
+        output.WriteLine($"shown: {string.Join(" / ", shown)}");
+        Assert.All(sink.Views, v => Assert.All(v.Objects.Where(o => o.Zone == "Hand" && o.Owner != v.Viewer && !o.Hidden), o => Assert.Contains(shown, x => x.Contains(o.Name))));
 
         var replay = GameReplay.Read(game.LogPath);
         var replayed = replay.Run(corpus.Catalog);
