@@ -5657,6 +5657,14 @@ public static class Interpreter
                 var until = UntilTurn(restriction.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, restriction, $"duration {restriction.Duration?.GetType().Name}", ctx);
+                // "Only creatures in the pile of their choice can attack this turn" (Fight or Flight), "only creatures in the chosen piles can block
+                // this turn" (Stand or Fall): one that comes after the piles were made is in neither, and can't.
+                if (restriction is { Objects: ObjectSelector { Quantifier: Quantifier.Rest }, If: null, By: null, Recipient: null } && until != -1 && ctx.Source is { } divider && ctx.Binds.TryGetValue(Game.PickedPile, out var pickedPile))
+                {
+                    var outside = new ObjectSelector(Quantifier.All, new ObjectFilter([new Term("Creature", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.EachOpponent), "Control"), With: [new Related(Relation.OtherThan, new PinnedTargets(pickedPile))]));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(divider, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Objects = outside, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    return ctx;
+                }
                 // "Creatures they control can't attack you this turn" (Web of Inertia): a rule about any of them (611.2c).
                 if (restriction is { Recipient: not null, Objects: ObjectSelector creatures } && until != -1 && ctx.Source is { } holder
                     && (RuleAboutAny(creatures, ctx) ?? (restriction.Duration is UntilPhase { Phase.Phase: "Turn" } ? creatures : null)) is { } whichever)
