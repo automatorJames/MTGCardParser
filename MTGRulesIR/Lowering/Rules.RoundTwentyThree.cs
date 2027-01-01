@@ -34,12 +34,12 @@ public sealed partial class Lowerer
             return first is not null && second is not null ? Seq(first, second) : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.EffectsEachIfCondition));
         });
         // "Deals 2 damage to any target chosen at random", "it fights target creature an opponent controls chosen at
-        // random": no one chooses, so nothing is targeted.
+        // random": a target as any other, picked by chance as the ability is put on the stack.
         Rule<G.ObjectChosenAtRandom>((g, ctx) =>
             LowerAs<Effect>(g.Action, ctx) is { } action
                 ? (Effect)SelfReferenceRepair.Rewrite(action, node =>
                     node is ObjectSelector { Quantifier: Quantifier.Target or Quantifier.Any } chosen && chosen.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) != true
-                        ? chosen with { Quantifier = Quantifier.Any, Filter = (chosen.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chosen.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", Vocabulary: "Manner")] } }
+                        ? chosen with { Filter = (chosen.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chosen.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", Vocabulary: "Manner")] } }
                         : node)
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ObjectChosenAtRandom)));
         // "If a card with the chosen name was milled this way".
