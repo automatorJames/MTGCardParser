@@ -3060,8 +3060,10 @@ public static class Interpreter
                             continue;
                         }
                     }
-                    // "On their choice of the top or bottom of their library": the owner chooses.
+                    // "On their choice of the top or bottom of their library": the owner chooses; "on your choice of the top or bottom of its
+                    // owner's library" (Not Forgotten, Arashin Sovereign): the effect's controller.
                     var at = change.To.Position == "TopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} on top of your library?")).Yes ? 0 : int.MaxValue)
+                        : change.To.Position == "TopOrBottomAsYouChoose" ? (game.Decide(new YesNo(ctx.Controller, $"Put {obj.Card.Name} on top of {(obj.Owner == ctx.Controller ? "your" : "its owner's")} library?")).Yes ? 0 : int.MaxValue)
                         // "Puts it into their library second from the top or on the bottom."
                         : change.To.Position == "SecondFromTheTopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} second from the top of your library?")).Yes ? 1 : int.MaxValue)
                         : position;
@@ -3293,7 +3295,7 @@ public static class Interpreter
                         {
                             nameof(Position.Top) => 0,
                             nameof(Position.Bottom) => int.MaxValue,
-                            "TopOrBottom" => game.Decide(new YesNo(ctx.Controller, $"Put {spell.Card.Name} on top of its owner's library?")).Yes ? 0 : int.MaxValue,
+                            "TopOrBottomAsYouChoose" => game.Decide(new YesNo(ctx.Controller, $"Put {spell.Card.Name} on top of its owner's library?")).Yes ? 0 : int.MaxValue,
                             _ => -1,
                         };
                         game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller), ctx.Controller, ctx.Source);
