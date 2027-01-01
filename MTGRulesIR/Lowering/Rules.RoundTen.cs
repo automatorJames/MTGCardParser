@@ -34,7 +34,9 @@ public sealed partial class Lowerer
                 g.Amount.All ? new Special("All") : LowerAs<Quantity>(g.Amount.Next, ctx),
                 g.Kind?.ToString(),
                 g.Protected is null ? null : LowerAs<Selector>(g.Protected.Who, ctx),
-                LowerAs<Selector>(g.Source, ctx),
+                // "Prevent all damage that creatures would deal to players" (Chameleon Blur): creatures, and not "that creature".
+                LowerAs<Selector>(g.Source, ctx) is var source && source is Reference { Text: "that creatures" }
+                    ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(G.CardType.Creature), nameof(G.CardType))])) : source,
                 g.ThisTurn ? new ThisTurn() : null));
         Rule<G.SwitchPowerToughness>((g, ctx) => new SwitchStats(LowerAs<Selector>(g.Creature, ctx), DurationOf(Lower(g.Duration, ctx))));
         Rule<G.DoublePowerToughness>((g, ctx) =>
