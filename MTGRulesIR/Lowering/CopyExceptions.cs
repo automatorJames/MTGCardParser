@@ -32,7 +32,8 @@ public static class CopyExceptions
             ObjectSelector { Filter: { Qualifiers: { } asked } filter } selector when choice && asked.FirstOrDefault(x => x.Quality == "AnOpponent") is { } opponent =>
                 selector with
                 {
-                    Quantifier = Quantifier.Any,
+                    // "Return target creature card of an opponent's choice from your graveyard" (Mausoleum Turnkey): a target all the same.
+                    Quantifier = Regex.IsMatch(text, @"\btarget [^.]*? of an opponent(?:'|’)s choice", RegexOptions.IgnoreCase) ? Quantifier.Target : Quantifier.Any,
                     Filter = filter with
                     {
                         Qualifiers = asked.Count == 1 ? null : asked.Where(x => !ReferenceEquals(x, opponent)).ToList(),
