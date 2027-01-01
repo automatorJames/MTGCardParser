@@ -862,9 +862,10 @@ public static partial class Resolver
         if (filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "FromAmongCards") is { Negated: false } fromAmong)
         {
             var state = ctx.State;
-            return fromAmong.Quality is "AmongExiledWithThis" or "AmongExiledWithThisByThem"
+            return fromAmong.Quality is "AmongExiledWithThis" or "AmongOtherExiledWithThis" or "AmongExiledWithThisByThem"
                 ? ExileLinks.Of(state, ctx.Source, ctx).Where(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges
-                    && (fromAmong.Quality == "AmongExiledWithThis" || x.By == ctx.Acting)).Select(x => x.Card).ToImmutableList()
+                    && (fromAmong.Quality != "AmongExiledWithThisByThem" || x.By == ctx.Acting)
+                    && (fromAmong.Quality != "AmongOtherExiledWithThis" || ctx.TriggerSubject?.Object != x.Card)).Select(x => x.Card).ToImmutableList()
                 : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         }
         return null;

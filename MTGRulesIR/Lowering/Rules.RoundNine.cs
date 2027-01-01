@@ -141,7 +141,7 @@ public sealed partial class Lowerer
             var among = g.From switch
             {
                 G.FromAmongCards.AmongThem => new Related(Relation.Among, new Reference(null, "them")),
-                G.FromAmongCards.AmongExiledWithThis => new Related(Relation.Among, new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], With: [new Related(Relation.ExiledWith, new Self())]))),
+                G.FromAmongCards.AmongExiledWithThis or G.FromAmongCards.AmongOtherExiledWithThis => new Related(Relation.Among, new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], With: [new Related(Relation.ExiledWith, new Self())]))),
                 _ => null,
             };
             var filter = FilterOf(ctx, qualifiers: (g.Kind.GetResolvedValue() as G.QualifiedSpellsNoun)?.Qualifiers, narrowing: [g.With, among]);

@@ -156,6 +156,8 @@ public static class Filters
                 {
                     "AmongThem" => ctx?.Last?.Any(x => x.IsObject && x.Object == obj.Id) == true,
                     "AmongExiledWithThis" => obj.Zone == Zone.Exile && ExileLinks.Of(state, source, ctx).Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount),
+                    // "That player exiles it. They may cast a spell from among other cards exiled with this artifact" (Knowledge Pool): not the spell just exiled.
+                    "AmongOtherExiledWithThis" => obj.Zone == Zone.Exile && ctx?.TriggerSubject?.Object != obj.Id && ExileLinks.Of(state, source, ctx).Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount),
                     // "Spend this mana only to cast the last card exiled with this artifact": the card it last exiled, where it went since (a spell now).
                     "LastExiledWithThis" => ExileLinks.Of(state, source, ctx).LastOrDefault()?.Card == obj.Id,
                     // "That player returns the cards they exiled this way": those of them the acting player exiled.
