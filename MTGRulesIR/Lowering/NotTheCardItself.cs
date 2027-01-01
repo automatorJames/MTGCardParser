@@ -13,6 +13,7 @@ namespace MTGRulesIR.Lowering;
 /// it. "Exile up to one target creature …. Enchanted creature becomes a copy of that creature" (Secret Invasion): not of itself.
 /// "Whenever equipped creature attacks, choose up to one target creature. That creature can't be blocked this turn and has base power and
 /// toughness 1/1" (Atomic Microsizer): the one chosen. "Counter target spell. If the amount of mana spent to cast that spell …" (Unravel): the one countered.
+/// "Whenever a creature … dies, create a … token and exile that card" (Wight): the card of the one that died, as a token is no card.
 /// </summary>
 public static class NotTheCardItself
 {
@@ -32,6 +33,9 @@ public static class NotTheCardItself
             var worn = ability is TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Attached, Binding: { } bearer } } } ? bearer : null;
             return (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
             {
+                TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Binding: { } dead }, Events: ["Dies"] }, Effect: Sequence { Steps: [CreateTokens made, Exile { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null, Qualifiers: null, With: null } } } exile] } } dies
+                    when text.Contains("token and exile that card", StringComparison.OrdinalIgnoreCase) =>
+                    dies with { Effect = new Sequence([made, exile with { Objects = new Reference(dead, "that card") }]) },
                 TokenCopy { Exceptions: { } but } copy when but.Any(x => x is Pump { Objects: Self }) => copy with { Exceptions = but.Select(x => x is Pump { Objects: Self } pump ? pump with { Objects = new Reference(null, "it") } : x).ToList() },
                 Lasting { Effect: Sequence { Steps: [GrantAbility { Objects: ObjectSelector { Quantifier: Quantifier.Target, Binding: { } target } } grant, CombatRestriction { Objects: Self } cant] } together } lasting =>
                     lasting with { Effect = together with { Steps = [grant, cant with { Objects = new Reference(target, "it") }] } },
