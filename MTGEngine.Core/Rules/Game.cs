@@ -2387,6 +2387,10 @@ public sealed partial class Game
         // (Sidisi): X as the mana value of something that could be sacrificed, or discarded.
         if (ValuesOfX(Flatten(activated.Costs), player, obj.Id) is { } values)
             return values.Any(x => TargetsAvailable(slots, player, obj.Id, x));
+        // "{x}, {t}: change the target of target spell …. x is twice the mana value of that spell" (Reflecting Mirror): one that can be paid for.
+        if (XReadsTargets(activated.Effect) && slots.Count == 1 && Flatten(activated.Costs).OfType<PayMana>().ToList() is { Count: > 0 } byTarget)
+            return TargetSlots.Candidates(slots[0], this, player, obj.Id).Any(x => byTarget.All(mana => ManaPayment.CanPay(State, player, ActivationCost(obj, mana, activated.Effect, player, [x]),
+                purpose: new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect, TapsItself: activated.Costs.Any(c => c is TapSelf)))));
         if (TargetsAvailable(slots, player, obj.Id))
             return true;
         if (Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is not { } xMana)
