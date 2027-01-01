@@ -17,7 +17,7 @@ namespace MTGRulesIR.Lowering;
 /// each creature destroyed this way, its controller creates a … token" (The Curse of Fenric): the controller of each in turn. "Return up to
 /// one target … card … to the battlefield …. It's a 1/1 Spirit creature" (Excava, the Risen Past): the card returned, not the one attacking.
 /// "For each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked" (Zilortha,
-/// Apex of Ikoria): each of them.
+/// Apex of Ikoria): each of them. "You may discard your hand, then draw cards equal to …" (Clive, Ifrit's Dominant): the cards are for the hand.
 /// </summary>
 public static class SaidInTheSameBreath
 {
@@ -26,9 +26,12 @@ public static class SaidInTheSameBreath
 
     static readonly Regex _exiledCard = new(@"\bexile the top card of [^.]*\. [^""]*\bthe exiled (?:\w+ )?card's\b", RegexOptions.IgnoreCase);
 
+    static readonly Regex _handForCards = new(@"\bmay discard (?:your|their) hand, then draws? cards\b", RegexOptions.IgnoreCase);
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         text ??= "";
+        var handForCards = _handForCards.IsMatch(text);
         var attack = _attackWith.Match(text);
         var nonAura = _nonAura.IsMatch(text);
         // Several targets named one after another, by the name any later word gives to one of them.
@@ -61,6 +64,7 @@ public static class SaidInTheSameBreath
                 // Each of them may: the one permission is over all of them.
                 ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.All } all }, Effect: Optional { Effect: AssignsDamageAsThoughUnblocked { Objects: Reference { Text: "that creature" } } assigned } may } when ability is EffectLine =>
                     may with { Effect = assigned with { Objects = all } },
+                Sequence { Steps: [Optional { Effect: Discard } may, Draw draw] } when handForCards => may with { Effect = new Sequence([may.Effect, draw]) },
                 Sequence { Steps: { Count: > 1 } steps } when ability is TriggeredAbility && OfTheReturned(steps) is { } returned => new Sequence(returned),
                 PutCounters { Objects: Reference { Binding: { } binding, Text: "it" } } placed when counted.Contains(binding) => placed with { Objects = new Self() },
                 _ => node,
