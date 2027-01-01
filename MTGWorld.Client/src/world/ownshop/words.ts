@@ -6,7 +6,7 @@ import type { Caller, OwnNews } from './types.ts'
 /** Those who come who aren't creatures, by their number. */
 const PEOPLE = [
   'a baker, floury', 'a very small knight', 'somebody\u2019s aunt', 'a retired pirate', 'a man with a goose', 'two students sharing one coat', 'a judge, off duty', 'a beekeeper', 'a nervous wizard', 'the postman, on his round',
-  'a woman who was only sheltering from the rain', 'a child with a jar of coins', 'an undertaker, whistling', 'a cartographer who was lost', 'a tuba player', 'a night watchman, asleep', 'a goatherd and one goat', 'a scholar of puddles', 'a chimney sweep', 'a duchess, incognito',
+  'a woman who was only sheltering from the rain', 'a student with a jar of coins', 'an undertaker, whistling', 'a cartographer who was lost', 'a tuba player', 'a night watchman, asleep', 'a goatherd and one goat', 'a scholar of puddles', 'a chimney sweep', 'a duchess, incognito',
   'a farmer with opinions', 'a locksmith, just looking', 'a ghost, probably', 'a lady with eleven hats',
 ] as const
 const pick = <T>(of: readonly T[], seed: number): T => of[seed % of.length]

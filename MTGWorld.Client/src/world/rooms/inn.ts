@@ -3,7 +3,8 @@ import { townsfolk } from '../people.ts'
 import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
-import type { Actor } from '../sim/types.ts'
+import type { Actor, Look } from '../sim/types.ts'
+import { innkeeperOf } from '../talk/who.ts'
 import { CAT, CHEST, FIRE, stockChest } from './cottage.ts'
 import { furnished, type Furniture } from './plan.ts'
 
@@ -19,11 +20,9 @@ const NAMES = [
   ['The Second Shepherd', 'The Even Table', 'The Banner & Broth'], ['The Dry Sock', 'The Leaning Oar', 'The Tapped Island'], ['The Last Candle', 'The Polite Ghoul', 'The Quiet Neighbor'], ['The Burnt Pie', 'The Haste & Kettle', 'The Loud Mug'], ['The Hollow Log', 'The Snoring Bear', 'The Acorn & Moss'],
   ['The Odd Pillow', 'The Purple Goat', 'The Nearly There'], ['The Shady Side', 'The Flat Hat', 'The Water Jug'], ['The Loose Bolt', 'The Patched Roof', 'The Spare Chair'], ['The Standby', 'Bed Number Four', 'The Warm Socket'],
 ]
-const HOSTS = ['Oswin', 'Bettany', 'Garrick', 'Marrow', 'Pomfrey', 'Tilda', 'Hob', 'Agnes']
-const SURNAMES = ['Featherbed', 'Ladle', 'Warmpan', 'Crust', 'Lullaby', 'Barley']
 export const innOf = (town: { id: number; region: number }): string => { const of = NAMES[town.region] ?? NAMES[4]; return of[town.id % of.length] }
 export const innName = (sim: Sim): string => innOf(sim.town ?? { id: 0, region: 4 })
-function hostOf(sim: Sim) { const id = sim.town?.id ?? 0; return { name: `${HOSTS[id % HOSTS.length]} ${SURNAMES[(id * 5 + 2) % SURNAMES.length]}`, look: id % 2 ? 'hostess' : 'host' } }
+const hostOf = (sim: Sim) => innkeeperOf(sim.town ?? { id: 0 })
 
 
 /** What stands in the middle of the inn of each land (art/stores/lounge.ts), in the order of the lands. */
@@ -60,8 +59,8 @@ export const inns = LOUNGES.map((lounge, region) => { const over = region % 2 ==
   finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); for (const y of [1, 2]) for (let x = 1; x < 6; x++) room.blocked[y * room.w + (over ? 14 - x : x)] = SOLID; stockChest(sim, room, door) },
   people(sim, room): Actor[] {
     const { id, region } = sim.town!, r = rng(5100 + id * 17), host = hostOf(sim), at: [number, number, number?][] = ([[2.4, 7.4, 0], [5, 7.4, Math.PI], [12.6, 6.3, Math.PI], [8.6, 4.4]] as [number, number, number?][]).map(([x, y, f]) => [X(x), y, f === undefined ? f : F(f)])
-    const bar = room.sites.find(s => s.piece === 'inn bar')!, keeper = Object.assign(actor(sim, host.look, region, host.name, null, X(3.2), 2.3), { serves: bar, facing: Math.PI / 2, stays: Math.PI / 2 })
-    return [keeper, ...townsfolk(r, (region + 2 + (id % 7)) % 9, 14).filter(o => o.size > 0.85).slice(0, at.length).map((one, i) => {
+    const bar = room.sites.find(s => s.piece === 'inn bar')!, keeper = Object.assign(actor(sim, host.look as Look, region, host.name, null, X(3.2), 2.3), { variant: host.variant, serves: bar, facing: Math.PI / 2, stays: Math.PI / 2 })
+    return [keeper, ...townsfolk(r, (region + 2 + (id % 7)) % 9, at.length).map((one, i) => {
       const [x, y, facing] = at[i], who = actor(sim, 'villager', region, one.name, null, x, y)
       if (facing !== undefined) who.facing = who.stays = facing
       return Object.assign(who, { variant: one.variant, size: one.size })

@@ -5,6 +5,7 @@ import { type Feet, nudge, type Pulse } from '../feet.ts'
 import { WALKS } from '../gaits.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
 import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS, hop, slash } from './effects.ts'
+import { voiceOf } from './voice.ts'
 import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
 import { Hard } from './hard.ts'
@@ -325,7 +326,7 @@ export class Sound {
     if (sim.speech !== this.speech) {
       this.speech = sim.speech
       const s = this.speech
-      if (s && isActor(s.of)) mumble(this.from(0.8, (s.of.x - sim.player.x) / 9), s.text, 210 + (((s.of.variant % 100000) * 73 + s.of.id * 31) % 260))
+      if (s && isActor(s.of)) mumble(this.from(0.8, (s.of.x - sim.player.x) / 9), s.text, voiceOf(s.of))
       else if (s && 'piece' in s.of && s.of.piece === 'dragon' && den?.dragon.tame && s.text.startsWith('Mm')) mumble(this.from(1.4, 0), s.text, 105)
       else if (s && !isActor(s.of) && s.of.piece !== 'chest' && s.of.piece !== 'cat' && !(s.of.piece === 'dragon')) this.play('read')
     }

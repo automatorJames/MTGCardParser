@@ -13,7 +13,7 @@ export type Way = 'auction' | 'tray' | 'dice' | 'grade' | 'mystery' | 'cabinet'
 /** What the server wants to know of where and when it is, for its prices: the day, and the towns nearby one can get to. */
 export interface When { day: number; near: { id: number; name: string }[] }
 /** What a stall's screen is told. */
-export interface Stall extends When { way: Way; shop: number; grade: 0 | 1 | 2; land: number; name: string; keeper: string; look: string; says: string; folk: string[] }
+export interface Stall extends When { way: Way; shop: number; grade: 0 | 1 | 2; land: number; name: string; keeper: string; look: string; says: string; folk: { name: string; region: number; variant: number }[] }
 
 /** The counter, where cards change hands, which is for the screens to see to. */
 export const counter = (name: string, from: [number, number], reach: number): Use => ({
@@ -23,7 +23,7 @@ export const look = (name: string, from: [number, number], reach: number, tall: 
 export const stall = (way: Way, name: string, verb: string, from: [number, number], reach: number, tall: number): Use => ({
   name, verb, from, reach, tall, lines: [], act: sim => openStall(sim, way),
 })
-export function openStall(sim: Sim, way: Way) { sim.wants.push({ kind: 'open', screen: 'stall', with: { way, ...about(sim), folk: sim.actors.filter(a => !a.serves).map(a => a.name.split(' ')[0]) } satisfies Stall }) }
+export function openStall(sim: Sim, way: Way) { sim.wants.push({ kind: 'open', screen: 'stall', with: { way, ...about(sim), folk: sim.actors.filter(a => !a.serves && a.look === 'villager').map(a => ({ name: a.name.split(' ')[0], region: a.region, variant: a.variant })) } satisfies Stall }) }
 
 /** How many towns nearby a keeper hears from. */
 const HEARD = 4

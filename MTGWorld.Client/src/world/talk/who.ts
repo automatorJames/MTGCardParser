@@ -1,6 +1,6 @@
-import { bearded } from '../../art/characters.ts'
 import type { Area, Site } from '../area.ts'
-import { MEN, type Person, townsfolk, tradeOf } from '../people.ts'
+import { type Identity, KEPT_BY, type Sex, type Stage, whoIs } from '../crowd.ts'
+import { INNKEEPER, inTrade, type Person, posted, SMITH, townsfolk, tradeOf } from '../people.ts'
 import { type Rng, rng } from '../rng.ts'
 import { KEEPERS } from '../shops/keepers.ts'
 import { signOf } from '../shops/names.ts'
@@ -25,12 +25,13 @@ export interface Soul {
   /** As it stands over their head, and the first name alone: Alda the Baker, Alda. */
   name: string
   first: string
-  /** Baker, Smith and so on for the townsfolk (people.ts), and for those who keep something what they are there: Innkeeper, Shopkeeper, Marshal, Auctioneer. */
+  /** Baker, Smith and so on for the townsfolk (people.ts), Youngster for those who are too young to have a trade, and for those who keep something what they are there: Innkeeper, Shopkeeper, Marshal, Auctioneer. */
   trade: string
   look: string
   /** Settles the looks and the size of a villager. */
   variant: number
   size: number
+  /** Under eighteen (crowd.ts). */
   child: boolean
   /** How others speak of them: a sister, a brother, or, if it isn't said, neither. */
   sex: 'f' | 'm' | null
@@ -49,38 +50,44 @@ export interface Tie {
   years: number
 }
 
-
+/** Who somebody is by their look and number, or null if they aren't human. */
+export const personOf = (look: string, variant: number): Identity | null => { const post = /^(?:host|watch|crier)\/(\d+)$/.exec(look); return look === 'villager' ? whoIs(variant) : post ? whoIs(Number(post[1])) : KEPT_BY[look] ?? null }
 const soul = (town: Site, spot: Spot, nth: number, one: { name: string; variant?: number; size?: number }, trade?: string, look = 'villager'): Soul => {
-  const variant = one.variant ?? 0, first = one.name.split(' ')[0], man = MEN.has(first), plain = look === 'villager', beard = plain && bearded(town.region, variant)
-  const of = trade ?? tradeOf(variant).name
+  const variant = one.variant ?? 0, is = personOf(look, variant)
   return {
-    id: `${town.id}/${spot}/${nth}`, town, spot, nth, name: one.name, first, trade: of, look, variant, size: one.size ?? 1, child: plain && of === 'Child',
-    sex: look === 'hostess' ? 'f' : look === 'host' ? 'm' : /^Dame/.test(one.name) ? 'f' : /^Sir/.test(one.name) ? 'm' : !plain ? null : man ? 'm' : beard ? null : 'f',
+    id: `${town.id}/${spot}/${nth}`, town, spot, nth, name: one.name, first: one.name.split(' ')[0], trade: trade ?? tradeOf(variant).name, look, variant, size: one.size ?? 1, child: is?.age === 'teen', sex: is?.sex ?? null,
   }
 }
-const grown = (r: Rng, region: number): Person[] => townsfolk(r, region % 9, 14).filter(o => o.size > 0.85)
+const some = (r: Rng, region: number, count: number, stage?: Stage): Person[] => townsfolk(r, region % 9, count, stage)
 const called = (one: Person, as: string) => ({ ...one, name: `${one.name.split(' ')[0]} the ${as}` })
 
-const HOSTS = ['Oswin', 'Bettany', 'Garrick', 'Marrow', 'Pomfrey', 'Tilda', 'Hob', 'Agnes']
+const HOSTS: Record<Sex, readonly string[]> = { m: ['Oswin', 'Garrick', 'Marrow', 'Pomfrey', 'Hob', 'Barnard', 'Tobin', 'Rupert'], f: ['Bettany', 'Tilda', 'Agnes'] }
 const SURNAMES = ['Featherbed', 'Ladle', 'Warmpan', 'Crust', 'Lullaby', 'Barley']
 
 const street = (t: Site) => townsfolk(rng(9000 + t.id * 31), t.region, 12).map((o, i) => soul(t, 'street', i, o))
+/** Who keeps the inn of a town. Their look is that of a host, by their number (art/looks/keepers.ts). */
+export function innkeeperOf({ id }: { id: number }): { name: string; variant: number; look: string } {
+  const { first, variant } = posted(id, 1, HOSTS), own = inTrade(variant, INNKEEPER)
+  return { name: `${first} ${SURNAMES[(id * 5 + 2) % SURNAMES.length]}`, variant: own, look: `host/${own}` }
+}
 function inn(t: Site): Soul[] {
-  const { id, region } = t, host = { name: `${HOSTS[id % HOSTS.length]} ${SURNAMES[(id * 5 + 2) % SURNAMES.length]}` }
-  return [soul(t, 'inn', 0, host, 'Innkeeper', id % 2 ? 'hostess' : 'host'), ...grown(rng(5100 + id * 17), region + 2 + (id % 7)).slice(0, 4).map((o, i) => soul(t, 'inn', i + 1, o))]
+  const { id, region } = t, host = innkeeperOf(t)
+  return [soul(t, 'inn', 0, host, 'Innkeeper', host.look), ...some(rng(5100 + id * 17), region + 2 + (id % 7), 4).map((o, i) => soul(t, 'inn', i + 1, o))]
 }
 /** The elder's study, the chapel and the tables where people duel: salt is what tells the dice of one from those of another, and as what the first of them is there as. */
-const house = (t: Site, spot: Spot, salt: number, as: string, count: number) =>
-  grown(rng(3300 + t.id * 19 + salt * 101), t.region + 3 + (t.id % 5)).slice(0, count).map((o, i) => (i ? soul(t, spot, i, o) : soul(t, spot, 0, called(o, as), as)))
-function smithy(t: Site): Soul[] {
-  const one = townsfolk(rng(9100 + t.id * 17), (t.region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) % 100 === 1)
-  return one ? [soul(t, 'smithy', 0, called(one, 'Smith'), 'Smith')] : []
+const house = (t: Site, spot: Spot, salt: number, as: string, count: number, stage: Stage = 'grown') =>
+  some(rng(3300 + t.id * 19 + salt * 101), t.region + 3 + (t.id % 5), count, stage).map((o, i) => (i ? soul(t, spot, i, o) : soul(t, spot, 0, called(o, as), as)))
+/** The smith of a town. */
+export function smithOf({ id, region }: { id: number; region: number }): Person {
+  const one = some(rng(9100 + id * 17), region + 3, 1, 'grown')[0]
+  return { ...called(one, 'Smith'), variant: inTrade(one.variant, SMITH) }
 }
+const smithy = (t: Site): Soul[] => [soul(t, 'smithy', 0, smithOf(t), 'Smith')]
 /** How many are at the tables of a store or look about in it, by its land and its way. Everybody has ties by their number (tie), so this stays as it is however the shops are built: a shop has room for so many at least. */
 const PATRONS: readonly [number, number][] = [[7, 7], [6, 6], [2, 3], [6, 6], [5, 5], [5, 5], [5, 5], [5, 5], [4, 4]]
 /** Whoever keeps the shop, whoever helps, and those at the tables and looking about: they come from all over, so that none is out in the street as well. */
 function store(world: Area, t: Site): Soul[] {
-  const { id, region } = t, people = grown(rng(7000 + id * 13), region + 1 + (id % 8)), ways = PATRONS[region]
+  const { id, region } = t, people = some(rng(7000 + id * 13), region + 1 + (id % 8), 14), ways = PATRONS[region]
   if (!ways) return people.slice(0, 6).map((o, i) => (i ? soul(t, 'store', i, o) : soul(t, 'store', 0, called(o, 'Shopkeeper'), 'Shopkeeper')))
   const { way, nth } = storeOf(world, t), hand = region === 1, k = KEEPERS[region][way], first = k.first[(nth >> 1) % k.first.length]
   // The machines are named the other way about.
@@ -103,7 +110,7 @@ const known = new WeakMap<Area, Everybody>()
 function everybody(world: Area): Everybody {
   let all = known.get(world)
   if (!all) {
-    const towns = new Map(world.sites.filter(s => s.kind === 'town').map(t => [t.id, [...street(t), ...inn(t), ...house(t, 'study', 5, 'Elder', 1), ...(hasGallery(world, t) ? [] : house(t, 'chapel', 6, 'Keeper of Candles', 2)), ...house(t, 'hall', 13, 'Marshal', 5), ...smithy(t), ...store(world, t)]]))
+    const towns = new Map(world.sites.filter(s => s.kind === 'town').map(t => [t.id, [...street(t), ...inn(t), ...house(t, 'study', 5, 'Elder', 1, 'old'), ...(hasGallery(world, t) ? [] : house(t, 'chapel', 6, 'Keeper of Candles', 2)), ...house(t, 'hall', 13, 'Marshal', 5), ...smithy(t), ...store(world, t)]]))
     const ties = tie(world, towns), of = new Map<string, Tie[]>()
     for (const t of ties) for (const s of [t.a, t.b]) of.set(s.id, [...(of.get(s.id) ?? []), t])
     known.set(world, (all = { souls: new Map([...towns.values()].flat().map(s => [s.id, s])), towns, ties, of }))

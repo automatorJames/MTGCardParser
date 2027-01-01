@@ -41,18 +41,18 @@ public sealed class Collectors(WorldStore store, WorldGame game, Market market, 
     /// <summary>All of them. There are at least a dozen different cards of each one's kind in Alpha.</summary>
     public static readonly IReadOnlyList<Collector> All =
     [
-        new("ottoline", "Ottoline Pike", (x, _, _) => Type(x, "Aura")),
+        new("otto", "Otto Pike", (x, _, _) => Type(x, "Aura")),
         new("barnaby", "Barnaby Crumb", (x, _, _) => x.ManaValue == 1),
         new("ignatz", "Ignatz Volt", (x, _, _) => Type(x, "Artifact")),
-        new("wilhelmina", "Mrs. Wilhelmina Stopes", (x, _, _) => x.Name.StartsWith('S')),
+        new("wilhelm", "Mr. Wilhelm Stopes", (x, _, _) => x.Name.StartsWith('S')),
         new("dunk", "Dunk", (x, _, _) => Type(x, "Creature") && x.Colors.Contains("R")),
-        new("perpetua", "Sister Perpetua", (x, _, _) => Dead.Any(t => Type(x, t))),
-        new("hob", "Old Hob Marrow", (x, _, _) => Type(x, "Creature") && x.ManaValue >= 5),
+        new("anselm", "Brother Anselm", (x, _, _) => Dead.Any(t => Type(x, t))),
+        new("hob", "Hob Marrow", (x, _, _) => Type(x, "Creature") && x.ManaValue >= 5),
         new("finch", "Finch", (x, _, _) => x.Colors.Contains("U")),
         new("quill", "Professor Quill", (x, _, _) => x.Name.Contains(" of ")),
         new("tam", "Tam and Tom", (x, _, rarity) => rarity == 0 && Type(x, "Creature")),
         new("lacrima", "Madame Lacrima", (_, c, _) => c.Wear >= 30),
-        new("sprig", "Granny Sprig", (x, _, _) => x.Colors.Contains("G")),
+        new("sprig", "Grandpa Sprig", (x, _, _) => x.Colors.Contains("G")),
     ];
 
     public string Key => "collectors";

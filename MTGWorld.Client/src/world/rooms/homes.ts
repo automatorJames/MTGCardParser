@@ -1,3 +1,4 @@
+import type { Stage } from '../crowd.ts'
 import { townsfolk } from '../people.ts'
 import { rng } from '../rng.ts'
 import type { Area } from '../area.ts'
@@ -14,12 +15,12 @@ export const thing = (piece: string, at: [number, number], on: Furniture['on'], 
 type Someone = { x: number; y: number; facing?: number; as?: string; lines?: string[] }
 
 /** A home of a kind: the first of those in it is whoever it belongs to, and is somebody of those the town is known to have (talk/who.ts, which throws the same dice: hence the seed). What they say is in talk/; who isn't among those has lines of their own. */
-export function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void, o: { seed?: number; skip?: number; title?: string } = {}): Furnished {
+export function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void, o: { seed?: number; skip?: number; title?: string; stage?: Stage } = {}): Furnished {
   return furnished({
     name, size, furniture, lamps, title: o.title ? () => o.title! : undefined,
     finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); stockChest(sim, room, door) },
     people(sim: Sim, room): Actor[] {
-      const { id, region } = sim.town!, r = rng((o.seed ?? 3300 + name.length * 101) + id * 19), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, 14).filter(o => o.size > 0.85)
+      const { id, region } = sim.town!, r = rng((o.seed ?? 3300 + name.length * 101) + id * 19), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, who.length + (o.skip ?? 0), o.stage ?? 'grown')
       const all = who.map((w, i) => {
         const one = folk[i + (o.skip ?? 0)], a = actor(sim, 'villager', region, w.as ? `${one.name.split(' ')[0]} the ${w.as}` : one.name, null, w.x, w.y)
         if (w.facing !== undefined) a.facing = a.stays = w.facing
@@ -42,7 +43,7 @@ export const studies: Furnished[] = KEPT.map(({ name, tall, lines }, region) => 
   thing('study telescope', [1.8, 3.6], [1, 3, 1, 3], 'Telescope', [2.8, 3.7], 1.5, 1.8, ['It\u2019s pointed at the card shop.', 'The moon, very close. You could swear somebody up there is shuffling cards.']),
   CHEST(9, 6.5), { piece: 'plant', at: [1.5, 7.4], on: [1, 7, 1, 7] },
   thing(`kept ${region}`, [2.9, 6.1], [2, 6, 3, 6], name, [4.5, 6.4], 1.8, tall, lines),
-], [{ x: 5.5, y: 4.6, up: 1.7, strong: 7 }], [{ x: 5.5, y: 3.55, facing: S, as: 'Elder' }], undefined, { seed: 3300 + 5 * 101 }))
+], [{ x: 5.5, y: 4.6, up: 1.7, strong: 7 }], [{ x: 5.5, y: 3.55, facing: S, as: 'Elder' }], undefined, { seed: 3300 + 5 * 101, stage: 'old' }))
 
 export const chapel = home('chapel', [11, 11], [
   thing('chapel altar', [5.5, 2.1], [4, 1, 6, 2], 'Altar', [5.5, 3.6], 1.9, 3.4, ['A single land card, in a gold frame. You bow. It seems right.', '\u201cBlessed are the patient, for they shall draw it eventually.\u201d', 'The candles lean toward you a little, out of politeness.']),

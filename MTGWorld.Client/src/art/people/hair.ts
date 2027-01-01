@@ -19,6 +19,8 @@ export const CUTS = {
   parted: { front: [10, 11, 10, 8, 6, 5, 4, 3, 2, 2, 3, 4, 5, 6, 8, 10, 11, 10], quarter: [11, 12, 12, 11, 9, 7, 6, 5, 4, 3, 2, 2, 3, 4, 6, 8, 9, 0], side: [12, 13, 14, 14, 13, 12, 11, 10, 9, 7, 6, 5, 5, 5, 6, 5, 4, 0], back: NECK, away: HALF },
   /** A thick fringe over the brow. */
   fringe: { front: [9, 10, 8, 6, 6, 5, 6, 6, 5, 6, 6, 5, 6, 6, 6, 8, 10, 9], quarter: [10, 12, 12, 11, 8, 6, 6, 5, 6, 6, 5, 6, 6, 5, 6, 6, 7, 0], side: [11, 13, 13, 13, 12, 10, 8, 8, 7, 6, 6, 6, 5, 6, 6, 6, 5, 0], back: NECK, away: HALF },
+  /** Cut close, with a straight edge over the brow. */
+  close: { front: [7, 8, 6, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 6, 8, 7], quarter: [9, 10, 10, 8, 5, 4, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 0], side: [9, 11, 12, 12, 10, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 0, 0], back: NECK, away: HALF },
 } satisfies Record<string, Cut>
 
 /** The tone of hair at a pixel of the head: strands, and a band of light round the crown. */
@@ -42,17 +44,27 @@ export function fall(r: Ramp, x0: number, w: number, wave = 0) {
   }
 }
 
+/** Hair in tight curls: no strands, but small tufts with a light on each, darker towards the right and below. */
+export function coils(r: Ramp, hx: number, hy: number) {
+  return (x: number, y: number): RGB => {
+    const row = Math.floor((y + 90) / 2), u = (x + 90 + (row & 1)) % 3, v = (y + 90) % 2, far = (x - hx - 8) / 11 + (y - hy - 3) / 16, n = u === 0 && v === 0 ? 3 : u === 2 && v === 1 ? 1 : 2
+    return r[Math.max(0, Math.min(4, n + (far < -0.5 ? 1 : far > 0.55 ? -1 : 0)))]
+  }
+}
+/** Locs: ropes that hang side by side, each turned on itself, with the dark between them. */
+export const ropes = (r: Ramp, x0: number) => (x: number, y: number): RGB => { const n = Math.floor(x - x0 + 90), u = n % 3, k = (y + Math.floor(n / 3) * 2) % 4; return r[u === 2 ? 0 : u === 0 ? (k === 0 ? 2 : 3) : k === 2 ? 1 : 2] }
+
 /** What covers the skull; thick raises it over the crown. */
-export function cap(k: Kit, cut: Cut, r: Ramp = k.t.hair, thick = 0) {
+export function cap(k: Kit, cut: Cut, r: Ramp = k.t.hair, thick = 0, tight = false) {
   const { p, s } = k, { hx, hy } = s, down = s.back ? (s.half ? cut.away : cut.back) : s.side ? cut.side : s.half ? cut.quarter : cut.front
-  const f = strands(r, hx, hy)
+  const f = tight ? coils(r, hx, hy) : strands(r, hx, hy)
   down.forEach((d, i) => { const from = CROWN[i] - (i > 2 && i < 15 ? thick : 0); if (d > from) p.rect(hx - 1 + i, hy + from, 1, d - from, f) })
   // A shadow where it lies on the forehead.
   if (!s.back) down.forEach((d, i) => { if (d > CROWN[i] && i > 1 && i < 16 && d < 9) p.set(hx - 1 + i, hy + d, k.t.skin[1]) })
 }
 
 /** The cut each way of wearing it goes with. */
-export const cutOf = (l: Locks | undefined): Cut => (l === 'short' || l === undefined ? CUTS.short : l === 'swept' ? CUTS.swept : l === 'curly' ? CUTS.fringe : l === 'pigtails' || l === 'plait' ? CUTS.fringe : CUTS.parted)
+export const cutOf = (l: Locks | undefined): Cut => (l === 'short' || l === undefined ? CUTS.short : l === 'swept' ? CUTS.swept : l === 'curly' || l === 'fringe' ? CUTS.fringe : l === 'crop' || l === 'afro' ? CUTS.close : l === 'pigtails' || l === 'plait' ? CUTS.fringe : CUTS.parted)
 
 /** What hangs down behind the body, seen from before or from the side. long is how far down from the chin. */
 export function hang(k: Kit, long: number, out: number, wave = 0, r: Ramp = k.t.hair) {
@@ -73,6 +85,15 @@ export function curtains(k: Kit, long: number, w = 3, wave = 0, r: Ramp = k.t.ha
   one(hx - 1, long); if (!half) one(hx + 17 - w, long)
 }
 
+/** What is left round a bald crown, which shines. */
+function rim(k: Kit) {
+  const { p, s, t: { hair: h, skin } } = k, { hx, hy, side, back, half, turn } = s, f = strands(h, hx, hy)
+  p.rect(hx + 4 + turn, hy + 1, 4, 1, skin[4]); p.rect(hx + 3 + turn, hy + 2, 3, 1, skin[3])
+  if (back) { const right = half ? 12 : 17; for (let x = -1; x < right; x++) { const from = 5 - Math.round(Math.abs(x - 8) / 5); p.rect(hx + x, hy + from, 1, NECK[x + 1] - from, f) } }
+  else if (side) [9, 11, 12, 12, 11, 9, 7, 7].forEach((to, i) => { const from = 4 + (i > 5 ? 1 : 0); p.rect(hx - 1 + i, hy + from, 1, to - from, f) })
+  else for (const [x, to] of half ? [[-1, 9], [0, 10], [1, 9], [2, 7]] : [[-1, 8], [0, 9], [1, 6], [14, 6], [15, 9], [16, 8]]) p.rect(hx + x, hy + 3, 1, to - 3, f)
+}
+
 /** What of a hairdo is behind the body. */
 export function behind(k: Kit) {
   const { p, s, t: { hair } } = k, { hx, hy, side, half } = s
@@ -81,6 +102,8 @@ export function behind(k: Kit) {
     case 'long': hang(k, 8, 1); break
     case 'waves': hang(k, 11, 2, 1); break
     case 'mane': hang(k, 7, 4, 1.2); break
+    case 'afro': p.ellipse(hx + (side ? 6.5 : 8), hy + 4, 11, 10.5, coils(hair, hx, hy)); break
+    case 'locs': { const f = ropes(hair, hx - 1); if (side) p.poly([[hx + 6, hy + 3], [hx - 2, hy + 5], [hx - 3, hy + 17], [hx, hy + 20], [hx + 6, hy + 18]], f); else p.poly([[hx, hy + 4], [hx - 2, hy + 9], [hx - 2, hy + 19], [hx + 18, hy + 19], [hx + 18, hy + 9], [hx + 16, hy + 4]], f); break }
     case 'tail': if (side || half) { const x = side ? hx - 5 - Math.abs(s.swing) : hx - 4; p.poly([[hx + 2, hy + 4], [x + 1, hy + 5], [x - 1, hy + 15], [x + 1, hy + 23], [x + 4, hy + 18], [hx + 2, hy + 9]], fall(hair, x, 6)) } break
   }
 }
@@ -89,14 +112,23 @@ export function behind(k: Kit) {
 export function hair(k: Kit) {
   const { p, c, s, t: { hair: h, trim } } = k, { hx, hy, side, back, half } = s, l = c.locks ?? 'short'
   if (l === 'none') return
+  if (l === 'rim') { rim(k); return }
   const tie = c.band ? k.band : trim, knot = (x: number, y: number, r: number) => p.ellipse(x, y, r, r, strands(h, x - 8, y - 2))
   if (l === 'bun') { if (side) knot(hx - 1, hy + 2, 4); else if (half) knot(hx + (back ? 7 : 4), hy + (back ? 1 : -2), 4.2); else if (!back) knot(hx + 8, hy - 4, 4) }
-  cap(k, cutOf(l), h, l === 'mane' ? 2 : l === 'waves' ? 1 : 0)
+  cap(k, cutOf(l), h, l === 'mane' || l === 'afro' ? 2 : l === 'waves' || l === 'locs' ? 1 : 0, l === 'crop' || l === 'afro')
   switch (l) {
     case 'bun': if (back && !half) { knot(hx + 8, hy + 2, 4.6); p.rect(hx + 5, hy + 6, 6, 1, tie[1]) } break
     case 'long': if (back) shawl(k, 8, 1); else if (side) p.poly([[hx - 1, hy + 6], [hx + 5, hy + 8], [hx + 5, hy + 21], [hx, hy + 23], [hx - 2, hy + 18]], fall(h, hx - 2, 8)); else curtains(k, 12); break
     case 'waves': if (back) shawl(k, 11, 1.5, 1); else if (side) p.poly([[hx - 1, hy + 5], [hx + 6, hy + 8], [hx + 5, hy + 20], [hx, hy + 25], [hx - 3, hy + 18]], fall(h, hx - 3, 10, 1)); else curtains(k, 14, 3, 1); break
     case 'mane': if (back) shawl(k, 8, 4, 1.2); else if (side) p.poly([[hx - 2, hy + 1], [hx + 6, hy + 8], [hx + 5, hy + 19], [hx - 1, hy + 22], [hx - 5, hy + 13]], fall(h, hx - 5, 12, 1.2)); else curtains(k, 11, 4, 1); break
+    case 'afro': if (back) p.ellipse(hx + 8, hy + 5, 11, 10.5, coils(h, hx, hy)); else if (side) p.ellipse(hx + 3, hy + 4.5, 7.5, 9, coils(h, hx, hy)); break
+    case 'locs': {
+      const f = ropes(h, hx - 1), edge = (x: number, y: number) => ((x + 90) % 3 === 2 || (x + 90) % 3 === (Math.floor(x / 3) & 1) ? 1 : 0) + y
+      if (back) for (let x = hx - 1 - (half ? 1 : 0); x < hx + (half ? 13 : 17); x++) p.rect(x, hy + 5, 1, edge(x, 14), f)
+      else if (side) for (let x = hx - 2; x < hx + 6; x++) p.rect(x, hy + 5, 1, edge(x, 13) - (x > hx + 3 ? 3 : 0), f)
+      else { for (let x = hx - 2; x < hx + 2; x++) p.rect(x, hy + 7, 1, edge(x, 10), f); if (!half) for (let x = hx + 14; x < hx + 18; x++) p.rect(x, hy + 7, 1, edge(x, 10), f) }
+      break
+    }
     case 'curly': {
       const puff = (x: number, y: number, r: number) => p.ellipse(x, y, r, r, (u, v) => h[Math.hypot(u + 0.5 - x + 1, v + 0.5 - y + 1) < r * 0.45 ? 3 : Math.hypot(u + 0.5 - x, v + 0.5 - y) > r * 0.82 ? 1 : 2])
       const ring: [number, number][] = side ? [[14, 2], [11, -1], [7, -2], [3, 0], [0, 4], [-1, 8], [2, 11]] : back ? [[1, 3], [5, -1], [10, -1], [15, 3], [0, 8], [16, 8], [4, 6], [9, 4], [12, 8], [6, 11], [11, 12]] : [[1, 1], [5, -2], [10, -2], [15, 1], [-1, 6], [17, 6], [0, 10], [16, 10]]

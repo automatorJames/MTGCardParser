@@ -6,6 +6,9 @@
 //   ... out.png line [front]           all twenty in a row to a color, with their outlines alone beside them
 //   ... out.png arms                   the blow of every calling at eight angles
 //   ... out.png folk [region]          one of every trade and more, from the front, the quarter, the side and the back
+//   ... out.png town [seed]           sixty of those who are met in the first towns of a world, as tall as they are there
+//   ... out.png cast                  those who are the same in every game: who draft, who collect, and who keep the stores
+//   ... out.png who 11105009,...       townsfolk by their numbers (world/crowd.ts), from every side
 //   ... out.png looks smith,widow,...  anybody by their look, and creatures as well
 // --k=5 says how many times as large (4 if it isn't said); --old=<folder of an older MTGWorld.Client> puts its pictures beside the new ones.
 import { writeFileSync } from 'node:fs'
@@ -16,6 +19,11 @@ import { HEROES } from '../src/art/heroes/index.ts'
 import { paintArm, paintCharacter, type View } from '../src/art/characters.ts'
 import { POSES } from '../src/art/legs.ts'
 import { Pixels } from '../src/art/pixels.ts'
+import { drafter, drafters } from '../src/draft/cast.ts'
+import { KEPT_BY } from '../src/world/crowd.ts'
+import { makeOverworld } from '../src/world/overworld.ts'
+import { soulsOf } from '../src/world/talk/who.ts'
+import { COLLECTORS } from '../src/world/trade/collectors.ts'
 
 const [out, what = 'heroes', ...rest] = process.argv.slice(2).filter(a => !a.startsWith('--')), flag = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1]
 const K = Number(flag('k') ?? 4), COLORS = ['white', 'blue', 'black', 'red', 'green'], VIEWS: View[] = ['front', 'quarter', 'side', 'away', 'back']
@@ -35,6 +43,13 @@ else if (what === 'extra') for (const v of VIEWS) rows.push([cell(paintCharacter
 else if (what === 'line') for (let c = 0; c < 5; c++) rows.push([0, 1, 2, 3].flatMap(f => { const p = paintCharacter('hero', c, (rest[0] as View) ?? 'front', 0, false, false, f); return [cell(p), cell(shape(p))] }))
 else if (what === 'arms') HEROES.forEach((_, c) => rows.push([0, 2].flatMap(f => Array.from({ length: 8 }, (_, i) => cell(paintArm(c, i * 3, 24, f))))))
 else if (what === 'folk') { const region = Number(rest[0] ?? 0); for (let t = 0; t < 14; t += 7) for (const v of ['front', 'quarter', 'side', 'back'] as View[]) { rows.push(Array.from({ length: 14 }, (_, i) => cell(paintCharacter('villager', region, v, 0, false, false, (t + (i >> 1)) * 1000 + (i % 2 ? 100417 : 200093))))); if (older && v !== 'quarter') rows.push(Array.from({ length: 14 }, (_, i) => cell(older('villager', region, v, 0, false, false, (t + (i >> 1)) * 1000 + (i % 2 ? 417 : 93)), K * 2))) } }
+else if (what === 'town') {
+  const all = soulsOf(makeOverworld(Number(rest[0] ?? 7))).filter(s => s.look === 'villager').slice(0, 60)
+  for (let i = 0; i < all.length; i += 15) rows.push(all.slice(i, i + 15).map((s, n) => cell(paintCharacter('villager', s.town.region, n % 5 === 4 ? 'quarter' : 'front', 0, false, false, s.variant), K * s.size)))
+} else if (what === 'cast') {
+  const all = [...drafters.map(n => { const d = drafter(n); return cell(paintCharacter('villager', d.region, 'front', 0, false, false, d.variant)) }), ...COLLECTORS.map(c => cell(paintCharacter('villager', 0, 'front', 0, false, false, c.variant), K * (c.size ?? 1))), ...Object.keys(KEPT_BY).map(l => look(l, 'front'))]
+  for (let i = 0; i < all.length; i += 13) rows.push(all.slice(i, i + 13))
+} else if (what === 'who') for (const v of VIEWS) rows.push(rest[0].split(',').map(n => cell(paintCharacter('villager', Number(rest[1] ?? 0), v, 0, false, false, Number(n)))))
 else if (what === 'looks') for (const v of ['front', 'side', 'back'] as View[]) rows.push(rest[0].split(',').map(n => look(n, v)))
 else throw new Error(`There is no sheet called ${what}.`)
 

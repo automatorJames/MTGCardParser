@@ -245,9 +245,9 @@ export const plain: Parts = {
       case 'hat': cap(k, CUTS.short, k.f.brow === 'none' ? t.skin : t.hair); wizard(k, t.hair, t.trim); break
       case 'fin': fin(k); break
       case 'ears': ears(k); break
-      case 'folk': hair(k); if (c.beard && !back) beard(k); if (c.hat) hatted(k, c.hat, ramp(c.hatColor ?? c.trim)); break
+      case 'folk': hair(k); if (c.beard && !back) beard(k, c.whiskers); if (c.hat) hatted(k, c.hat, ramp(c.hatColor ?? c.trim)); break
     }
-    if (c.beard && c.head !== 'folk' && !back) beard(k)
+    if (c.beard && c.head !== 'folk' && !back) beard(k, c.whiskers)
   },
 }
 

@@ -3,12 +3,11 @@ import { catLook } from './cats.ts'
 import { shiny } from './shiny.ts'
 import { markedLook } from './bounties.ts'
 import { AMBUSHERS, COURIERS, GUARDS } from '../beasts/waylayers.ts'
-import { KEEPERS } from './keepers.ts'
-import { type Build, dress } from '../characters.ts'
+import { KEEPERS, POSTS } from './keepers.ts'
+import type { Build } from '../characters.ts'
 import { GUARDIANS_KEEPS } from '../beasts/guardians-keeps.ts'
 import { GUARDIANS_PASSES } from '../beasts/guardians-passes.ts'
 import { LODGERS_ART } from '../beasts/lodgers.ts'
-import { hex } from '../pixels.ts'
 import { ROBBERS } from '../beasts/robbers.ts'
 import { ROSETTE } from '../../world/learned.ts'
 import { rosetteLook } from './rosette.ts'
@@ -31,7 +30,6 @@ const LOOKS = (): LookArt[] => [
   ...Object.entries({ ...GUARDS, ...AMBUSHERS, ...COURIERS }).map(([look, beast]) => ({ look, beast })),
   ...KEEPERS,
   ...Object.entries({ ...GUARDIANS_PASSES, ...GUARDIANS_KEEPS, ...LODGERS_ART }).map(([look, beast]) => ({ look, beast })),
-  { look: 'crier', dressed: () => dress('#e8b98f', '#e9e4da', '#b8322e', '#e5c65a', '#3a3350', 'hat', { cape: hex('#7a1f28'), wide: 1, beard: true, cut: 'sash' }) },
   ...Object.entries(ROBBERS).map(([look, beast]) => ({ look, beast })),
   { look: 'fennel', dressed: fennel },
   { look: 'cousin', dressed: cousin },
@@ -45,6 +43,7 @@ const LOOKS = (): LookArt[] => [
 const MADE: Record<string, (rest: string) => LookArt | undefined> = {
   shiny: rest => shiny(rest),
   cat: rest => catLook(rest),
+  ...POSTS,
 }
 
 let known: Map<string, LookArt | undefined> | null = null
