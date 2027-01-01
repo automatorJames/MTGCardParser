@@ -345,7 +345,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     /// <summary>Whether the ability has no target worth it (<see cref="Restraint.Wasted"/>): Wasteland with only basic lands across the table.</summary>
     static bool Wasted(GameState state, PlayerId me, ActivateAbility action) =>
-        Ability(state, action) is ActivatedAbility ability && Restraint.Wasted(state, me, action.Source, [ability], Restraint.SpendsItself(ability));
+        Ability(state, action) is ActivatedAbility ability && (Restraint.Wasted(state, me, action.Source, [ability], Restraint.SpendsItself(ability)) || Restraint.NoLandToSave(state, me, ability.Effect));
 
     /// <summary>
     /// Whether casting the spell now would be for nothing: no target worth it (<see cref="Restraint.Wasted"/>), or a shield

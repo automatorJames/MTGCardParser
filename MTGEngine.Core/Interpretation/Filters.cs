@@ -434,7 +434,7 @@ public static class Filters
     /// Whether a spell would destroy a land <paramref name="you"/> control: a Destroy among its effects that targets one, or whose
     /// objects, untargeted, include one.
     /// </summary>
-    static bool WouldDestroyLandOf(GameState state, GameObject spell, PlayerId you)
+    public static bool WouldDestroyLandOf(GameState state, GameObject spell, PlayerId you)
     {
         if (spell.Zone != Zone.Stack)
             return false;

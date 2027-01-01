@@ -1167,6 +1167,11 @@ public static class Restraint
         effect is Sequence { Steps: var steps } && steps.Any(s => s is ChooseEffect { Kinds: { } kinds } && kinds.Any(k => k?.EndsWith("CardName") == true))
         && steps.Any(s => s is Reveal { What: ObjectSelector { Filter.Zone: { Zone: "Hand", Owner: PlayerSelector { Kind: PlayerKind.You } } } });
 
+    /// <summary>"Counter target spell if it would destroy a land you control" (Equinox) with no spell of an opponent's that would: the land tapped for nothing.</summary>
+    public static bool NoLandToSave(GameState state, PlayerId me, Effect effect) =>
+        effect is Conditional { If: ObjectIs { Aspects: [{ Value: nameof(Distinction.WouldDestroyLandYouControl) }] }, Then: CounterSpell }
+        && !state.Stack.Any(x => x.Controller != me && x.Spell is { } id && state.Object(id) is { } spell && !Game.PlainlyUncounterable(state, spell) && Filters.WouldDestroyLandOf(state, spell, me));
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -1182,6 +1187,8 @@ public static class Restraint
         // a spell needs it.
         if ((effect is AddMana || effect is Sequence { Steps: var manaSteps } && manaSteps.All(s => s is AddMana or ManaSpentRider) && manaSteps.Any(s => s is AddMana))
             && ability.Costs.Any(c => c is ActionCost { Action: PayCost { Cost: PayLife } }))
+            return true;
+        if (NoLandToSave(state, me, effect))
             return true;
         // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll)
         // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
