@@ -3,7 +3,8 @@
     parcels.py <rules.jsonl> [--strict] [--out <folder>] [--size 150]
 
 Two abilities have the same shape when their records differ only in numbers, colors, subtypes and names. A shape counts as proved when a card that
-has it is in the ledger (tools/validate/ledger/*.tsv: card, verdict, tests, note) as ok or fixed. Without --strict it's also enough that a test of
+has it is in the ledger (tools/validate/ledger/*.tsv: card, verdict, tests, note) as ok or fixed, or when a test of MTGEngine.Tests was seen to fail
+without it (old-tests.tsv, by mute_old.py; a row whose card has the shape no longer is void). Without --strict it's also enough that a test of
 MTGEngine.Tests names a card that has it (which says less: the test may be about the card's other ability). A card the ledger calls open or skipped
 isn't handed out again. With --out the fewest cards that show all the shapes left are written as parcel-NNN.txt, alike ones side by side,
 with * before the lines to prove.
@@ -41,18 +42,46 @@ def read(raw):
     return card["Name"], bool(card.get("EngineClosed")), faces
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("rules"); ap.add_argument("--strict", action="store_true"); ap.add_argument("--out"); ap.add_argument("--size", type=int, default=150)
-    args = ap.parse_args()
+def hashed(shape):
+    return hashlib.sha256(shape.encode()).hexdigest()[:10]
+
+
+def corpus(rules):
+    """The cards, each as read() has it, and the verdicts of the ledger."""
     with ProcessPoolExecutor(8) as pool:
-        cards = list(pool.map(read, open(args.rules, encoding="utf-8"), chunksize=500))
+        cards = list(pool.map(read, open(rules, encoding="utf-8"), chunksize=500))
     verdicts = collections.defaultdict(set)
     for path in glob.glob(str(root / "tools/validate/ledger/*.tsv")):
         for row in open(path, encoding="utf-8-sig"):
             cells = row.rstrip("\r\n").split("\t")
             if len(cells) > 1:
                 verdicts[cells[0]].add(cells[1])
+    return cards, verdicts
+
+
+def left(rules):
+    """The shapes of cards in scope that no ledger proves, whatever older tests show."""
+    cards, verdicts = corpus(rules)
+    out, every, proved = todo.PINNED | todo.NOT_LEGAL | todo.ARENA_ONLY, set(), set()
+    for name, closed, faces in cards:
+        if closed and name.split(" // ")[0] not in out:
+            shapes = {s for _, lines in faces for _, found in lines for s in found}
+            every |= shapes
+            if verdicts[name] & {"ok", "fixed"}:
+                proved |= shapes
+    return every - proved
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("rules"); ap.add_argument("--strict", action="store_true"); ap.add_argument("--out"); ap.add_argument("--size", type=int, default=150)
+    args = ap.parse_args()
+    cards, verdicts = corpus(args.rules)
+    table = root / "tools/validate/old-tests.tsv"
+    shown = collections.defaultdict(set)
+    for row in table.read_text(encoding="utf-8").splitlines() if table.exists() else []:
+        name, _, _, known, _ = row.split("\t")
+        shown[name].add(known)
     quoted = set()
     if not args.strict:
         for path in (root / "MTGEngine.Tests").glob("*.cs"):
@@ -68,6 +97,8 @@ def main():
         of[name] = shapes
         if verdicts[name] & {"ok", "fixed"} or name in quoted or front in quoted:
             proved |= shapes
+        elif name in shown:
+            proved |= {s for s in shapes if hashed(s) in shown[name]}
     every = set().union(*of.values())
     print(f"{len(of):,} cards in scope ({count['out of scope']} out); {len(every):,} shapes of ability, {len(every & proved):,} proved ({len(every & proved) / len(every):.1%})")
     print(f"{sum(s <= proved for s in of.values()):,} cards have every ability proved, on themselves or on a card alike; {sum(bool(v) for v in verdicts.values()):,} cards in the ledger")

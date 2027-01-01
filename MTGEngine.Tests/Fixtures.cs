@@ -16,11 +16,15 @@ public static class Cards
             var rules = IrJson.Deserialize<CardRules>(line);
             cards[rules.Name] = CardDefinition.From(rules);
         }
+        CardMuting.Mute(cards);
         return cards;
     }
 
-    public static CardDefinition Named(string name) =>
-        _library.Value.TryGetValue(name, out var card) ? card : throw new KeyNotFoundException($"No fixture card named {name}");
+    public static CardDefinition Named(string name)
+    {
+        CardMuting.Asked(name);
+        return _library.Value.TryGetValue(name, out var card) ? card : throw new KeyNotFoundException($"No fixture card named {name}");
+    }
 
     static readonly Lazy<Dictionary<string, CardRules>> _rules = new(() =>
         File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Cards", "cards.jsonl")).Select(IrJson.Deserialize<CardRules>).ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase));

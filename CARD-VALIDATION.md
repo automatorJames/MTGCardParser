@@ -6,13 +6,14 @@ The user's goal (31 December 2026): every card of the corpus is validated in a d
 
 **Stages.**
 1. The parcels: an agent plays every line of its cards, mends the faults it finds, and leaves plays and a ledger.
-2. The shapes that count only because a test names a card (`parcels.py --strict` doesn't count them): the existing tests may be about another ability of the card.
+2. The shapes that count only because a test names a card (`parcels.py --strict` doesn't count them): the existing tests may be about another ability of the card. What the older tests do show is in `tools/validate/old-tests.tsv`, which `--strict` counts: of 9,788 shapes left after stage 1 it proves 6,827. The other 2,961, on 2,407 cards, are cut into 20 parcels like those of stage 1.
 3. The cards that have no play of their own because their abilities are all proved on others: `castcheck` and `abilitycheck` cast and use each, and a random sample is played by hand to measure what is still wrong.
 
 **Where things are.**
 - `MTGEngine.CardTests`: the plays, small and quick to build, apart from `MTGEngine.Tests`. `CardPlay.cs` has the helpers, `Parcels/ParcelNNNTests.cs` an agent's plays. Any card can be named while `CARD_CORPUS` is set to the lowered corpus; `tools/validate/fixture.py` writes `Cards/cards.jsonl` when a wave is merged, and again after a change to the lowering.
 - `tools/validate/ledger/NNN.tsv`: card, verdict (ok, fixed, open, skipped), tests, note. `tools/validate/check_ledger.py` checks it against the parcel and the tests.
 - `C:/tmp/val`: the brief (`BRIEF.md`), the scripts, the parcels, a worktree `wNNN` and a folder `aNNN` for each agent.
+- `tools/validate/old-tests.tsv`: the abilities a test of `MTGEngine.Tests` notices the loss of, one row a shape. `tools/validate/mute_old.py <rules.jsonl> <work folder>` writes it (some ten minutes; `--again` after the tests have changed): it blanks each ability whose shape no ledger proves, and each step of it, and sees which tests fail. Tests of the computer's play and tests that read a card's record don't count. A row is void once its card no longer has the shape, so run it again after larger changes of the lowering. Its work folder keeps `noticed.json`: what each test said, and the steps no test noticed.
 - Where it stands: `parcels.py <rules.jsonl>`, and with `--strict`.
 
 **A parcel from start to end** (scripts in `C:/tmp/val`; each says at its top what it does).
