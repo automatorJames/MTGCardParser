@@ -3041,7 +3041,7 @@ public static class Interpreter
                 var left = candidates;
                 for (var pile = 1; pile < Math.Max(2, piles.Piles); pile++)
                 {
-                    var prompt = pile == 1 ? "Separate into piles: choose the cards of the first pile" : $"Separate into piles: choose the cards of pile {pile}";
+                    var prompt = pile == 1 ? $"{FirstPilePrompt}{(piles is { FaceDown: true, AllFaceDown: not true } ? ", the face-down one" : "")}" : $"Separate into piles: choose the cards of pile {pile}";
                     var leftNow = left;
                     var chosen = left.Count == 0 ? [] : game.Decide(new ChooseTargets(separator, prompt, left, 0, left.Count)).Targets?.Where(leftNow.Contains).Distinct().ToImmutableList() ?? [];
                     bindings[$"#pile{pile}"] = chosen;
@@ -7632,6 +7632,9 @@ public static class Interpreter
     /// <summary>The number of "exactly two cards that have different names", which are found all or not at all.</summary>
     static int? ExactlyUnlike(ObjectSelector wanted) =>
         wanted is { UpTo: false, Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 and var exactly }, Filter.With: { } with } && with.Any(x => x is Distinct { Characteristic: "Name" }) ? exactly : null;
+
+    /// <summary>What whoever separates cards into piles is asked first.</summary>
+    public const string FirstPilePrompt = "Separate into piles: choose the cards of the first pile";
 
     /// <summary>Coins flipped for heads or tails ("if both coins come up heads", Two-Headed Giant), not to win the flip.</summary>
     internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FlipCoin, string> CalledByItsFaces = new();

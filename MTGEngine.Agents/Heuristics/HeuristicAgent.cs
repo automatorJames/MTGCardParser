@@ -46,7 +46,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAction { Paying: not null } paying => DecisionResponse.Choose(PayingWith(state, paying)),
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
-            ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
+            ChooseTargets piles when piles.Prompt.StartsWith(Interpreter.FirstPilePrompt, StringComparison.Ordinal) => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
                 => DecisionResponse.Of(LibraryTop.Away(state, scry)),
             // "Untap up to two lands" (Snap untapped an untapped Island, and one land it was paid with stayed tapped): its own tapped
