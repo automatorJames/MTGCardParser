@@ -6801,6 +6801,8 @@ public static class Interpreter
         among switch
         {
             Union union => union.Members.Any(x => AmongTargets(x, target, ctx)),
+            // "Create a 1/1 soldier token, then copy that spell. The copy targets that token" (Frontline Heroism): the one just made, not every token.
+            ObjectSelector { Quantifier: Quantifier.Those } those => target.IsObject && Resolver.Objects(those, ctx).Contains(target.Object.Value),
             ObjectSelector { Filter: var filter } => target.IsObject && ctx.Game.State.Object(target.Object.Value) is { } obj
                 && (filter is null || Filters.Matches(ctx.Game.State, filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)),
             PlayerSelector => target.IsPlayer && Resolver.Players(among, ctx).Contains(target.Player.Value),
