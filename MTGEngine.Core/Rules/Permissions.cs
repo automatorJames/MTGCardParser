@@ -29,6 +29,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
 
     /// <summary>"Until end of combat on your next turn": the turn it was granted in and whose next turn that is; not after combat on it.</summary>
     public (int Turn, PlayerId Whose)? ThroughCombatAfter { get; init; }
+
+    /// <summary>Which of the grants in force a "one of those cards" is of: a card played under it ends that grant alone.</summary>
+    public int Grant { get; init; }
 }
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
@@ -215,10 +218,11 @@ public sealed partial class Game
             Emit(new PermissionRevoked(revoking));
             expires = null;
         }
+        var grant = oneOf ? State.PermissionList.Select(x => x.Grant).DefaultIfEmpty().Max() + 1 : 0;
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self, Grant = grant }));
     }
 
     /// <summary>
@@ -271,7 +275,9 @@ public sealed partial class Game
         (CastsBack(cast.Alternative) ? PermittedBacks(player) : cast.Alternative == FaceDownCast ? PermittedFaceDown(player) : Permitted(player).Concat(StaticPermitted(player))).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission);
 
     /// <summary>The permission a cast is made under, as the face it's cast as; null for none.</summary>
-    PlayPermission PermissionOf(CastSpell cast, PlayerId player) => CastsBack(cast.Alternative) || cast.Alternative == FaceDownCast ? PermissionsOf(cast, player).FirstOrDefault() : PermissionFor(cast.Card, player);
+    PlayPermission PermissionOf(CastSpell cast, PlayerId player) => CastsBack(cast.Alternative) || cast.Alternative == FaceDownCast ? PermissionsOf(cast, player).FirstOrDefault()
+        // (A card may be castable for its cost and, for a time, for nothing: the permission the cast is made under, Court of Locthwain.)
+        : PermissionsOf(cast, player).FirstOrDefault() ?? PermissionFor(cast.Card, player);
 
     /// <summary>Set while the static permissions are asked about the back faces of cards: "creature spells from your graveyard" judged by the face that would be cast.</summary>
     bool _permittingBacks;

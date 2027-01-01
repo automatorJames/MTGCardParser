@@ -3426,6 +3426,7 @@ public sealed partial class Game
                 var landPermission = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player) : null;
                 var landOnce = landPermission?.Once;
                 var landOneOf = landPermission is { OneOf: true, Source: { } landGranter } ? landGranter : (ObjectId?)null;
+                var landGrant = landPermission?.Grant;
                 // "Each land played this way enters tapped."
                 MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
@@ -3435,7 +3436,7 @@ public sealed partial class Game
                     GainAsPlayed(usedBy, land.Card, player);
                 }
                 if (landOneOf is { } landRevoking)
-                    Emit(new PermissionRevoked(landRevoking));
+                    Emit(new PermissionRevoked(landRevoking, landGrant));
                 return;
             case CastSpell { Alternative: SuspendCast } suspend:
                 Suspend(suspend.Card, player);
@@ -3456,7 +3457,8 @@ public sealed partial class Game
                 // "If that spell would be put into your graveyard, exile it instead": what the permission carries to the spell.
                 var spellRider = RiderOf(cast, player);
                 // "You may play one of the exiled cards": the others go once one is cast.
-                var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionOf(cast, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
+                var permitted = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } ? PermissionOf(cast, player) : null;
+                var oneOf = permitted is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
                 // "For each nonland card type, you may cast a spell of that type from among the exiled cards": the type it's cast as.
                 var perType = cast.Free && cast.Alternative is -1 or BackFaceCast && FaceOf(cast) is { } typed && PermissionOf(cast, player) is { PerCardType: true, Source: { } typeGranter }
                     ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed))
@@ -3468,7 +3470,7 @@ public sealed partial class Game
                 if (perType.Types is { Count: > 0 } castAs && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new ChoiceMade(player, perType.Prompt, castAs.Count == 1 ? castAs[0] : castAs[Math.Clamp(Decide(new ChooseOne(player, "Cast it as a spell of which type?", castAs)).Index, 0, castAs.Count - 1)]));
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
-                    Emit(new PermissionRevoked(revoking));
+                    Emit(new PermissionRevoked(revoking, permitted.Grant));
                 if (State.Object(cast.Card) is { Zone: Zone.Stack })
                     foreach (var used in once)
                     {
