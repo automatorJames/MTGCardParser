@@ -635,7 +635,8 @@ public static class ManaPayment
                     continue;
                 // "{t}, pay 1 life: add {b}" beside "{t}: add {c}" (Ifnir Deadlands): the life is paid with the tap, as a pain
                 // land's damage is dealt (the land was a plain {c} source only, and Fatal Push was never castable with it).
-                var lifePaid = ability.Costs is [TapSelf, ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var paidLife } } } }] ? paidLife : 0;
+                // (Quoted, in what a permanent gives, the life is a cost by itself: Lithoform Blight.)
+                var lifePaid = ability.Costs is [TapSelf, var besides] && (besides is ActionCost { Action: PayCost { Cost: var inAction } } ? inAction : besides) is PayLife { Amount: Fixed { Value: > 0 and var paidLife } } ? paidLife : 0;
                 if (!ability.Costs.All(x => x is TapSelf) && lifePaid == 0)
                     continue;
                 if (lifePaid > 0 && (state.Player(player).Life < lifePaid || !CanPayLife(state, player, lifePaid)))
