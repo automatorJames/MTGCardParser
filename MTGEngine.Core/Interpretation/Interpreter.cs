@@ -1293,6 +1293,7 @@ public static class Interpreter
                         // "Each creature deals 1 damage to its controller": the controller of the one dealing it.
                         // (Not "that archer deals that much damage to that creature's controller", Greatbow Doyen: two are named.)
                         : each && source is { } dealing && portion.To is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: null } or Self } whose
+                            && !(whose.Of is Reference { Text: ['t', 'h', 'a', 't', ' ', ..] hurt } && damage.Source is Reference { Text: ['t', 'h', 'a', 't', ' ', ..] dealtBy } && hurt != dealtBy)
                             && game.State.Object(dealing) is { } dealingObject ? [TargetRef.Of(whose.Kind == PlayerKind.ControllerOf ? dealingObject.Controller : dealingObject.Owner)]
                         // "Each aura attached to a creature deals 2 damage to the creature it's attached to" (Aura Barbs): what the one dealing is on.
                         : each && source is { } worn && portion.To is ObjectSelector { Quantifier: Quantifier.Attached } ? (game.State.Object(worn)?.AttachedTo is { } wearer ? [TargetRef.Of(wearer)] : [])
@@ -1303,6 +1304,11 @@ public static class Interpreter
                     // that isn't the effect's own source (which "other" is read against).
                     if (source is { } otherThan && otherThan != ctx.Source && (portion.To is ObjectSelector { Other: true } || portion.To is Union { Members: var members } && members.Any(m => m is ObjectSelector { Other: true })))
                         targets = targets.Where(t => !t.IsObject || t.Object != otherThan).ToImmutableList();
+                    // "Whenever equipped creature deals damage to a blocking creature, this equipment deals that much damage to each other creature"
+                    // (Kusari-Gama): of a thing that is no creature, other than the creature the trigger is about.
+                    else if (ctx.TriggerSubject is { IsObject: true } struck && portion.To is ObjectSelector { Other: true, Filter.Kinds: [{ Value: "Creature" }] }
+                        && ctx.Source is { } thing && (game.State.Object(thing) ?? game.State.LastKnownOf(thing)) is { } dealingThing && !Characteristics.Of(game.State, dealingThing).IsCreature)
+                        targets = targets.Where(t => t != struck).ToImmutableList();
                     // "Deals damage to each player equal to the number of lands they control": each player's own amount.
                     if (damage.Divided is null && targets.Count >= 1 && targets.All(x => x.IsPlayer) && MentionsThatPlayer(portion.Amount))
                     {
