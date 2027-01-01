@@ -5103,7 +5103,9 @@ public sealed partial class Game
                 }
                 // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.) One that became an aura
                 // (a licid: "becomes an aura enchantment with enchant creature") likewise, once what it enchanted is gone.
-                if ((card.IsAura || traits.Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
+                // (And without its abilities it has no enchant ability: it can enchant nothing (Immovable Rod).)
+                if (traits.Subtypes.Contains("Aura") && traits.LostAbilities
+                    || (card.IsAura || traits.Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
                     || enchanted.Zone != Zone.Battlefield && !CouldEnchant(obj, enchanted)
                     || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
