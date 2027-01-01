@@ -261,7 +261,7 @@ public static class Interpreter
         game.LastOptionalTaken = did;
         // "Create a 2/1 token. When you do, …", "put a +1/+1 counter on it. When you do, …" with Doubling Season: once for each (Ajani,
         // Nacatl Pariah and Etched Slith by their rulings).
-        if (did && steps[index + 1] is WhenDone)
+        if (did && steps[index + 1] is WhenDone { If: null })
             game.TimesDone = inner switch
             {
                 CreateTokens { Count: null or Fixed } made => game.Log.Skip(before).OfType<ObjectCreated>().Count(x => x.Object.IsToken) / Math.Max(1, (made.Count as Fixed)?.Value ?? 1),
