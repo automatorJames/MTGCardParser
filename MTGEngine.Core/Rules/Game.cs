@@ -5701,6 +5701,7 @@ public sealed partial class Game
 
                 // The modes are chosen as it goes on the stack, then the chosen modes' targets.
                 var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id, subject: trigger.Subject);
+                effect = WithLifeGainedCounted(effect, controller);
                 // "When this creature exploits a creature, … the exploited creature's toughness", under whatever name the text has for it.
                 if (trigger.Bound is { } eaten && trigger.Ability.Trigger is ObjectEvent { Events: ["ExploitsACreature"] })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(Resolver.Exploited, [TargetRef.Of(eaten)]);
