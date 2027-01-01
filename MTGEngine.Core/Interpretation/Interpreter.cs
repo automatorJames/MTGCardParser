@@ -1707,6 +1707,10 @@ public static class Interpreter
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
                 }
+                // "Sacrifice another creature. You gain x life and draw x cards, where x is that creature's power" (Disciple of Bolas): with
+                // none sacrificed there is no "that creature", and it isn't the one the trigger is about.
+                if (sacrifice.Objects is ObjectSelector { Quantifier: Quantifier.Any, Binding: { } sacrificedOne })
+                    ctx.Binds[sacrificedOne] = affected.ToImmutableList();
                 // "When {this} deals combat damage to a player, sacrifice it and create that many Treasure tokens" (RMS Titanic): the
                 // damage, as one permanent sacrificed is no number to speak of.
                 return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList(), LastAmount = sacrifice.Objects is Self && affected.Count > 0 && ctx.LastAmount > 0 ? ctx.LastAmount : affected.Count };
