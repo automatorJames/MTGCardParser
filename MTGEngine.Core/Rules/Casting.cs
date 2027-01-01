@@ -182,6 +182,9 @@ public sealed partial class Game
         // "You may cast this spell as though it had flash if x is 3 or less" (Silver Scrutiny).
         if (!free && maxX > 0 && _offered && FlashForX(obj, player) is { } quick)
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(quick).ToList();
+        // "Sacrifice an artifact or creature with mana value x": an x there is one for.
+        if (!free && maxX > 0 && alternative == -1 && XsOfWhatIsGiven(obj, player) is { } givenXs)
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(givenXs.Contains).ToList();
         // "X can't be 0" (Mind Grind).
         if (!free && maxX > 0 && XCantBeZero(card))
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n > 0).ToList();
@@ -843,7 +846,7 @@ public sealed partial class Game
         return HoldingTapped(obj, player, () => AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)))
                 // (With mana for kicked spells only, it may be affordable kicked and not otherwise.)
                 || Kickers(obj.Card).Any(k => k.Cost.X == 0 && AffordsMana(PaidAs(obj, ["Kicked"]), player, mana.Plus(k.Cost).Plus(RequiredAdditionalMana(obj, player)))))
-            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
+            && (XsOfWhatIsGiven(obj, player) is { } xs ? xs.Count > 0 : AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))) && StandingSacrificesPayable(obj, player);
     }
 
     /// <summary>Whether a spell's mana can be paid, with what changes its cost, for some targets it could have.</summary>
@@ -1427,6 +1430,8 @@ public sealed partial class Game
     /// </summary>
     int AdditionalX(GameObject obj, PlayerId player)
     {
+        if (XsOfWhatIsGiven(obj, player) is { } xs)
+            return xs.DefaultIfEmpty(0).Max();
         var costs = AdditionalCostsOf(obj.Card).ToList();
         var most = XRule(State, obj, player).Most is { } bound ? Math.Min(bound, 99) : 99;
         if (costs.Any(cost => MTGRulesIR.Lowering.NodeWalker.Nodes(KeywordAbilities.CostOf(cost)).Any(n => n is PayLife { Amount: Variable })))
