@@ -159,7 +159,9 @@ public sealed partial class Lowerer
             new CharacteristicCompared(
                 g.Characteristic.ToString(),
                 g.Comparison == G.Comparison.Less ? (g.OrEqual ? Comparison.LessOrEqual : Comparison.Less) : g.OrEqual ? Comparison.GreaterOrEqual : Comparison.Greater,
-                LowerAs<Selector>(g.Object, ctx),
+                // "When Plagon enters, draw a card for each creature you control with toughness greater than its power": the creature's own power, and
+                // not that of the one the trigger is about, which "its" was taken for.
+                LowerAs<Selector>(g.Object, ctx) is var than && than is Self && g.Object.GetResolvedValue() is Its && g.OtherCharacteristic != g.Characteristic ? new Reference(null, "its") : than,
                 g.OtherCharacteristic.ToString()));
         Rule<G.AnyNumberOfRecipients>((g, ctx) =>
             LowerAs<Selector>(g.Recipients, ctx) is ObjectSelector objects
