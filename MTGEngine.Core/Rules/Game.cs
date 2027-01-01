@@ -6390,7 +6390,8 @@ public sealed partial class Game
         }
         // "You may have this creature enter as a copy of any creature on the battlefield."
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
-            if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }
+            // ("Creatures you control enter as a copy of this creature" is said of others, as they enter later: EntersAsCopy.cs.)
+            if (line.Effect is BecomeCopy { Verb: "EntersAs", Objects: not ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each } } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }
                 or Conditional { Then: Optional { Effect: BecomeCopy { Verb: "EntersAs" } } } || EntersAsCopyThenGains(line.Effect))
                 onEntry.Add(GainsAsExceptions(line.Effect));
             // "As this creature enters, you may reveal any number of other artifact cards from your hand" (Arsenal Thresher):
