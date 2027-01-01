@@ -803,6 +803,10 @@ public static partial class Resolver
             if (among.To is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left)
                 return left.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             var named = Objects(among.To, ctx);
+            // "Whenever Six attacks, mill three cards. You may put a land card from among them into your hand": what the step before acted on,
+            // be it none (Sinuous Benthisaur without a Cave), and never the one creature the trigger is about.
+            if (among.To is Reference { Binding: null } && ctx.TriggerSubject is { IsObject: true } about && named is [var itself] && itself == about.Object && ctx.Affected is { } actedOn && !actedOn.Contains(about))
+                return actedOn.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // "The creatures in their chosen pile", an empty one: none, not everything that was separated.
             if (among.To is ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] })
                 return named;
