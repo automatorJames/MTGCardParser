@@ -122,6 +122,9 @@ public static class NamedEarlier
         var names = chosen.SelectMany(x => x.From).OfType<ObjectSelector>().Select(x => x.Binding).ToList();
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
         {
+            // "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature" (Cytoshape): of the one chosen, not of itself.
+            if (node is BecomeCopy { Objects: ObjectSelector { Binding: { } copier }, Of: Reference { Text: "that creature", Binding: { } copied } original } copy && copier == copied && names is [{ } picked] && picked != copier)
+                return copy with { Of = original with { Binding = picked } };
             if (node is not Reference { Text: { } said } reference)
                 return node;
             if (_narrowed.Match(said) is { Success: true } narrowed)
