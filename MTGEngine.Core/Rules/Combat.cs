@@ -109,7 +109,7 @@ public sealed partial class Game
         _attackersThisCombat = true;
         Emit(new AttackersDeclared(active, attackers, attackers.ToImmutableDictionary(id => id, id => targets[id])));
         AsTheyAttack(attackers, active);
-        FormBand(attackers, active);
+        FormBands(attackers, active);
     }
 
     /// <summary>"You may exert this creature as it attacks": asked for each attacker with such a line, as the attack is declared; its "when you do" is a trigger (Triggers.For).</summary>

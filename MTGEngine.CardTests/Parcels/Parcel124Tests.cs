@@ -1016,7 +1016,7 @@ public sealed class Parcel124Tests : CardPlay
     [Fact]
     public void Icatian_Skirmishers_give_first_strike_to_all_that_are_banded_with_them()
     {
-        var game = Start(new Do("Mine"));
+        var game = Start(new Do("Icatian Skirmishers|Mine"));
         var (mine, other, foe) = (Mine(game, 3, 1), Mine(game, 2, 1, "Other"), Foe(game));
         var it = Play(game, "Icatian Skirmishers", "{3}{W}");
         Assert.Equal("1/1 Banding,FirstStrike", Is(game, it));

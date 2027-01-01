@@ -157,6 +157,11 @@ public sealed partial class SearchAgent
                 foreach (var n in number.Max - number.Min < MostAnswers ? Enumerable.Range(number.Min, number.Max - number.Min + 1) : [number.Min, number.Max])
                     Add($"{n}", new(Number: n));
                 break;
+            // (Picks that have to fit together: that or nothing.)
+            case ChooseTargets { Suggested.Count: > 0 }:
+                Add("as suggested", preferred);
+                Add("none", DecisionResponse.Of(Array.Empty<TargetRef>()));
+                break;
             case ChooseTargets targets when targets.Min < targets.Candidates.Count && !preferred.Cancel:
                 var given = (preferred.Targets ?? []).Where(targets.Candidates.Contains).ToImmutableList();
                 string Of(TargetRef x) => x.Object is { } id && state.Object(id) is { } card && (card.Zone != Zone.Battlefield) ? $"{card.Card.Name} ({card.Zone}{(card.Owner == targets.Player ? "" : ", theirs")})" : Alike(state, x);

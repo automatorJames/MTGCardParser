@@ -25,9 +25,11 @@ public static class TargetWording
         var other => string.Concat(other.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString())),
     };
 
-    /// <summary>Why these can't be picked together, null when they can: the engine would keep the first of two alike without a word.</summary>
+    /// <summary>Why these can't be picked together, null when they can: the engine would keep the first of two alike without a word, or as many as make a band.</summary>
     public static string Refused(GameState state, ChooseTargets targets, IReadOnlyList<TargetRef> picked)
     {
+        if (targets.Prompt.StartsWith(Game.BandPrompt, StringComparison.Ordinal) && picked is { Count: > 0 })
+            return Game.NoBand(state, [.. picked.Where(targets.Candidates.Contains).Select(x => x.Object.Value)]);
         if (Apart(targets) is not { } apart || picked is not { Count: > 1 })
             return null;
         var kept = Filters.DistinctBy(picked, targets.Unlike, state, x => x.Object is { } id ? state.Object(id) : null).ToList();

@@ -40,6 +40,9 @@ public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList
 
     /// <summary>The targets chosen before for the other "target"s of the same spell or ability; they may be chosen again unless it says "another". Null for none.</summary>
     public ImmutableList<TargetRef> Already { get; init; }
+
+    /// <summary>What an agent with no opinion answers, where the picks have to fit together: the members of a band (Game.FormBands). Null for anything else.</summary>
+    public ImmutableList<TargetRef> Suggested { get; init; }
 }
 
 /// <summary>A cost being paid by choosing objects: what happens to them, the spell or the ability's source, and its targets.</summary>

@@ -34,6 +34,9 @@ public abstract class CardPlay
                     var named = targets.Candidates.Where(x => names.Contains(NameOf(state, x))).OrderBy(x => names.IndexOf(NameOf(state, x))).ToList();
                     if (named.Count > 0 || few && targets.Min == 0)
                         return DecisionResponse.Of(named.Take(targets.Max));
+                    // (The members of a band: as proposed, or none.)
+                    if (targets.Suggested is { } proposed)
+                        return DecisionResponse.Of(yes && (no is null || !targets.Prompt.Contains(no, StringComparison.OrdinalIgnoreCase)) ? proposed : []);
                     return DecisionResponse.Of(targets.Candidates.OrderBy(x => x.IsObject && state.Object(x.Object.Value).Controller != targets.Player ? 0 : x.IsPlayer ? 2 : 1).Take(few ? Math.Max(targets.Min, 1) : targets.Max));
                 case YesNo asked:
                     return new DecisionResponse(Yes: yes && (no is null || !asked.Prompt.Contains(no, StringComparison.OrdinalIgnoreCase)));

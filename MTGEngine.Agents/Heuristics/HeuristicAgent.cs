@@ -46,6 +46,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAction { Paying: not null } paying => DecisionResponse.Choose(PayingWith(state, paying)),
             ChooseAction toll when PaysBeforehand.Due(state, toll) is { } due => DecisionResponse.Choose(due),
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
+            ChooseTargets { Suggested: { } suggested } => DecisionResponse.Of(suggested),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets piles when piles.Prompt.StartsWith(Interpreter.FirstPilePrompt, StringComparison.Ordinal) => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
