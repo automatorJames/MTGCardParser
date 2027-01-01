@@ -27,7 +27,10 @@ public sealed partial class Lowerer
             }
         });
         // "…, discard a card at random, then shuffle", "…, shuffle, then discard a card at random": how a search ends.
-        Rule<G.StepThenShuffle>((g, ctx) => LowerAs<Effect>(g.Step, ctx) is { } step ? Seq(step, new Shuffle()) : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.StepThenShuffle)));
+        // ("… and sacrifice it: search your library for an equipment card, put it onto the battlefield, attach it to a creature you
+        // control, then shuffle" (Quest for the Holy Relic): what was found is attached, not what was sacrificed.)
+        Rule<G.StepThenShuffle>((g, ctx) => LowerAs<Effect>(g.Step, ctx) is { } step ? Seq(step is Attach { Attachment: Self } attach ? attach with { Attachment = new Reference(null, "it") } : step, new Shuffle())
+            : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.StepThenShuffle)));
         Rule<G.ShuffleThenDo>((g, ctx) => LowerAs<Effect>(g.Action, ctx) is { } action ? Seq(new Shuffle(), action) : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ShuffleThenDo)));
         // "Choose x cards in your hand and discard the rest", "target player chooses a card in their hand and discards
         // the rest", "each opponent chooses two cards in their graveyard and exiles the rest".
