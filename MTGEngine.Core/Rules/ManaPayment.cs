@@ -585,8 +585,14 @@ public static class ManaPayment
                     continue;
                 if (lifePaid > 0 && (state.Player(player).Life < lifePaid || !CanPayLife(state, player, lifePaid)))
                     continue;
-                // "Add x mana in any combination of colors, where x is …": the mana, read as one.
-                var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+                // "Add x mana of any one color, where x is this creature's power" (Kami of Whispered Hopes, Wirewood Channeler): as many as that is now; none, and it isn't a source.
+                var effect = ability.Effect;
+                if (effect is LetVariable { Effect: AddMana inner } defined)
+                {
+                    if (Quantities.Evaluate(defined.Definition, EffectContext.Snapshot(state, player, obj.Id)) is not { } x || x <= 0)
+                        continue;
+                    effect = inner with { Options = [.. inner.Options.Select(o => o is ManaChoice { Count: Variable { Name: var named } } choosing && named == defined.Name ? choosing with { Count = new Fixed(x) } : o)] };
+                }
                 // "Add {g} for each creature you control" (Gaea's Cradle): that many, as it is now; none, and it isn't a source.
                 if (effect is ForEachOf { Effect: AddMana { Options: [ManaAmount { Count: null } each] } per, Count: var times })
                 {

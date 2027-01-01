@@ -6847,6 +6847,7 @@ public static class Interpreter
         // Granted mana abilities (Goldspan Dragon's Treasures, an Eldrazi Scion's "sacrifice this creature: add {c}") read
         // "Add two mana of any one color", not "AddMana".
         : node is AddMana { Options: { Count: > 0 } options } ? "Add " + string.Join(" or ", options.Select(DescribeMana))
+        : node is LetVariable { Effect: AddMana { Options: { Count: > 0 } ofThatMany } } ? "Add " + string.Join(" or ", ofThatMany.Select(DescribeMana))
         // Granted simple effects (Compulsory Rest's "{2}, sacrifice this creature: you gain 2 life") read in words, not IR node names.
         : node is GainLife { Amount: Fixed { Value: var gained } } ? $"Gain {gained} life"
         : node is LoseLife { Amount: Fixed { Value: var lost } } ? $"Lose {lost} life"
