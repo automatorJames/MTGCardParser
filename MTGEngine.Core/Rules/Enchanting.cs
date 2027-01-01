@@ -59,7 +59,16 @@ public sealed partial class Game
     internal ImmutableList<ObjectId> ChooseHost(ObjectSelector wanted, IReadOnlyList<GameObject> attachments, EffectContext ctx, PlayerId? enteringUnder = null)
     {
         var current = attachments.Where(x => x.Zone == Zone.Battlefield && x.AttachedTo is not null).Select(x => x.AttachedTo.Value).ToHashSet();
+        // "Attach target aura attached to a creature or land to another permanent of that type" (Enchantment Alteration): a creature from a
+        // creature, a land from a land.
+        HashSet<string> ofThatType = null;
+        if (current.Count > 0 && wanted.Filter?.With?.FirstOrDefault(x => x is OfChosen { Characteristic: "OfThatType", Negated: false }) is { } sameType)
+        {
+            ofThatType = current.Select(State.Object).Where(x => x is not null).SelectMany(x => Characteristics.Of(State, x).Types).Where(x => x is "Creature" or "Land").ToHashSet();
+            wanted = wanted with { Filter = wanted.Filter with { With = wanted.Filter.With.Where(x => x != sameType).ToList() } };
+        }
         var candidates = Resolver.Objects(wanted with { Other = false, Binding = null }, ctx)
+            .Where(id => ofThatType is null || State.Object(id) is { } of && Characteristics.Of(State, of).Types.Any(ofThatType.Contains))
             .Where(id => !(wanted.Other && current.Contains(id)))
             // "Attach this aura to another instant card in a graveyard": a host in the zone the selector names.
             .Select(State.Object).Where(x => x is { Zone: Zone.Battlefield } || x is not null && wanted.Filter?.Zone is { Zone: { } named } && Enum.TryParse<Zone>(named, out var zone) && x.Zone == zone).ToList();
