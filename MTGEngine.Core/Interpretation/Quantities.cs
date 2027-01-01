@@ -1220,7 +1220,9 @@ public static class Conditions
             {
                 // "When this creature enters, if you cast it" (Hypnox), it having left before that resolves: how it was cast is known of
                 // it as it last was (608.2h).
-                var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(x => HasLeft(x) ? state.LastKnownOf(x) ?? state.Object(x) : state.Object(x)).Where(x => x is not null).ToList();
+                var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(x => HasLeft(x) ? state.LastKnownOf(x) ?? state.Object(x) : state.Object(x)).Where(x => x is not null)
+                    // "Exile this spell. If you cast it during your main phase, …" (Emergency Powers): as it was on the stack.
+                    .Select(x => x.Zone is not (Zone.Stack or Zone.Battlefield) && state.LastOnStackOf(x.Id) is { } spellWas && spellWas.ZoneChangeCount == x.ZoneChangeCount - 1 ? spellWas : x).ToList();
                 if (objects.Count == 0 && ctx.Source is { } goneToken && wasCast.Spell is null or Self or Reference { Text: "it" } && HasLeft(goneToken) && state.LastKnownOf(goneToken) is { } tokenWas)
                     objects = [tokenWas];
                 if (objects.Count == 0)
