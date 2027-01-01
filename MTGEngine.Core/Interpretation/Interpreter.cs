@@ -5384,6 +5384,13 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(holder, 0, 0, [], until == -1 ? null : until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
                     return ctx;
                 }
+                // "Black creatures you control can't be blocked this turn except by black creatures" (Dread Charge): a rule about any of them, those
+                // that come later in the turn too (611.2c), as without the "except by" below.
+                if (restriction is { If: null, Recipient: null, By: ObjectSelector, Objects: ObjectSelector blocked } && until != -1 && RuleAboutAny(blocked, ctx) is { } ruled && ctx.Source is { } ruling)
+                {
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(ruling, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Objects = ruled, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    return ctx;
+                }
                 if (restriction.If is not null || restriction.By is not null || restriction.Modifiers is { Count: > 0 } || restriction.Recipient is not null)
                 {
                     // "Except by creatures in a pile with the chosen label": what the effect bound ("#pile1"), fixed now (PinnedTargets).
