@@ -339,7 +339,9 @@ public sealed partial class Lowerer
         });
         Rule<G.CausesYouToDiscardThis>((g, ctx) =>
             new ObjectEvent(
-                g.Discarded == G.DiscardedByEffect.ThisCard ? new Self() : new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("card")])),
+                g.Discarded == G.DiscardedByEffect.ThisCard ? new Self() : new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("card")],
+                    // (Causes *you* to: a card of yours. What the opponent made another player discard, or discarded to their own spell, is none.)
+                    Controller: new Controlled(new PlayerSelector(PlayerKind.You), "Own"))),
                 [nameof(ObjectEventKind.Discarded)],
                 Only: g.Period is null ? null : g.Period.Period == G.TurnPeriod.Combat ? nameof(G.TurnSpan.ThisCombat) : nameof(G.TurnSpan.ThisTurn),
                 By: g.Source.ToString(),
