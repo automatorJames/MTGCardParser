@@ -2410,8 +2410,9 @@ public static class Interpreter
 
             // "You gain protection from the color of your choice until end of turn", "from everything until your next turn":
             // the player's protection, held for the time under what it is from (Game.PlayerProtectedFrom).
-            case Pump { Objects: PlayerSelector guarded, Remove: false, Keywords: { Count: > 0 } wards, Duration: not null } wardPump
-                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(OfThatPlayer(wardPump.Duration, ctx), state, ctx.Controller) is { } wardedUntil:
+            // ("Choose target opponent. Until that player's next turn, they gain protection from everything": whoever "they" names, Teferi's Reproach.)
+            case Pump { Objects: (PlayerSelector or Reference) and var guarded, Remove: false, Keywords: { Count: > 0 } wards, Duration: not null } wardPump
+                when (guarded is PlayerSelector || Resolver.Objects(guarded, ctx).Count == 0 && Resolver.Players(guarded, ctx).Count > 0) && wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(OfThatPlayer(wardPump.Duration, ctx), state, ctx.Controller) is { } wardedUntil:
             {
                 var players = Resolver.Players(guarded, ctx);
                 if (players.Count > 0)
