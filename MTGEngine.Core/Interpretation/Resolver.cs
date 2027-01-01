@@ -1566,7 +1566,10 @@ public static class TargetSlots
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })
                     foreach (var obj in Resolver.Candidates(objectFilter, ctx))
                         if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
-                            && !BarredFromOnlyKind(state, obj, objectFilter))
+                            && !BarredFromOnlyKind(state, obj, objectFilter)
+                            // "Whenever a creature you control … dies, … return up to one other target creature card from your graveyard" (Illicit
+                            // Masquerade): other than that creature; what says so lies in no graveyard itself.
+                            && !(objects.Other && obj.Zone == Zone.Graveyard && about?.Object == obj.Id))
                             candidates.Add(TargetRef.Of(obj.Id));
 
                 return candidates.ToImmutableList();
