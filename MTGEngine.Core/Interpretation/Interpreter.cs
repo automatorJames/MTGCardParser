@@ -2062,6 +2062,9 @@ public static class Interpreter
                 {
                     var have = state.Object(id)?.CountersOf(kind) ?? 0;
                     var count = remove.Counters.Count is Special { Kind: "All" } ? have : Math.Min(have, Quantities.Evaluate(remove.Counters.Count, ctx) ?? 1);
+                    // "Remove up to four charge counters from target noncreature artifact" (Gremlin Mine).
+                    if (remove.Counters.Prefix == "UpTo" && count > 0)
+                        count = Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {kind} counters from {state.Object(id).Card.Name}?", 0, count, id)).Number, 0, count);
                     if (count > 0)
                     {
                         game.Emit(new CountersChanged(id, kind, -count));
