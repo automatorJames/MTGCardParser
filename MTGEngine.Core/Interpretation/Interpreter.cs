@@ -4817,7 +4817,8 @@ public static class Interpreter
                         about.Remove(named);
                     }
                 foreach (var id in about.SelectMany(x => Resolver.Objects(x, ctx)).Distinct())
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions:
+                        [restriction == Characteristics.TargetingBar(cantBe) && state.Object(id) is { } barred ? Characteristics.TargetingBar(cantBe, ctx.Controller, barred) : restriction]), effect, ctx)));
                 // "Players and permanents can't be the targets of spells or activated abilities" (Peace Talks): shroud on those players.
                 if (restriction != "BeCountered")
                 {

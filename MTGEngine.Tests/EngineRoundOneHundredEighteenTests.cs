@@ -218,12 +218,13 @@ public sealed class EngineRoundOneHundredEighteenTests
         // "Lands on the battlefield and land cards in graveyards can't be the targets of spells or abilities your opponents control."
         var game = Started();
         Put(game, Cards.Named("Tomik, Distinguished Advokist"), 1);
-        var theirs = Put(game, Cards.Basic("Plains"), 1);
+        Put(game, Cards.Basic("Plains"), 1);
         var rain = InHand(game, 0, "Stone Rain", 3, "Mountain");
-        // The only lands it may take are its caster's own.
-        Cast(game, rain);
-        Assert.Equal(Zone.Battlefield, game.State.Object(theirs).Zone);
-        Assert.Equal(2, game.BattlefieldOf(0).Count(x => x.Card.Name == "Mountain"));
+        // No land at all, its caster's own neither; one of his controller's spells may take any.
+        Assert.False(Offered(game, P0, rain));
+        game = Started();
+        Put(game, Cards.Named("Tomik, Distinguished Advokist"), 0);
+        Assert.True(Offered(game, P0, InHand(game, 0, "Stone Rain", 3, "Mountain")));
     }
 
     [Fact]

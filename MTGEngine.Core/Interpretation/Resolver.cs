@@ -1746,7 +1746,9 @@ public static class TargetSlots
         // A hexproof from a quality is a hexproof ability, so it gives way too.
         bool Despite(string keyword) => traits.Restrictions.Contains(Characteristics.TargetableBy("TargetableDespite" + keyword, by));
         return permanent && traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind) || !triggered && traits.Cant(Characteristics.TargetedBySpellsOrActivated)
-            || (permanent && (traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+            || (permanent && (traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant(Characteristics.ByOpponents) || traits.Cant(kind + "OfOpponents")) && obj.Controller != by
+            // "Target creature can't be the target of spells or abilities your opponents control" (Vines of Vastwood) said of an opponent's: of their own.
+            || state.PlayersInGame.Any(you => you != by && you != obj.Controller && (traits.Cant(Characteristics.TargetableBy(Characteristics.ByOpponents, you)) || traits.Cant(Characteristics.TargetableBy(kind + "OfOpponents", you))));
     }
 
     /// <summary>
@@ -1820,7 +1822,7 @@ public static class TargetSlots
             if (!covers)
                 continue;
             // "… of black or red spells your opponents control": not of its controller's own.
-            if (rule.Controller is not null && targeter.Controller == obj.Controller)
+            if (rule.Controller is not null && targeter.Controller == holder.Controller)
                 continue;
             if (QualifiedBy(state, rule.By ?? [], qualifiers, targeter))
                 return true;

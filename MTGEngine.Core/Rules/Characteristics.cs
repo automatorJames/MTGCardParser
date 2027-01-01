@@ -953,7 +953,7 @@ public sealed record Characteristics(
                 // target is chosen (Resolver.WardedFrom), not a bar on all targeting.
                 case CantBeTargeted { ByQualifiers: { Count: > 0 } }:
                     break;
-                case CantBeTargeted cantBe when TargetingBar(cantBe) is { } bar:
+                case CantBeTargeted cantBe when TargetingBar(cantBe, source.Controller, obj) is { } bar:
                     restrictions.Add(bar);
                     break;
                 case AssignsDamageByToughness:
@@ -1511,8 +1511,14 @@ public sealed record Characteristics(
     /// <summary>
     /// What "can't be the target of …" denies: "BeTargeted" (spells and abilities), "BeTargetedBySpells",
     /// "BeTargetedByAbilities", and of opponents' only "BeTargetedByOpponents", "BeTargetedBySpellsOfOpponents",
-    /// "BeTargetedByAbilitiesOfOpponents". Null when it names neither spells nor abilities.
+    /// "BeTargetedByAbilitiesOfOpponents", with whose opponents ("BeTargetedByOpponents|1") where <paramref name="obj"/> isn't
+    /// controlled by who says so (<paramref name="you"/>). Null when it names neither spells nor abilities.
     /// </summary>
+    public static string TargetingBar(CantBeTargeted cantBe, PlayerId you, GameObject obj) =>
+        TargetingBar(cantBe) is { } bar ? cantBe.Controller is not null && obj.Controller != you ? TargetableBy(bar, you) : bar : null;
+
+    public const string ByOpponents = "BeTargetedByOpponents";
+
     public static string TargetingBar(CantBeTargeted cantBe)
     {
         var spells = ByKind(cantBe, true);
@@ -1523,7 +1529,7 @@ public sealed record Characteristics(
         // "Can't be the targets of spells or activated abilities" (Peace Talks): triggered ones still can.
         if (spells && !abilities && !opponents && cantBe.By.Contains("ActivatedAbilities"))
             return TargetedBySpellsOrActivated;
-        return spells && abilities ? (opponents ? "BeTargetedByOpponents" : "BeTargeted")
+        return spells && abilities ? (opponents ? ByOpponents : "BeTargeted")
             : (spells ? "BeTargetedBySpells" : "BeTargetedByAbilities") + (opponents ? "OfOpponents" : "");
     }
 
