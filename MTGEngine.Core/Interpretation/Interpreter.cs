@@ -4562,6 +4562,10 @@ public static class Interpreter
                     // creature enters, choose a color" (614.1c).
                     if (copy.Verb == "EntersAs")
                     {
+                        // A copy of an aura enters attached to something its controller chooses (303.4f, Copy Enchantment).
+                        if (copied.IsAura && game.State.Object(id) is { Zone: Zone.Battlefield, AttachedTo: null } aura
+                            && game.ChooseEnteringHost(aura with { Card = copied }, aura.Controller) is var (host, cursed) && (host is not null || cursed is not null))
+                            game.Emit(new Attached(id, host, cursed));
                         game.SagaEnters(id);
                         game.EnteredAsCopy(id);
                     }
