@@ -23,7 +23,7 @@ public sealed partial class Lowerer
         });
 
         Rule<G.ControlCondition>((g, ctx) =>
-            Alike(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), Connective: g.Connective.ToString())));
+            Alike(NobodyDoes(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), Connective: g.Connective.ToString()), ctx.TextOf(g))));
 
         Rule<G.UntilThisLeaves>((g, ctx) => new UntilThisLeaves());
         Rule<G.ForTheRestOfTheGame>((g, ctx) => new RestOfGame());
@@ -61,7 +61,7 @@ public sealed partial class Lowerer
         });
 
         Rule<G.ControlsPermanent>((g, ctx) =>
-            Alike(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), g.DoesNot, Tense: g.Tense.ToString())));
+            Alike(NobodyDoes(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), g.DoesNot, Tense: g.Tense.ToString()), ctx.TextOf(g))));
 
         Rule<G.Outcome>((g, ctx) =>
             Lower(g.Result, ctx) is Term term
@@ -148,6 +148,11 @@ public sealed partial class Lowerer
             G.NextPhaseOf.ItsControllersNext => new PlayerSelector(PlayerKind.ControllerOf, new Reference(null, "its")),
             _ => new PlayerSelector(PlayerKind.ThatPlayer),
         };
+
+    /// <summary>"As long as no opponent controls a creature" (Vexing Beetle): not one of them does, where "no opponent" had been nobody, who controls nothing.</summary>
+    static Controls NobodyDoes(Controls controls, string text) =>
+        controls.Player is not PlayerSelector { Kind: PlayerKind.NoPlayer } ? controls
+        : controls with { Player = new PlayerSelector(text?.Contains("no opponent", StringComparison.OrdinalIgnoreCase) == true ? PlayerKind.AnyOpponent : PlayerKind.AnyPlayer), Negated = !controls.Negated };
 
     /// <summary>"You control three or more creatures that share a creature type": the most of them that have one in common.</summary>
     static Condition Alike(Controls controls)
