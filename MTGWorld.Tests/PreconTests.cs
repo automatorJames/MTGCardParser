@@ -51,7 +51,7 @@ public sealed class PreconTests(Cards cards, ITestOutputHelper output)
                     Assert.True(grade > 0 || shelf.All(x => x.Kind == CupDecks.Theme));
                 }
         }
-        output.WriteLine(string.Join("; ", Enumerable.Range(0, 30).Select(n => $"{n}: {string.Join(" ", _decks.Shelf(7, 20, 8, 2, n).Select(_decks.Price))}")));
+        output.WriteLine(string.Join("; ", Enumerable.Range(0, cards.Calendar.Sets.Count).Select(n => $"{n}: {string.Join(" ", _decks.Shelf(7, 20, 8, 2, n).Select(_decks.Price))}")));
     }
 
     /// <summary>Each card sold where most is given for it, among twelve towns of all the lands, on the best of many days, and one a day to whoever is missing it: that is far more than anybody could do.</summary>

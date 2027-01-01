@@ -140,3 +140,27 @@ Side: 4 Hidden Gibbons; 3 Hurricane; 2 Uktabi Orangutan; 3 Tranquility; 3 Compos
 @ tuned | masques | Unmasked | It looks at your hand, takes the best of it, and robs you on the road.
 4 Skittering Skirge; 4 Skittering Horror; 4 Highway Robber; 4 Cateran Persuader; 3 Phyrexian Negator; 2 Bone Shredder; 4 Dark Ritual; 4 Duress; 4 Unmask; 4 Vendetta; 23 Swamp
 Side: 3 Engineered Plague; 3 Perish; 3 Dread of Night; 3 Eradicate; 3 Stromgald Cabal
+@ tuned | mrd | Broodstar Affinity | Artifacts that cost nothing, and a star that grows with every one of them.
+4 Broodstar; 4 Myr Enforcer; 4 Frogmite; 4 Thoughtcast; 4 Thirst for Knowledge; 4 Mana Leak; 3 Override; 4 Talisman of Dominance; 4 Talisman of Progress; 3 Welding Jar; 4 Seat of the Synod; 4 Vault of Whispers; 4 Ancient Den; 10 Island
+Side: 4 Annul; 4 Assert Authority; 4 Smother; 3 Lightning Greaves
+@ tuned | mrd | Atog Affinity | An Atog eats the whole workshop, and a disciple makes you pay for each bite.
+4 Disciple of the Vault; 4 Atog; 4 Frogmite; 4 Myr Enforcer; 4 Ornithopter; 4 Shrapnel Blast; 4 Thoughtcast; 4 Chromatic Sphere; 3 Pyrite Spellbomb; 3 Welding Jar; 3 Chrome Mox; 4 Seat of the Synod; 4 Vault of Whispers; 4 Great Furnace; 4 Glimmervoid; 3 Ancient Den
+Side: 4 Pyroclasm; 4 Shatter; 4 Terror; 3 Mana Leak
+@ tuned | mrd | White Weenie with Axes | Lions, knights and cat people, who share their weapons and their anthem.
+4 Savannah Lions; 4 Silver Knight; 4 White Knight; 4 Leonin Skyhunter; 4 Whipcorder; 3 Exalted Angel; 4 Raise the Alarm; 4 Bonesplitter; 4 Glorious Anthem; 2 Empyrial Plate; 23 Plains
+Side: 4 Sacred Ground; 4 Altar's Light; 4 Circle of Protection: Red; 3 Worship
+@ tuned | mrd | The Swamp Pays | It kills whatever you play, reads as it goes, and sends Visara with the bill.
+4 Solemn Simulacrum; 3 Undead Gladiator; 2 Visara the Dreadful; 4 Smother; 4 Barter in Blood; 3 Dark Banishing; 3 Consume Spirit; 3 Persecute; 3 Phyrexian Arena; 2 Promise of Power; 2 Decree of Pain; 2 Oblivion Stone; 4 Barren Moor; 21 Swamp
+Side: 4 Ravenous Rats; 3 Cabal Interrogator; 3 Bane of the Living; 3 Infest; 1 Persecute; 1 Oblivion Stone
+@ tuned | mrd | Wrath and Decree | It says no, or it says Wrath. Much later, soldiers come by decree.
+4 Exalted Angel; 3 Eternal Dragon; 4 Mana Leak; 3 Rewind; 4 Thirst for Knowledge; 2 Concentrate; 3 Renewed Faith; 4 Wrath of God; 3 Akroma's Vengeance; 3 Decree of Justice; 1 Bribery; 4 Flooded Strand; 4 Coastal Tower; 9 Plains; 9 Island
+Side: 4 Annul; 4 Circle of Protection: Red; 3 Altar's Light; 2 Stifle; 1 Akroma's Vengeance; 1 Decree of Justice
+@ tuned | mrd | The Urza Lands | Mine, tower and power plant. After that it can pay for anything, and does.
+4 Tooth and Nail; 4 Sylvan Scrying; 4 Vine Trellis; 4 Solemn Simulacrum; 4 Oblivion Stone; 4 Talisman of Unity; 3 Talisman of Impulse; 3 Mindslaver; 2 Duplicant; 2 Triskelion; 1 Platinum Angel; 1 Leonin Abunas; 1 Bosh, Iron Golem; 4 Urza's Mine; 4 Urza's Power Plant; 4 Urza's Tower; 11 Forest
+Side: 4 Viridian Shaman; 4 Naturalize; 4 Plow Under; 3 Ravenous Baloth
+@ tuned | mrd | Slide and Rift | It throws its cards away, and each one moves a creature or burns one.
+4 Astral Slide; 4 Lightning Rift; 4 Exalted Angel; 3 Eternal Dragon; 4 Spark Spray; 4 Renewed Faith; 4 Wrath of God; 3 Starstorm; 3 Akroma's Vengeance; 2 Decree of Justice; 4 Secluded Steppe; 4 Forgotten Cave; 4 Grand Coliseum; 8 Plains; 5 Mountain
+Side: 4 Silver Knight; 4 Shatter; 3 Altar's Light; 3 Circle of Protection: Red; 1 Starstorm
+@ tuned | mrd | The Elvish Champion | Elves who make each other larger, and a forest nobody can block them in.
+4 Wirewood Symbiote; 4 Birchlore Rangers; 4 Elvish Vanguard; 4 Elvish Champion; 4 Timberwatch Elf; 4 Wellwisher; 4 Wood Elves; 3 Viridian Shaman; 3 Caller of the Claw; 2 Kamahl, Fist of Krosa; 2 Bonesplitter; 22 Forest
+Side: 4 Naturalize; 4 Plow Under; 3 Ravenous Baloth; 3 Steely Resolve; 1 Viridian Shaman

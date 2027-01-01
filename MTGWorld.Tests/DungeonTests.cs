@@ -178,7 +178,8 @@ public sealed class DungeonTests : IDisposable
     public void Beating_a_turnkey_gives_back_some_life_and_never_more_than_one_came_with()
     {
         var x = Begin();
-        for (var n = 0; n < 8; n++)
+        // Whoever plays here plays at random, and may well lose eight in a row.
+        for (var n = 0; n < 40; n++)
         {
             _dungeons.Enter(x, Crypt);
             _cards.Store.Together(w => w.Execute("update WorldDungeonRun set Life = @life where PlayerId = @x", new { x, life = n % 2 == 0 ? 12 : 26 }));
@@ -191,7 +192,7 @@ public sealed class DungeonTests : IDisposable
             Assert.Equal(Math.Min(26, left + Dungeons.Relief), Run(x).Life);
             return;
         }
-        Assert.Fail("lost eight times");
+        Assert.Fail("lost forty times");
     }
 
     static void PlayOut(Match match)

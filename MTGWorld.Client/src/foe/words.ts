@@ -96,18 +96,18 @@ export const WORDS: Record<Temper, Said> = {
 const KINDS: Record<Temper, string> = {
   beast: 'savannahLions nightmare grizzlyBears giantSpider crawWurm atog mysticSnake spectralLynx phyrexianRager leviathan thievingMagpie masticore carnophage homarid polarKraken woollyMammoths blurredMongoose '
     + 'killerBees chromeshellCrab clickslither chamberedNautilus huntedWumpus zebraUnicorn teferisImp brushwagg ancientHydra blastoderm wildMongrel blisteringFirecat krosanTusker flametongueKavu glitteringLion '
-    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle',
-  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden',
+    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle arcboundRavager cosmicLarva',
+  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden leoninAbunas rakshaGoldenCub',
   grand: 'personalIncarnation mahamotiDjinn lordOfAtlantis lordOfThePit shivanDragon spiritmonger serendibEfreet juzamDjinn erhnamDjinn covetousDragon rith nicolBolas solkanar cateranOverlord spiritOfTheNight volrath '
-    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx',
+    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx reiverDemon',
   sly: 'prodigalSorcerer vesuvanDoppelganger sengirVampire royalAssassin elvesOfDeepShadow ertai orderOfTheEbonHand baronSengir knightOfStromgald tsaboTavoc psychatog ixidor meddlingMage cavernHarpy morphling '
-    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost',
-  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic',
+    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost memnarch chitteringRats trinketMage',
+  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic slobadGoblinTinkerer',
   gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter furnaceBouncer hedgeSergeant',
-  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier',
-  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter',
-  machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct turnstile standingDoor unattendedCrate fabledCourier',
-  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush',
+  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier eternalWitness',
+  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter mephidrossVampire',
+  machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct turnstile standingDoor unattendedCrate fabledCourier broodstar platinumAngel darksteelColossus',
+  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush glissaSunseeker',
 }
 const TEMPERS = new Map(Object.entries(KINDS).flatMap(([temper, looks]) => looks.split(' ').map(l => [l, temper as Temper])))
 export const temperOf = (look: string): Temper => TEMPERS.get(look) ?? 'gruff'
@@ -165,6 +165,21 @@ export const OWN: Record<string, Partial<Said>> = {
   thallid: { begin: ['*grows on you*'] },
   polarKraken: { begin: ['I\u2019ll just put my feet up. All of them.'] },
   chamberedNautilus: { begin: ['*blub, thoughtfully*'] },
+  leoninAbunas: { begin: ['Hands where I can see them.'] },
+  broodstar: { begin: ['*your belt buckle twitches*'], lose: ['*drops everything, clanking*'] },
+  reiverDemon: { begin: ['Is anyone here not in black?'] },
+  glissaSunseeker: { gloat: ['*snaps something of yours in two*'] },
+  platinumAngel: { begin: ['I cannot lose.'], low: ['I cannot lose. Still.'], lose: ['This is not what it says on me.'] },
+  darksteelColossus: { hurt: ['*doesn’t notice*'], lose: ['*is shuffled away, upright*'] },
+  arcboundRavager: { begin: ['*eyes your zipper*'], gloat: ['*crunch*'] },
+  slobadGoblinTinkerer: { begin: ['Slobad fix game, huh?'], lose: ['Slobad break it a little, huh.'] },
+  memnarch: { gloat: ['Memnarch’s now.'], win: ['All of it. Memnarch’s.'], lose: ['Mine. Mine! Give it back!'] },
+  chitteringRats: { begin: ['*chitter, chitter*'], gloat: ['You had that already.'] },
+  rakshaGoldenCub: { begin: ['Cub is a TITLE.'], win: ['Strike once? I strike twice.'] },
+  trinketMage: { begin: ['It’s in here somewhere.'], low: ['Not that one. Not that one.'] },
+  mephidrossVampire: { begin: ['Join the family.'], lose: ['*the whole family sighs*'] },
+  cosmicLarva: { begin: ['*eats a hill first*'], low: ['*looks about for another hill*'] },
+  eternalWitness: { begin: ['Did you drop this?'], lose: ['I shall remember this one.'] },
   honkingWarden: { begin: ['Honk.', 'HONK. That means halt.'], hurt: ['HONK?!'], low: ['honk\u2026'], gloat: ['HONK!', '*hisses, victoriously*'], win: ['None shall pass. Honk.'], lose: ['*steps aside, with dignity*'] },
   cousin: { begin: ['Do try to keep up.', 'These sleeves are silk.'], hurt: ['Mind the coat!', 'How rude.'], low: ['This is a warm-up.', 'My tutor will hear of this.'], gloat: ['Expensive, isn\u2019t it?', 'Ha! The best!'], win: ['Naturally.'], lose: ['I had a bad seat!', 'I want a new deck.'] },
   lampkeeper: { begin: ['Mind the step. All ninety of them.'], hurt: ['Not the lamp!'], low: ['*the light flickers*'], gloat: ['Pinch.', 'Pinch, pinch.'], win: ['Good night, all ships.'], lose: ['*turns the lamp down, and sighs*'] },

@@ -45,6 +45,9 @@ export const PACKS: Record<string, Dress> = {
   ons: { colors: '5a3a1c ffb84a', card: 'Silvos, Rogue Elemental', emblem: e('#.......#/##.....##/.##...##./..##.##../...###.../..##.##../.##...##./####.####/.##...##.') },
   lgn: { colors: '8a2a2a ffe8c8', card: 'Akroma, Angel of Wrath', emblem: e('#...#...#/##.###.##/#########/###.#.###/.#######./..#####../...###.../...###.../....#....') },
   scg: { colors: '3a4a1c f0ff70', card: 'Siege-Gang Commander', emblem: e('......###/.....####/....###../...###..#/..#####.#/.########/.##...##./##......./#........') },
+  mrd: { colors: '6a7a70 f4f0c8', card: 'Platinum Angel', from: 0.25, emblem: e('##......./.###...../..####.../...####../....####./.....###./......#.#/.....#.#./.......##') },
+  dst: { colors: '1c2c3a b8dcf4', card: 'Darksteel Colossus', emblem: e('..#####../.#.###.#./##.###.##/##.###.##/.#.###.#./#.#.#.#.#/.#.#.#.#./..##.##../....#....') },
+  '5dn': { colors: 'b8432a ffe27a', card: 'Eternal Witness', emblem: e('....#..../#...#...#/##.###.##/.#######./.###.###./.##...##./.##...##./.##...##./###...###') },
 }
 const PLAIN: Dress = { colors: '4a4356 e0d0b0', card: '', emblem: e('.#######./##.....##/......##./.....##../....##.../....##.../........./....##.../....##...') }
 
@@ -54,6 +57,7 @@ const torn = (x: number) => 13 + Math.floor(hash2(x >> 1, 3, 77) * 3) + (x & 1)
 
 /** How many cards a pack of a set has, where it isn't the usual fifteen (MTGWorld.Server/Calendar/sheets.json). */
 const FEWER: Record<string, number> = { arn: 8, atq: 8, drk: 8, fem: 8, hml: 8, all: 12 }
+for (const s of 'mkm otj mh3 blb dsk dft tdm fin eoe spm tla ecl tmt sos msh hob fra'.split(' ')) FEWER[s] = 14
 export const cardsIn = (set: string): number => FEWER[set] ?? 15
 
 const kept = new Map<string, Promise<HTMLCanvasElement>>()

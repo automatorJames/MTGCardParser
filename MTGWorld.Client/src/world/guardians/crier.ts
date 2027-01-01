@@ -42,6 +42,9 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['An onslaught! Of cards! Form a line!', 'Some of them come face down. If you\u2019ve bought a surprise, no refunds.'],
   ['Legions! Nothing but creatures! Nowhere to sit!', 'It\u2019s all feet. The street hasn\u2019t been this full since the goat won.'],
   ['The scourge! It\u2019s dragons again! It\u2019s always dragons in the end!', 'That\u2019s the last one, they say. They\u2019ve said that before.'],
+  ['Take a good look at yourself! Oh. I\u2019m told it\u2019s Mirrodin, not mirrors!', 'It\u2019s metal from the grass up. The more of it you own, the cheaper it gets. I\u2019ve told my landlord.'],
+  ['It\u2019s dark, it\u2019s steel, and it can\u2019t be destroyed! I\u2019ve dropped my bell on it twice!', 'When one of them falls apart, another puts on the pieces. We do that at home, with coats.'],
+  ['The fifth dawn! I\u2019ve been up since the first!', 'It likes to be paid in every color at once. I gave the baker all five, and he still wanted money.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']

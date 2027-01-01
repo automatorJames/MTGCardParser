@@ -239,4 +239,25 @@ export const NOTES: Record<string, string> = {
   'Bladewing the Risen': 'Dead, and a dragon, and brings along another who is both. They fly side by side, creaking and talking. I thought of my aunts.',
   'Karona, False God': 'Belongs to everyone in turn, and is devoted until the turn is up. I had her for a Tuesday. Everything I said was right.',
   'Forgotten Ancient': 'Grows a little whenever anyone speaks. My thermos hangs from its highest vine, whistling. Dr. Thripp offered his ladder. I’ve let it be.',
+
+  // Mirrodin
+  'Leonin Abunas': 'While he’s looking, nobody can lay a finger on the family silver. I asked if I might sketch a fork. He looked at me for some time.',
+  'Broodstar': 'Pulls metal up a beam of light, and grows by just as much. It has had my tent pegs, my pen and my belt buckle. I’m writing this in pencil, one-handed.',
+  'Reiver Demon': 'When he walks in, everyone must go who isn’t in black or made of metal. I had my funeral coat on. Dr. Thripp, in tweed, left by the window.',
+  'Glissa Sunseeker': 'Can break any machine there is, if she has counted right. She listened to my watch, counted to two on those claws, and now it’s always noon.',
+  'Platinum Angel': 'As long as she’s in the air she can’t lose, at anything. We played checkers for nine hours. I have all of her pieces, and it isn’t over.',
+
+  // Darksteel
+  'Darksteel Colossus': 'I hit it with a hammer, for science. The hammer broke, and then the rock I’d borrowed. It looked down, smoking at both shoulders, quite kindly.',
+  'Arcbound Ravager': 'Eats anything metal, the plate included, and when it dies it leaves the lot to a friend. I’ve heard wills read in my own family that were less kind.',
+  'Slobad, Goblin Tinkerer': 'Takes one thing apart so that another will hold. He mended my tent for good, with the hinges off my trunk. It’s a very strong tent. It won’t fold.',
+  'Memnarch': 'First he says that a thing is metal, and then that it’s his. He began with Bursar’s shoes. I’d have argued, but they are metal. We left barefoot.',
+  'Chittering Rats': 'They put back whatever you’ve just picked up. I’ve begun this drawing four times, and each time I found the pencil in the drawer again.',
+
+  // Fifth Dawn
+  'Raksha Golden Cub': 'Cub is a title, and he’ll tell you so, loudly. Give him a blade, and every cat in the land strikes twice. I passed him the butter knife. I’m sorry.',
+  'Trinket Mage': 'Has one of everything, so long as it’s small. I asked for a ladder. That’s too big, it seems, but I was offered a cork, a lens and a very little door.',
+  'Mephidross Vampire': 'Makes a vampire of everyone on its side, down to the smallest. Bursar stood too close, and for a week he wouldn’t look at hay before sundown.',
+  'Cosmic Larva': 'Eats two hills every morning, or that’s the end of it. It’s a lovely orange from afar. I do wonder what it means to be when it’s grown up.',
+  'Eternal Witness': 'Gives back one thing you thought was gone for good. She held out my old umbrella, singed along one side. It was raining. I forgot to open it.',
 }

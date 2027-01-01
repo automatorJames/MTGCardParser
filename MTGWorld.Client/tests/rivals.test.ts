@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BEASTS, type BeastLook, frameOf, heightOf, paintBeast } from '../src/art/bestiary.ts'
 import { Colorless, Flats, Heath, Works } from '../src/world/area.ts'
-import { PERSON, type Rival, RIVALS, rollMob, ROSTER } from '../src/world/mobs.ts'
+import { PERSON, type Rival, RIVALS, rollMob, ROSTER, SET_NAMES } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
 import { AMBUSHERS, COURIERS, GUARDS } from '../src/world/waylayers.ts'
 import { DT, field, gap, until } from './field.ts'
@@ -20,21 +20,23 @@ test('five creatures at least to a color and to none, and to each set, each with
   assert.equal(new Set(all.map(k => k.name)).size, all.length)
   assert.deepEqual([...new Set(all.map(k => k.look))].sort(), Object.keys(BEASTS).sort())
   // The server has their decks, by the same names.
-  const folder = new URL('../../MTGWorld.Server/Rivals/', import.meta.url), decks = readdirSync(folder).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
+  const folder = new URL('../../MTGWorld.Server/Rivals/', import.meta.url), read = (f: string) => readFileSync(new URL(f, folder), 'utf8'), listed = new Set([...read('Rivals.cs').matchAll(/(\w+)Rivals\.All/g)].map(m => `static class ${m[1]}Rivals\n`))
+  // Those of sets that are being made are there as well, but not in the list.
+  const decks = readdirSync(folder).map(read).map(s => s.replaceAll('\r', '')).filter(s => [...listed].some(c => s.includes(c))).join('\n')
   assert.deepEqual([...decks.matchAll(/^ +new\("([^"]+)"/gm)].map(m => m[1]).sort(), all.map(k => k.name).sort())
   for (const land of RIVALS) if (land.length) assert.ok(land.some(k => k.strength === 1 || k.strength === 2) && land.some(k => k.strength >= 4))
 })
 
 test('all of a land are met there, and those of the latest set in every land, the weak ones mostly near home and the strong ones far off', () => {
   for (const region of [0, 1, 2, 3, 4, Colorless]) {
-    const own = new Set([...RIVALS[region], ...all.filter(k => k.set === 'Scourge')].map(k => k.name)), near = met(region, 1, 12000), far = met(region, 5, 12000)
+    const own = new Set([...RIVALS[region], ...all.filter(k => k.set === SET_NAMES.at(-1))].map(k => k.name)), near = met(region, 1, 12000), far = met(region, 5, 12000)
     assert.deepEqual([...near.keys()].filter(n => !own.has(n)), [])
     assert.equal(near.size, own.size)
     assert.equal(far.size, own.size)
     const mean = (n: Map<string, number>) => [...n].reduce((s, [name, k]) => s + k * all.find(x => x.name === name)!.strength, 0) / 12000
     assert.ok(mean(near) < 3.5 && mean(far) > mean(near) + 0.7, `${RIVALS[region][0].name}: ${mean(near)} and ${mean(far)}`)
   }
-  for (const region of [Heath, Flats, Works]) assert.equal(met(region, 3, 40000).size, all.length)
+  for (const region of [Heath, Flats, Works]) assert.equal(met(region, 3, all.length * 600).size, all.length)
 })
 
 test('whoever fights has a deck, and a courier has none', () => {

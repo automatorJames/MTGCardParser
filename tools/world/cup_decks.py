@@ -16,7 +16,8 @@ import pyodbc
 HERE = pathlib.Path(__file__).parent
 SERVER = HERE.parent.parent / 'MTGWorld.Server'
 BASICS = {b for x in ('Plains', 'Island', 'Swamp', 'Mountain', 'Forest') for b in (x, 'Snow-Covered ' + x)}
-SETS = [x['key'] for x in json.loads((SERVER / 'Calendar/sets.json').read_text(encoding='utf8'))]
+# Those with rules of their own: the calendar has more sets than are ready to come out.
+SETS = [x['set'] for x in json.loads((SERVER / 'Cup/formats.json').read_text(encoding='utf8'))['periods']]
 
 db = pyodbc.connect('Driver={ODBC Driver 17 for SQL Server};Server=localhost;Database=Magic;Trusted_Connection=yes;TrustServerCertificate=yes')
 prices = {r[0]: r[1] for r in db.execute('select Name, Price from WorldCardValue')}

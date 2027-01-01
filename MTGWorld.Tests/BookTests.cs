@@ -58,7 +58,7 @@ public sealed class BookTests(Cards cards) : IDisposable
     {
         var x = Begin();
         var album = _books.Album(x.Id);
-        Assert.Equal((1, 29), (album.Sets.Count, album.More));
+        Assert.Equal((1, _calendar.Sets.Count - 1), (album.Sets.Count, album.More));
         Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "page/arabian/1"));
         cards.Game.Release(x.Id);
         Assert.Equal(["alpha", "arabian"], _books.Album(x.Id).Sets.Select(s => s.Key));

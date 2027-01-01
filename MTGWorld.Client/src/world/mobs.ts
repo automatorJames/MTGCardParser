@@ -7,9 +7,11 @@ import { ANTIQUITIES } from './rivals/antiquities.ts'
 import { APOCALYPSE } from './rivals/apocalypse.ts'
 import { ARABIAN } from './rivals/arabian.ts'
 import { DARK } from './rivals/dark.ts'
+import { DARKSTEEL } from './rivals/darksteel.ts'
 import { DESTINY } from './rivals/destiny.ts'
 import { EXODUS } from './rivals/exodus.ts'
 import { FALLEN } from './rivals/fallen.ts'
+import { FIFTHDAWN } from './rivals/fifthdawn.ts'
 import { HOMELANDS } from './rivals/homelands.ts'
 import { ICE_AGE } from './rivals/iceage.ts'
 import { INVASION } from './rivals/invasion.ts'
@@ -19,6 +21,7 @@ import { LEGENDS } from './rivals/legends.ts'
 import { LEGIONS } from './rivals/legions.ts'
 import { MASQUES } from './rivals/masques.ts'
 import { MIRAGE } from './rivals/mirage.ts'
+import { MIRRODIN } from './rivals/mirrodin.ts'
 import { NEMESIS } from './rivals/nemesis.ts'
 import { ODYSSEY } from './rivals/odyssey.ts'
 import { ONSLAUGHT } from './rivals/onslaught.ts'
@@ -131,6 +134,7 @@ const SETS = {
   "Urza's Saga": SAGA, "Urza's Legacy": LEGACY, "Urza's Destiny": DESTINY, 'Mercadian Masques': MASQUES, 'Nemesis': NEMESIS,
   'Prophecy': PROPHECY, 'Invasion': INVASION, 'Planeshift': PLANESHIFT, 'Apocalypse': APOCALYPSE, 'Odyssey': ODYSSEY,
   'Torment': TORMENT, 'Judgment': JUDGMENT, 'Onslaught': ONSLAUGHT, 'Legions': LEGIONS, 'Scourge': SCOURGE,
+  'Mirrodin': MIRRODIN, 'Darksteel': DARKSTEEL, 'Fifth Dawn': FIFTHDAWN,
 }
 export type SetName = keyof typeof SETS
 /** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */

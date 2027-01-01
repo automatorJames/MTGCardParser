@@ -224,10 +224,11 @@ public sealed class GuardianTests : IDisposable
     public void Once_every_set_is_out_there_is_nothing_to_wait_for()
     {
         var x = Begin();
-        Release(x, 29);
+        var last = Sets.Sets.Count - 1;
+        Release(x, last);
         Assert.Null(Part(x).Goal);
         Won(x, "guardian/quibble");
-        Assert.Equal((29, 1), (Released(x), Packs(x, "scg")));
+        Assert.Equal((last, 1), (Released(x), Packs(x, Calendar.Last)));
     }
 
     [Fact]

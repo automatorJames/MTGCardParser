@@ -105,7 +105,7 @@ public class FormatTests(Cards cards)
         // A deck of Tempest is good until Tempest leaves, one with a core card that is dropped only until then, and one of the last sets for good.
         Assert.Equal("masques", _formats.Until(["Mogg Fanatic", "Mountain"], At("tempest")).Key);
         Assert.Equal("weatherlight", _formats.Until(["Lightning Bolt"], At("iceage")).Key);
-        Assert.Null(_formats.Until(["Goblin Warchief"], At("scourge")));
+        Assert.Null(_formats.Until([cards.Services.GetRequiredService<Calendar>().Sets[^1].Cards[0][0]], cards.Calendar.Sets.Count - 1));
     }
 
     sealed record Case(string Say, int Released, DeckEntry[] Main, DeckEntry[] Side, string[] Troubles, Dictionary<string, string> Cards);

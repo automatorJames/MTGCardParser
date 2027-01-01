@@ -235,7 +235,7 @@ sealed partial class Climb
 
         void Note() => note(new Stage(color, line, wins, duels, [.. beaten], reach, coins, own.Values.Sum(), deck));
         CardSet Latest() => _calendar.Sets[Math.Min(beaten.Count, Guardians.Exodus)];
-        void Unpack() { foreach (var x in Pack.Open(Latest(), chance, _market)) Get(x.Name); }
+        void Unpack() { foreach (var x in Pack.Open(Latest(), chance)) Get(x.Name); }
         void Get(string name) => own[name] = own.GetValueOrDefault(name) + 1;
         bool Fits(DraftCard x) => x.Colors.All(c => deck.Any(d => d.Name == Starters.Basics["WUBRG".IndexOf(c)]));
         double Wanted(string name) => Judged(name) - (Fits(_ratings.Of(name)) ? 0 : 2.5);

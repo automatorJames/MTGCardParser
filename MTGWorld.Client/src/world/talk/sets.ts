@@ -126,4 +126,16 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['Scourge is full of dragons, and of cards that help dragons. I’ve been waiting for this one.', 'With storm in Scourge, a spell is copied once for every spell before it. I cast nine, and then I won.'],
     against: ['Somebody played ten small spells in a row, and then a storm card from Scourge. I never got a turn.', 'Everything good in Scourge costs six mana or more. My games are over by then.'],
   },
+  'Mirrodin': {
+    for: ['Mirrodin is a world of metal, and half of its cards are artifacts. Frogmite gets cheaper with each artifact I have, and sometimes it’s free.', 'I love the equipment in Mirrodin. When the cat with my Bonesplitter dies, the axe stays, and I hand it to the next cat.'],
+    against: ['Everybody plays affinity since Mirrodin. They tap two lands, and there’s a whole army of metal on the table.', 'Somebody used a Mindslaver from Mirrodin on me. They played my turn for me, as badly as they could, and enjoyed it.'],
+  },
+  'Darksteel': {
+    for: ['Some things in Darksteel can’t be destroyed at all. I cast Wrath of God, and my Darksteel Gargoyle didn’t even look up.', 'I like modular in Darksteel. When one of my Arcbound creatures dies, it hands its counters on to another, so nothing is wasted.'],
+    against: ['Skullclamp from Darksteel costs one mana, and it draws two cards whenever the creature wearing it dies. Every deck I meet has it, and I’m sick of it.', 'My opponent got a Darksteel Colossus onto the table. It has eleven power, it tramples, and I can’t destroy it.'],
+  },
+  'Fifth Dawn': {
+    for: ['With sunburst in Fifth Dawn, a card gets better for every color of mana you pay with. My Skyreach Manta is a five-five, and it flies!', 'Eternal Witness from Fifth Dawn gives me back any card in my graveyard. I’ve never been so glad to have lost something.'],
+    against: ['Fifth Dawn wants me to pay in five colors. I play only one, so my Suntouched Myr comes down with a single counter.', 'I thought the artifact decks were strong enough, and then Fifth Dawn gave them Cranial Plating. One little creature hit me for nine.'],
+  },
 }

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { drafter, drafters } from '../src/draft/cast.ts'
 import { byColor, byCost, entries, landsFor, type Laid, made, size, today } from '../src/draft/piles.ts'
 import { cardsIn, PACKS } from '../src/draft/wrapper.ts'
+import { SET_NAMES } from '../src/world/mobs.ts'
 
 const card = (at: number, name: string, colors = '', manaValue = 0, types = 'Creature'): Laid => ({ at, name, colors: [...colors], types: types.split(' '), manaValue })
 const POOL = [card(0, 'Hill Giant', 'R', 4), card(1, 'Lightning Bolt', 'R', 1, 'Instant'), card(2, 'Sol Ring', '', 1, 'Artifact'), card(3, 'Hill Giant', 'R', 4), card(4, 'Craw Wurm', 'G', 6), card(5, 'Badlands', '', 0, 'Land'), card(6, 'Scaled Wurm', 'G', 8), card(7, 'Fireball', 'R', 1, 'Sorcery'), card(8, 'Mox Ruby', '', 0, 'Artifact')]
@@ -58,17 +59,17 @@ test('everyone the server may seat has a face and words', () => {
 test('every set has a wrapper of its own', () => {
   const sets = JSON.parse(readFileSync(new URL('../../MTGWorld.Server/Calendar/sets.json', import.meta.url), 'utf8')) as unknown
   const text = JSON.stringify(sets)
-  assert.equal(Object.keys(PACKS).length, 30)
+  assert.equal(Object.keys(PACKS).length, SET_NAMES.length)
   for (const [code, p] of Object.entries(PACKS)) {
     assert.ok(text.includes(`"${code}"`), code)
     assert.ok(text.includes(JSON.stringify(p.card).slice(1, -1)), `${code}: ${p.card}`)
     assert.ok(p.emblem.length === 9 && p.emblem.every(r => r.length === 9), `${code}: ${p.emblem.map(r => r.length)}`)
   }
-  assert.equal(new Set(Object.values(PACKS).map(p => p.emblem.join())).size, 30)
+  assert.equal(new Set(Object.values(PACKS).map(p => p.emblem.join())).size, SET_NAMES.length)
 })
 
 test('a pack has as many cards on its wrapper as are in it', () => {
-  const sheets = JSON.parse(readFileSync(new URL('../../MTGWorld.Server/Calendar/sheets.json', import.meta.url), 'utf8')) as { code: string; pack: number[] }[]
-  assert.equal(sheets.length, 30)
-  for (const s of sheets) assert.equal(cardsIn(s.code), s.pack.reduce((a, b) => a + b), s.code)
+  const sheets = JSON.parse(readFileSync(new URL('../../MTGWorld.Server/Calendar/sheets.json', import.meta.url), 'utf8')) as { code: string; pack?: number[]; layouts?: { slots: Record<string, number> }[] }[]
+  assert.ok(sheets.length >= SET_NAMES.length)
+  for (const s of sheets) for (const pack of s.pack ? [s.pack] : s.layouts!.map(x => Object.values(x.slots))) assert.equal(cardsIn(s.code), pack.reduce((a, b) => a + b), s.code)
 })

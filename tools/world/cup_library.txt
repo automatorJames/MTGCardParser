@@ -73,6 +73,18 @@
 2509 | theme | Max Attax | Beasts and what follows them, all of it to the attack.
 2684 | theme | Pulverize | Large mana costs, large consequences.
 2899 | theme | Storm Surge | One spell after another, and then the storm.
+1797 | theme | Bait and Bludgeon | Blue and black artifacts that get cheaper until the large ones are free.
+2485 | theme | Little Bashers | Small soldiers and cat people, each with something sharp to hold.
+2771 | theme | Sacrificial Bam | Artifacts are thrown away here, and every one of them goes off.
+3097 | theme | Wicked Big | Myr pay for green creatures, and the creatures do the rest.
+2506 | theme | Master Blaster | Golems, war boars and fire, with citadels that nobody can break.
+2531 | theme | Mind Swarm | Rats and bats that go through your cards before they go for your throat.
+2917 | theme | Swarm & Slam | A swarm of little tokens, and then golems to slam with.
+2994 | theme | Transference | When one machine dies, the next one gets its strength.
+2598 | theme | Nuts and Bolts | Cheap trinkets, and people who keep fishing them out of the scrap. | Skullclamp = Bonesplitter
+2861 | theme | Special Forces | Spies in blue and black, and equipment for the ones who get through.
+2890 | theme | Stampede | Tyrranaxes, pathcutters and berserkers, all going the same way.
+2908 | theme | Sunburst | The more colors you pay with, the larger its machines come out.
 
 13921 | tuned | Hymns and Racks | It empties your hand, and then it charges you for having none.
 13927 | tuned | Archers and Elves | Elves for mana, archers who strike first, and a Lhurgoyf for later.
@@ -194,3 +206,22 @@
 14658 | tuned | The Muse’s Zombies | A muse who draws a card for each zombie. She draws a lot.
 14685 | tuned | Goblin Bidding | A sledge, a gang, and a bidding that returns the lot.
 78570 | tuned | Warchief Red | Piledrivers behind a warchief, on turn three. | Volcanic Hammer = Shock
+31233 | tuned | Goblins by Auction | Goblins that die on purpose, and a bidding that brings them all home.
+31134 | tuned | Affinity with a Clamp | Free machines, and a clamp that draws two cards for each one that dies.
+92663 | tuned | Goblins with a Clamp | Goblins wear the clamp for a moment. It’s never good for them, but it’s very good for you.
+31156 | tuned | Elf and Nail | Elves grow a forest of mana, and then a colossus walks out of it.
+92699 | tuned | Clamp and Wrath | Birds and elves hand you cards as they die, and a Wrath sees to it that they do.
+92687 | tuned | Pulse and Vengeance | It wipes the table, gains some life, and wipes the table again.
+78580 | tuned | March of the Angels | Artifacts get up and march, and an angel nobody can touch looks on.
+31178 | tuned | Tooth and Nail | Three lands of Urza’s, one green spell, and two colossi on the table.
+66753 | tuned | Ponza | It breaks your lands one by one. Rorix attacks while you count what’s left.
+92657 | tuned | Big Red | A seething song, and a dragon or a slogger far too early.
+78595 | tuned | Goblins with Oxidize | The usual goblins, and a little green for those who trust in metal.
+92681 | tuned | Beasts of the Cliffs | Baloths and slugs that settle their quarrels on the edge of a cliff.
+31167 | tuned | The Proteus Trick | A staff turns a humble soldier into a colossus. There is nothing else to turn into.
+14747 | tuned | Affinity with Plating | Every artifact makes the plating heavier, and everything in it is an artifact.
+14751 | tuned | The Incubator | It melts all it has, hatches a horde of myr, and melts those as well.
+14753 | tuned | Death Cloud | Rats take your cards first. Then a cloud takes whatever is left.
+31266 | tuned | Slide and Witness | Creatures slide out of the world and back, and the witness remembers a card each time.
+92735 | tuned | Cloud over the Cemetery | It buries everybody under a cloud, and only its own creatures climb out.
+92807 | tuned | Crystal Witness | One witness, returned to hand again and again, always with another story.

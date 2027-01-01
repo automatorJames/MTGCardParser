@@ -43,6 +43,7 @@ public static class Rivals
         .. SagaRivals.All, .. LegacyRivals.All, .. DestinyRivals.All, .. MasquesRivals.All, .. NemesisRivals.All,
         .. ProphecyRivals.All, .. InvasionRivals.All, .. PlaneshiftRivals.All, .. ApocalypseRivals.All, .. OdysseyRivals.All,
         .. TormentRivals.All, .. JudgmentRivals.All, .. OnslaughtRivals.All, .. LegionsRivals.All, .. ScourgeRivals.All,
+        .. MirrodinRivals.All, .. DarksteelRivals.All, .. FifthDawnRivals.All,
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);

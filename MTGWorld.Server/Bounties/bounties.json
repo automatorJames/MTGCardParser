@@ -310,6 +310,21 @@
   {"name":"Scornful Egotist","from":29,"home":[1],"strength":2,"life":24},
   {"name":"Bladewing the Risen","from":29,"home":[2,3],"strength":5,"life":40},
   {"name":"Karona, False God","from":29,"home":[0,1,2,3,4],"strength":4,"life":40},
-  {"name":"Forgotten Ancient","from":29,"home":[4],"strength":4,"life":38}
+  {"name":"Forgotten Ancient","from":29,"home":[4],"strength":4,"life":38},
+  {"name":"Leonin Abunas","from":30,"home":[0],"strength":3,"life":30},
+  {"name":"Broodstar","from":30,"home":[1],"strength":5,"life":38},
+  {"name":"Reiver Demon","from":30,"home":[2],"strength":4,"life":36},
+  {"name":"Glissa Sunseeker","from":30,"home":[4],"strength":3,"life":24},
+  {"name":"Platinum Angel","from":30,"home":[8],"strength":3,"life":36},
+  {"name":"Darksteel Colossus","from":31,"home":[8],"strength":3,"life":40},
+  {"name":"Arcbound Ravager","from":31,"home":[8],"strength":3,"life":28},
+  {"name":"Slobad, Goblin Tinkerer","from":31,"home":[3],"strength":2,"life":20},
+  {"name":"Memnarch","from":31,"home":[1],"strength":3,"life":38},
+  {"name":"Chittering Rats","from":31,"home":[2],"strength":3,"life":22},
+  {"name":"Raksha Golden Cub","from":32,"home":[0],"strength":3,"life":34},
+  {"name":"Trinket Mage","from":32,"home":[1],"strength":4,"life":24},
+  {"name":"Mephidross Vampire","from":32,"home":[2],"strength":4,"life":36},
+  {"name":"Cosmic Larva","from":32,"home":[3],"strength":5,"life":40},
+  {"name":"Eternal Witness","from":32,"home":[4],"strength":4,"life":26}
 ]
 }

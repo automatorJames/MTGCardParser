@@ -23,14 +23,16 @@ public sealed class ReleaseTests(Cards cards) : IDisposable
             Assert.True(cards.Store.End(id));
     }
 
+    /// <summary>The latest set there is, by its place.</summary>
+    int Last => cards.Calendar.Sets.Count - 1;
     int? First(string card) => cards.Calendar.FirstSet(card)?.Index;
 
     [Fact]
-    public void There_are_thirty_sets_in_the_order_they_came_out()
+    public void The_sets_are_in_the_order_they_came_out()
     {
-        Assert.Equal(30, cards.Calendar.Sets.Count);
+        Assert.Equal(Calendar.Last, cards.Calendar.Sets[Last].Code);
         Assert.Equal(("lea", "The Dark", "scg"), (cards.Calendar.Sets[0].Code, cards.Calendar.Sets[4].Name, cards.Calendar.Sets[29].Code));
-        Assert.Equal((0, 1, 6, (int?)null), (First("Craw Wurm"), First("Juzám Djinn"), First("Balduvian Barbarians"), First("Tarmogoyf")));
+        Assert.Equal((0, 1, 6, (int?)null), (First("Craw Wurm"), First("Juzám Djinn"), First("Balduvian Barbarians"), First("A Card of No Set")));
         Assert.True(cards.Calendar.IsOut("Juzám Djinn", 1) && !cards.Calendar.IsOut("Juzám Djinn", 0) && !cards.Calendar.IsOut("Tarmogoyf", 29));
     }
 
@@ -67,11 +69,11 @@ public sealed class ReleaseTests(Cards cards) : IDisposable
         var now = cards.Game.Release(x.Id);
         Assert.Equal(1, now.Released);
         Assert.Equal((1, "arabian"), (cards.Ledger.Count(x.Id, "release"), cards.Ledger.First(x.Id, "release").Subject));
-        for (var n = 1; n < 29; n++)
+        for (var n = 1; n < Last; n++)
             cards.Game.Release(x.Id);
         Assert.Throws<RefusedException>(() => cards.Game.Release(x.Id));
         Assert.Contains(cards.Game.Shop(x.Id, 3, 1).Cards, c => c.Set != "lea");
-        Assert.Equal(29, cards.Game.Open(x.Id).Released);
+        Assert.Equal(Last, cards.Game.Open(x.Id).Released);
     }
 
     [Fact]
@@ -99,11 +101,11 @@ public sealed class ReleaseTests(Cards cards) : IDisposable
         Follows(20);
         Follows(2);
         Follows(0);
-        Follows(29);
+        Follows(Last);
         // The same set again is nothing, and there is none beyond the last. It gives nothing, as a set that comes out does.
-        cards.Game.Turn(x.Id, 29);
+        cards.Game.Turn(x.Id, Last);
         Assert.Equal((4, 0), (cards.Ledger.Count(x.Id, "turned"), cards.Ledger.Count(x.Id, "release")));
-        Assert.Throws<RefusedException>(() => cards.Game.Turn(x.Id, 30));
+        Assert.Throws<RefusedException>(() => cards.Game.Turn(x.Id, Last + 1));
         Assert.Throws<RefusedException>(() => cards.Game.Turn(x.Id, -1));
         cards.Game.Turn(x.Id, 4);
         Assert.Equal(5, cards.Game.Release(x.Id).Released);
