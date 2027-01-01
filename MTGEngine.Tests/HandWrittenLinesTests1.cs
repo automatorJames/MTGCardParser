@@ -2097,13 +2097,13 @@ public sealed class HandWrittenLinesTests1
     }
 
     [Theory]
-    [InlineData("P0", 1, 0)]
-    [InlineData("P1", 0, 1, Skip = "fault: Victory Chimes, a player of your choice")]
+    [InlineData("A", 1, 0)]
+    [InlineData("B", 0, 1)]
     public void Victory_Chimes_chimes_for_whom_you_choose(string who, int mine, int theirs)
     {
-        var game = Start(new Do(who, picks: who));
+        var game = Start(new Do(says: who));
         var it = Put(game, "Victory Chimes");
-        Tap(game, it);
+        game.Take(Abilities(game, it).Single(), P0);
         Assert.Equal((mine, theirs), (Pool(game), Pool(game, P1)));
     }
 

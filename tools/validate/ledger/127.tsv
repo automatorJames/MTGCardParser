@@ -51,7 +51,7 @@ Sekki, Seasons' Guide	ok	Sekki_Seasons_Guide_becomes_Spirits_as_it_is_hurt Sekki
 The Darkness Crystal	ok	The_Darkness_Crystal_cheapens_black_spells_and_keeps_their_dead_for_you	
 Guile	ok	Guile_steals_the_spells_you_counter Guile_needs_three_blockers_and_goes_back_into_the_library	
 Bloatfly Swarm	ok	Bloatfly_Swarm_bursts_into_rads_for_each_counter_it_loses	
-Magma Pummeler	ok	Magma_Pummeler_passes_damage_on_as_it_loses_counters	
+Magma Pummeler	fixed	Magma_Pummeler_passes_damage_on_as_it_loses_counters Magma_Pummeler_deals_all_that_was_prevented	engine: it dealt as much as the counters removed, not all that was prevented
 Rite of the Moth	ok	Rite_of_the_Moth_returns_a_creature_for_one_more_life	
 Prisoner's Dilemma	ok	Prisoners_Dilemma_asks_one_opponent	
 Seize the Spotlight	ok	Seize_the_Spotlight_gives_a_creature_or_a_card_and_a_treasure	

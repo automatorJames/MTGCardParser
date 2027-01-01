@@ -448,7 +448,7 @@ public sealed class HandWrittenLinesTests7
         Assert.True(ends == In(game, top), In(game, top) + Said(game, agent));
     }
 
-    [Theory(Skip = "fault: the permission ends with the Adept")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Osteomancer_Adept_forages_for_a_creature_even_once_dead(bool dead)

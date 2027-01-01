@@ -2548,7 +2548,7 @@ public sealed class HandWrittenLinesTests2
         Coin(game, won); Use(game, it); Assert.Equal((cards, zone), (Hand(game), In(game, rock)));
     }
 
-    [Fact(Skip = "fault: isn't the target of another's ability")]
+    [Fact]
     public void Goblin_Artisans_pass_over_anothers_target()
     {
         var game = Start(new Do("Rock"));

@@ -1371,7 +1371,7 @@ public sealed class HandWrittenLinesTests6
         Next(game, P1); Assert.Equal("", Declared(game)); game.Emit(new StepBegan(Step.Main1, P1)); Use(game, aura, by: P1); Assert.Empty(game.State.Player(P1).Graveyard); Assert.Equal("Foe>P0", Declared(game));
     }
 
-    [Fact(Skip = "fault: a permission to cast by waterbending isn't helped by tapping")]
+    [Fact]
     public void Hama_casts_with_the_help_of_creatures()
     {
         var game = Start(new Do("P1", picks: "Divination")); Bare(game, P1); var it = Top(game, "Divination", P1); Top(game, Bear, P1); Top(game, Bear, P1); for (var i = 0; i < 3; i++) Put(game, Creature("Helper"));

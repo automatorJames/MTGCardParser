@@ -93,7 +93,7 @@ Ennis, Debate Moderator	ok	Ennis_Debate_Moderator_sends_a_creature_away_for_a_mo
 Oath of Teferi	ok	Oath_of_Teferi_blinks_a_permanent_and_doubles_planeswalkers	
 Norin the Wary	ok	Norin_the_Wary_flees_from_everything	
 Elkin Lair	ok	Elkin_Lair_forces_a_card_to_be_played_or_lost	
-Swooping Pteranodon	ok	Swooping_Pteranodon_carries_a_creature_off_and_drops_it_on_a_land	
+Swooping Pteranodon	fixed	Swooping_Pteranodon_carries_a_creature_off_and_drops_it_on_a_land Swooping_Pteranodon_picks_its_land_as_the_creature_falls	lowering: the land was chosen with the first trigger, not as the later one triggers
 Dragonhawk, Fate's Tempest	ok	Dragonhawk_Fates_Tempest_deals_damage_for_each_card_left_in_exile	
 Rionya, Fire Dancer	ok	Rionya_Fire_Dancer_dances_with_one_more_for_each_spell	
 Grimgrin, Corpse-Born	ok	Grimgrin_Corpse_Born_rises_on_sacrifice_and_destroys_as_he_attacks	

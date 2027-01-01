@@ -12,7 +12,7 @@ Earthrumbler	ok	Earthrumbler_becomes_a_creature_for_the_turn
 Screams of the Damned	ok	Screams_of_the_Damned_hurt_everyone	
 Stonerise Spirit	ok	Stonerise_Spirit_lifts_a_creature_for_the_turn	
 Molt Tender	ok	Molt_Tender_mills_a_card_and_makes_mana_of_one	
-Rubble Rouser	fixed	Rubble_Rouser_rummages_as_it_enters Rubble_Rouser_pings_after_its_mana_is_made	engine: "when you do" of a mana ability happened with the mana, not by a trigger on the stack
+Rubble Rouser	fixed	Rubble_Rouser_rummages_as_it_enters Rubble_Rouser_pings_after_its_mana_is_made What_costs_a_creature_or_a_card_of_yours_is_spent_by_hand	engine: "when you do" of a mana ability happened with the mana, not by a trigger on the stack
 Cadaverous Bloom	ok	Cadaverous_Bloom_makes_two_mana_of_one_of_its_colors	
 Rootcoil Creeper	fixed	Rootcoil_Creepers_two_mana_are_for_the_graveyard Rootcoil_Creeper_fetches_a_flashback_card_from_exile	engine: mana for spells cast from a graveyard paid for none from there
 Phoenix Down	ok	Phoenix_Down_returns_a_creature_or_exiles_an_undead Phoenix_Down_exiles_no_other_kind	

@@ -1,8 +1,9 @@
 using System.Collections.Immutable;
+using MTGEngine.Agents.Heuristics;
 
 namespace MTGEngine.CardTests.Parcels;
 
-/// <summary>Plays of what the agents of the parcels saw in passing and left: eighteen loose ends of the rules engine.</summary>
+/// <summary>Plays of what the agents of the parcels saw in passing and left: loose ends of the rules engine.</summary>
 public sealed class LooseEndsTests : CardPlay
 {
     static ObjectId Foe(Game game, string name = "Foe", int power = 2, int toughness = 2, string type = "Bear") => Put(game, Creature(name, power, toughness, type), P1);
@@ -599,5 +600,509 @@ public sealed class LooseEndsTests : CardPlay
         var it = Enter(game, card);
         Assert.Equal((Zone.Battlefield, eaten), (In(game, it), game.P0().Graveyard.Count));
         Assert.DoesNotContain(mine.Prompts, x => x.Contains(card));
+    }
+
+    /// <summary>Answers as its <see cref="Do"/> does, but where a prompt has a part of <see cref="Picks"/> with the names there ("" for none, "no", a number); keeps what was asked.</summary>
+    sealed class Mind(Do rest) : IDecisionMaker
+    {
+        public Do Rest => rest;
+
+        public readonly List<Decision> Asked = [];
+
+        public readonly Dictionary<string, string> Picks = [];
+
+        /// <summary>What the next choices of targets and cards name, one after the other.</summary>
+        public readonly Queue<string> Next = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            Asked.Add(decision);
+            if (decision is ChooseTargets next && Next.Count > 0)
+                return Among(state, next, Next.Dequeue());
+            foreach (var (part, pick) in Picks.Where(x => decision.Prompt.Contains(x.Key, StringComparison.OrdinalIgnoreCase)))
+                switch (decision)
+                {
+                    case ChooseTargets targets: return Among(state, targets, pick);
+                    case YesNo: return new DecisionResponse(Yes: pick != "no");
+                    case ChooseNumber: return new DecisionResponse(Number: int.Parse(pick));
+                    case ChooseOne one: return DecisionResponse.Choose(Math.Max(0, one.Options.FindIndex(x => x.Contains(pick, StringComparison.OrdinalIgnoreCase))));
+                }
+            return rest.Decide(state, decision);
+        }
+
+        static DecisionResponse Among(GameState state, ChooseTargets asked, string pick)
+        {
+            var names = pick.Split('|').ToList();
+            return DecisionResponse.Of(asked.Candidates.Where(x => names.Contains(Name(state, x))).OrderBy(x => names.IndexOf(Name(state, x))).Take(asked.Max));
+        }
+    }
+
+    static string Name(GameState state, TargetRef x) => x.IsPlayer ? "P" + x.Player.Value.Value : x.IsObject ? state.Object(x.Object.Value)?.Card.Name : null;
+
+    static Game Start(out Mind mine, Do first = null, Do second = null) => Start(out mine, out _, first, second);
+
+    static Game Start(out Mind mine, out Mind theirs, Do first = null, Do second = null)
+    {
+        (mine, theirs) = (new(first ?? new Do()), new(second ?? new Do()));
+        var game = Start(mine, theirs);
+        _agents.AddOrUpdate(game, [mine.Rest, theirs.Rest]);
+        return game;
+    }
+
+    /// <summary>The names offered by the last choice of objects or players whose prompt has this part.</summary>
+    static string Offered(Game game, Mind by, string part = "") =>
+        by.Asked.OfType<ChooseTargets>().LastOrDefault(x => x.Prompt.Contains(part, StringComparison.OrdinalIgnoreCase)) is { } asked ? string.Join(",", asked.Candidates.Select(x => Name(game.State, x)).Order()) : null;
+
+    static ObjectId Held(Game game, string card, PlayerId? owner = null) => Put(game, card, owner, Zone.Hand);
+
+    /// <summary>The ways a card is offered to be cast with this mana floating.</summary>
+    static List<CastSpell> Ways(Game game, ObjectId card, string mana, PlayerId? by = null)
+    {
+        Pool(game, mana, by);
+        game.Emit(new PriorityGiven(by ?? P0));
+        return [.. game.LegalActions(by ?? P0).OfType<CastSpell>().Where(x => x.Card == card)];
+    }
+
+    static void Lands(Game game, string names, PlayerId? of = null)
+    {
+        foreach (var name in names.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Put(game, name, of);
+    }
+
+    [Theory]
+    [InlineData("Victory Chimes", "A", 1, 0)]
+    [InlineData("Victory Chimes", "B", 0, 1)]
+    [InlineData("Spectral Searchlight", "B", 0, 1)]
+    public void Victory_Chimes_adds_its_mana_for_a_player_of_your_choice(string card, string who, int mine, int theirs)
+    {
+        var game = Start(new Do(says: who));
+        var it = Put(game, card);
+        game.Take(Abilities(game, it).Single(), P0);
+        Assert.Equal((mine, theirs, true), (game.P0().Pool.Total, game.P1().Pool.Total, Tapped(game, it)));
+    }
+
+    [Theory]
+    [InlineData("Victory Chimes", "{1}", true)]
+    [InlineData("Victory Chimes", "{C}", true)]
+    [InlineData("Victory Chimes", "{R}", false)]
+    [InlineData("Spectral Searchlight", "{R}", true)]
+    public void Victory_Chimes_pays_for_its_controllers_spell(string card, string cost, bool pays)
+    {
+        var game = Start();
+        var it = Put(game, card);
+        var spell = Put(game, Thing("Trinket", cost, "Artifact"), P0, Zone.Hand);
+        Assert.Equal(pays, Ways(game, spell, "").Count == 1);
+        if (!pays) return;
+        game.Take(Ways(game, spell, "")[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, true), (In(game, spell), Tapped(game, it)));
+    }
+
+    [Theory]
+    [InlineData("Distorting Wake", "{U}{U}{U}{4}", 2, 2)]
+    [InlineData("Distorting Wake", "{U}{U}{U}{1}", 2, 1)]
+    public void Distorting_Wake_has_no_x_beyond_the_permanents_there_are(string card, string mana, int there, int most)
+    {
+        var game = Start(out var you);
+        for (var i = 0; i < there; i++) Foe(game, "Foe " + i);
+        var it = Held(game, card);
+        game.Take(Ways(game, it, mana)[0], P0);
+        Settle(game);
+        Assert.Equal(most, you.Asked.OfType<ChooseNumber>().Last().Max);
+        Assert.Equal(most, Hand(game, P1));
+    }
+
+    [Theory]
+    [InlineData("Baxter Building", "{R}{G}{W}{U}", "Forest Forest Forest Forest", true)]
+    [InlineData("Baxter Building", "{R}{G}{W}{U}", "Forest Forest Forest", false)]
+    [InlineData("Baxter Building", "{3}{R}", "Forest Forest Forest Forest", true)]
+    [InlineData("Cascading Cataracts", "{R}{R}{W}{W}{U}", "Forest Forest Forest Forest Forest", true)]
+    [InlineData("Cascading Cataracts", "{R}{R}{W}{W}{U}", "Forest Forest Forest Forest", false)]
+    [InlineData("Celestial Prism", "{R}", "Forest Forest", true)]
+    [InlineData("Celestial Prism", "{R}", "Forest", false)]
+    [InlineData("Celestial Prism", "{R}{G}", "Forest Forest Forest", true)]
+    public void A_mana_ability_that_costs_mana_is_counted_on_as_a_spell_is_paid_for(string source, string cost, string lands, bool castable)
+    {
+        var game = Start();
+        var it = Put(game, source);
+        Lands(game, lands);
+        var spell = Put(game, Thing("Trinket", cost, "Artifact"), P0, Zone.Hand);
+        Assert.Equal(castable, Ways(game, spell, "").Count == 1);
+        if (!castable) return;
+        game.Take(Ways(game, spell, "")[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, true, 0), (In(game, spell), Tapped(game, it), game.P0().Pool.Total));
+        Assert.True(game.State.Battlefield.Where(x => x.Card.IsLand).All(x => x.Tapped));
+    }
+
+    [Theory]
+    [InlineData("Phyrexian Altar", "{R}", true)]
+    [InlineData("Phyrexian Altar", "{R}{R}", false)]
+    [InlineData("Rubble Rouser", "{R}", true)]
+    [InlineData("Rubble Rouser", "{G}", false)]
+    public void What_costs_a_creature_or_a_card_of_yours_is_spent_by_hand(string source, string cost, bool enough)
+    {
+        var game = Start(new Do("Fodder", says: "Red"));
+        Put(game, Creature("Fodder"), source == "Rubble Rouser" ? P1 : P0);
+        var it = Put(game, source);
+        var dead = Dead(game, Creature("Bones"));
+        var spell = Put(game, Thing("Trinket", cost, "Artifact"), P0, Zone.Hand);
+        if (source == "Phyrexian Altar") Dies(game, dead);
+        game.TapsForManaByHand = [P0];
+        game.Take(Abilities(game, it).First(), P0);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal(enough, game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == spell));
+    }
+
+    [Theory]
+    [InlineData("{U}", "Plains", "{W/U}{U/B}", true)]
+    [InlineData("{U}", "Plains", "{U/B}{W/U}", true)]
+    [InlineData("{U}", "Swamp", "{W/U}{U/B}", true)]
+    [InlineData("{U}", "Forest", "{W/U}{U/B}", false)]
+    [InlineData("{U}{B}", "Plains Plains", "{W/U}{W/U}{U/B}{W/B}", true)]
+    [InlineData("{U}{B}", "Plains Mountain", "{W/U}{W/U}{U/B}{W/B}", false)]
+    [InlineData("{U}", "Plains Forest", "{W/U}{U/B}{1}", true)]
+    public void Hybrid_symbols_are_paid_with_floating_mana_and_lands_together(string pool, string lands, string cost, bool pays)
+    {
+        var game = Start();
+        Lands(game, lands);
+        var spell = Put(game, Thing("Trinket", cost, "Artifact"), P0, Zone.Hand);
+        Assert.Equal(pays, Ways(game, spell, pool).Count == 1);
+        if (!pays) return;
+        game.Take(Ways(game, spell, pool)[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, 0, true), (In(game, spell), game.P0().Pool.Total, game.State.Battlefield.Where(x => x.Card.IsLand).All(x => x.Tapped)));
+    }
+
+    [Theory]
+    [InlineData("Mystic Gate", "{C}{U}", "{W/B}{W/R}", true, 1)]
+    [InlineData("Mystic Gate", "{U}{B}", "{U/B}{W/U}{U/B}", true)]
+    [InlineData("Skycloud Expanse", "{U}{1}", "{R/B}{W/U}{U/R}", false)]
+    [InlineData("Skycloud Expanse", "{U}{1}", "{W/B}{W/U}{U/R}", true)]
+    public void Hybrid_symbols_are_paid_with_floating_mana_and_a_filter_together(string filter, string pool, string cost, bool pays, int left = 0)
+    {
+        var game = Start();
+        Put(game, filter);
+        var spell = Put(game, Thing("Trinket", cost, "Artifact"), P0, Zone.Hand);
+        Assert.Equal(pays, Ways(game, spell, pool).Count == 1);
+        if (!pays) return;
+        game.Take(Ways(game, spell, pool)[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, left), (In(game, spell), game.P0().Pool.Total));
+    }
+
+    [Theory]
+    [InlineData("Great Hall of the Citadel", "Legend", true)]
+    [InlineData("Great Hall of the Citadel", "Trinket", false)]
+    [InlineData("Shimmering Grotto", "Trinket", true)]
+    public void Mana_a_filter_makes_for_some_spells_alone_isnt_counted_on_for_another(string filter, string spell, bool pays)
+    {
+        var game = Start();
+        Put(game, filter);
+        Lands(game, "Forest Forest");
+        var legend = Put(game, Thing("Legend", "{1}{R}", "Artifact") with { Supertypes = ["Legendary"] }, P0, Zone.Hand);
+        var trinket = Put(game, Thing("Trinket", "{1}{R}", "Artifact"), P0, Zone.Hand);
+        var it = spell == "Legend" ? legend : trinket;
+        Assert.Equal(pays, Ways(game, it, "").Count == 1);
+        if (!pays) return;
+        game.Take(Ways(game, it, "")[0], P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, it));
+    }
+
+    [Theory]
+    [InlineData("Fodder", 3)]
+    [InlineData("Morsel", 1)]
+    public void Nahiris_Sacrifice_has_its_x_from_what_is_sacrificed_though_it_is_cast_without_paying(string given, int damage)
+    {
+        var game = Start(out var you, new Do("Foe", number: damage));
+        Put(game, "Omniscience");
+        Put(game, Creature("Fodder", cost: "{2}{G}"), P0);
+        Put(game, Creature("Morsel", cost: "{G}"), P0);
+        var foe = Foe(game, "Foe", 9, 9);
+        var it = Held(game, "Nahiri's Sacrifice");
+        you.Next.Enqueue("Foe");
+        you.Next.Enqueue(given);
+        game.Take(Ways(game, it, "").Single(), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, damage, Zone.Graveyard), (In(game, it), game.State.Object(foe).Damage, game.Find(given).Zone));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void Firestorm_cast_without_paying_its_mana_cost_burns_for_the_cards_discarded(int x)
+    {
+        var game = Start(new Do("Foe|P1", number: x));
+        Put(game, "Omniscience");
+        var foe = Foe(game, "Foe", 9, 9);
+        var it = Held(game, "Firestorm");
+        for (var i = 0; i < 2; i++) Held(game, "Lightning Bolt");
+        game.Take(Ways(game, it, "").Single(), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, 2 - x, x, 20 - x), (In(game, it), game.P0().Hand.Count, game.State.Object(foe).Damage, Life(game, P1)));
+    }
+
+    [Theory]
+    [InlineData("", false, 0, 0)]
+    [InlineData("{1}", false, 0, 0)]
+    [InlineData("{2}", true, 1, 0)]
+    [InlineData("{3}", true, 1, 1)]
+    public void Three_Steps_Ahead_cast_without_paying_its_mana_cost_still_costs_its_steps(string mana, bool offered, int cards, int left)
+    {
+        var game = Start(new Do(says: "draw", number: 1));
+        Put(game, "Omniscience");
+        var it = Held(game, "Three Steps Ahead");
+        Assert.Equal(offered, Ways(game, it, mana).Count > 0);
+        if (!offered) return;
+        game.Take(Ways(game, it, mana)[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, cards, left), (In(game, it), Hand(game), game.P0().Pool.Total));
+    }
+
+    [Theory]
+    [InlineData("{3}{W}{R}{R}", false, 20, 6)]
+    [InlineData("{4}{B}{B}", true, 20, 6)]
+    [InlineData("{4}{B}", false, 18, 4)]
+    [InlineData("{4}{B}", true, 18, 6)]
+    [InlineData("{4}", true, 16, 4)]
+    public void Vraska_Betrayals_Sting_counts_only_her_own_Phyrexian_symbols(string mana, bool krrik, int life, int loyalty)
+    {
+        var game = Start();
+        if (krrik) Put(game, "K'rrik, Son of Yawgmoth");
+        var it = Held(game, "Vraska, Betrayal's Sting");
+        if (!mana.Contains("B") && !krrik)
+        {
+            Assert.Empty(Ways(game, it, mana));
+            return;
+        }
+        game.Take(Ways(game, it, mana)[0], P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, life, loyalty), (In(game, it), Life(game), Counters(game, it, "loyalty")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Swarm_Intelligence_copies_a_countered_spell_with_the_targets_it_last_had(bool changed)
+    {
+        var game = Start(out var you, new Do("First"));
+        Put(game, "Swarm Intelligence");
+        var (first, second) = (Foe(game, "First", 4, 4), Foe(game, "Second", 4, 4));
+        you.Picks["you may choose new targets"] = "no";
+        Cast(game, "Lightning Bolt", settle: false);
+        game.CheckStateAndTriggers();
+        Assert.Equal(2, game.State.Stack.Count);
+        if (changed)
+        {
+            you.Next.Enqueue("Lightning Bolt");
+            you.Next.Enqueue("Second");
+            Cast(game, "Redirect", settle: false);
+            you.Picks.Clear();
+            ResolveTop(game);
+        }
+        Put(game, "Counterspell", P1, Zone.Hand);
+        you.Picks["new targets"] = "no";
+        var counter = game.Find("Counterspell").Id;
+        Mana(game, 4, P1);
+        game.Emit(new PriorityGiven(P1));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == counter), P1);
+        ResolveTop(game);
+        Assert.Equal(Zone.Graveyard, game.Find("Lightning Bolt").Zone);
+        Settle(game);
+        Assert.Equal(changed ? (0, 3) : (3, 0), (game.State.Object(first).Damage, game.State.Object(second).Damage));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Swooping_Pteranodon_picks_its_land_as_the_creature_falls(bool gone)
+    {
+        var game = Start(out var you, new Do("Foe"));
+        var foe = Foe(game, "Foe", 4, 4);
+        var (early, late) = (Put(game, "Forest"), default(ObjectId));
+        Cast(game, "Swooping Pteranodon");
+        Assert.DoesNotContain("Forest", you.Asked.OfType<ChooseTargets>().SelectMany(x => x.Candidates).Select(x => Name(game.State, x)));
+        Assert.Equal(P0, game.State.Object(foe).Controller);
+        late = Put(game, "Mountain");
+        if (gone) game.MoveToZone(early, Zone.Graveyard);
+        you.Next.Enqueue("Mountain");
+        game.Emit(new StepBegan(Step.End, P0));
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        Assert.Contains(game.State.Stack[0].Targets, x => x.Object == late);
+        Settle(game);
+        Assert.Equal(3, game.State.Object(foe).Damage);
+    }
+
+    [Theory]
+    [InlineData(2, 1, 1, Zone.Battlefield)]
+    [InlineData(2, 5, 5, Zone.Graveyard)]
+    [InlineData(3, 3, 3, Zone.Graveyard)]
+    public void Magma_Pummeler_deals_all_that_was_prevented(int x, int dealt, int passedOn, Zone ends)
+    {
+        var game = Start(new Do("P1", number: x));
+        var it = Held(game, "Magma Pummeler");
+        game.Take(Ways(game, it, "{R}{R}{" + 2 * x + "}")[0], P0);
+        Settle(game);
+        Assert.Equal(x, Counters(game, it));
+        Hit(game, Foe(game), it, dealt);
+        Assert.Equal((20 - passedOn, ends), (Life(game, P1), In(game, it)));
+        if (ends == Zone.Battlefield) Assert.Equal((x - dealt, 0), (Counters(game, it), game.State.Object(it).Damage));
+    }
+
+    [Theory]
+    [InlineData("Blaze", "{R}{3}", 3)]
+    [InlineData("Blaze", "{R}{5}", 5)]
+    [InlineData("Blaze", "{R}{2}", null)]
+    [InlineData("Lava Axe", "{R}{4}", 5)]
+    [InlineData("Lightning Bolt", "{R}{4}", null)]
+    public void Glarb_casts_a_spell_with_x_from_the_library_for_an_x_that_makes_it_worth_four(string card, string mana, int? damage)
+    {
+        var game = Start(out var you, new Do("P1"));
+        Put(game, "Glarb, Calamity's Augur");
+        var top = Top(game, card);
+        Assert.Equal(damage is not null, Ways(game, top, mana).Count > 0);
+        if (damage is null) return;
+        game.Take(Ways(game, top, mana)[0], P0);
+        Settle(game);
+        Assert.Equal((20 - damage, Zone.Graveyard), (Life(game, P1), In(game, top)));
+        if (you.Asked.OfType<ChooseNumber>().LastOrDefault() is { } asked) Assert.Equal(3, asked.Min);
+    }
+
+    [Fact]
+    public void The_trigger_Darettis_emblem_sets_up_is_named_for_it()
+    {
+        var game = Start();
+        var it = Put(game, "Daretti, Scrap Savant");
+        Count(game, it, "loyalty", 10);
+        game.Take(Abilities(game, it).First(x => x.Text.StartsWith("[−10]") || x.Text.StartsWith("[-10]")), P0);
+        Settle(game);
+        var box = Put(game, Thing("Box", "{2}", "Artifact"), P0);
+        Dies(game, box);
+        Assert.Equal(Zone.Graveyard, In(game, box));
+        Trigger(game, Step.End);
+        Assert.Contains("Daretti, Scrap Savant", game.State.Stack.Single().Description);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, box));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 3)]
+    [InlineData(3, 6)]
+    public void Full_Flowering_populates_one_time_after_another(int x, int gained)
+    {
+        var game = Start(new Do("Soul Warden", number: x));
+        var warden = Put(game, "Soul Warden");
+        Cast(game, "Cackling Counterpart");
+        game.MoveToZone(warden, Zone.Exile);
+        var life = Life(game);
+        Cast(game, "Full Flowering");
+        // (The first token sees every copy come, each copy those after it.)
+        Assert.Equal((1 + x, life + gained), (On(game, "Soul Warden"), Life(game)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Goblin_Artisans_leave_alone_what_another_of_them_aims_at(bool named)
+    {
+        var game = Start(new Do("Rock"));
+        var (it, twin) = (Put(game, named ? "Goblin Artisans" : "Fire-Belly Changeling"), Put(game, "Goblin Artisans"));
+        Put(game, "Vedalken Orrery");
+        Cast(game, Thing("Rock", "{3}", "Artifact"), settle: false);
+        Mana(game);
+        if (named) game.Take(Abilities(game, it).First(), P0);
+        Assert.Equal(named, Abilities(game, twin).Count == 0);
+        if (!named) return;
+        Cast(game, Thing("Pebble", "{1}", "Artifact"), settle: false);
+        Assert.Single(Abilities(game, twin));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Osteomancer_Adepts_permission_stays_for_the_turn_without_it(bool gone)
+    {
+        var game = Start();
+        var it = Put(game, "Osteomancer Adept");
+        var bear = Dead(game, Bear);
+        for (var i = 0; i < 3; i++) Dead(game, Thing("Scrap " + i, "{9}", "Artifact"));
+        Assert.False(CanCast(game, bear));
+        Use(game, it);
+        if (gone) game.MoveToZone(it, Zone.Exile);
+        Assert.True(CanCast(game, bear));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bear), P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, 1, 0), (In(game, bear), Counters(game, bear, "finality"), game.P0().Graveyard.Count));
+        Dies(game, bear);
+        Assert.Equal(Zone.Exile, In(game, bear));
+        var other = Dead(game, Bear);
+        for (var i = 0; i < 3; i++) Dead(game, Thing("Scrap " + i, "{9}", "Artifact"));
+        Assert.True(CanCast(game, other));
+        Next(game, P1);
+        Next(game, P0);
+        Assert.False(CanCast(game, other));
+    }
+
+    [Theory]
+    [InlineData("Red", "White Knight", Zone.Graveyard)]
+    [InlineData("Red", "Black Knight", Zone.Graveyard)]
+    [InlineData("Black", "Black Knight", Zone.Battlefield)]
+    public void Swirl_the_Mists_has_changed_the_words_of_a_spell_as_its_target_is_chosen(string word, string foe, Zone ends)
+    {
+        var game = Start(new Do(foe, says: word));
+        var knight = Put(game, foe == "Black Knight" ? "Black Knight" : "White Knight", P1);
+        Enter(game, "Swirl the Mists");
+        var doom = Held(game, "Doom Blade");
+        var offered = Ways(game, doom, "{1}{B}").Count > 0;
+        Assert.Equal(ends == Zone.Graveyard, offered);
+        if (!offered) return;
+        game.Take(Ways(game, doom, "{1}{B}")[0], P0);
+        Settle(game);
+        Assert.Equal(ends, In(game, knight));
+    }
+
+    /// <summary>The bot, which takes the step that destroys and chooses everything else itself.</summary>
+    sealed class Destroying(HeuristicAgent bot) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseOne one && one.Options.FindIndex(x => x.Contains("destroy", StringComparison.OrdinalIgnoreCase)) is >= 0 and var step ? DecisionResponse.Choose(step) : bot.Decide(state, decision);
+    }
+
+    [Theory]
+    [InlineData("Serra Angel", 6, "Foe")]
+    [InlineData("Baneslayer Angel", 6, "Foe")]
+    [InlineData("Baneslayer Angel", 2, "Baneslayer Angel")]
+    public void The_bot_aims_Getaway_Glamer_at_a_creature_it_destroys(string angel, int power, string dies)
+    {
+        var game = Start(new Destroying(new HeuristicAgent(1)));
+        var theirs = new[] { Put(game, angel, P1), Foe(game, power: power, toughness: 1) };
+        var it = Held(game, "Getaway Glamer");
+        game.Take(Ways(game, it, "{W}{2}")[0], P0);
+        Settle(game);
+        Assert.Equal([dies], theirs.Where(x => In(game, x) == Zone.Graveyard).Select(x => game.State.Object(x).Card.Name));
+    }
+
+    [Fact]
+    public void Chandra_Hopes_Beacon_gives_a_spell_of_each_five_she_exiled()
+    {
+        var game = Start(new Do("P1"));
+        var it = Put(game, "Chandra, Hope's Beacon");
+        Count(game, it, "loyalty", 5);
+        ObjectId[] Five(string name) { var five = Enumerable.Range(0, 5).Select(_ => Top(game, name)).ToArray(); Use(game, it, "exile the top five"); return five; }
+        var bolts = Five("Lava Spike");
+        Next(game, P1);
+        Next(game, P0);
+        var axes = Five("Lava Axe");
+        Assert.All(bolts.Concat(axes), x => Assert.Equal(Zone.Exile, In(game, x)));
+        Assert.True(CanCast(game, bolts[0]) && CanCast(game, axes[0]));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == axes[0]), P0);
+        Settle(game);
+        Assert.False(CanCast(game, axes[1]));
+        Assert.True(CanCast(game, bolts[0]));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bolts[0]), P0);
+        Settle(game);
+        Assert.False(CanCast(game, bolts[1]));
     }
 }

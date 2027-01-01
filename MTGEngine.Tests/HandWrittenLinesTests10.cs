@@ -730,7 +730,7 @@ public sealed class HandWrittenLinesTests10
         Assert.True(Has(game, bear, "ProtectionFromArtifacts"), string.Join("|", Now(game, bear).Keywords));
     }
 
-    [Fact(Skip = "fault: hexproof from black")]
+    [Fact]
     public void Kathril_puts_each_counter_there_is()
     {
         var you = new Do(picks: "Bear Cub"); var game = Start(you);
@@ -738,7 +738,7 @@ public sealed class HandWrittenLinesTests10
         Put(game, "Knight of Grace", P0, Zone.Graveyard); Put(game, "Air Elemental", P0, Zone.Graveyard); Put(game, "Air Elemental", P0, Zone.Graveyard);
         var it = Enter(game, "Kathril, Aspect Warper");
         Assert.True(3 == Counters(game, it), string.Join("|", game.State.Object(cub).Counters.Keys) + "\n" + string.Join("\n", you.Asked));
-        Assert.Equal((1, 1, 1), (Counters(game, cub, "flying"), Counters(game, cub, "first strike"), Counters(game, cub, "hexproof from black")));
+        Assert.Equal((1, 1, 1), (Counters(game, cub, "flying"), Counters(game, cub, "first strike"), Counters(game, cub, "hexproof from Black")));
     }
 
     [Theory]

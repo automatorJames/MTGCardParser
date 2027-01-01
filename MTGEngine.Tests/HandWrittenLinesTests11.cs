@@ -1413,7 +1413,7 @@ public sealed class HandWrittenLinesTests11
         Assert.Equal((Zone.Exile, Zone.Battlefield, P1), (In(game, lent), In(game, found), It(game, found).Controller));
     }
 
-    [Fact(Skip = "fault: a spell's words under Swirl the Mists change only once it's on the stack, its targets chosen by the old ones")]
+    [Fact]
     public void Swirl_the_Mists_turns_the_words_of_a_spell_as_its_cast()
     {
         var game = Start(new Do("Black Knight", says: "Red"));
