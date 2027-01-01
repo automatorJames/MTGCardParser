@@ -60,7 +60,8 @@ public sealed class EngineRoundOneThousandSevenTests
     // untapped; the 2/2 flier couldn't attack.
     [Theory]
     [InlineData("{G}", false)]
-    [InlineData("{G}{G}", true)]
+    [InlineData("{G}{G}", false)]
+    [InlineData("{G}{G}{G}", true)]
     public void An_animated_land_is_tapped_after_a_land_making_two(string cost, bool forestTapped)
     {
         var game = Start();
