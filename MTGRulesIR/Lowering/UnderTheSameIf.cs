@@ -98,6 +98,11 @@ public static class UnderTheSameIf
         (Tap, DoesntUntap held) => Named(held.Objects),
         // "If you lose the flip, choose one of your opponents. That player gains control of this enchantment" (Goblin Festival).
         (ChooseEffect, GainControl { Player: Reference }) => true,
+        // "If you do, double target creature's power until end of turn. That creature must be blocked this combat if able" (Neyith of the Dire Hunt).
+        (DoubleStats, MustBeBlocked must) => Named(must.Objects),
+        // "If you do, choose a land you control. Then search your library for up to two basic land cards which have the same name as the chosen
+        // land, …, then shuffle" (Canoptek Wraith): it was searched and shuffled for nothing.
+        (ChooseEffect { From: [ObjectSelector { Binding: { } chosen }] }, SearchLibrary search) => NodeWalker.Nodes(search).Any(x => x is Reference { Binding: var about } && about == chosen),
         _ => false,
     };
 
