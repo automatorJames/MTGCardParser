@@ -263,6 +263,9 @@ public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, Immutab
 {
     /// <summary>"Until an opponent becomes the monarch": the player whose opponent it takes, whatever becomes of the source; null for a source's own leaving.</summary>
     public PlayerId? MonarchNot { get; init; }
+
+    /// <summary>Cards exiled from a graveyard, which return there (Idol of Endurance; 610.3).</summary>
+    public ImmutableHashSet<ObjectId> FromGraveyard { get; init; }
 }
 
 /// <summary>A trigger an effect set up for later: "when that creature dies this turn, …". One-shot; gone after it fires or its turn ends.</summary>

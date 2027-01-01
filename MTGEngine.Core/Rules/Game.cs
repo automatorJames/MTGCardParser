@@ -6220,6 +6220,8 @@ public sealed partial class Game
                 continue;
             if (link.FromHand?.Contains(card) == true)
                 MoveToZone(card, Zone.Hand, exiled.Owner);
+            else if (link.FromGraveyard?.Contains(card) == true)
+                MoveToZone(card, Zone.Graveyard, exiled.Owner);
             else if (!exiled.Card.IsPermanentCard)
                 continue;
             else if (!exiled.Card.IsAura)
