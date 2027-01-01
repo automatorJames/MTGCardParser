@@ -230,6 +230,15 @@ public static class Interpreter
             }
             case Conditional when AsksWhetherDone(inner):
                 return Execute(step, ctx);
+            // "You may put a creature card from among them onto the battlefield. Put the rest on the bottom. When a creature is put onto the
+            // battlefield this way, …" (Vivien's Invocation): asks about the creature, and not about the rest.
+            case ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Rest } } when index > 0 && steps[index - 1] is Optional:
+            {
+                var (put, who) = (game.LastOptionalTaken, game.LastOptionalTaker);
+                ctx = Execute(step, ctx);
+                (game.LastOptionalTaken, game.LastOptionalTaker) = (put, who);
+                return ctx;
+            }
             // "You may sacrifice a Forest. If you sacrifice a snow Forest this way, …. If you don't sacrifice a Forest, …" (Gargantuan
             // Gorilla): the last asks about the Forest, and not whether what came of its being snow was done.
             case Conditional { If: Happened { Span: "ThisWay" }, Else: null } when index > 0 && steps[index - 1] is Optional && steps[index + 1] is Conditional { If: OutcomeCondition { Result: "DidNot" } }:
