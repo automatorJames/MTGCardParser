@@ -2396,6 +2396,8 @@ public sealed partial class Game
                 Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } } sacrifice => SacrificeCandidates(sacrifice, player, source.Id).Count(),
                 Reveal { What: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } revealed } => All(revealed).Count(),
                 Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } exiled } => All(exiled).Count(),
+                // "Exile one or more other artifacts you control with total mana value x" (Fabrication Foundry): at most what all of them come to.
+                Exile { Objects: ObjectSelector worth } when AtLeastInAll(worth) is { Value: Variable } inAll => Worth(inAll, CardsWorth(worth, ctx)),
                 PayCost { Cost: PayEnergy { Amount: Variable } } => Math.Max(0, State.Player(player).Energy),
                 _ => null,
             };

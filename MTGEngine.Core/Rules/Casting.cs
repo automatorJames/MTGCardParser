@@ -2365,7 +2365,7 @@ public sealed partial class Game
                         return Conditions.MostSharing(Resolver.Candidates(objects.Filter, ctx)
                             .Where(o => Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx)), inCommon.Aspect, State) >= Wanted(objects);
                     case Exile { Objects: ObjectSelector objects } when AtLeastInAll(objects) is { } atLeast:
-                        return Worth(atLeast, CardsWorth(objects, ctx)) >= Quantities.Evaluate(atLeast.Value, ctx);
+                        return CardsWorth(objects, ctx) is { Count: > 0 } worth && Worth(atLeast, worth) >= Quantities.Evaluate(atLeast.Value, ctx);
                     case Exile { Objects: ObjectSelector objects }:
                         return Matching(objects) >= Wanted(objects);
                     // "Reveal two cards from your hand that share a color": that many that have it in common.

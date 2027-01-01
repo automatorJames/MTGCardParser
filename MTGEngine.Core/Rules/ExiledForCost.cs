@@ -34,7 +34,7 @@ public sealed partial class Game
         var named = Decide(new ChooseTargets(ctx.Controller, $"{asked} {need} or more in all", offered, 1, offered.Count, ctx.Source)).Targets ?? [];
         var chosen = pool.Where(x => named.Contains(TargetRef.Of(x.Id))).ToList();
         foreach (var more in pool.Except(chosen).OrderByDescending(x => Worth(bound, [x])).ToList())
-            if (Worth(bound, chosen) < need)
+            if (chosen.Count == 0 && objects.Count is Special { Kind: "OneOrMore" } || Worth(bound, chosen) < need)
                 chosen.Add(more);
         return [.. chosen.Select(x => x.Id)];
     }
