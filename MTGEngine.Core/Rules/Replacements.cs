@@ -295,6 +295,8 @@ public sealed partial class Game
             return null;
         var from = dealt.Source is Reference { Binding: { } it } && would.Subject is ObjectSelector { Binding: var named } subject && named == it
             ? subject
+            // "A red instant or sorcery spell you control or a red planeswalker you control would deal damage": "it" is either (Pyromancer's Gauntlet).
+            : dealt.Source is Reference && would.Subject is Union either ? either
             : dealt.Source ?? would.Subject;
         return ModifiedAmount(amount) ? (from, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
