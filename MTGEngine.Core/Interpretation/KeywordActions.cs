@@ -171,7 +171,9 @@ public static class KeywordActions
                 case "Amass":
                 {
                     var state = ctx.State;
-                    var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x) is { IsCreature: true } troop && troop.IsOfNamedType("Army"))?.Id
+                    // (Of several armies, the one its controller chooses, rule 701.47a.)
+                    var armies = state.Battlefield.Where(x => x.Controller == ctx.Controller && Characteristics.Of(state, x) is { IsCreature: true } troop && troop.IsOfNamedType("Army")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var army = (armies.Count > 1 ? game.Decide(new ChooseTargets(ctx.Controller, $"Amass: put {amount} +1/+1 counters on which army?", armies, 1, 1, ctx.Source)).FirstOffered(armies, armies[0]) : armies.FirstOrDefault()).Object
                         ?? game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Army"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), ctx.Controller);
                     // "Amass zombies 1", "amass orcs 2": the army is also of that type; a line that names none is read as zombies, the original kind.
                     var kind = keyword.Parameter is { Length: > 1 } named ? CardDefinition.Normalize(named.TrimEnd('s')) : "Zombie";
