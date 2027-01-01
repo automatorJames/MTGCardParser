@@ -19,6 +19,22 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// The cards put onto the battlefield at the same time as this one (Show and Tell, Exhume, Living Death), as far as they have moved
+    /// already: it can't enter as a copy of any of them. What players are asked as the cards enter comes between the moves.
+    /// </summary>
+    internal List<ObjectId> EnteredWith(ObjectId entering)
+    {
+        List<ObjectId> together = [];
+        var at = _log.Count - 1;
+        while (at >= 0 && !(_log[at] is ZoneMoved { To: Zone.Battlefield } own && own.Object == entering))
+            at--;
+        for (at--; at >= 0 && _log[at] is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy or ChoiceRecorded or ChoiceMade; at--)
+            if (_log[at] is ZoneMoved other)
+                together.Add(other.Object);
+        return together;
+    }
+
+    /// <summary>
     /// "As this creature enters, you may choose a nonland permanent" (Scheming Fence): chosen before it is on the battlefield (614.12a),
     /// so never itself.
     /// </summary>

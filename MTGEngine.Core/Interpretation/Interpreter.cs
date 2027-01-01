@@ -4583,7 +4583,8 @@ public static class Interpreter
                 // "Any creature on the battlefield" is chosen now; a target or reference is what it names.
                 var originals = copy.Of switch
                 {
-                    ObjectSelector { Quantifier: Quantifier.Any } any => Resolver.Objects(any with { Quantifier = Quantifier.All }, ctx).Where(id => !copiers.Contains(id)).ToImmutableList(),
+                    ObjectSelector { Quantifier: Quantifier.Any } any => Resolver.Objects(any with { Quantifier = Quantifier.All }, ctx).Where(id => !copiers.Contains(id))
+                        .Except(copy.Verb == "EntersAs" && ctx.Source is { } entrant ? game.EnteredWith(entrant) : []).ToImmutableList(),
                     var named => Resolver.Objects(named, ctx),
                 };
                 // "Reveals cards … until they reveal a creature card. This creature becomes a copy of that card" (Nascent Metamorph): the one it
