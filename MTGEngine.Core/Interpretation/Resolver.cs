@@ -653,6 +653,11 @@ public static partial class Resolver
                 else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.Kinds?.Any(k => k.Vocabulary == "TokenWord") == true
                     && ctx.Last is { Count: > 0 } justMade && justMade.All(x => x.IsObject && x.Object != ctx.Source && state.Object(x.Object.Value) is { IsToken: true, Zone: Zone.Battlefield }))
                     matches = Candidates(selector2.Filter, ctx).Where(obj => !justMade.Contains(TargetRef.Of(obj.Id)) && Filters.Matches(state, selector2.Filter, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
+                // "Choose up to three Doctors. You may exile all other creatures" (The Day of the Doctor), said by a permanent that is none of
+                // those itself: other than the chosen ones.
+                else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && ctx.Chosen is { Count: > 0 } chosenOnes && ctx.Source is { } telling
+                    && state.Object(telling) is { Zone: Zone.Battlefield } teller && !Filters.Matches(state, selector2.Filter, teller, ctx.Controller, telling, null, ctx: ctx))
+                    matches = matches.Where(x => !chosenOnes.Contains(TargetRef.Of(x))).ToImmutableList();
                 // "Exile up to one other target creature until this vehicle leaves the battlefield. If a creature is put into exile this
                 // way, return each other card exiled with this vehicle" (Mysterious Limousine): other than those just exiled.
                 else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) == true
