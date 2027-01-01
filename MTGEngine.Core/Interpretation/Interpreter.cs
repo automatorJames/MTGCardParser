@@ -1001,6 +1001,10 @@ public static class Interpreter
                 if (holds.Value && conditional.If is IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } asked } discarded }
                     && asked.Any(x => x is { Vocabulary: "ThisWayAction", Quality: "Discarded" }) && Resolver.Objects(discarded, ctx) is { Count: > 0 } thrown)
                     ctx = ctx with { Last = thrown.Select(TargetRef.Of).ToImmutableList() };
+                // "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield" (Aether Rift): the card.
+                if (holds.Value && conditional.If is Happened { Span: "ThisWay", Event: PlayerAction { Action: "Discard", What: ObjectSelector { Filter: var binned } } } && ctx.Last?.Any(x => x.IsObject) != true
+                    && ctx.Affected?.Where(x => x.IsObject && state.Object(x.Object.Value) is { } card && Resolver.PoolMatches((binned ?? new ObjectFilter()) with { Zone = null }, card, ctx)).ToImmutableList() is { Count: > 0 } gone)
+                    ctx = ctx with { Last = gone };
                 // ("You may sacrifice an artifact. If you do, flip a coin. When you lose the flip, …", Breeches, the Blastmaker: not sacrificed, not flipped.)
                 game.NoFlip |= !holds.Value && FlipsCoin(conditional.Then);
                 // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
