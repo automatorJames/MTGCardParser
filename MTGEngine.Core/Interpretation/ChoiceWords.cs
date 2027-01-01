@@ -10,10 +10,11 @@ namespace MTGEngine.Core;
 static class ChoiceWords
 {
     /// <summary>The labels as they are when each says something of its own, else the options said anew.</summary>
-    public static ImmutableList<string> Clear(ImmutableList<string> labels, IReadOnlyList<Effect> options, string line, bool whole)
+    /// <param name="other">Said to another player than the one whose card it is.</param>
+    public static ImmutableList<string> Clear(ImmutableList<string> labels, IReadOnlyList<Effect> options, string line, bool whole, bool other = false)
     {
         if (whole && Villainous(line, options.Count) is { } faced)
-            return faced;
+            return other ? [.. faced.Select(x => Upper(ToTheFaced(x)))] : faced;
         if (labels.Distinct().Count() == labels.Count && !labels.Where((x, i) => i < options.Count && options[i] is not (Tap or Untap) && (x == options[i].GetType().Name || Interpreter.Plainly(options[i]) is null && x == Interpreter.Describe(options[i]))).Any())
             return labels;
         if (whole && Named(line, options.Count) is { } names)
@@ -67,6 +68,25 @@ static class ChoiceWords
         said = Regex.Replace(said, $@"\b(?:{One})\b", "you", RegexOptions.IgnoreCase);
         said = Regex.Replace(said, @"\btheir\b", "your", RegexOptions.IgnoreCase);
         return "you " + said;
+    }
+
+    /// <summary>
+    /// A part of a villainous choice, said to the one who faces it: "that player discards a card, or you draw a card" (Davros, Dalek Creator)
+    /// is "you discard a card" and "your opponent draws a card". As printed, "You draw a card" was read as their own draw.
+    /// </summary>
+    internal static string ToTheFaced(string part)
+    {
+        const RegexOptions AnyCase = RegexOptions.IgnoreCase;
+        const string Faced = "that player|that opponent|each of your opponents";
+        // The one whose card it is first, then the one who faces it.
+        var said = Regex.Replace(part, @"\byou (may|can|can't)\b", "your opponent $1", AnyCase);
+        said = Regex.Replace(said, @"\byou ([a-z]+)\b", x => "your opponent " + x.Groups[1].Value + (Regex.IsMatch(x.Groups[1].Value, "(s|sh|ch|x)$") ? "es" : "s"), AnyCase);
+        said = Regex.Replace(said, @"\byour(?! opponent)\b", "your opponent's", AnyCase);
+        // ("Discards all the cards in their hand, then draws that many cards": both are theirs.)
+        said = Regex.Replace(said, $@"^((?:{Faced}) [^,]*, then [a-z]+)s\b", "$1", AnyCase);
+        said = Regex.Replace(said, $@"\b(?:{Faced}) ([a-z]+?)s\b", "you $1", AnyCase);
+        said = Regex.Replace(said, $@"\b(?:{Faced}|they)\b", "you", AnyCase);
+        return Regex.Replace(said, @"\btheir\b", "your", AnyCase);
     }
 
     static string Lower(string words) => string.IsNullOrEmpty(words) ? null : char.ToLowerInvariant(words[0]) + words[1..];

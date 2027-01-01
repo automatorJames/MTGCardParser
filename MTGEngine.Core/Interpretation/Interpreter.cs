@@ -6190,6 +6190,10 @@ public static class Interpreter
             {
                 var searchers = search.Searcher is null ? [ctx.Controller] : Resolver.Players(search.Searcher, ctx);
                 game.SearchedThisWay = false;
+                // "Search that player's library …, then that player shuffles" (Mimeofacture): whose library it was, and not who controls what was
+                // found in it by then.
+                if (search is { Searcher: Reference whoseLibrary, Ending: Shuffle { Player: Reference whoShuffles } } && whoseLibrary == whoShuffles)
+                    search = search with { Ending = new Shuffle(null) };
                 // "Its controller may search their library": whether to is the searching player's to say ("search target player's library" is
                 // searched by you: SearchLibrary.By).
                 if (search.Optional && search.By is null && search.Searcher is not (null or PlayerSelector { Kind: PlayerKind.You }))
@@ -6202,10 +6206,6 @@ public static class Interpreter
                     return ctx;
                 // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
                 // "… can't cause their controller to search their library": the effect's own controller, in a library of their own.
-                // "Search that player's library …, then that player shuffles" (Mimeofacture): whose library it was, and not who controls what was
-                // found in it by then.
-                if (search is { Searcher: Reference whoseLibrary, Ending: Shuffle { Player: Reference whoShuffles } } && whoseLibrary == whoShuffles)
-                    search = search with { Ending = new Shuffle(null) };
                 // "Search that player's library": the player who searches isn't the library's owner.
                 PlayerId? searchedBy = search.By is null ? null : Resolver.Players(search.By, ctx).FirstOrDefault(ctx.Controller);
                 var searching = searchers.Where(x => game.CanSearchLibrary(searchedBy ?? x)
@@ -7536,7 +7536,7 @@ public static class Interpreter
     /// when that gives one part for each option.
     /// </summary>
     static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx) =>
-        ChoiceWords.Clear(PrintedLabels(choice, options, ctx), options, LineText.TryGetValue(choice, out var line) ? line : null, options.Count == choice.Options.Count);
+        ChoiceWords.Clear(PrintedLabels(choice, options, ctx), options, LineText.TryGetValue(choice, out var line) ? line : null, options.Count == choice.Options.Count, ctx.Acting is { } asked && asked != ctx.Controller);
 
     static ImmutableList<string> PrintedLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
     {

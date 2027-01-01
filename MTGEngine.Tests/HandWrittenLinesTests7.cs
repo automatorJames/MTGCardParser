@@ -2007,7 +2007,7 @@ public sealed class HandWrittenLinesTests7
     [Fact]
     public void Dalek_Emperor_offers_the_two_as_printed()
     {
-        var them = new Do(says: "You create a 3/3 black dalek"); var game = Start(null, them); Put(game, "The Dalek Emperor"); var bear = Put(game, Bear, P1); Begin(game, Step.BeginCombat); Assert.True(In(game, bear) == Zone.Battlefield && Tokens(game).Count == 1, Said(game, them));
+        var them = new Do(says: "Your opponent creates a 3/3 black dalek"); var game = Start(null, them); Put(game, "The Dalek Emperor"); var bear = Put(game, Bear, P1); Begin(game, Step.BeginCombat); Assert.True(In(game, bear) == Zone.Battlefield && Tokens(game).Count == 1, Said(game, them));
     }
 
     [Fact]
