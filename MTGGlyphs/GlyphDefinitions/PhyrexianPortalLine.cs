@@ -29,7 +29,7 @@ public class PhyrexianPortalLine : Glyph, ICardSpecific
                         10),
                     2,
                     true,
-                    new Ir.PlayerSelector(Ir.PlayerKind.TargetOpponent, Binding: "#1")),
+                    new Ir.PlayerSelector(Ir.PlayerKind.TargetOpponent, Binding: "#1")) { AllFaceDown = true },
                 new Ir.Exile(new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Pile]), 1)),
                 new Ir.ChooseEffect(
                     You,

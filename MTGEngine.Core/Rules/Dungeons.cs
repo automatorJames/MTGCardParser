@@ -264,7 +264,8 @@ public sealed partial class Game
             return before.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         var picking = chooser ?? ctx.Controller;
         var unseen = ctx.Bindings.TryGetValue(FaceDownPile, out var by) && by.Count > 0 && by[0] != TargetRef.Of(picking);
-        var pick = Decide(new ChooseOne(picking, "Choose a pile", [unseen ? $"(the face-down pile, {first.Count} card{(first.Count == 1 ? "" : "s")})" : ShownPile(first, picking), ShownPile(second, picking)])).Index;
+        string Shown(ImmutableList<TargetRef> pile, bool faceDown) => faceDown ? $"(the face-down pile, {pile.Count} card{(pile.Count == 1 ? "" : "s")})" : ShownPile(pile, picking);
+        var pick = Decide(new ChooseOne(picking, "Choose a pile", [Shown(first, unseen), Shown(second, unseen && by.Count > 1)])).Index;
         var chosen = pick == 1 ? second : first;
         ctx.Bindings["#rest"] = pick == 1 ? first : second;
         ctx.Bindings[PickedPile] = chosen;

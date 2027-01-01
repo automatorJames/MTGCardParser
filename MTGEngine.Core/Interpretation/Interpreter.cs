@@ -2974,7 +2974,8 @@ public static class Interpreter
                 bindings[$"#pile{Math.Max(2, piles.Piles)}"] = left;
                 // "Into a face-down pile and a face-up pile": the first is the face-down one, unseen by whoever picks (Game.ChoosePile).
                 if (piles.FaceDown)
-                    bindings[Game.FaceDownPile] = [TargetRef.Of(separator)];
+                    // ("Two face-down piles" (Phyrexian Portal): so is the second, said by a second entry.)
+                    bindings[Game.FaceDownPile] = piles.AllFaceDown == true ? [TargetRef.Of(separator), TargetRef.Of(separator)] : [TargetRef.Of(separator)];
                 else
                     bindings.Remove(Game.FaceDownPile);
                 game.NoteGuessOrPile(separator);
