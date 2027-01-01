@@ -6595,7 +6595,7 @@ public sealed partial class Game
         var together = _damageEventDepth > 0 ? _damageEventNumber : 0;
         var dealer = source is { } s ? State.Object(s) : null;
         // A spell deals damage with what it was given ("that spell gains deathtouch and lifelink") …
-        var traits = DealerTraits(dealer);
+        var (traits, dealtBy) = Dealer(source);
         // … and with what permanents give spells like it ("instant and sorcery spells you control have lifelink").
         var given = dealer is { Zone: Zone.Stack } ? GrantedKeywords(State, dealer, dealer.Controller).Select(x => CardDefinition.Normalize(x.Keyword)).ToList() : [];
         var lifelink = traits?.HasKeyword("Lifelink") == true || given.Contains("Lifelink");
@@ -6649,8 +6649,8 @@ public sealed partial class Game
                 Emit(new CountersChanged(victim.Id, "-1/-1", amount));
         }
 
-        if (lifelink && dealer is not null)
-            ChangeLife(dealer.Controller, amount, "lifelink", dealer.Id);
+        if (lifelink && dealtBy is { } gaining)
+            ChangeLife(gaining, amount, "lifelink", source);
         // Squirrellink: the damage also makes that many squirrels, no trigger between them (Earl of Squirrel).
         if (traits?.HasKeyword("Squirrellink") == true && dealer is not null)
             Interpreter.Execute(new CreateTokens(_squirrel, new Fixed(amount)), new EffectContext(this, dealer.Controller, dealer.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -6659,24 +6659,27 @@ public sealed partial class Game
     static readonly TokenSpec _squirrel = new(Types: ["Creature"], Subtypes: ["Squirrel"], Colors: ["Green"], Power: new Fixed(1), Toughness: new Fixed(1));
 
     /// <summary>
-    /// What a damage source deals damage with: as it is now on the battlefield or the stack, or, for the resolving ability of a
-    /// permanent that has since left the battlefield, as it last existed there (608.2h): Archangel of Wrath killed in response to its
-    /// kicker triggers still deals their damage with lifelink. A card that has moved again since is a new object and has no such past.
+    /// What a damage source deals damage with, and who controls it: as it is now on the battlefield or the stack, or, for a permanent that
+    /// has since left the battlefield, as it last existed there (608.2h): Archangel of Wrath killed in response to its
+    /// kicker triggers still deals their damage with lifelink, and so does a dead creature that "deals damage equal to its power"
+    /// (Stalking Vengeance), a token too. A card that has moved again since is a new object and has no such past.
     /// </summary>
-    Characteristics DealerTraits(GameObject dealer)
+    (Characteristics Traits, PlayerId? By) Dealer(ObjectId? source)
     {
-        if (dealer is null)
-            return null;
+        if (source is not { } id)
+            return default;
+        if (State.Object(id) is not { } dealer)
+            return (State.LastKnownTraitsOf(id), State.LastKnownOf(id)?.Controller);
         if (dealer.Zone is Zone.Battlefield or Zone.Stack)
-            return Characteristics.Of(State, dealer);
+            return (Characteristics.Of(State, dealer), dealer.Controller);
         var item = State.Stack.LastOrDefault(x => x.Id == _resolvingItem);
         // "{R}, {T}, sacrifice this creature: it deals 1 damage to any target": an activated ability notes no count of its source's; it
         // is the permanent that has left the battlefield just once since.
-        var was = item is { Kind: StackKind.Activated, SourceZoneChanges: < 0 } ? dealer.ZoneChangeCount - 1 : item?.SourceZoneChanges ?? -1;
-        return was >= 0 && item.Source == dealer.Id
-            && dealer.ZoneChangeCount != was && State.LastKnownOf(dealer.Id)?.ZoneChangeCount == was
-                ? State.LastKnownTraitsOf(dealer.Id)
-                : null;
+        // "Whenever another creature you control dies, it deals damage equal to its power": not the ability's own source, and it has left just once too.
+        var was = item?.Source != id || item is { Kind: StackKind.Activated, SourceZoneChanges: < 0 } ? dealer.ZoneChangeCount - 1 : item.SourceZoneChanges;
+        return was >= 0 && dealer.ZoneChangeCount != was && State.LastKnownOf(id) is { } last && last.ZoneChangeCount == was
+            ? (State.LastKnownTraitsOf(id), last.Controller)
+            : (null, dealer.Controller);
     }
 
     /// <summary>While damage is dealt whose "excess damage is dealt to that creature's controller instead" (Interpreter.DealWithExcessInstead).</summary>
@@ -6685,10 +6688,10 @@ public sealed partial class Game
     /// <summary>Whether damage <paramref name="source"/> deals is dealt with deathtouch: its own, or given to spells like it ("instant and sorcery spells you control have deathtouch").</summary>
     public bool DealsWithDeathtouch(ObjectId? source)
     {
-        if (source is not { } s || State.Object(s) is not { } dealer)
+        if (source is not { } s)
             return false;
-        if (dealer.Zone is not (Zone.Battlefield or Zone.Stack))
-            return DealerTraits(dealer)?.HasKeyword("Deathtouch") == true;
+        if (State.Object(s) is not { Zone: Zone.Battlefield or Zone.Stack } dealer)
+            return Dealer(s).Traits?.HasKeyword("Deathtouch") == true;
         return Characteristics.Of(State, dealer).HasKeyword("Deathtouch")
             || dealer.Zone == Zone.Stack && GrantedKeywords(State, dealer, dealer.Controller).Any(x => CardDefinition.Normalize(x.Keyword) == "Deathtouch");
     }
