@@ -852,6 +852,10 @@ public static class Interpreter
                     // hand" (Guidelight Pathmaker): the Vehicle itself was put into the hand.)
                     if (optional.Effect is ChooseCards || optional is { Effect: SearchLibrary, Chooser: null or PlayerSelector { Kind: PlayerKind.You } })
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
+                    // "You may reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on
+                    // the bottom" (Spinner of Souls, Heirloom Blade): declined, neither is there; the creature that died was put into the hand.
+                    else if (optional.Effect is RevealUntil)
+                        ctx = ctx with { Affected = [], Last = [], Rest = [] };
                     // "You may reveal up to two creature cards from among them. … Put the revealed cards into your hand" (Thunderous Debut): declined, there are none.
                     // (Nor is there a "that card" to put into the hand, and all that was looked at is the rest: Break Out.)
                     else if (optional.Effect is Reveal { What: { } amongLooked } && FromAmongThem(amongLooked))
