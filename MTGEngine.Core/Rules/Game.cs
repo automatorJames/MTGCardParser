@@ -2617,7 +2617,7 @@ public sealed partial class Game
                 {
                     var exileCtx = EffectContext.Snapshot(State, player, source.Id);
                     var payable = Resolver.Objects(exileSel, exileCtx)
-                        .Select(State.Object).Where(o => o is not null && ManaPayment.CanPay(State, player, o.Card.ManaCost)).Any();
+                        .Select(State.Object).Where(o => o is { Card.NoManaCost: false } && ManaPayment.CanPay(State, player, o.Card.ManaCost)).Any();
                     if (!payable)
                         return false;
                     break;
@@ -3811,7 +3811,7 @@ public sealed partial class Game
                 {
                     var exileCtx = EffectContext.Snapshot(State, player, source);
                     var payable = Resolver.Objects(exileSel, exileCtx)
-                        .Select(State.Object).Where(o => o is not null && ManaPayment.CanPay(State, player, o.Card.ManaCost))
+                        .Select(State.Object).Where(o => o is { Card.NoManaCost: false } && ManaPayment.CanPay(State, player, o.Card.ManaCost))
                         .Select(o => TargetRef.Of(o.Id)).ToImmutableList();
                     if (payable.Count == 0)
                         return;
