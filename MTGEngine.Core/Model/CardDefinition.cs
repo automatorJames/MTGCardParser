@@ -1053,6 +1053,8 @@ public sealed record CardDefinition(
             // you control a zombie": a permission that holds while its card is where it works (a static, read by Game).
             EffectLine { Effect: Optional { Effect: MayPlayFrom optional } } => PlayFromStatic(optional),
             EffectLine { Effect: MayPlayFrom permission } => PlayFromStatic(permission),
+            // The same words on a sorcery (Their Number Is Legion) are no part of what it does as it resolves.
+            SpellAbility { Effect: Optional { Effect: MayPlayFrom { Duration: null, Among: null, From.Zone: nameof(Zone.Graveyard), Plays: [{ Verb: "Cast", What: Self }] } always } } => PlayFromStatic(always),
             // "You may look at the top card of your library any time": a rule while its card is there, never asked (Game.RevealStandingCards).
             EffectLine { Effect: Optional { Effect: LookAt { AnyTime: true } looking } } => new StaticAbility(looking),
             // "As long as you control a giant, you may cast this card from your graveyard by paying {u} …": the same, said as a static.
