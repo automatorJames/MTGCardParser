@@ -6937,6 +6937,8 @@ public sealed partial class Game
     public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
         // "Can't be enchanted … this effect doesn't remove auras already attached" (Guardian Beast).
         !(attachment.Card.IsAura && attachment.AttachedTo != host.Id && Characteristics.Of(State, host).Cant("BeEnchanted")) &&
+        // 702.16d: a creature with protection from artifacts can't be equipped (an aura is judged in CouldEnchant).
+        !(!attachment.Card.IsAura && Characteristics.Of(State, host) is { } guarded && guarded.HasKeyword("Protection") && Keywords.ProtectedFrom(State, host, guarded, attachment) && !ProtectionExempt(attachment)) &&
         attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
             || Filters.Matches(State, wanted.Filter, host, attachment.Controller, attachment.Id))
         // "Can't be equipped", "can't be enchanted by other auras": a standing rule about the host.
