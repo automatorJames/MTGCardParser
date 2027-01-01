@@ -2452,6 +2452,14 @@ public static class Interpreter
                 var baseStats = pump.BaseStats is null ? null : new StatsMod(
                     pump.BaseStats.Power is { } bp && bp is not Fixed && Quantities.Evaluate(bp, ctx) is { } bpn ? new Fixed(bpn) : pump.BaseStats.Power,
                     pump.BaseStats.Toughness is { } bt && bt is not Fixed && Quantities.Evaluate(bt, ctx) is { } btn ? new Fixed(btn) : pump.BaseStats.Toughness);
+                // "This creature enters as a 5/2 creature with haste" (Molten Sentry), "this creature's power becomes the total power of those
+                // creatures" (Dracoplasm): what a copy of it copies too (707.2), as of Primal Plasma.
+                if (until == -1 && !pump.Remove && pump is { Power: null, Toughness: null, ChoiceOf: null } && objects is [var shaped] && shaped == ctx.Source && state.Object(shaped) is { } entered
+                    && Game.ShapedAsItEnters(entered, pump, new Animate(pump.Objects, BaseStats: baseStats, Keywords: pump.Keywords, InAddition: true)) is { } shape)
+                {
+                    game.Emit(new BecameCopy(shaped, shape, null));
+                    return ctx with { Last = [TargetRef.Of(shaped)] };
+                }
                 // "Target creature loses flying until end of turn": the keywords taken away, in their turn among the effects that give them (Characteristics).
                 foreach (var (id, (more, tougher)) in objects.Select(x => (x, ForEach(x))).ToList())
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, more, tougher, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
@@ -2808,7 +2816,7 @@ public static class Interpreter
                     return Skipped(game, animate, "transforms", ctx);
                 var objects = animate.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(animate.Objects, ctx);
                 // "As this creature enters, it becomes your choice of a 3/3 creature, a 2/2 creature with flying, …" (Primal Plasma): what a copy of it copies too (707.2).
-                if (objects is [var shaped] && shaped == ctx.Source && state.Object(shaped) is { } entered && Game.ShapedAsItEnters(entered, animate) is { } shape)
+                if (objects is [var shaped] && shaped == ctx.Source && state.Object(shaped) is { } entered && Game.ShapedAsItEnters(entered, animate, animate with { Power = Evaluated(animate.Power, ctx), Toughness = Evaluated(animate.Toughness, ctx) }) is { } shape)
                 {
                     game.Emit(new BecameCopy(shaped, shape, null));
                     return ctx with { Last = [TargetRef.Of(shaped)] };

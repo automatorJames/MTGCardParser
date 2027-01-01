@@ -160,10 +160,15 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>What an object is as it has become what its own "as this creature enters, it becomes your choice of …" gives; null where <paramref name="shape"/> isn't from there.</summary>
-    internal static CardDefinition ShapedAsItEnters(GameObject obj, Animate shape) =>
+    /// <summary>
+    /// What an object is as it has become what its own "as this creature enters, it becomes your choice of …", "this creature enters as a 5/2
+    /// creature with haste" gives: <paramref name="shape"/>, which <paramref name="said"/> says; null where that isn't from there. Only an ability that
+    /// sets power and toughness gives what is copied (707.2).
+    /// </summary>
+    internal static CardDefinition ShapedAsItEnters(GameObject obj, Effect said, Animate shape) =>
         shape.Duration is null && obj.Zone == Zone.Battlefield
-            && obj.Card.Abilities.Any(x => x is ReplacementAbility { Effect: AsEventHappens } own && MTGRulesIR.Lowering.NodeWalker.Nodes(own).Any(node => ReferenceEquals(node, shape)))
+            && obj.Card.Abilities.Any(x => x is ReplacementAbility { Effect: AsEventHappens or EntersBattlefield { Objects: null or Self } } own && MTGRulesIR.Lowering.NodeWalker.Nodes(own).ToList() is var nodes
+                && nodes.Any(node => ReferenceEquals(node, said)) && nodes.Any(node => node is Animate or Pump { BaseStats: not null }))
             && WithExceptions(CopiableCard(obj), obj, [shape]) is { Others.Count: 0, Copy: var copy } ? copy : null;
 
     /// <summary>The copy itself, as an exception names it: "it", "he", "those creatures", or unnamed.</summary>
