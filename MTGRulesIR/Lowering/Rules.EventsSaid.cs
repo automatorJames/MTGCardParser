@@ -48,7 +48,7 @@ public sealed partial class Lowerer
         {
             var spells = FilterOf(ctx, kinds: null, qualifiers: g.Qualifiers);
             return new SpellCastEvent(new PlayerSelector(PlayerKind.AnyPlayer), new ObjectSelector(Quantifier.Any,
-                spells with { Kinds = [Kind("spell")], Qualifiers = [.. spells.Qualifiers ?? [], new Qualifier("First", false, "SpellOrdinal"), new Qualifier("ThisTurnByAnyone", false, "SpellCountPeriod")] }));
+                spells with { Kinds = [Kind("spell")], Qualifiers = [.. spells.Qualifiers ?? [], new Qualifier("First", false, "SpellOrdinal"), new Qualifier("ThisTurnByAnyone", false, "SpellTurnScope")] }));
         });
         Rule<G.CausesShuffle>((g, ctx) =>
             g.Player == G.ShuffledPlayer.ItsController
