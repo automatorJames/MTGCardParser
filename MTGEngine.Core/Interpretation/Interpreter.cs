@@ -1105,6 +1105,10 @@ public static class Interpreter
             case Lasting { Effect: Optional { Effect: PlayCard { Free: true, From: "Hand", Duration: null, Card: ObjectSelector { Quantifier: Quantifier.All } } fromHand } freeHand, Duration: UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } } or ThisTurn }:
                 return Execute(freeHand with { Effect = fromHand with { Duration = new ThisTurn() } }, ctx);
 
+            // "For as long as they remain exiled, you may play them if you control a Wizard": asked whenever one would be played, not now.
+            case Lasting { Effect: Conditional { If: { } onlyIf, Then: Optional { Effect: PlayCard { Duration: null } playing } mayPlay, Else: null }, Duration: While { Condition: Did { Effect: Remains } } } whileExiled:
+                return Execute(whileExiled with { Effect = mayPlay with { Effect = playing with { If = playing.If is null ? onlyIf : new And([playing.If, onlyIf]) } } }, ctx);
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
