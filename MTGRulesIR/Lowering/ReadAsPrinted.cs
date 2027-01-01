@@ -26,7 +26,7 @@ public static class ReadAsPrinted
         text ??= "";
         abilities = SaidOfAllListed.Restore(abilities);
         abilities = SaidAgain.Restore(AsTheTriggerCounted.Restore(ThePlayerMeant.Restore(NotTheCardItself.Restore(InsteadOfWhat.Restore(abilities, text), text), text), text), text);
-        abilities = Repeated(abilities);
+        abilities = TheyOfAStatic.Restore(Repeated(abilities));
         var worn = text.Contains(" is attached to a creature you control", StringComparison.OrdinalIgnoreCase);
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
