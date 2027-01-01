@@ -78,7 +78,7 @@ public static class Filters
     public const string SharedTypePrefix = "CardType:";
 
     /// <summary>Of an object's abilities (vocabulary "AbilityPresence"): "with an activated ability that isn't a mana ability", "with mana abilities".</summary>
-    public const string NonManaActivatedAbility = "NonManaActivatedAbility", ManaAbility = "ManaAbility", TapActivatedAbility = "TapActivatedAbility";
+    public const string NonManaActivatedAbility = "NonManaActivatedAbility", ManaAbility = "ManaAbility", TapActivatedAbility = "TapActivatedAbility", AnyActivatedAbility = "ActivatedAbility";
 
     /// <summary>A shared characteristic: "that could produce any type of mana that land could produce".</summary>
     public const string ManaType = "ManaType";
@@ -574,9 +574,10 @@ public static class Filters
                     ActivatedAbility activated => !Game.IsManaAbility(activated),
                     _ => false,
                 }),
-            // "Nonlands with activated abilities": any, mana abilities too.
-            "AbilityPresence" when qualifier.Quality == "ActivatedAbility" =>
-                (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility),
+            // "Nonlands with activated abilities": any, mana abilities too, the one a basic land type gives among them.
+            "AbilityPresence" when qualifier.Quality == AnyActivatedAbility =>
+                traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
+                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility),
             // "Activate only if this creature has another activated ability": two or more of them, the one asking among them.
             "AbilityPresence" when qualifier.Quality == "AnotherActivatedAbility" =>
                 (traits?.Abilities ?? obj.Card.Abilities).Count(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility) >= 2,
