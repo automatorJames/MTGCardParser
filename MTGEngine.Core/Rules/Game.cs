@@ -5107,6 +5107,9 @@ public sealed partial class Game
                 if (State.Object(obj.Id)?.Zone != Zone.Battlefield)
                     continue;
                 var traits = Characteristics.Of(State, obj);
+                // 506.4: an attacker or blocker that stops being a creature is removed from combat (a creature that Swift Reconfiguration makes a vehicle).
+                if (!traits.IsCreature && (obj.Attacking || obj.Blocking is not null))
+                    Emit(new RemovedFromCombat(obj.Id));
                 // 708.2: a face-down permanent is a nameless 2/2 with no subtypes or text: not an aura, equipment, saga or planeswalker, whatever card is under it.
                 var card = CopiableCard(obj);
                 if (traits.IsCreature)
