@@ -222,7 +222,10 @@ public static class KeywordActions
                     var candidates = mine.Where(x => Characteristics.Of(ctx.State, x).Toughness == least).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Bolster", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     if (chosen.IsObject)
+                    {
                         game.Emit(new CountersChanged(chosen.Object.Value, "+1/+1", amount, ctx.Controller));
+                        ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [TheOneBolstered.Binding] = [chosen] } };
+                    }
                     break;
                 }
                 // Time travel: "for each suspended card you own and each permanent you control with a time counter on it, you may add

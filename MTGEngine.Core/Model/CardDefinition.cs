@@ -726,7 +726,7 @@ public sealed record CardDefinition(
     /// </summary>
     public static IEnumerable<Ability> DelayedThisTurn(LineRules line, IEnumerable<Ability> abilities)
     {
-        var list = abilities.ToList();
+        var list = TheOneBolstered.Named(abilities).ToList();
         for (var i = list.Count - 1; i > 0; i--)
         {
             // "You may cast target creature card in a graveyard this turn. When you cast it this turn, ..." (Havengul Lich).
@@ -764,7 +764,7 @@ public sealed record CardDefinition(
                 || (when.Subject as Reference ?? when.Other as Reference) is not { Binding: { } binding } named)
                 continue;
             var chooser = list.FindLastIndex(i - 1, k => k is SpellAbility or ActivatedAbility or LoyaltyAbility or TriggeredAbility
-                && MTGRulesIR.Lowering.NodeWalker.Nodes(k).Any(n => n is ObjectSelector { Binding: var b } && b == binding || n is PlayerSelector { Binding: var p } && p == binding));
+                && MTGRulesIR.Lowering.NodeWalker.Nodes(k).Any(n => n is ObjectSelector { Binding: var b } && b == binding || n is PlayerSelector { Binding: var p } && p == binding || TheOneBolstered.Names(n, binding)));
             if (chooser < 0)
                 continue;
             var whenever = line.Text is { } text && named.Text is { } words && text.Contains("whenever " + words, StringComparison.OrdinalIgnoreCase);
