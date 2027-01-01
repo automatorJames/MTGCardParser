@@ -80,7 +80,8 @@ public sealed class WildTests(Cards cards) : IDisposable
         var id = Give(x.Id, "Shivan Dragon", foil: true, wear: 12);
         cards.Store.Together(w => w.Execute("update WorldCopy set Played = 9, Won = 4 where CopyId = @id; insert WorldScar (PlayerId, CopyId, Kind, [By], At) values (@player, @id, 'bite', 'a goblin', sysutcdatetime())", new { id, player = x.Id }));
         Duel(x.Id, false, "Shivan Dragon", Bears, staked: id);
-        Assert.Empty(Copies(x.Id, "Shivan Dragon"));
+        // (The first cards may hold another of the name.)
+        Assert.DoesNotContain(Copies(x.Id, "Shivan Dragon"), c => c.Played == 9);
         var away = Assert.Single(Wild(x.Id).Away);
         Assert.Equal((Angel, "the Serra Angel", "Shivan Dragon", 12, Condition.Foils), (away.Creature, away.Foe, away.Cards[0].Name, away.Cards[0].Wear, away.Cards[0].Foil));
 
@@ -92,7 +93,7 @@ public sealed class WildTests(Cards cards) : IDisposable
         Assert.Equal(["Shivan Dragon", "Lightning Bolt"], Assert.Single(Wild(x.Id).Away).Cards.Select(c => c.Name));
 
         Duel(x.Id, true, "Forest", met.Stake, met.Key);
-        var back = Assert.Single(Copies(x.Id, "Shivan Dragon"));
+        var back = Assert.Single(Copies(x.Id, "Shivan Dragon"), c => c.Played == 9);
         Assert.Equal((Condition.Foils, 9, 4, "lea"), (back.Foil, back.Played, back.Won, back.Set));
         Assert.InRange(back.Wear, 12, 14);
         Assert.Contains("won it from you", back.From);
