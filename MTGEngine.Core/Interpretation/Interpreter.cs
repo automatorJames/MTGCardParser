@@ -913,6 +913,10 @@ public static class Interpreter
                     return ctx;
                 }
                 game.LastConditionHeld = holds.Value;
+                // "If a card with the chosen name was milled this way, you gain life equal to its mana value" (Lammastide Weave): the card the condition found.
+                if (holds.Value && conditional.If is WasAffectedThisWay { Object: ObjectSelector { Filter: var found } } && ctx.Last?.Any(x => x.IsObject) != true
+                    && ctx.Affected?.Where(x => x.IsObject && state.Object(x.Object.Value) is { } card && Resolver.PoolMatches(found ?? new ObjectFilter(), card, ctx)).ToImmutableList() is { Count: > 0 } those)
+                    ctx = ctx with { Last = those };
                 // ("You may sacrifice an artifact. If you do, flip a coin. When you lose the flip, …", Breeches, the Blastmaker: not sacrificed, not flipped.)
                 game.NoFlip |= !holds.Value && FlipsCoin(conditional.Then);
                 // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
