@@ -536,9 +536,9 @@ public static class Reducer
                     // ("Counters remain on Skullbriar as it moves to any zone other than a player's hand or library.")
                     // (The Fallen forgets whom it dealt damage to.)
                     DealtDamageTo = null,
-                    // (A permanent spell's counters, and no card's that had them in exile or a graveyard: 122.2.)
-                    Counters = entering && moved.From == Zone.Stack ? obj.Counters : moved.KeepsCounters ? obj.CounterMap.RemoveRange(obj.CounterMap.Keys.Where(Game.IsMarkerCounter).ToList()) : null,
-                    CounterStamps = entering && moved.From == Zone.Stack || moved.KeepsCounters ? obj.CounterStamps : null,
+                    // (A card played or put from exile leaves the counters it had there: 122.2. A spell's are what it enters with.)
+                    Counters = entering && moved.From is Zone.Stack or Zone.Battlefield ? obj.Counters : moved.KeepsCounters ? obj.CounterMap.RemoveRange(obj.CounterMap.Keys.Where(Game.IsMarkerCounter).ToList()) : null,
+                    CounterStamps = entering && moved.From is Zone.Stack or Zone.Battlefield || moved.KeepsCounters ? obj.CounterStamps : null,
                     AttachedTo = entering ? moved.AttachTo : null,
                     // A curse enchants a player.
                     AttachedToPlayer = entering ? moved.AttachToPlayer : null,
