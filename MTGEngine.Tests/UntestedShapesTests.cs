@@ -3828,8 +3828,11 @@ public sealed class UntestedShapesTests
     {
         var game = Start();
         for (var i = 0; i < held; i++) Put(game, Bear, P1, Zone.Hand);
-        Attack(game, Put(game, "Entropic Battlecruiser"));
-        Assert.Equal((20 - 3 * missed, 0), (Life(game, P1), Hand(game, P1)));
+        // Who can discards, and loses as much to its "1+" line.
+        var cruiser = Put(game, "Entropic Battlecruiser");
+        Count(game, cruiser, "charge", 8);
+        Attack(game, cruiser);
+        Assert.Equal((17, 0), (Life(game, P1), Hand(game, P1)));
         game = Start();
         for (var i = 0; i < held; i++) Put(game, Bear, P1, Zone.Hand);
         Enter(game, "Cruel Grimnarch");
