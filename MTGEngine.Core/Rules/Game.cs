@@ -6661,6 +6661,10 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>Whether <paramref name="player"/>'s life total may be exchanged for <paramref name="life"/>: not where they can't gain, or can't lose, the difference (119.7-8).</summary>
+    internal bool CanBecome(PlayerId player, int life) =>
+        State.Player(player).Life is var now && (life == now || !Barred(player, "ChangeLifeTotal") && (life > now ? !CantGainLife(player) : !Barred(player, LosingLife)));
+
     public void ChangeLife(PlayerId player, int delta, string reason, ObjectId? source = null)
     {
         if (reason == "cost" && delta < 0 && LifePaymentReplaced(player, -delta))

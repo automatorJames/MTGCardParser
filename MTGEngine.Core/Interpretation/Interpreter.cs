@@ -1791,6 +1791,9 @@ public static class Interpreter
                 if (players.Count != 2)
                     return ctx;
                 var (first, second) = (state.Player(players[0]).Life, state.Player(players[1]).Life);
+                // One who can't gain (or lose) the difference: no life totals are exchanged (119.7, 119.8).
+                if (!game.CanBecome(players[0], second) || !game.CanBecome(players[1], first))
+                    return ctx with { LastAmount = 0 };
                 game.ChangeLife(players[0], second - first, "set");
                 game.ChangeLife(players[1], first - second, "set");
                 // "If you lost life this way, draw that many cards": what the first player lost.
@@ -1813,6 +1816,8 @@ public static class Interpreter
                 if (Resolver.Players(exchange.Player, ctx) is not [var player] || Quantities.Evaluate(exchange.Stat, ctx) is not { } stat)
                     return ctx;
                 var life = state.Player(player).Life;
+                if (!game.CanBecome(player, stat))
+                    return ctx;
                 game.ChangeLife(player, stat - life, "set");
                 return Execute(new SetStats(exchange.Stat.Of, exchange.Stat.Characteristic, new Fixed(life)), ctx);
             }
