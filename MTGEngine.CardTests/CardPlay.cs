@@ -81,7 +81,7 @@ public abstract class CardPlay
     protected static Game Start(IDecisionMaker first = null, IDecisionMaker second = null)
     {
         IDecisionMaker[] agents = [first ?? new Do(), second ?? new Do()];
-        var game = Game.Start([Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40))], agents, seed: 1, handSize: 0, shuffle: false);
+        var game = Game.Start([Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40))], InternalNames.File is null ? agents : [.. agents.Select(x => new InternalNames(x))], seed: 1, handSize: 0, shuffle: false);
         _agents.Add(game, agents);
         game.Emit(new TurnBegan(1, P0));
         game.Emit(new StepBegan(Step.Main1, P0));
@@ -114,7 +114,9 @@ public abstract class CardPlay
     protected static List<ActivateAbility> Abilities(Game game, ObjectId source, PlayerId? by = null)
     {
         game.Emit(new PriorityGiven(by ?? P0));
-        return game.LegalActions(by ?? P0).OfType<ActivateAbility>().Where(x => x.Source == source).ToList();
+        var offered = game.LegalActions(by ?? P0).OfType<ActivateAbility>().Where(x => x.Source == source).ToList();
+        InternalNames.Note(game.State, source, "ability", offered.Select(x => x.Text));
+        return offered;
     }
 
     protected static void Use(Game game, ObjectId source, string text = "", PlayerId? by = null)
@@ -386,6 +388,37 @@ public abstract class CardPlay
         Assert.False(Offered(game, source, mana, text));
         Begin(game, Step.Main1);
         Assert.True(Offered(game, source, mana, text));
+    }
+
+    /// <summary>
+    /// With CARD_PROMPTS set to a file, every question, option and ability offered in the plays that shows a player an internal name ("You may:
+    /// ChangeZone", "FirstStrike") is written there once, with the card it is about. Off without it.
+    /// </summary>
+    sealed class InternalNames(IDecisionMaker by) : IDecisionMaker
+    {
+        public static readonly string File = Environment.GetEnvironmentVariable("CARD_PROMPTS") is { Length: > 0 } path ? path : null;
+
+        static readonly HashSet<string> _noted = [];
+
+        public static void Note(GameState state, ObjectId? about, string kind, IEnumerable<string> shown)
+        {
+            if (File is null)
+                return;
+            about ??= state.Stack.LastOrDefault()?.Source;
+            foreach (var text in shown.Where(x => x is not null && System.Text.RegularExpressions.Regex.IsMatch(x, @"[a-z][A-Z]|You may: \w+(?: \d+)?\W*$|: [A-Z][a-z]+$")))
+                lock (_noted)
+                    if ($"{(about is { } id ? state.Object(id)?.Card.Name : null)}\t{kind}\t{text}" is var line && _noted.Add(line))
+                        System.IO.File.AppendAllText(File, line + "\n");
+        }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            var about = decision switch { YesNo x => x.Source, ChooseTargets x => x.Source, ChooseNumber x => x.Source, ChooseOne x => x.ModeSource ?? x.Subject ?? x.NamingFor, _ => null };
+            Note(state, about, decision.GetType().Name, [decision.Prompt]);
+            Note(state, about, "option", (decision as ChooseOne)?.Options ?? []);
+            Note(state, null, "action", (decision as ChooseAction)?.Options.OfType<ActivateAbility>().Select(x => x.Text) ?? []);
+            return by.Decide(state, decision);
+        }
     }
 
     /// <summary>Answers as another does, and keeps what was asked.</summary>
