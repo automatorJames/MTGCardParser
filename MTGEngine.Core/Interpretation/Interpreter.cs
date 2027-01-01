@@ -1880,7 +1880,9 @@ public static class Interpreter
                 // "Sacrifice this creature" within a quoted ability names the creature as its own subject: its controller does.
                 var players = sacrifice.Player is Self ? [] : Resolver.Players(sacrifice.Player, ctx);
                 // (Not for "any number of target players each … sacrifice a creature", Priest of Forgotten Gods, with no target chosen: no one does.)
-                if (players.Count == 0 && sacrifice.Player is not (ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }))
+                // (Nor for "each player who tapped a land for mana this turn sacrifices a land" (Desolation), "each opponent who lost life this turn"
+                // (Papalymo Totolymo), where nobody did: you sacrificed one.)
+                if (players.Count == 0 && sacrifice.Player is not (ObjectSelector { Quantifier: Quantifier.Target or Quantifier.Each } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } or PlayerSelector { Where: not null }))
                     players = [ctx.Controller];
                 List<TargetRef> affected = [];
                 foreach (var player in players)
