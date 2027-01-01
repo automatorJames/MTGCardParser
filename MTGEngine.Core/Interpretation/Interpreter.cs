@@ -2298,10 +2298,12 @@ public static class Interpreter
                 var creators = create.Player is null ? [ctx.Controller] : Resolver.Players(create.Player, ctx);
                 if (create.Token is TokenCopy copy)
                 {
-                    var originals = copy.Of is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Of, ctx);
+                    // "A copy of one of those permanents" (Orvar, the All-Form): any of them, the controller's choice as below.
+                    var of = copy.Of is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } } oneOf ? oneOf with { Quantifier = Quantifier.Any, Count = null } : copy.Of;
+                    var originals = of is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(of, ctx);
                     // "A token that's a copy of a nonlegendary enchantment you control" (Calix, Guided by Fate): one of them, the
                     // controller's choice (all three were copied).
-                    if (copy.Of is ObjectSelector { Quantifier: Quantifier.Any, Count: null or Fixed { Value: 1 } } && originals.Count > 1
+                    if (of is ObjectSelector { Quantifier: Quantifier.Any, Count: null or Fixed { Value: 1 } } && originals.Count > 1
                         && originals.All(x => state.Object(x) is { Zone: Zone.Battlefield }))
                     {
                         var copyable = originals.Select(TargetRef.Of).ToImmutableList();
