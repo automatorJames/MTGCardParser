@@ -8228,7 +8228,11 @@ public static class Interpreter
                 game.NoteLinked(ctx, chosenBinding, picked);
             }
             if (ctx.Source is { } chosenSource && picked.Any(x => x.IsObject) && state.Object(chosenSource) is { Zone: Zone.Battlefield })
+            {
                 game.Emit(new ChoiceRecorded(chosenSource, "ChosenObject", string.Join(',', picked.Where(x => x.IsObject).Select(x => x.Object.Value.Value))));
+                // (And which object each was then: one that leaves and comes back is another, 400.7.)
+                game.Emit(new ChoiceRecorded(chosenSource, Characteristics.ChosenObjectAt, string.Join(',', picked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.ZoneChangeCount ?? 0))));
+            }
             return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
         }
 

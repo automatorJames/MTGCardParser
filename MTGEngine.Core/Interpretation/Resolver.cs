@@ -1176,9 +1176,11 @@ public static partial class Resolver
         // activated and triggered abilities of the last chosen card": the card it noted last ("pay 1 life: choose a creature card exiled
         // with Koh"), wherever it is.
         if (reference.Text is "the chosen permanent" or "the chosen creature" or "the last chosen card" && ctx.Chosen is null && ctx.Source is { } chooser
-            && ctx.State.Object(chooser)?.Chosen("ChosenObject") is { Length: > 0 } noted)
+            // ("When this creature leaves the battlefield, sacrifice the chosen creature", Tyrannical Pitlord: what it had chosen as it left.)
+            && (ctx.State.Object(chooser) is { Zone: not Zone.Battlefield } ? ctx.State.LastKnownOf(chooser) ?? ctx.State.Object(chooser) : ctx.State.Object(chooser)) is { } whoChose
+            && whoChose.Chosen("ChosenObject") is { Length: > 0 } noted)
             return noted.Split(',').Select(x => int.TryParse(x, out var raw) ? ctx.State.Object(new ObjectId(raw)) : null)
-                .Where(x => x is not null && (reference.Text == "the last chosen card" || x.Zone == Zone.Battlefield)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                .Where(x => x is not null && (reference.Text == "the last chosen card" || x.Zone == Zone.Battlefield && Characteristics.IsTheChosen(whoChose, x))).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         // "Return up to one other target creature you control to its owner's hand. If it was a soldier, …" (Zephyr Sentinel), "exile target card
         // from a graveyard. If it was a land card, …" (Klothys, God of Destiny): what the step before did something to, not what the trigger is about.
         if (reference is { Binding: null, Text: "it was" })

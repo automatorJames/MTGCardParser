@@ -1856,7 +1856,8 @@ public sealed record Characteristics(
         abilities switch
         {
             ObjectSelector { Filter.With: { } with } when with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.AbilityOf) is { } of =>
-                of.To is Reference ? new ObjectSelector(Quantifier.Attached, null) : of.To,
+                // ("Activated abilities of the chosen permanent can't be activated", Scheming Fence: of what it chose, not of what it's attached to.)
+                of.To is Reference { Text: not ("the chosen permanent" or "the chosen creature") } ? new ObjectSelector(Quantifier.Attached, null) : of.To,
             ObjectSelector { Filter.Kinds: { } kinds } selector when kinds.Any(x => x.Value == nameof(ObjectKind.Ability)) =>
                 selector with { Filter = selector.Filter with { Kinds = kinds.Where(x => x.Value != nameof(ObjectKind.Ability)).ToList() is { Count: > 0 } rest ? rest : null, Qualifiers = selector.Filter.Qualifiers?.Where(q => q.Vocabulary is not ("AbilityCategory" or "AbilityKindWord" or "AbilityWord" or "Keyword")).ToList(),
                     // "An eternalize or embalm ability": which keyword's ability it is, asked of the ability (Triggers), not the holder's zone.
@@ -1937,6 +1938,16 @@ public sealed record Characteristics(
     static bool ReadsKeywords(Selector objects) =>
         objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.With: { Count: > 0 } with } && with.Any(x => x is HasKeywords);
 
+    /// <summary>What "ChosenObject" noted of each object besides: how often it had changed zones, which says whether it is that object still.</summary>
+    internal const string ChosenObjectAt = "ChosenObjectAt";
+
+    /// <summary>Whether <paramref name="obj"/> is (one of) what <paramref name="source"/> last chose, and not one that has left and come back since (400.7).</summary>
+    internal static bool IsTheChosen(GameObject source, GameObject obj)
+    {
+        var at = Array.IndexOf((source.Chosen("ChosenObject") ?? "").Split(','), obj.Id.Value.ToString());
+        return at >= 0 && (source.Chosen(ChosenObjectAt)?.Split(',').ElementAtOrDefault(at) is not { } then || then == obj.ZoneChangeCount.ToString());
+    }
+
     internal static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj, Characteristics known = null)
     {
         if (obj.Zone != Zone.Battlefield)
@@ -1952,6 +1963,10 @@ public sealed record Characteristics(
                 return obj.Id == source.Id;
             case ObjectSelector { Quantifier: Quantifier.Attached }:
                 return source.AttachedTo == obj.Id;
+            // "As this creature enters, choose another creature you control. The chosen creature gets +3/+3 and has flying" (Tyrannical Pitlord):
+            // the one it noted.
+            case Reference { Binding: null, Text: "the chosen creature" or "the chosen permanent" } when source.Chosen("ChosenObject") is { Length: > 0 }:
+                return IsTheChosen(source, obj);
             // "As long as enchanted creature is blue, it gets +1/+1", "as long as equipped creature is a human, it has lifelink":
             // "it" in an aura's or an equipment's standing rule is what it's on.
             case Reference when source.AttachedTo is { } host && (source.Card.IsAura || source.Card.IsEquipment):
