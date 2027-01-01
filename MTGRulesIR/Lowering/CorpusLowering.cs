@@ -527,6 +527,8 @@ public sealed class CorpusLowering
         abilities = TheirOwnCard.Restore(abilities);
         // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
+        // "Clash with an opponent. … Otherwise, that player gains control" (ClashedWith).
+        abilities = ClashedWith.Restore(abilities, line.SourceText.FormattedText);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
         abilities = OwnerReturnedTo.Restore(abilities, line.SourceText.FormattedText);
