@@ -4563,7 +4563,8 @@ public static class Interpreter
                         game.Emit(new TurnedFace(id, FaceDown: false));
                     else if (turn.Direction is "Up" or "FaceUp")
                         game.TurnUp(id, pay: false);
-                    else
+                    // (A double-faced permanent can't be turned face down: rulings on Cyber Conversion, Illithid Harvester.)
+                    else if (game.State.Object(id) is not { Card: { Back: not null, Layout: CardLayout.Transform or CardLayout.Modal } })
                         game.Emit(new TurnedFace(id, FaceDown: true));
                 // "Turn the exiled card face up. If it's a creature card, …" (The Creation of Avacyn).
                 var faced = turning.Select(TargetRef.Of).ToImmutableList();
