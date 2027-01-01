@@ -1921,6 +1921,10 @@ public static class Interpreter
                     if (room > 0)
                         game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", room, ctx.Controller));
                 }
+                // "Put a deathtouch counter on either of them. Then put a menace counter on either of them" (Call of the Death-Dweller):
+                // "them" is both still, not the one chosen first.
+                if (put.Objects is ObjectSelector { Quantifier: Quantifier.Any, Filter.With: [Related { Relation: Relation.Among, To: Reference { Binding: null, Text: "them" } }] } && ctx.Last is { Count: > 0 })
+                    return ctx;
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
