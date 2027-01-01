@@ -104,7 +104,7 @@ public sealed partial class Game
         card is not null && card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && PerExiledThisWay(x.Modification));
 
     /// <summary>
-    /// The cards in hand an "exile any number of … cards from your hand" additional cost could take, not the spell itself; or the
+    /// The cards an "exile any number of … cards from your hand" additional cost could take (or "from your graveyard": Gorex, the Tombshell), not the spell itself; or the
     /// permanents "sacrifice any number of creatures" could (Torgaar, Famine Incarnate), or "tap any number of untapped creatures"
     /// (Explosive Singularity), those that make no mana first.
     /// </summary>
@@ -128,7 +128,8 @@ public sealed partial class Game
         if (selector is null)
             return [];
         var filter = (selector.Filter ?? new ObjectFilter()) with { Zone = null };
-        return State.Player(player).Hand.Where(id => id != spell.Id && State.Object(id) is { } card && Filters.Matches(State, filter, card, player, spell.Id)).ToList();
+        var cards = selector.Filter?.Zone is { Zone: "Graveyard" } ? State.Player(player).Graveyard : State.Player(player).Hand;
+        return cards.Where(id => id != spell.Id && State.Object(id) is { } card && Filters.Matches(State, filter, card, player, spell.Id)).ToList();
     }
 
     /// <summary>The "you may remove any number of … counters from among …" the spell has as an additional cost, if it has one.</summary>
@@ -2125,7 +2126,7 @@ public sealed partial class Game
                 if (exilable.Count > 0)
                 {
                     var candidates = exilable.Select(TargetRef.Of).ToImmutableList();
-                    var picked = Decide(new ChooseTargets(player, $"{(tapping ? "Tap permanents" : sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed)", candidates, need, exilable.Count, spell)).Targets ?? [];
+                    var picked = Decide(new ChooseTargets(player, $"{(tapping ? "Tap permanents" : sacrificing ? "Sacrifice permanents" : "Exile cards")} to reduce the cost ({need} needed)", candidates, need, exilable.Count, spell)).Targets ?? [];
                     chosen = picked.Where(candidates.Contains).Distinct().Take(exilable.Count).ToImmutableList();
                     if (chosen.Count < need)
                         chosen = chosen.AddRange(candidates.Where(x => !chosen.Contains(x)).Take(need - chosen.Count));
