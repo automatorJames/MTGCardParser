@@ -1774,12 +1774,15 @@ public static class Interpreter
                     : Resolver.ForEffect(exiling, ctx)).Where(id => DescribedIn(exiling) || state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id) && !(exiling is Self && GivenForItself.Is(game, state, id))).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 var fromGraveyard = objects.Where(id => state.Object(id) is { Zone: Zone.Graveyard }).ToImmutableHashSet();
+                // ("Each opponent … exiles the top card of their library face down. You may look at and play those cards" (Ixhel), Outrageous Robbery: not one of theirs to look at.)
+                var unseenByThem = exile.Manner == "FaceDown" && ctx.Source is { } whoseEffect && (state.Object(whoseEffect) ?? state.LastKnownOf(whoseEffect))?.Controller is { } whose && whose != ctx.Controller
+                    ? objects.Where(id => state.Object(id) is { Zone: Zone.Library }).ToImmutableHashSet() : [];
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
                 // "Exile it face down": a card only the one who exiled it knows.
                 if (exile.Manner == "FaceDown")
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
-                        game.Emit(Unlooked.TryGetValue(exile, out _) ? new TurnedFace(id, true, Unseen: true) : new TurnedFace(id, true, ctx.Controller));
+                        game.Emit(Unlooked.TryGetValue(exile, out _) || unseenByThem.Contains(id) ? new TurnedFace(id, true, Unseen: true) : new TurnedFace(id, true, ctx.Controller));
                 // "Exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}"; or for its own foretell cost (The Foretold Soldier).
                 if (exile.Manner is "Foretold" or "BecomesForetold")
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
