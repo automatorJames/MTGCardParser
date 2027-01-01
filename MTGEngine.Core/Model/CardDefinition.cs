@@ -562,7 +562,9 @@ public sealed record CardDefinition(
                 // (And the same ability again for another zone: "activate only if it is on the battlefield or in your graveyard", Skyblade's Boon.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
                 // creature deals combat damage … this turn, …".)
-                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivatedAbility or ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } or BecomesAspect { Negated: true, Aspects: [{ Value: "Prepared" }] } })))
+                // (Or whatever else the line goes on to say, where it begins with the cost: Yuna, Grand Summoner.)
+                && (x.Abilities[0] is LoyaltyAbility || System.Text.RegularExpressions.Regex.IsMatch(x.Text, @"^(?:[^—:"".]* — )?[^—:"".(]*:") && x.Abilities.Select(Unlabeled).OfType<ActivatedAbility>().Select(a => Json(a.Costs)).Distinct().Count() == 1
+                    || x.Abilities.Skip(1).All(l => l is ActivatedAbility or ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } or BecomesAspect { Negated: true, Aspects: [{ Value: "Prepared" }] } })))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;

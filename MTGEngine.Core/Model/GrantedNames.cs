@@ -14,10 +14,12 @@ static class GrantedNames
         foreach (var line in lines.Where(x => x.Text?.Contains('"') == true))
         {
             var given = Given(line.Abilities).ToList();
-            var quoted = Regex.Matches(Regex.Replace(line.Text, @"\([^)]*\)", " "), "\"([^\"]*)\"").Select(x => x.Groups[1].Value.Trim(' ', ',')).Where(IsActivated).ToList();
-            if (given.Count != quoted.Count || given.Zip(quoted).Any(x => !Fits(x.First, x.Second)))
+            // (Not what a reminder quotes, but where nothing else does: Second City's token is told of in parentheses. "When you cast or cycle
+            // {this}, create a token with …" has read its one quote twice: Warped Tusker.)
+            if (new[] { Regex.Replace(line.Text, @"\([^)]*\)", " "), line.Text }.Select(Quoted).FirstOrDefault(x => x.Count > 0 && given.Count % x.Count == 0
+                && given.Select((a, i) => Fits(a, x[i % x.Count])).All(fits => fits)) is not { } quoted)
                 continue;
-            foreach (var (ability, text) in given.Zip(quoted))
+            foreach (var (ability, text) in given.Select((a, i) => (a, quoted[i % quoted.Count])))
             {
                 Name(ability, named(Interpreter.Recased(text)));
                 said.Add((CostOf(ability), EffectOf(ability).GetType(), named(Interpreter.Recased(text))));
