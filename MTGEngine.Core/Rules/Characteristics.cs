@@ -549,6 +549,9 @@ public sealed record Characteristics(
             subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x) || _neverCreatures.Contains(x)).ToImmutableHashSet();
             loseCreatureTypes = true;
         }
+        // Nor a planeswalker's types where it is one no longer (a Jace imprisoned in the moon is a land and no Jace).
+        if (!types.Contains("Planeswalker") && card.Types.Contains("Planeswalker") && card.Types.Count == 1)
+            subtypes = subtypes.Except(card.Subtypes).ToImmutableHashSet();
         // 613.6: what a later layer's static reaches is judged on the types and colors the layers before it left: "creatures you
         // control get +1/+1" pumps an enchantment Opalescence made a creature, Bad Moon what Darkest Hour made black, and
         // "nonartifact creatures get -1/-1" spares a creature made an artifact (The Flesh Is Weak).
