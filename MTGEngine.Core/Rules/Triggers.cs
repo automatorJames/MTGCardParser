@@ -145,8 +145,9 @@ public static partial class Triggers
             phasedOut = wasHere;
         }
         // "When a spell or ability an opponent controls causes you to discard this card": the card itself, now in the graveyard.
+        GameObject thrownAway = null;
         if (evt is Discarded { Card: var thrown } && after.Object(thrown) is { } discardedCard && !sources.Any(x => x.Id == thrown))
-            sources.Add(discardedCard);
+            sources.Add(thrownAway = discardedCard);
         // "When this card is put into your graveyard from your library": likewise; and "when Emrakul is put into a graveyard from
         // anywhere", from a hand too (discarded by Nahiri's +2, its graveyard wasn't shuffled away) or the stack.
         GameObject justBuried = null;
@@ -240,6 +241,10 @@ public static partial class Triggers
                     continue;
                 // A card just put into a graveyard from a hand or the stack: only its own "when this is put into a graveyard".
                 if (ReferenceEquals(source, justBuried) && ability.Trigger is not ObjectEvent { Subject: Self })
+                    continue;
+                // A card just discarded: only its own "when you discard this card", not its "whenever you discard one or more cards", which works on
+                // the battlefield (Magmakin Artillerist, cycled, fired twice).
+                if (ReferenceEquals(source, thrownAway) && !OwnEvent(ability.Trigger) && !WorksFromGraveyard(ability))
                     continue;
                 // An ability about "this card in your graveyard" works there and nowhere else.
                 if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield)
