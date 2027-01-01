@@ -18,6 +18,7 @@ namespace MTGRulesIR.Lowering;
 /// (Malboro): each opponent's library.
 /// "Whenever a player casts …, each other player draws a card" (Zenith Chronicler): others than who cast it.
 /// "An opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery): that opponent.
+/// "Its owner draws that many cards and each other player loses that much life" (Oft-Nabbed Goat): others than its owner.
 /// "At the beginning of your upkeep, enchanted permanent's controller sacrifices a nonland permanent …, then that player loses 1 life" (Strangling Grasp): who sacrificed.
 /// "Its controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card" (Transforming Flourish): that controller.
 /// </summary>
@@ -57,6 +58,8 @@ public static class ThePlayerMeant
                     new PlayerDoes(whose, new Sequence([given with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }, lose with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }])),
                 Sequence { Steps: [.., CreateTokens { Player: PlayerSelector { Kind: PlayerKind.AnyOpponent } theirs }, KeywordAction { Objects: null } action] steps } sequence when opponentAndThey =>
                     sequence with { Steps = [.. steps.Take(steps.Count - 1), new PlayerDoes(theirs, action)] },
+                Sequence { Steps: [Draw { Player: PlayerSelector { Kind: PlayerKind.OwnerOf } owner } drawn, LoseLife { Player: PlayerSelector { Kind: PlayerKind.EachOtherPlayer, Of: null } } others] } sequence =>
+                    sequence with { Steps = [drawn, others with { Player = new PlayerSelector(PlayerKind.EachOpponent, owner) }] },
                 Sequence { Steps: { } steps } sequence when Poisoned(steps) is { } mended => sequence with { Steps = mended },
                 Sequence { Steps: [RevealUntil { Player: PlayerSelector { Kind: PlayerKind.ControllerOf } whose }, Optional { Chooser: Reference { Binding: null, Text: "they" }, Effect: PlayCard { Player: Reference { Binding: null, Text: "they" } } play } may, ..] steps } sequence =>
                     sequence with { Steps = [steps[0], may with { Chooser = whose, Effect = play with { Player = whose } }, .. steps.Skip(2)] },
