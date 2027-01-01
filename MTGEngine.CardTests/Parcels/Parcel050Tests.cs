@@ -1157,7 +1157,7 @@ public sealed class Parcel050Tests : CardPlay
         var (jace, foe) = (Put(game, "Jace Beleren"), Foe(game));
         var it = Play(game, "Luxior, Giada's Gift", "{1}");
         Pay(game, it, "{1}", "equip planeswalker");
-        Assert.Equal((jace, "3/3 Blue Creature Jace"), (Wearer(game, it), Looks(game, jace)));
+        Assert.Equal((jace, "3/3 Blue Creature"), (Wearer(game, it), Looks(game, jace)));
         Use(game, jace, "+2");
         Assert.Equal((5, "5/5", 1), (Counters(game, jace, "loyalty"), PT(game, jace), Hand(game)));
         Hit(game, foe, jace, 2);
