@@ -1857,9 +1857,9 @@ public static class Conditions
             case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
                 return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftNotPromised" }:
-                return ctx.Source is { } ungifted && AsCast(state, ungifted)?.WasCastWith("GiftPromised") != true;
+                return ctx.Source is { } ungifted && (Interpreter.SourceAsItWas(ctx) ?? AsCast(state, ungifted))?.WasCastWith("GiftPromised") != true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
-                return ctx.Source is { } gifted && AsCast(state, gifted)?.WasCastWith("GiftPromised") == true;
+                return ctx.Source is { } gifted && (Interpreter.SourceAsItWas(ctx) ?? AsCast(state, gifted))?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:
                 return ctx.Source is { } evidenced && AsCast(state, evidenced)?.WasCastWith("EvidenceCollected") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "TributeNotPaid" }:

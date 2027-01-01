@@ -636,6 +636,10 @@ public static class KeywordAbilities
                     new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Unblocked", Vocabulary: "CombatState")], Controller: new Controlled(You))),
                     new ZoneRef(nameof(Zone.Hand))))], new NinjutsuEnter()));
                 break;
+            // Gift: promised as it's cast (see Game), given by an ability that triggers as the permanent enters (an instant or sorcery gives it as it resolves).
+            case "Gift" when !spell:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new KeywordAction([new KeywordInstance("Gift")]), new WasCastWith(new Self(), "GiftPromised"));
+                break;
             // Offspring: paid as it's cast (see Game), a 1/1 token copy of it as it enters.
             case "Offspring" when keyword.Cost is not null:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]),

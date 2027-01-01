@@ -66,8 +66,8 @@ public sealed partial class Game
     /// <summary>"Draw cards equal to the difference": how far apart the last comparison's two sides were.</summary>
     public int? LastDifference { get; set; }
 
-    /// <summary>The gift promised as a spell was cast, given to an opponent as the spell starts to resolve: a card drawn, a tapped 1/1 blue fish, an 8/8 blue octopus, a food, a treasure, an extra turn.</summary>
-    void GiveGift(GameObject spell)
+    /// <summary>The gift promised as a spell was cast, given to an opponent as the spell starts to resolve, or by the ability that triggers as the permanent enters (KeywordAbilities): a card drawn, a tapped 1/1 blue fish, an 8/8 blue octopus, a food, a treasure, an extra turn.</summary>
+    internal void GiveGift(GameObject spell)
     {
         var opponents = State.OpponentsOf(spell.Controller).ToList();
         if (opponents.Count == 0)
@@ -4618,9 +4618,6 @@ public sealed partial class Game
             if (host.Object is { } barred && State.Object(barred) is { } unenchantable && Characteristics.Of(State, unenchantable).Cant("BeEnchanted"))
                 host = default;
             MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host.Object, attachToPlayer: host.Player);
-            // A permanent's promised gift is given as it enters ("if you do, when it enters, they draw a card": Scrapshooter).
-            if (State.Object(spellId) is { Zone: Zone.Battlefield } entered && entered.WasCastWith("GiftPromised"))
-                GiveGift(entered);
             EndUsedAsTheyEnter();
             Emit(new Resolved(item.Id));
             return;

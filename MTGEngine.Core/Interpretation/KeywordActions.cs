@@ -239,6 +239,11 @@ public static class KeywordActions
                         }
                     break;
                 }
+                // "If you do, when it enters, they draw a card" (Scrapshooter): the gift promised as the permanent was cast.
+                case "Gift" when ctx.Source is { } promised && (Interpreter.SourceAsItWas(ctx) ?? ctx.State.Object(promised) ?? ctx.State.LastKnownOf(promised)) is { } promising:
+                    game.GiveGift(promising with { Controller = ctx.Controller });
+                    handled = false;
+                    break;
                 case "Proliferate":
                 {
                     // "If you would proliferate, proliferate twice instead."
