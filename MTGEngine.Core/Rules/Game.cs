@@ -5586,12 +5586,18 @@ public sealed partial class Game
 
         // An intervening "if" that doesn't hold: it doesn't trigger (rule 603.4), so it isn't offered to be ordered either
         // (Stormchaser's Talent's level 3 trigger was listed at level 1).
+        var heldBefore = triggered.Where(IsForTheFirstTime).ToList();
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
             && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), Bindings: BoundIn(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0)) != true);
 
         // "Whenever a creature deals combat damage to an opponent, if that creature …": what the subject's binding names, as the effect will read it.
         static Dictionary<string, ImmutableList<TargetRef>> BoundIn(PendingTrigger trigger) =>
             trigger.Bound is { } dealer && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } named } } ? new() { [named] = [TargetRef.Of(dealer)] } : [];
+
+        // "Whenever this vehicle becomes crewed for the first time each turn, if it was crewed by exactly two creatures" (Mighty Servant of
+        // Leuk-o): crewed by one it was for the first time all the same, and the next is the second.
+        foreach (var unmet in heldBefore.Except(triggered))
+            Emit(new TriggerSpent(unmet.Source.Id, unmet.AbilityIndex));
 
         // "This ability triggers only once each turn": likewise, two cards discarded before either trigger is on the stack.
         HashSet<(ObjectId, int)> limited = [];
@@ -5735,14 +5741,25 @@ public sealed partial class Game
                     var asTriggered = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance),
                         Bindings: bindings?.ToDictionary(x => x.Key, x => x.Value), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } triggeredAbout ? [triggeredAbout] : null, LastAmount: trigger.Amount ?? 0);
                     if (Conditions.Evaluate(intervening, asTriggered) == false)
+                    {
+                        if (IsForTheFirstTime(trigger))
+                            Emit(new TriggerSpent(trigger.Source.Id, trigger.AbilityIndex));
                         continue;
+                    }
                 }
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = TriggerX(trigger);
                 var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: true, bound: bindings);
                 if (targets is null)
+                {
+                    // With nothing to target it has triggered all the same, and is taken off the stack (603.3d): "for the first time each turn",
+                    // "triggers only once each turn" (Mindlink Mech, crewed first by a legendary creature alone).
+                    if (trigger.Delayed is null && (IsForTheFirstTime(trigger) || trigger.AbilityIndex >= 0 && Characteristics.AbilitiesOf(State, trigger.Source).ElementAtOrDefault(trigger.AbilityIndex + 1) is ActivationLimits { Timings: var spent }
+                        && spent.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.TimesEachTurn))))
+                        Emit(new TriggerSpent(trigger.Source.Id, trigger.AbilityIndex));
                     continue;
+                }
                 var targetCounts = _lastTargetCounts;
                 // 603.4: the intervening "if" is checked again as it resolves (one Ichorid's trigger exiled the other from the
                 // graveyard, and the other's "if this card is in your graveyard" still returned it from exile).
@@ -5798,6 +5815,11 @@ public sealed partial class Game
         _pending.RemoveAll(x => x.Event is not (Triggered { Item.Targets.Count: > 0 } or Triggered { Item.FinalChapter: true } or ModesChosen { Modes.Count: > 0 }));
         return any;
     }
+
+    /// <summary>"Whenever … for the first time each turn": its event is counted, whatever comes of it.</summary>
+    static bool IsForTheFirstTime(PendingTrigger trigger) =>
+        trigger is { AbilityIndex: >= 0, Delayed: null }
+        && trigger.Ability.Trigger is ObjectEvent { Only: "FirstTimeEachTurn" } or PlayerEvent { Timing: "FirstTimeEachTurn" or "FirstTimeDuringEachOfYourTurns" } or EffectEvent { Timing: "FirstTimeEachTurn" };
 
     /// <summary>
     /// State triggers whose condition holds now ("when this enchantment has no counters on it, sacrifice it"): each

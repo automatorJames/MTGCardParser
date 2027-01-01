@@ -77,6 +77,12 @@ public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = nu
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
 public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex, bool HasTapCost = false) : GameEvent;
 
+/// <summary>
+/// An ability's event happened with nothing of it put on the stack, for want of a target or its "if" not holding: counted, so that
+/// "for the first time each turn" and "triggers only once each turn" aren't there for the next.
+/// </summary>
+public sealed record TriggerSpent(ObjectId Source, int AbilityIndex) : GameEvent;
+
 /// <summary>A mana ability of <see cref="Source"/> resolved, making <see cref="Amount"/> mana ("whenever a mana ability of this creature resolves").</summary>
 public sealed record ManaAbilityResolved(ObjectId Source, int Amount) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
@@ -817,6 +823,12 @@ public static class Reducer
             case ManaAbilityActivated mana:
             {
                 var key = $"{mana.Source}:{mana.AbilityIndex}";
+                return state with { ActivationsThisTurn = state.Activations.SetItem(key, state.Activations.GetValueOrDefault(key) + 1) };
+            }
+
+            case TriggerSpent spent:
+            {
+                var key = $"{spent.Source}:{spent.AbilityIndex}";
                 return state with { ActivationsThisTurn = state.Activations.SetItem(key, state.Activations.GetValueOrDefault(key) + 1) };
             }
 
