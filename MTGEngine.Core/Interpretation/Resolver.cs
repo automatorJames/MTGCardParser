@@ -945,6 +945,11 @@ public static partial class Resolver
             case Reference reference:
             {
                 var named = Referenced(reference, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
+                // "You choose a nonland card from it. They discard that card" (Stinging Vitriol), "if that player does, they lose 2 life"
+                // (Self-Inflicted Wound): a card or creature was acted on since, and "they" is still the player targeted.
+                if (named.Count == 0 && reference is { Binding: null, Text: "they" or "them" } && ctx.Last is { Count: > 0 }
+                    && ctx.TargetsBySelector.Values.SelectMany(x => x).Distinct().ToList() is [{ IsPlayer: true } targetedPlayer])
+                    return [targetedPlayer.Player.Value];
                 // (A linked "that player" with nothing noted names no one.)
                 if (named.Count > 0 || reference.Text is not ("that player" or "the player" or "that opponent") || reference.Binding is not null && !ctx.Binds.ContainsKey(reference.Binding) && Game.Linked(reference, ctx) is not null)
                     return named;
