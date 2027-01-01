@@ -17,5 +17,5 @@ public class HalfdaneEffect : Glyph, ICardSpecific
                     new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), Other: true, Binding: "#1"),
                     "Power")),
             new Ir.SetStats(ThisCard, "Toughness", new Ir.CharacteristicOf(new Ir.Reference("#1", "that creature"), "Toughness"))),
-        new Ir.UntilPhase(new("Upkeep", Whose: You, Next: true)));
+        new Ir.UntilPhase(new("Upkeep", Part: "End", Whose: You, Next: true)));
 }

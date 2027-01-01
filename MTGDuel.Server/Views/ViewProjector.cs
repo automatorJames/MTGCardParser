@@ -118,7 +118,11 @@ public static class ViewProjector
                 return $"Until {whose} next end step";
             if (turn == Interpreter.UntilNextUpkeepOf(p.Id))
                 return $"Until {whose} next upkeep";
+            if (turn == Interpreter.UntilEndOfNextUpkeepOf(p.Id))
+                return $"Until the end of {whose} next upkeep";
         }
+        if (turn == Interpreter.UntilThisUpkeepEnds)
+            return "Until the end of this upkeep";
         return turn <= state.Turn ? "This turn" : turn == state.Turn + 1 ? "Until the end of next turn" : $"Until the end of turn {turn}";
     }
 

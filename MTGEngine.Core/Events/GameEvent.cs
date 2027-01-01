@@ -348,9 +348,11 @@ public static class Reducer
     /// their next turn (Interpreter.UntilEndOfNextTurnOf) is held until the end of this one, which then ends it as any
     /// "until end of turn" ends (an extra turn of theirs is their next turn too).
     /// </summary>
-    static GameState EndOfNextTurnBegins(GameState state, PlayerId player, int turn)
+    static GameState EndOfNextTurnBegins(GameState state, PlayerId player, int turn) => Becomes(state, Interpreter.UntilEndOfNextTurnOf(player), turn);
+
+    /// <summary>What is held until <paramref name="at"/>, a number kept apart for a player, is held until <paramref name="turn"/> from now on.</summary>
+    static GameState Becomes(GameState state, int at, int turn)
     {
-        var at = Interpreter.UntilEndOfNextTurnOf(player);
         int? Now(int? until) => until == at ? turn : until;
         foreach (var copy in state.All.Where(x => x.CopyUntilTurn == at || x.CopyLayers?.Any(layer => layer.UntilTurn == at) == true).ToList())
             state = state.WithObject(copy with { CopyUntilTurn = Now(copy.CopyUntilTurn), CopyLayers = copy.CopyLayers?.Select(layer => layer with { UntilTurn = Now(layer.UntilTurn) }).ToImmutableList() });
@@ -428,8 +430,11 @@ public static class Reducer
                     state = state with { Players = state.Players.Select(x => x with { KeptMana = x.KeptMana?.RemoveAll(y => y.Combat) }).ToImmutableArray() };
                 if (step.Step == Step.End)
                     state = Ends(state, Interpreter.UntilNextEndStepOf(step.Player));
+                // "Until the end of your next upkeep": the one that begins now is that upkeep, and the step after it ends it.
+                if (state.Step == Step.Upkeep)
+                    state = Ends(state, Interpreter.UntilThisUpkeepEnds);
                 if (step.Step == Step.Upkeep)
-                    state = Ends(state, Interpreter.UntilNextUpkeepOf(step.Player));
+                    state = Becomes(Ends(state, Interpreter.UntilNextUpkeepOf(step.Player)), Interpreter.UntilEndOfNextUpkeepOf(step.Player), Interpreter.UntilThisUpkeepEnds);
                 return state with
                 {
                     Step = step.Step,

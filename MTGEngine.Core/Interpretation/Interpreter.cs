@@ -7025,6 +7025,7 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "YourNextTurn" } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "Upkeep", Part: "End", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextUpkeepOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextUpkeepOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true } } => state.Turn + 1,
             UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => state.Turn + 1,
@@ -7063,6 +7064,13 @@ public static class Interpreter
     public static int UntilNextUpkeepOf(PlayerId player) => UntilNextUpkeepBase - player.Value;
 
     const int UntilNextUpkeepBase = int.MaxValue - 320;
+
+    /// <summary>The end of "until the end of your next upkeep" (Halfdane): as that upkeep begins it becomes <see cref="UntilThisUpkeepEnds"/>, over as the next step begins.</summary>
+    public static int UntilEndOfNextUpkeepOf(PlayerId player) => UntilEndOfNextUpkeepBase - player.Value;
+
+    const int UntilEndOfNextUpkeepBase = int.MaxValue - 384;
+
+    public const int UntilThisUpkeepEnds = int.MaxValue - 448;
 
     /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
     static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
