@@ -1351,7 +1351,8 @@ public static class Conditions
                     ObjectSelector { Filter: { With: { } with } sharing, Count: var wanted } when with.OfType<ShareAspect>().FirstOrDefault() is { } share =>
                         MostSharing(pool.Where(x => Resolver.PoolMatches(sharing with { With = with.Where(p => p is not ShareAspect).ToList() }, x, ctx)), share.Aspect, state)
                             >= Math.Max(2, wanted is null ? 2 : Quantities.Evaluate(wanted, ctx) ?? 2),
-                    ObjectSelector { Filter: var filter } selector => Bound(selector, pool.Where(x => Resolver.PoolMatches(filter ?? new ObjectFilter(), x, ctx)).ToList(), ctx).Count > 0,
+                    // ("If another desert was returned this way": not the source itself, Arid Archway.)
+                    ObjectSelector { Filter: var filter } selector => Bound(selector, pool.Where(x => (!selector.Other || x.Id != ctx.Source) && Resolver.PoolMatches(filter ?? new ObjectFilter(), x, ctx)).ToList(), ctx).Count > 0,
                     var named => Resolver.Objects(named, ctx).Any(id => pool.Any(x => x.Id == id)),
                 };
             }
