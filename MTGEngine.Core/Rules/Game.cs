@@ -4164,7 +4164,10 @@ public sealed partial class Game
     {
         // (A target named again by a binding chosen before is that one, not another to choose.)
         var slots = TargetSlots.Of([effect]).Where(slot => !ctx.TargetsBySelector.ContainsKey(slot.Selector) && !(slot.Binding is { } named && ctx.Bindings?.ContainsKey(named) == true))
-            .Select(slot => slot.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } ? slot with { Sized = new Fixed(Math.Max(0, ctx.LastAmount)) } : slot)
+            .Select(slot => slot.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } ? slot with { Sized = new Fixed(Math.Max(0, ctx.LastAmount)) }
+                // "When you do, distribute x +1/+1 counters among any number of target creatures, where x is the exiled creature's power" (Yannik,
+                // Scavenging Sentinel): counted here, where what was done is known.
+                : slot.Sized is not (null or Variable) && Quantities.Evaluate(slot.Sized, ctx) is { } many ? slot with { Sized = new Fixed(Math.Max(0, many)) } : slot)
             .ToList();
         if (slots.Count == 0)
             return ctx;
