@@ -4980,7 +4980,8 @@ public static class Interpreter
             }
 
             // (Not "for each card you've discarded this turn", Living Laser, Jiang Yanggu: those are counted, and "it" is what it was before.)
-            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding || IsEachChosen(r, each)):
+            // (Nor "for each poison counter they have", Whispering Specter: counters are counted too, and what is done is done that often.)
+            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Counter) }] && each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding || IsEachChosen(r, each)):
             {
                 var firstMade = state.NextObjectId;
                 ImmutableList<TargetRef> forAll = null;
