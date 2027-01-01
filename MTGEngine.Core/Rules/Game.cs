@@ -6641,7 +6641,8 @@ public sealed partial class Game
 
     public void Shuffle(PlayerId player)
     {
-        var order = State.Player(player).Library.OrderBy(_ => Rng.Next()).ToImmutableList();
+        // (A token shuffled in, as by Lich's Mirror or Chaos Warp, is no card and ceases to exist: it's neither drawn nor the top card before then.)
+        var order = State.Player(player).Library.Where(x => State.Object(x)?.IsToken != true).OrderBy(_ => Rng.Next()).ToImmutableList();
         Emit(new LibraryShuffled(player, order, _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller ?? OwedBy(player) : null));
         NoShuffleOwed(player);
     }
