@@ -79,12 +79,13 @@ public sealed class EngineRoundOneHundredTests
     public void BarbarianBullyGetsNoBonusWhenAnOpponentTakesTheDamage()
     {
         // "Discard a card at random: this creature gets +2/+2 until end of turn unless a player has this creature deal 4 damage to them."
-        var game = Started(new GreedyAgent(attacks: false));
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Mountain"), 20)), Cards.DeckOf("B", (Cards.Basic("Plains"), 20)), new PassiveAgent(), new GreedyAgent(attacks: false), 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
         var bully = Put(game, Cards.Named("Barbarian Bully"), 0);
         Put(game, Cards.Basic("Mountain"), 0, Zone.Hand);
         game.Take(Assert.Single(game.LegalActions(P0), x => x is ActivateAbility activate && activate.Source == bully), P0);
         game.ResolveStack();
-        // The opponent is asked, not the bully's controller, and takes the 4.
+        // The bully's controller, asked first, doesn't take the 4; the opponent does.
         Assert.Equal(16, game.P1().Life);
         Assert.Equal(20, game.P0().Life);
         Assert.Equal(2, Characteristics.Of(game.State, game.State.Object(bully)).Power);

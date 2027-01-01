@@ -597,7 +597,9 @@ public sealed class CoverageUnitSixtyNineTests
     [InlineData("Torment of Scarabs", "enchanted")]
     public void The_opponent_is_the_one_asked(string card, string when)
     {
-        var game = Start(new Eager(face: true), new Eager(face: true));
+        // "Unless any player pays 5 life" (Aether Rift): its own controller is asked too, before the opponent, and declines.
+        var any = card == "Aether Rift";
+        var game = Start(new Eager(yes: !any, face: true), new Eager(face: true));
         Put(game, Creature("Buried", 2, 2), P0, Zone.Hand);
         var id = card == "Torment of Scarabs" ? default(ObjectId) : Put(game, Printed(card), P0);
         var mine = Put(game, Creature("Mine", 2, 2), P0);
@@ -623,7 +625,7 @@ public sealed class CoverageUnitSixtyNineTests
             case "end": Attack(game, mine); Begin(game, Step.End); break;
         }
         var asked = game.Log.OfType<UnlessPaidDecided>().Select(x => x.Player).ToList();
-        Assert.True(asked.Count > 0 && asked.All(x => x == P1), $"{string.Join(",", asked)} | {string.Join(" ~ ", game.Log.TakeLast(6).Select(x => x.ToString()))}");
+        Assert.True(any ? asked is [.., var last] && last == P1 && Life(game, P1) == 15 : asked.Count > 0 && asked.All(x => x == P1), $"{string.Join(",", asked)} | {string.Join(" ~ ", game.Log.TakeLast(6).Select(x => x.ToString()))}");
     }
 
     [Theory]

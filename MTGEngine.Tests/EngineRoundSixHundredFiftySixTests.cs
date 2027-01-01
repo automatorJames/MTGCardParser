@@ -100,13 +100,18 @@ public sealed class EngineRoundSixHundredFiftySixTests
         Settle(game);
         game.Emit(new StepBegan(Step.Main1, P0));
 
+        // "Target artifact card with mana value X or less": with 1 in all to exile, a card of mana value 3 is no target.
+        if (big is not { } exiled)
+        {
+            Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == foundry && !x.Text.Contains("Add"));
+            return;
+        }
         game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == foundry), P0);
         Settle(game);
 
         Assert.Equal(Zone.Exile, game.State.Object(small).Zone);
-        if (big is { } exiled)
-            Assert.Equal(Zone.Exile, game.State.Object(exiled).Zone);
-        Assert.Equal(enough ? Zone.Battlefield : Zone.Graveyard, game.State.Object(relic).Zone);
+        Assert.Equal(Zone.Exile, game.State.Object(exiled).Zone);
+        Assert.Equal(Zone.Battlefield, game.State.Object(relic).Zone);
         Assert.Equal(Zone.Battlefield, game.State.Object(foundry).Zone);
     }
 }

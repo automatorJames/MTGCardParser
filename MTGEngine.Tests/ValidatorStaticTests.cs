@@ -378,9 +378,10 @@ public sealed class ValidatorStaticTests
     [Theory]
     [InlineData(true, 3)]
     [InlineData(false, 7)]
-    public void Wild_Might_asks_the_opponent_and_not_the_one_who_cast_it(bool pays, int power)
+    public void Wild_Might_is_undone_by_an_opponent_who_pays(bool pays, int power)
     {
-        var game = Start(new Fed("Test Bear"), new Eager(pays));
+        // (Any player may pay, the one who cast it too, who doesn't.)
+        var game = Start(new Fed("Test Bear", yes: false), new Eager(pays));
         var bear = Put(game, Bear, P0);
         Lands(game, P0, "Forest", 4);
         Lands(game, P1, "Plains", 2);

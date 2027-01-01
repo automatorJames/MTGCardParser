@@ -1370,7 +1370,7 @@ public sealed class RandomSampleTests3
     [Fact]
     public void Kopala_taxes_spells_aimed_at_Merfolk()
     {
-        var game = Start(null, new Do("Kopala, Warden of Waves")); var it = Put(game, "Kopala, Warden of Waves"); var murder = Put(game, "Murder", P1, Zone.Hand); Only(game, "BBBB", P1); CastIt(game, murder, P1); Assert.Equal((Zone.Hand, Zone.Battlefield, 4), (In(game, murder), In(game, it), Pool(game, P1)));
+        var game = Start(null, new Do("Kopala, Warden of Waves")); var it = Put(game, "Kopala, Warden of Waves"); var murder = Put(game, "Murder", P1, Zone.Hand); Only(game, "BBBB", P1); game.Emit(new PriorityGiven(P1)); Assert.DoesNotContain(game.LegalActions(P1).OfType<CastSpell>(), x => x.Card == murder);
         var mer = Mine(game, "Mer", 1, 1, "Merfolk"); Assert.True(CanPay(game, Put(game, "Murder", P0, Zone.Hand), 3, Color.Black));
         Mine(game); Assert.True(CanPay(game, murder, 3, Color.Black, P1)); Only(game, "BBBCCC", P1); CastIt(game, murder, P1); Assert.Equal((Zone.Graveyard, 1), (In(game, it), Pool(game, P1))); Assert.True(mer.Value > 0);
     }
