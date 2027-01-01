@@ -1955,11 +1955,16 @@ public static class Interpreter
                 // ("Put a muster counter on this enchantment" (Assemble the Legion), gone by then: a new object where it is now, which gets none.)
                 var objects = put.Objects is null or Self && ctx.Source is { } self && SourceIsAnother(game, state, self) ? []
                     : put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
+                // "Put a number of +1/+1 counters on each other creature you control equal to that creature's toughness" (Canopy Gargantuan): each its own, as it
+                // is before any has them.
+                var ofEach = put.Objects is ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } && ctx.TriggerSubject is not { IsObject: true }
+                    && put.Counters.Count is CharacteristicOf { Of: Reference { Binding: null, Text: "that creature" or "that permanent" } } its
+                    ? objects.ToDictionary(x => x, x => Quantities.Evaluate(its with { Of = new PinnedObjects([x]) }, ctx) ?? 0) : null;
                 // "This ability can't cause the total number of +1/+0 counters on this creature to be greater than four."
                 var cap = put.Counters.Cap is { } limit ? Quantities.Evaluate(limit, ctx) : null;
                 foreach (var id in objects)
                 {
-                    var room = cap is { } most ? Math.Min(count, most - (state.Object(id)?.CountersOf(kind) ?? 0)) : count;
+                    var room = cap is { } most ? Math.Min(count, most - (state.Object(id)?.CountersOf(kind) ?? 0)) : ofEach?[id] ?? count;
                     // Sunburst's counters are +1/+1 on a creature, charge counters on anything else.
                     if (room > 0)
                         game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", room, ctx.Controller));
