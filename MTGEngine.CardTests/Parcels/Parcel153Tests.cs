@@ -2428,4 +2428,18 @@ public sealed class Parcel153Tests : CardPlay
         Play(game, "Reverse Polarity", "{W}{W}");
         Assert.Equal("24:20", Lives(game));
     }
+
+    [Theory]
+    [InlineData("Eureka", "{2}{G}{G}", true)]
+    [InlineData("Eureka", "{2}{G}{G}", false)]
+    [InlineData("Tempting Wurm", "{1}{G}", true)]
+    public void Eureka_and_Tempting_Wurm_put_an_Aura_on_something_it_can_enchant(string card, string mana, bool host)
+    {
+        var game = Start();
+        var aura = Held(game, "Pacifism", P1);
+        var foe = host ? Foe(game) : default;
+        Play(game, card, mana);
+        Assert.Equal(host ? Zone.Battlefield : Zone.Hand, In(game, aura));
+        if (host) Assert.Contains(game.State.Object(aura).AttachedTo, game.State.Battlefield.Where(x => x.Id != aura).Select(x => (ObjectId?)x.Id));
+    }
 }
