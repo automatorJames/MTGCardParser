@@ -1337,6 +1337,9 @@ public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, in
 {
     /// <summary>Said to be another than a target before it, and so not "another" than the source (<see cref="SecondTarget"/>).</summary>
     public bool AfterAnother { get; init; }
+
+    /// <summary>What "another" is another than, where that isn't the source (<see cref="SecondTarget.ThanTheDealer"/>).</summary>
+    public Selector OtherThan { get; init; }
 }
 
 public static class TargetSlots
@@ -1355,7 +1358,7 @@ public static class TargetSlots
     /// name another one already has is the same target again ("target creature gets +1/+1 and gains flying"), not
     /// another slot.
     /// </summary>
-    public static IEnumerable<TargetSlot> Of(IEnumerable<IrNode> roots) => SecondTarget.Marked(Listed(roots));
+    public static IEnumerable<TargetSlot> Of(IEnumerable<IrNode> roots) => SecondTarget.Marked(Listed(roots), SecondTarget.ThanTheDealer(roots));
 
     static IEnumerable<TargetSlot> Listed(IEnumerable<IrNode> roots)
     {
@@ -1618,9 +1621,10 @@ public static class TargetSlots
                     ? filter with { Kinds = [new Term("Creature", "CardType"), new Term("Planeswalker", "CardType"), new Term("Battle", "CardType")] }
                     : playersToo ? filter with { Kinds = objectKinds } : filter;
 
+                var otherThan = slot.OtherThan is { } dealer && Resolver.Objects(dealer, ctx) is [var dealing] ? dealing : source;
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })
                     foreach (var obj in Resolver.Candidates(objectFilter, ctx))
-                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other && !slot.AfterAnother ? source : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
+                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other && !slot.AfterAnother ? otherThan : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
                             && !BarredFromOnlyKind(state, obj, objectFilter)
                             // "Whenever a creature you control … dies, … return up to one other target creature card from your graveyard" (Illicit
                             // Masquerade): other than that creature; what says so lies in no graveyard itself.
