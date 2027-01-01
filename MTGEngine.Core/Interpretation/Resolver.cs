@@ -981,7 +981,8 @@ public static partial class Resolver
                     return named;
                 // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
                 // those creatures": no player was named, so it is the one who controls what was.
-                var controllers = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => ControllerThen(x.Object.Value, ctx)).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
+                // (Boseiju, Who Endures: and is that player though what was to be destroyed is indestructible.)
+                var controllers = (ctx.Affected is { Count: > 0 } affected ? affected : ctx.Last ?? []).Where(x => x.IsObject).Select(x => ControllerThen(x.Object.Value, ctx)).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
                 return controllers.Count == 1 ? controllers : [];
             }
             case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedPlayers):
