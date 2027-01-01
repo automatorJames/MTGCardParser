@@ -176,3 +176,9 @@ Side: 4 Tel-Jilad Justice; 4 Oxidize; 3 Rude Awakening; 2 Creeping Mold; 1 Molde
 @ tuned | chk | Under the Evening Star | Rats eat your hand, and a dragon drinks what is left of you. Killing it only helps.
 4 Ravenous Rats; 4 Chittering Rats; 3 Nekrataal; 3 Solemn Simulacrum; 3 Kokusho, the Evening Star; 4 Echoing Decay; 3 Rend Flesh; 3 Barter in Blood; 3 Persecute; 3 Death Cloud; 3 Phyrexian Arena; 1 Shizo, Death's Storehouse; 23 Swamp
 Side: 4 Cranial Extraction; 3 Hideous Laughter; 3 Distress; 3 Terror; 2 Oblivion Stone
+@ tuned | gpt | Ghostly Father | Every spirit he casts sends for an aura, and his council comes and goes as it likes.
+4 Tallowisp; 4 Plagued Rusalka; 4 Kami of Ancient Law; 3 Thief of Hope; 4 Ghost Council of Orzhova; 1 Kokusho, the Evening Star; 4 Shining Shoal; 4 Sickening Shoal; 3 Pillory of the Sleepless; 1 Strands of Undeath; 2 Mortify; 3 Umezawa's Jitte; 4 Godless Shrine; 4 Caves of Koilos; 2 Orzhov Basilica; 1 Eiganjo Castle; 1 Shizo, Death's Storehouse; 6 Swamp; 5 Plains
+Side: 4 Castigate; 3 Hokori, Dust Drinker; 3 Cranial Extraction; 3 Descendant of Kiyomaro; 2 Faith's Fetters
+@ tuned | csp | The Martyr’s Return | A martyr gives a great deal of life, and comes back every turn to give more.
+4 Martyr of Sands; 3 Weathered Wayfarer; 4 Court Hussar; 2 Yosei, the Morning Star; 4 Proclamation of Rebirth; 4 Wrath of God; 4 Faith's Fetters; 3 Condemn; 4 Compulsive Research; 4 Azorius Signet; 4 Hallowed Fountain; 4 Adarkar Wastes; 2 Azorius Chancery; 1 Eiganjo Castle; 1 Miren, the Moaning Well; 8 Plains; 4 Island
+Side: 4 Paladin en-Vec; 3 Descendant of Kiyomaro; 3 Ivory Mask; 3 Pithing Needle; 2 Hokori, Dust Drinker

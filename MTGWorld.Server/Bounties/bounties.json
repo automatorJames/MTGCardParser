@@ -340,6 +340,26 @@
   {"name":"Oboro Breezecaller","from":35,"home":[1],"strength":4,"life":24},
   {"name":"Kagemaro, First to Suffer","from":35,"home":[2],"strength":2,"life":38},
   {"name":"Adamaro, First to Desire","from":35,"home":[3],"strength":3,"life":34},
-  {"name":"Arashi, the Sky Asunder","from":35,"home":[4],"strength":3,"life":40}
+  {"name":"Arashi, the Sky Asunder","from":35,"home":[4],"strength":3,"life":40},
+  {"name":"Dark Confidant","from":36,"home":[2],"strength":2,"life":22},
+  {"name":"Watchwolf","from":36,"home":[0,4],"strength":4,"life":26},
+  {"name":"Golgari Grave-Troll","from":36,"home":[4],"strength":3,"life":38},
+  {"name":"Szadek, Lord of Secrets","from":36,"home":[1,2],"strength":4,"life":34},
+  {"name":"Razia, Boros Archangel","from":36,"home":[0,3],"strength":5,"life":38},
+  {"name":"Niv-Mizzet, the Firemind","from":37,"home":[1,3],"strength":4,"life":40},
+  {"name":"Teysa, Orzhov Scion","from":37,"home":[0,2],"strength":5,"life":28},
+  {"name":"Borborygmos","from":37,"home":[3,4],"strength":4,"life":40},
+  {"name":"Gelectrode","from":37,"home":[1,3],"strength":3,"life":20},
+  {"name":"Giant Solifuge","from":37,"home":[3,4],"strength":4,"life":26},
+  {"name":"Rakdos the Defiler","from":38,"home":[2,3],"strength":5,"life":40},
+  {"name":"Grand Arbiter Augustin IV","from":38,"home":[0,1],"strength":5,"life":28},
+  {"name":"Momir Vig, Simic Visionary","from":38,"home":[1,4],"strength":3,"life":26},
+  {"name":"Isperia the Inscrutable","from":38,"home":[0,1],"strength":5,"life":32},
+  {"name":"Avatar of Discord","from":38,"home":[2,3],"strength":4,"life":32},
+  {"name":"Arcum Dagsson","from":39,"home":[1],"strength":2,"life":24},
+  {"name":"Ohran Viper","from":39,"home":[4],"strength":3,"life":26},
+  {"name":"Haakon, Stromgald Scourge","from":39,"home":[2],"strength":4,"life":32},
+  {"name":"Jötun Grunt","from":39,"home":[0],"strength":3,"life":38},
+  {"name":"Stalking Yeti","from":39,"home":[3],"strength":3,"life":34}
 ]
 }

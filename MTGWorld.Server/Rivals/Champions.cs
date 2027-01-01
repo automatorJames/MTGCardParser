@@ -12,7 +12,7 @@ static class ChampionsRivals
         // It wants to fall: give it back and it falls again.
         new("Kokusho, the Evening Star", "The Evening Falls Twice", "3 Kokusho, the Evening Star; 2 Gravedigger; 2 Nezumi Cutthroat; 2 Ashen-Skin Zubera; 2 Thief of Hope; 2 Scuttling Death; 2 Gibbering Kami; 2 Nantuko Husk; 2 Zombify; 2 Rend Flesh; 1 Rend Spirit; 1 Terror; 17 Swamp"),
         // He makes another of whatever does something as it arrives, and by evening the other one is gone.
-        new("Kiki-Jiki, Mirror Breaker", "I Did It Twice", "3 Kiki-Jiki, Mirror Breaker; 3 Flametongue Kavu; 2 Goblin Matron; 2 Siege-Gang Commander; 3 Ember-Fist Zubera; 2 Akki Coalflinger; 2 Akki Avalanchers; 2 Keldon Champion; 2 Lightning Bolt; 2 Glacial Ray; 17 Mountain"),
+        new("Kiki-Jiki, Mirror Breaker", "I Did It Twice", "3 Kiki-Jiki, Mirror Breaker; 3 Flametongue Kavu; 2 Goblin Matron; 2 Siege-Gang Commander; 3 Ember-Fist Zubera; 2 Akki Coalflinger; 3 Akki Avalanchers; 2 Keldon Champion; 1 Lightning Bolt; 2 Glacial Ray; 17 Mountain"),
         // He blocks, he is gone, and a forest stands there. His family does the rest.
         new("Sakura-Tribe Elder", "He Became a Forest", "4 Sakura-Tribe Elder; 3 Orochi Ranger; 2 Orochi Sustainer; 2 Orochi Leafcaller; 2 Matsu-Tribe Decoy; 1 Sachi, Daughter of Seshiro; 2 Seshiro the Anointed; 2 Sosuke, Son of Seshiro; 1 Kodama of the North Tree; 1 Jugan, the Rising Star; 1 Kodama's Reach; 2 Kodama's Might; 17 Forest"),
     ];

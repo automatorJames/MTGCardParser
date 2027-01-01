@@ -48,6 +48,10 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['Champions! All the way from Kamigawa! Kindly take your boots off before you open a pack!', 'Everything in it has a spirit: the rocks, the rivers, the lanterns. I’ve said sorry to my bell.'],
   ['I’ve been betrayed! By my own brother! For a pack of these! I’d have done the same!', 'It’s full of ninjas! You can’t see any? Well, there you are!'],
   ['We’re saved! Nobody’s told me from what! I’d stay indoors, to be safe!', 'It’s wise to hold seven cards, they say. I’ve got nine, and I’m ringing this with my elbow.'],
+  ['It’s all one city! I’ve been crying this since dawn, and I’m still on the same street!', 'There are ten guilds, and four of them are in. The other six are out to lunch.'],
+  ['It’s a pact! Three more guilds have signed! I was only asked to hold the pen!', 'Some of them haunt you once they’re dead. It says so on the card. I’ve looked under my bed.'],
+  ['There’s dissension! No, there isn’t! Yes, there is! You see how it starts!', 'The last three guilds are in, so that’s all ten. They’ve agreed on the price, and nothing else.'],
+  ['It’s a cold snap! That was my bell you heard! It’s in two pieces!', 'It goes with Ice Age, and it’s only just got here. It says that the roads were bad.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']

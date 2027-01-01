@@ -96,7 +96,7 @@ public sealed class Duels
 
     static readonly HashSet<string> Named = ["Ali from Cairo", "Uncle Istvan", "Nicol Bolas", "Dakkon Blackblade", "Jedit Ojanen", "Sol'kanar the Swamp King",
         "Baron Sengir", "Autumn Willow", "Phelddagrif", "Teferi's Imp", "Gallowbraid", "Maraxus of Keld", "Crovax the Cursed", "Volrath the Fallen", "Tsabo Tavoc", "Draco",
-        "Lieutenant Kirtar", "Balthor the Defiled", "Wonder", "Anger", "Genesis", "Visara the Dreadful", "Phage the Untouchable", "Bladewing the Risen", "Glissa Sunseeker", "Memnarch", "Raksha Golden Cub", "Meloku the Clouded Mirror", "Heartless Hidetsugu", "Iwamori of the Open Fist"];
+        "Lieutenant Kirtar", "Balthor the Defiled", "Wonder", "Anger", "Genesis", "Visara the Dreadful", "Phage the Untouchable", "Bladewing the Risen", "Glissa Sunseeker", "Memnarch", "Raksha Golden Cub", "Meloku the Clouded Mirror", "Heartless Hidetsugu", "Iwamori of the Open Fist", "Borborygmos", "Rakdos the Defiler", "Grand Arbiter Augustin IV", "Isperia the Inscrutable", "Arcum Dagsson"];
 
     /// <summary>What one calls a mob to its face: "The Sengir Vampire", so as to tell it from the cards of that name in its deck, and Akroma, Angel of Wrath simply "Akroma".</summary>
     public static string Called(string foe) => foe.IndexOf(", ", StringComparison.Ordinal) is > 0 and var at ? foe[..at] : Named.Contains(foe) ? foe : $"The {foe}";

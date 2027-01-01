@@ -258,3 +258,53 @@
 78685 | tuned | Essence of Erayo | Four cheap spells in one turn, and your first spell of each turn is gone for good.
 31310 | tuned | Blue Lands of Urza | Three lands pay for the machines, and blue spells guard them.
 66833 | tuned | Slith and Slogger | A slith on turn one, a slogger on turn three, and fire for the rest.
+1940 | theme | Charge of the Boros | Soldiers and goblins who attack together, or not at all.
+2055 | theme | Dimir Intrigues | Spies who would like to read your library, all of it, to the last card.
+2272 | theme | Golgari Deathcreep | Whatever dies here grows back, usually with moss on it.
+2805 | theme | Selesnya United | Saprolings by the handful, and a choir that calls on all of them.
+1950 | theme | Code of the Orzhov | It collects a little life at a time, and nobody has ever settled the account.
+2322 | theme | Gruul Wilding | Large, angry and early, and larger still once you have been hit.
+2393 | theme | Izzet Gizmometry | Wizards with more ideas than insurance, and a spell for each of them.
+1784 | theme | Azorius Ascendant | Fliers with a law book. You may appeal, but not this turn.
+2698 | theme | Rakdos Bloodsport | It plays its best with an empty hand and no regard for the audience.
+2823 | theme | Simic Mutology | Counters pass from creature to creature, in the name of research.
+1776 | theme | Aurochs Stampede | One aurochs calls the next, and each of them makes the whole herd stronger. | Gorilla Shaman = Goblin Rimerunner; Orcish Lumberjack = Boreal Druid; Tinder Wall = Into the North; Woolly Mammoths = Boreal Centaur; Aurochs = Simian Brawler; Deadly Insect = Karplusan Strider; Giant Trap Door Spider = Frostweb Spider; Incinerate = Skred; Bounty of the Hunt = Resize; Whalebone Glider = Coldsteel Heart
+1819 | theme | Beyond the Grave | A grim harvest that brings in the same few creatures year after year. | Insidious Bookworms = Ravenous Rats; Kjeldoran Dead = Drudge Skeletons; Ashen Ghoul = Gravedigger; Balduvian Dead = Martyr of Bones; Orcish Healer = Goblin Furrier; Dark Ritual = Coldsteel Heart; Casting of Bones = Feast of Flesh; Soul Burn = Surging Flame; Death Spark = Surging Flame; Barbed Sextant = Mishra's Bauble; Skull Catapult = Phyrexian Ironfoot
+2431 | theme | Kjeldoran Cunning | Soldiers in front, and behind them somebody who knows what comes next. | Kjeldoran Elite Guard = Boreal Griffin; Kjeldoran Home Guard = Kjeldoran Javelineer; Zuran Spellcaster = Adarkar Windform; Reinforcements = Gelid Shackles; Swords to Plowshares = Condemn; Disenchant = Ronom Unicorn; Kjeldoran Pride = Holy Strength; Scars of the Veteran = Kjeldoran War Cry; Brainstorm = Train of Thought; Portent = Telling Time; Lat-Nam's Legacy = Counsel of the Soratami; Binding Grasp = Confiscate; Wings of Aesthir = Flight of Fancy
+2846 | theme | Snowscape | Wizards and the dead, who both do better in snow. | Viscerid Drone = Rimewind Taskmage; Mistfolk = Krovikan Mist; Storm Elemental = Frost Raptor; Gangrenous Zombies = Zombie Musher; Legions of Lim-Dûl = Krovikan Scoundrel; Drift of the Dead = Drudge Skeletons; Phantasmal Fiend = Chilling Shade; Essence Flare = Krovikan Rot; Snow Devil = Flight of Fancy; Browse = Perilous Research; Iceberg = Coldsteel Heart; Arcum's Weathervane = Phyrexian Snowcrusher
+31354 | tuned | Glare of Subdual | A crowd of small creatures stares, and yours don’t dare to move.
+66841 | tuned | The Greater Gift | Dragons die for cards, rise for two mana, and die for cards again.
+78730 | tuned | Enduring Ideal | One last spell, repeated forever. Then it turns into a dragon. | Sleight of Hand = Peer Through Depths
+92903 | tuned | Mirror and North Tree | Green mana, blue dragons, and a spirit that no spell can touch.
+92915 | tuned | Cutpurses and Specters | Elves pay for thieves, and the thieves pay with your cards.
+108128 | tuned | Tides of Urza | Urza’s lands, this time for dragons and very large fires. | Blaze = Yamabushi's Flame; Tidings = Counsel of the Soratami
+14811 | tuned | Confidant and Counters | It tells its confidant everything, and tells you no.
+92909 | tuned | The Lady of Scrolls | Wizards sit in a library and read. What you do meanwhile doesn’t happen.
+14804 | tuned | Red and White Legion | A dog, some lions and a goblin lead the way, and lightning follows. | Zo-Zu the Punnisher = Zo-Zu the Punisher; Eigango Castle = Eiganjo Castle
+31376 | tuned | Apes and Solifuges | An ape on turn one, a mauler on turn two, and fire before you have settled in.
+66857 | tuned | The Ravnica Zoo | Apes, lions, a dog and a wolf. The fire isn’t part of the exhibition.
+78740 | tuned | The Owl Mine | You may draw all you like. An owl charges you for every card you hold. | Sleight of Hand = Telling Time
+78745 | tuned | Hand in Hand | Rats, rusalkas and ghosts on the council’s payroll, all good at taking things.
+92927 | tuned | Izzet Lands of Urza | The league has found three old lands, and plans to overload them. | Blaze = Yamabushi's Flame; Tidings = Counsel of the Soratami
+92933 | tuned | Specters of the Syndicate | Lions first, specters next, and your hand is empty by the third turn.
+66849 | tuned | The Machine Gun | A blue and red weird that shoots, untaps, and shoots again. | Volcanic Hammer = Yamabushi's Flame; Sleight of Hand = Telling Time
+66889 | tuned | Magnivore | It breaks your lands, sweeps the table, and grows with every sorcery it has cast. | Tidings = Counsel of the Soratami; Sleight of Hand = Telling Time; Volcanic Hammer = Yamabushi's Flame
+92921 | tuned | The Church of Deals | Wrath, fetters and an evening star. Everything can be settled, for a price.
+31387 | tuned | White Weenie with Shoals | Lions, foxes and samurai, with a shoal that sends the fire back where it came from.
+31398 | tuned | Solar Flare | It throws an angel away on purpose, and gets it back for four mana.
+31409 | tuned | Heartbeat of Spring | Nothing happens for five turns. Then everything happens in one.
+66881 | tuned | Snakes in the Lab | Somebody has taught the snakes to draw cards, and given them a coat of arms.
+31420 | tuned | Ornithopter Ninjas | Free fliers go out, and ninjas come back in their place. | Sleight of Hand = Telling Time
+90269 | tuned | Zoo with Seals | The same animals, a little faster, and seals of fire on the cages. | Volcanic Hammer = Yamabushi's Flame
+18541 | tuned | Helldozers | It digs up your lands with a zombie, and sends a slum to live there.
+11217 | tuned | Blood Witches | Goblins and knights attack, and a witch finds a use for those who fall.
+11212 | tuned | Sky Swallower | It answers everything for seven turns, and then there’s something you can’t answer.
+14864 | tuned | Firemind and Arbiter | A judge makes your spells dear, and a dragon with opinions makes his own hurt.
+92999 | tuned | Paladins and Helixes | Honorable little creatures, backed by a pile of burn that isn’t.
+31431 | tuned | Predators and Vipers | Three colors of small creatures that draw cards, eat artifacts or know ninjutsu.
+66897 | tuned | The Junk Shop | White, black and green odds and ends, all better than they look.
+93035 | tuned | The Spinning Top | A top on the table and a balance beside it, and your spells are never quite right.
+78790 | tuned | Rakdos in the Snow | Black and red burn over snow, with nothing in it that plans for later. | Cruel Edict = Last Gasp; Volcanic Hammer = Yamabushi's Flame
+78795 | tuned | Demonfire and Vipers | It attacks with an empty hand, which is just how it wants its fire.
+93053 | tuned | Dimir in the Snow | It counters your spells from snowy islands, and scries for more snow.
+66905 | tuned | Cold Stomp | It melts your lands while apes and slums walk over them.

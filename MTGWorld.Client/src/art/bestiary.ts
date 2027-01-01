@@ -5,12 +5,15 @@ import { APOCALYPSE } from './beasts/apocalypse.ts'
 import { ARABIAN } from './beasts/arabian.ts'
 import { BETRAYERS } from './beasts/betrayers.ts'
 import { CHAMPIONS } from './beasts/champions.ts'
+import { COLDSNAP } from './beasts/coldsnap.ts'
 import { DARK } from './beasts/dark.ts'
 import { DARKSTEEL } from './beasts/darksteel.ts'
 import { DESTINY } from './beasts/destiny.ts'
+import { DISSENSION } from './beasts/dissension.ts'
 import { EXODUS } from './beasts/exodus.ts'
 import { FALLEN } from './beasts/fallen.ts'
 import { FIFTHDAWN } from './beasts/fifthdawn.ts'
+import { GUILDPACT } from './beasts/guildpact.ts'
 import { HOMELANDS } from './beasts/homelands.ts'
 import { ICE_AGE } from './beasts/iceage.ts'
 import { INVASION } from './beasts/invasion.ts'
@@ -26,6 +29,7 @@ import { ODYSSEY } from './beasts/odyssey.ts'
 import { ONSLAUGHT } from './beasts/onslaught.ts'
 import { PLANESHIFT } from './beasts/planeshift.ts'
 import { PROPHECY } from './beasts/prophecy.ts'
+import { RAVNICA } from './beasts/ravnica.ts'
 import { SAGA } from './beasts/saga.ts'
 import { SAVIORS } from './beasts/saviors.ts'
 import { SCOURGE } from './beasts/scourge.ts'
@@ -54,6 +58,7 @@ export const BEASTS = {
   ...ODYSSEY, ...TORMENT, ...JUDGMENT, ...ONSLAUGHT, ...LEGIONS, ...SCOURGE,
   ...MIRRODIN, ...DARKSTEEL, ...FIFTHDAWN,
   ...CHAMPIONS, ...BETRAYERS, ...SAVIORS,
+  ...RAVNICA, ...GUILDPACT, ...DISSENSION, ...COLDSNAP,
 } satisfies Record<string, Beast>
 
 export type BeastLook = keyof typeof BEASTS

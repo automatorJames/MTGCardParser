@@ -150,4 +150,20 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['Saviors of Kamigawa is for people who like to hold on to their cards. With seven in hand, a lot of my creatures get better.', 'Get a Pithing Needle from Saviors of Kamigawa. I name Umezawa’s Jitte, and there it lies, as much use as a spoon.'],
     against: ['Saviors of Kamigawa wants me to keep seven cards in my hand. I bought them to play them!', 'I cast Enduring Ideal from Saviors of Kamigawa, and then I read the rest of it. I can’t cast another spell for as long as the game lasts.'],
   },
+  'Ravnica: City of Guilds': {
+    for: ['In Ravnica, every guild is two colors that get along. Lightning Helix is red and white: it does three damage, and I gain three life.', 'I play Golgari from Ravnica. When I’d draw a card, I can put six into my graveyard instead, and my Golgari Grave-Troll comes back to my hand.'],
+    against: ['They cast Glimpse the Unthinkable from Ravnica, and ten cards of my library went to the graveyard, for two mana. I was looking forward to those.', 'I wanted an Overgrown Tomb from Ravnica, and so did everybody else. It’s a Swamp and a Forest in one, and it costs more than my boots.'],
+  },
+  'Guildpact': {
+    for: ['Ghost Council of Orzhova from Guildpact never stays to be destroyed. I pay one, I sacrifice a creature, and the whole council is gone until the turn ends.', 'I love bloodthirst in Guildpact. If I’ve hurt you this turn, my Scab-Clan Mauler comes down as a three-three with trample, for two mana.'],
+    against: ['With replicate in Guildpact, they pay again and get the spell again. Somebody put all their mana into Gigadrowse, and everything I had was tapped.', 'Burning-Tree Shaman from Guildpact does one damage to me whenever I use an ability. I like my abilities; they’re why I bought the cards.'],
+  },
+  'Dissension': {
+    for: ['I play Rakdos from Dissension. Once my hand is empty I’m hellbent, and then Infernal Tutor finds me any card I like.', 'The split cards in Dissension have a guild on each half. I’ve got Crime and Punishment, and I’m always being asked which one I’m holding.'],
+    against: ['Spell Snare from Dissension costs one mana, and it counters any spell that costs two. All my best spells cost two.', 'Simic Sky Swallower from Dissension is a six-six that flies and tramples, and I can’t aim a spell at it. I blocked with a spider, out of pride.'],
+  },
+  'Coldsnap': {
+    for: ['Snow is back in Coldsnap. Skred costs one mana, and it does a creature one damage for every snow permanent I have, and all my lands are snow.', 'Dark Depths from Coldsnap has ten ice counters on it. Melt them all, and out comes a twenty-twenty that flies; I’ve melted four.'],
+    against: ['They had Counterbalance from Coldsnap, and a Sensei’s Divining Top to go with it. They kept turning up the right card, and I never got a spell through.', 'Surging Flame from Coldsnap has ripple, so one of them can turn up three more for free. I own one, which isn’t much of a ripple.'],
+  },
 }

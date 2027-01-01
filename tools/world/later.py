@@ -6,7 +6,8 @@ double-faced cards, for bonus sheets (Time Spiral's timeshifted cards, Strixhave
 after. Layouts with a foil in them are left out where there are others, as the game has no foils; a play booster always has one,
 and there it is a card like any other. A set's cards are those its packs can hold, the bonus sheets' among them. Mythic rares count
 as rares, and are as seldom as they were because their sheets say so. The Aftermath, which came in fives, is left out,
-and so is Star Trek until its cards are in the game's corpus.
+and so is Star Trek until its cards are in the game's corpus. The core sets from Magic 2010 on are
+sets like the others, as they brought new cards; those before only printed old ones again.
 
     python -X utf8 tools/world/later.py <folder for MTGJSON's files> [--write]
 """
@@ -24,9 +25,9 @@ import pyodbc
 from card_values import BASICS, DB
 
 HERE = pathlib.Path(__file__).parents[2] / "MTGWorld.Server" / "Calendar"
-CODES = """mrd dst 5dn chk bok sok rav gpt dis csp tsp plc fut lrw mor shm eve ala con arb zen wwk roe som mbs nph isd dka avr rtr gtc dgm ths bng jou
-ktk frf dtk bfz ogw soi emn kld aer akh hou xln rix dom grn rna war mh1 eld thb iko znr khm stx mh2 afr mid vow neo snc dmu bro one mom ltr woe lci mkm
-otj mh3 blb dsk dft tdm fin eoe spm tla ecl tmt sos msh hob fra""".split()
+CODES = """mrd dst 5dn chk bok sok rav gpt dis csp tsp plc fut lrw mor shm eve ala con arb m10 zen wwk roe m11 som mbs nph m12 isd dka avr m13 rtr gtc dgm m14
+ths bng jou m15 ktk frf dtk ori bfz ogw soi emn kld aer akh hou xln rix dom m19 grn rna war mh1 m20 eld thb iko m21 znr khm stx mh2 afr mid vow neo
+snc dmu bro one mom ltr woe lci mkm otj mh3 blb dsk fdn dft tdm fin eoe spm tla ecl tmt sos msh hob fra""".split()
 RARITIES = ("common", "uncommon", "rare")
 
 

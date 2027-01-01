@@ -51,6 +51,10 @@ export const PACKS: Record<string, Dress> = {
   chk: { colors: '8a2430 f6dca0', card: 'Meloku the Clouded Mirror', emblem: e('#.......#/#########/.#######./..#.#.#../.#######./..#.#.#../..#...#../..#...#../.##...##.') },
   bok: { colors: '26325e ffb096', card: 'Ninja of the Deep Hours', from: 0.9, emblem: e('......#../.....##../####.##../.######../...###.../..######./..##.####/..##...../..#......') },
   sok: { colors: '3c6a78 ffdca0', card: "Kataki, War's Wage", emblem: e('....#..../...###.../..#####../.#######./#########/.#..#..#./.#######./.#..#..#./#########') },
+  rav: { colors: '4a5260 f0c878', card: 'Watchwolf', emblem: e('....#..../....#..../...###.../...###.../#.#####.#/#.##.##.#/#########/#########/#########') },
+  gpt: { colors: '3b2f8f ff9f6a', card: 'Niv-Mizzet, the Firemind', from: 0.15, emblem: e('....#..../.#######./.#.###.#./....#..../...###.../.###.###./#.#####.#/####.####/#..#.#..#') },
+  dis: { colors: '14584e ffc04a', card: 'Rakdos the Defiler', emblem: e('##.....##/###...###/.###.###./..#...#../...#.#.../..#####../....#..../...###.../....#....') },
+  csp: { colors: '8fb4cc 16304a', card: 'Haakon, Stromgald Scourge', emblem: e('...######/####....#/#.##..#.#/#.##..###/.###.#.##/.#.#.#..#/...###.../....#..../....#....') },
 }
 const PLAIN: Dress = { colors: '4a4356 e0d0b0', card: '', emblem: e('.#######./##.....##/......##./.....##../....##.../....##.../........./....##.../....##...') }
 
@@ -60,7 +64,7 @@ const torn = (x: number) => 13 + Math.floor(hash2(x >> 1, 3, 77) * 3) + (x & 1)
 
 /** How many cards a pack of a set has, where it isn't the usual fifteen (MTGWorld.Server/Calendar/sheets.json). */
 const FEWER: Record<string, number> = { arn: 8, atq: 8, drk: 8, fem: 8, hml: 8, all: 12 }
-for (const s of 'mkm otj mh3 blb dsk dft tdm fin eoe spm tla ecl tmt sos msh hob fra'.split(' ')) FEWER[s] = 14
+for (const s of 'mkm otj mh3 blb dsk fdn dft tdm fin eoe spm tla ecl tmt sos msh hob fra'.split(' ')) FEWER[s] = 14
 export const cardsIn = (set: string): number => FEWER[set] ?? 15
 
 const kept = new Map<string, Promise<HTMLCanvasElement>>()

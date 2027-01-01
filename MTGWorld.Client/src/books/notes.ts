@@ -281,4 +281,32 @@ export const NOTES: Record<string, string> = {
   'Kagemaro, First to Suffer': 'As big as the handful its keeper is holding. I passed him my letters, one by one, to be sure. At four we opened the tent flap. At six we had no tent.',
   'Adamaro, First to Desire': 'Only as strong as what you can’t let go of. I put down the map, the lamp and the lunch, and it came up to my knee. Then I thought about the lunch.',
   'Arashi, the Sky Asunder': 'Is mostly weather, and can’t abide anything that flies. I saw nine geese go by beneath it on foot, in single file, saying nothing. I took in my kite.',
+
+  // Ravnica: City of Guilds
+  'Dark Confidant': 'An old thing with long fingers tells him one secret each morning, and he pays for it in blood. Big ones cost more. Today’s was about me. It was free.',
+  'Watchwolf': 'Patrols the bridge once the lamps are lit. I was out past the hour. It walked one step behind me to my own door, and waited until it heard the key.',
+  'Golgari Grave-Troll': 'Everyone who ever died here makes it a little bigger, and no hole will hold it. It came up through the tulips, and patted them flat again behind it.',
+  'Szadek, Lord of Secrets': 'His guild doesn’t exist, and he’ll thank you to remember that. He read my diary from the back, and grew with every page. I can’t think what I did in March.',
+  'Razia, Boros Archangel': 'When somebody strikes one of hers, she sees to it that somebody else feels it. Her sword is on fire from end to end. I toasted a muffin at nine paces.',
+
+  // Guildpact
+  'Niv-Mizzet, the Firemind': 'Each time he learns something, something else catches fire. He’s very learned. I asked him just one question, about eyebrows. I still had mine then.',
+  'Teysa, Orzhov Scion': 'Three of her servants laid down their lives to have me removed from the hall. By noon they were back at work, rather pale, and one of them held the door.',
+  'Borborygmos': 'Has one eye, one rock on a stick, and no indoor voice. When he lands a good one, all of his friends grow an inch. I cheered too. My sleeves are short now.',
+  'Gelectrode': 'A jelly full of lightning. It stings once and must rest, unless somebody casts a spell. Bursar sneezed, I said “bless you,” and it counted that.',
+  'Giant Solifuge': 'Comes in at a run, through the wall, and nobody can take aim at it. They say that one good tap would finish it. Then they handed me a spoon.',
+
+  // Dissension
+  'Rakdos the Defiler': 'Demons come and go as they like. Of everyone else at his parties, half will see the morning. It says so on the invitation. He’s booked until spring.',
+  'Grand Arbiter Augustin IV': 'His feet haven’t touched the ground in years. Chair, lamp and judges all float. Anything he says is cheap, and anything I say costs extra. So I’ll stop.',
+  'Momir Vig, Simic Visionary': 'Each beast he grows helps him find the next. He leaned on his vat and asked what I’d like. I said, something quiet. It has nine mouths, all shut.',
+  'Isperia the Inscrutable': 'Tells you what you’re holding before you show her. I hid a herring behind my back. “A kipper,” she said, and flew off. It’s the best I’ve ever done.',
+  'Avatar of Discord': 'Won’t stay unless you throw away two things you’d have liked to keep. I gave up my good scarf and a story about a duck. It was only passing.',
+
+  // Coldsnap
+  'Arcum Dagsson': 'Can turn any machine that walks into a much better one that doesn’t. My music box had little feet. It’s a hammer now. It’s a fine hammer.',
+  'Ohran Viper': 'Winds around a frozen post, tasting the air for somebody warm. Whatever it bites is dead by evening. It only nipped me, and now it knows how I make jam.',
+  'Haakon, Stromgald Scourge': 'Won’t set to work until he’s been buried. I found him beside the hole, holding out the spade. I patted it down nicely. He was up again before I was.',
+  'Jötun Grunt': 'Wants paying daily, in things from the graveyard: two, then four, then six. Three men had him by the arms, asking for time. I lent them a chicken bone.',
+  'Stalking Yeti': 'Jumps out, has one fight, and goes home so that it can jump out again. It’s always the same snowdrift. I still say “oh!” It goes to such trouble.',
 }

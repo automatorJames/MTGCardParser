@@ -96,18 +96,18 @@ export const WORDS: Record<Temper, Said> = {
 const KINDS: Record<Temper, string> = {
   beast: 'savannahLions nightmare grizzlyBears giantSpider crawWurm atog mysticSnake spectralLynx phyrexianRager leviathan thievingMagpie masticore carnophage homarid polarKraken woollyMammoths blurredMongoose '
     + 'killerBees chromeshellCrab clickslither chamberedNautilus huntedWumpus zebraUnicorn teferisImp brushwagg ancientHydra blastoderm wildMongrel blisteringFirecat krosanTusker flametongueKavu glitteringLion '
-    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle arcboundRavager cosmicLarva isamaru',
-  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden leoninAbunas rakshaGoldenCub iwamori',
+    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle arcboundRavager cosmicLarva isamaru watchwolf borborygmos giantSolifuge ohranViper',
+  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden leoninAbunas rakshaGoldenCub iwamori razia',
   grand: 'personalIncarnation mahamotiDjinn lordOfAtlantis lordOfThePit shivanDragon spiritmonger serendibEfreet juzamDjinn erhnamDjinn covetousDragon rith nicolBolas solkanar cateranOverlord spiritOfTheNight volrath '
-    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx reiverDemon meloku kokusho heartlessHidetsugu',
+    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx reiverDemon meloku kokusho heartlessHidetsugu nivMizzet rakdosTheDefiler grandArbiterAugustin isperia',
   sly: 'prodigalSorcerer vesuvanDoppelganger sengirVampire royalAssassin elvesOfDeepShadow ertai orderOfTheEbonHand baronSengir knightOfStromgald tsaboTavoc psychatog ixidor meddlingMage cavernHarpy morphling '
-    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost memnarch chitteringRats trinketMage ninjaOfTheDeepHours inkEyes adamaro',
+    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost memnarch chitteringRats trinketMage ninjaOfTheDeepHours inkEyes adamaro darkConfidant szadek teysa momirVig avatarOfDiscord arcumDagsson',
   silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic slobadGoblinTinkerer kikiJiki',
-  gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter furnaceBouncer hedgeSergeant',
-  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier eternalWitness sakuraTribeElder oboroBreezecaller',
-  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter mephidrossVampire kataki kagemaro',
+  gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter furnaceBouncer hedgeSergeant stalkingYeti',
+  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier eternalWitness sakuraTribeElder oboroBreezecaller jotunGrunt',
+  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter mephidrossVampire kataki kagemaro golgariGraveTroll haakon',
   machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct turnstile standingDoor unattendedCrate fabledCourier broodstar platinumAngel darksteelColossus',
-  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush glissaSunseeker hokori arashi',
+  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush glissaSunseeker hokori arashi gelectrode',
 }
 const TEMPERS = new Map(Object.entries(KINDS).flatMap(([temper, looks]) => looks.split(' ').map(l => [l, temper as Temper])))
 export const temperOf = (look: string): Temper => TEMPERS.get(look) ?? 'gruff'
@@ -195,6 +195,26 @@ export const OWN: Record<string, Partial<Said>> = {
   kagemaro: { begin: ['Hold many cards. I insist.'], low: ['If I go, we all go thin.'] },
   adamaro: { begin: ['Keep them all, dear. Every one.'], lose: ['You let go. Nobody lets go.'] },
   arashi: { begin: ['*a bird outside changes its mind*'], gloat: ['*KRAKOOM*'] },
+  darkConfidant: { begin: ['I’ll tell you all of it. It costs me.'], low: ['That last secret cost six.'] },
+  watchwolf: { begin: ['*goes through your pockets, by nose*'], lose: ['*sees you home anyway*'] },
+  golgariGraveTroll: { begin: ['*climbs out to meet you*'], lose: ['*digs itself back in, six deep*'] },
+  szadek: { begin: ['There is no guild. Do sit down.'], win: ['You were never here. Nor was I.'] },
+  razia: { begin: ['Dawn is early. I brought it.'], gloat: ['That blow was yours, I believe.'] },
+  nivMizzet: { begin: ['I had a thought. You’re smoldering.'], win: ['I thought so. And thought. And thought.'] },
+  teysa: { begin: ['Sign here, here, and here.'], lose: ['You’ll hear from my dead.'] },
+  borborygmos: { begin: ['*his stomach says his name*'], gloat: ['ROCK WORKS!'] },
+  gelectrode: { begin: ['*bzzp?*'], gloat: ['*bzzp. bzzp. bzzp.*'] },
+  giantSolifuge: { begin: ['*comes in beside the door*'], lose: ['*all its legs, in the air*'] },
+  rakdosTheDefiler: { begin: ['Half of you may stay.'], win: ['Now THAT was a party.'] },
+  grandArbiterAugustin: { begin: ['You may speak. It costs one more.'], lose: ['I find against myself.'] },
+  momirVig: { begin: ['Hold still. I’m taking notes.'], lose: ['Back in the vat, everyone.'] },
+  isperia: { begin: ['Don’t tell me. I’ll tell you.'], low: ['I didn’t name that one.'] },
+  avatarOfDiscord: { begin: ['Throw two away. I’ll wait.'], gloat: ['Was it worth the two? I think so.'] },
+  arcumDagsson: { begin: ['Is anybody using that golem?'], gloat: ['Much better without the legs.'] },
+  ohranViper: { begin: ['*tastes the air. tastes you*'], lose: ['*coils up until spring*'] },
+  haakon: { begin: ['Bury me first. Then we play.'], lose: ['The same hole, please.'] },
+  jotunGrunt: { begin: ['Mind the little men.'], low: ['Two more bones, and I’ll stay.'] },
+  stalkingYeti: { begin: ['*is NOT behind that snowdrift*'], lose: ['*goes home to jump out again*'] },
   honkingWarden: { begin: ['Honk.', 'HONK. That means halt.'], hurt: ['HONK?!'], low: ['honk\u2026'], gloat: ['HONK!', '*hisses, victoriously*'], win: ['None shall pass. Honk.'], lose: ['*steps aside, with dignity*'] },
   cousin: { begin: ['Do try to keep up.', 'These sleeves are silk.'], hurt: ['Mind the coat!', 'How rude.'], low: ['This is a warm-up.', 'My tutor will hear of this.'], gloat: ['Expensive, isn\u2019t it?', 'Ha! The best!'], win: ['Naturally.'], lose: ['I had a bad seat!', 'I want a new deck.'] },
   lampkeeper: { begin: ['Mind the step. All ninety of them.'], hurt: ['Not the lamp!'], low: ['*the light flickers*'], gloat: ['Pinch.', 'Pinch, pinch.'], win: ['Good night, all ships.'], lose: ['*turns the lamp down, and sighs*'] },

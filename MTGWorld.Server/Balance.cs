@@ -45,6 +45,14 @@ public static class Balance
         ["Lightning Bolt"] = 3, ["Chain Lightning"] = 3, ["Incinerate"] = 3, ["Hammer of Bogardan"] = 3, ["Carbonize"] = 3, ["Fiery Temper"] = 3, ["Urza's Rage"] = 3, ["Black Vise"] = 3,
         ["Psionic Blast"] = 4, ["Fireblast"] = 4, ["Rhystic Lightning"] = 4, ["Goblin Grenade"] = 5, ["Shock"] = 2, ["Seal of Fire"] = 2, ["Firebolt"] = 2, ["Kindle"] = 2, ["Flame Burst"] = 2,
         ["Scorching Lava"] = 2, ["Guerrilla Tactics"] = 2, ["Parch"] = 2, ["Tribal Flames"] = 2, ["Scent of Cinder"] = 2, ["Aeolipile"] = 2, ["Assault // Battery"] = 2,
+        // Those after Scourge.
+        ["Shrapnel Blast"] = 5, ["Galvanic Blast"] = 4, ["Boros Charm"] = 4, ["Heartfire"] = 4, ["Improvised Club"] = 4, ["Stoke the Flames"] = 4, ["Lava Spike"] = 3,
+        ["Lightning Helix"] = 3, ["Rift Bolt"] = 3, ["Shard Volley"] = 3, ["Skullcrack"] = 3, ["Bump in the Night"] = 3, ["Searing Spear"] = 3, ["Volcanic Hammer"] = 3,
+        ["Lightning Strike"] = 3, ["Collateral Damage"] = 3, ["Atarka's Command"] = 3, ["Incendiary Flow"] = 3, ["Wizard's Lightning"] = 3, ["Roil Eruption"] = 3,
+        ["Vibrant Outburst"] = 3, ["Stingerquill Charm"] = 3, ["No Admittance"] = 3, ["Pyrite Spellbomb"] = 2, ["Magma Jet"] = 2, ["Glacial Ray"] = 2, ["Surging Flame"] = 2,
+        ["Sudden Shock"] = 2, ["Tarfire"] = 2, ["Punishing Fire"] = 2, ["Burst Lightning"] = 2, ["Arc Trail"] = 2, ["Pillar of Flame"] = 2, ["Wild Slash"] = 2,
+        ["Reality Hemorrhage"] = 2, ["Omen of the Forge"] = 2, ["Play with Fire"] = 2, ["Sacred Fire"] = 2, ["Ranger's Firebrand"] = 2, ["Slick Sequence"] = 2,
+        ["Channeled Dragonfire"] = 2, ["Plasma Bolt"] = 2, ["Boulder Dash"] = 2, ["Tome Blast"] = 2, ["Stinging Vitriol"] = 2,
     };
     public const int MostQuickBurn = RoadLife - 1;
     public static int Burns(IEnumerable<DeckEntry> deck) => deck.Sum(x => x.Count * QuickBurn.GetValueOrDefault(x.Name));
