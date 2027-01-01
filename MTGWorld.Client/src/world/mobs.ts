@@ -6,6 +6,8 @@ import { ALPHA } from './rivals/alpha.ts'
 import { ANTIQUITIES } from './rivals/antiquities.ts'
 import { APOCALYPSE } from './rivals/apocalypse.ts'
 import { ARABIAN } from './rivals/arabian.ts'
+import { BETRAYERS } from './rivals/betrayers.ts'
+import { CHAMPIONS } from './rivals/champions.ts'
 import { DARK } from './rivals/dark.ts'
 import { DARKSTEEL } from './rivals/darksteel.ts'
 import { DESTINY } from './rivals/destiny.ts'
@@ -28,6 +30,7 @@ import { ONSLAUGHT } from './rivals/onslaught.ts'
 import { PLANESHIFT } from './rivals/planeshift.ts'
 import { PROPHECY } from './rivals/prophecy.ts'
 import { SAGA } from './rivals/saga.ts'
+import { SAVIORS } from './rivals/saviors.ts'
 import { SCOURGE } from './rivals/scourge.ts'
 import { STRONGHOLD } from './rivals/stronghold.ts'
 import { TEMPEST } from './rivals/tempest.ts'
@@ -135,6 +138,7 @@ const SETS = {
   'Prophecy': PROPHECY, 'Invasion': INVASION, 'Planeshift': PLANESHIFT, 'Apocalypse': APOCALYPSE, 'Odyssey': ODYSSEY,
   'Torment': TORMENT, 'Judgment': JUDGMENT, 'Onslaught': ONSLAUGHT, 'Legions': LEGIONS, 'Scourge': SCOURGE,
   'Mirrodin': MIRRODIN, 'Darksteel': DARKSTEEL, 'Fifth Dawn': FIFTHDAWN,
+  'Champions of Kamigawa': CHAMPIONS, 'Betrayers of Kamigawa': BETRAYERS, 'Saviors of Kamigawa': SAVIORS,
 }
 export type SetName = keyof typeof SETS
 /** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */

@@ -3,6 +3,8 @@ import { ALPHA } from './beasts/alpha.ts'
 import { ANTIQUITIES } from './beasts/antiquities.ts'
 import { APOCALYPSE } from './beasts/apocalypse.ts'
 import { ARABIAN } from './beasts/arabian.ts'
+import { BETRAYERS } from './beasts/betrayers.ts'
+import { CHAMPIONS } from './beasts/champions.ts'
 import { DARK } from './beasts/dark.ts'
 import { DARKSTEEL } from './beasts/darksteel.ts'
 import { DESTINY } from './beasts/destiny.ts'
@@ -25,6 +27,7 @@ import { ONSLAUGHT } from './beasts/onslaught.ts'
 import { PLANESHIFT } from './beasts/planeshift.ts'
 import { PROPHECY } from './beasts/prophecy.ts'
 import { SAGA } from './beasts/saga.ts'
+import { SAVIORS } from './beasts/saviors.ts'
 import { SCOURGE } from './beasts/scourge.ts'
 import { STRONGHOLD } from './beasts/stronghold.ts'
 import { TEMPEST } from './beasts/tempest.ts'
@@ -50,6 +53,7 @@ export const BEASTS = {
   ...LEGACY, ...DESTINY, ...MASQUES, ...NEMESIS, ...PROPHECY, ...INVASION, ...PLANESHIFT, ...APOCALYPSE,
   ...ODYSSEY, ...TORMENT, ...JUDGMENT, ...ONSLAUGHT, ...LEGIONS, ...SCOURGE,
   ...MIRRODIN, ...DARKSTEEL, ...FIFTHDAWN,
+  ...CHAMPIONS, ...BETRAYERS, ...SAVIORS,
 } satisfies Record<string, Beast>
 
 export type BeastLook = keyof typeof BEASTS

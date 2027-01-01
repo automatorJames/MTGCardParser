@@ -260,4 +260,25 @@ export const NOTES: Record<string, string> = {
   'Mephidross Vampire': 'Makes a vampire of everyone on its side, down to the smallest. Bursar stood too close, and for a week he wouldn’t look at hay before sundown.',
   'Cosmic Larva': 'Eats two hills every morning, or that’s the end of it. It’s a lovely orange from afar. I do wonder what it means to be when it’s grown up.',
   'Eternal Witness': 'Gives back one thing you thought was gone for good. She held out my old umbrella, singed along one side. It was raining. I forgot to open it.',
+
+  // Champions of Kamigawa
+  'Isamaru, Hound of Konda': 'Under Tricks I’ve had to write “none.” He’s all teeth, and ready before breakfast. The lord holds him by the collar, and goes where the collar goes.',
+  'Meloku the Clouded Mirror': 'Picks up land she’s finished with and lets it go as a small cloud with wings. My tent was on some of it. I waved until it was out of sight.',
+  'Kokusho, the Evening Star': 'Falls out of the sky at dusk, and five years of your life go to somebody else. Then they get it up again. I saw it fall three times, from a deck chair.',
+  'Kiki-Jiki, Mirror Breaker': 'He points, and there are two of you until evening. It doesn’t work on legends, he says. It worked on Dr. Thripp, who hasn’t mentioned it since.',
+  'Sakura-Tribe Elder': 'Stood between me and a boar, on his two sticks. Then there was no elder, only more forest, and the boar was lost in it. Both sticks are in leaf.',
+
+  // Betrayers of Kamigawa
+  'Hokori, Dust Drinker': 'Drinks the land dry, and leaves you one field a day. I’d taken it for the hill behind the village, until it blinked, one eye after another.',
+  'Ninja of the Deep Hours': 'I let a moth in at the window. By midnight it was a ninja, with my chapter nine rolled up on his back. He left a note: it drags in the middle.',
+  'Ink-Eyes, Servant of Oni': 'Digs up your dead and puts them to work. My old mule went by, six years buried, with her chains on his back. He bit me. It was good to see him.',
+  'Heartless Hidetsugu': 'Takes half of what everyone has left, his own too, and rounds down. I got to half a sandwich, then a quarter. In fairness, it never quite ran out.',
+  'Iwamori of the Open Fist': 'Walks straight through things, and asks any legend you know to step up and stop him. I sent for my grandmother. He’ll have the arm in a sling till May.',
+
+  // Saviors of Kamigawa
+  "Kataki, War's Wage": 'An empty suit of armor that wants a coin a day for every made thing you own. I paid for the lamp and the watch. I let Dr. Thripp’s trumpet go to rust.',
+  'Oboro Breezecaller': 'Wakes one tired field and puts another away for it. She tidied off the hill I was sketching from. I finished the view from memory, on the way down.',
+  'Kagemaro, First to Suffer': 'As big as the handful its keeper is holding. I passed him my letters, one by one, to be sure. At four we opened the tent flap. At six we had no tent.',
+  'Adamaro, First to Desire': 'Only as strong as what you can’t let go of. I put down the map, the lamp and the lunch, and it came up to my knee. Then I thought about the lunch.',
+  'Arashi, the Sky Asunder': 'Is mostly weather, and can’t abide anything that flies. I saw nine geese go by beneath it on foot, in single file, saying nothing. I took in my kite.',
 }

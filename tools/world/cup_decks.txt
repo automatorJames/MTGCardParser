@@ -164,3 +164,15 @@ Side: 4 Silver Knight; 4 Shatter; 3 Altar's Light; 3 Circle of Protection: Red; 
 @ tuned | mrd | The Elvish Champion | Elves who make each other larger, and a forest nobody can block them in.
 4 Wirewood Symbiote; 4 Birchlore Rangers; 4 Elvish Vanguard; 4 Elvish Champion; 4 Timberwatch Elf; 4 Wellwisher; 4 Wood Elves; 3 Viridian Shaman; 3 Caller of the Claw; 2 Kamahl, Fist of Krosa; 2 Bonesplitter; 22 Forest
 Side: 4 Naturalize; 4 Plow Under; 3 Ravenous Baloth; 3 Steely Resolve; 1 Viridian Shaman
+@ tuned | chk | Lions and Lanterns | Small white creatures with an anthem to sing and an axe to share.
+4 Savannah Lions; 3 Isamaru, Hound of Konda; 4 Lantern Kami; 4 Leonin Skyhunter; 4 Samurai of the Pale Curtain; 3 Auriok Champion; 2 Kitsune Blademaster; 4 Raise the Alarm; 4 Glorious Anthem; 4 Bonesplitter; 2 Sword of Fire and Ice; 1 Eiganjo Castle; 21 Plains
+Side: 4 Damping Matrix; 4 Kami of Ancient Law; 3 Circle of Protection: Red; 3 Worship; 1 Auriok Champion
+@ tuned | chk | Shackles and the Tide Star | It says no until your best creature walks over in shackles.
+4 Vedalken Shackles; 4 Mana Leak; 4 Hinder; 4 Condescend; 4 Thirst for Knowledge; 3 Echoing Truth; 2 Rewind; 3 Thieving Magpie; 3 Keiga, the Tide Star; 2 Meloku the Clouded Mirror; 2 Oblivion Stone; 4 Stalking Stones; 1 Minamo, School at Water's Edge; 20 Island
+Side: 4 Annul; 4 Temporal Adept; 3 Hibernation; 2 Bribery; 2 Duplicant
+@ tuned | chk | Beacons and Elders | Elders find the forests, a beacon fills them with insects, and your lands go back on top.
+4 Sakura-Tribe Elder; 4 Eternal Witness; 4 Viridian Shaman; 3 Troll Ascetic; 3 Molder Slug; 3 Kodama of the North Tree; 4 Beacon of Creation; 4 Plow Under; 4 Kodama's Reach; 2 Sword of Fire and Ice; 2 Sensei's Divining Top; 1 Okina, Temple to the Grandfathers; 22 Forest
+Side: 4 Tel-Jilad Justice; 4 Oxidize; 3 Rude Awakening; 2 Creeping Mold; 1 Molder Slug; 1 Kodama of the North Tree
+@ tuned | chk | Under the Evening Star | Rats eat your hand, and a dragon drinks what is left of you. Killing it only helps.
+4 Ravenous Rats; 4 Chittering Rats; 3 Nekrataal; 3 Solemn Simulacrum; 3 Kokusho, the Evening Star; 4 Echoing Decay; 3 Rend Flesh; 3 Barter in Blood; 3 Persecute; 3 Death Cloud; 3 Phyrexian Arena; 1 Shizo, Death's Storehouse; 23 Swamp
+Side: 4 Cranial Extraction; 3 Hideous Laughter; 3 Distress; 3 Terror; 2 Oblivion Stone

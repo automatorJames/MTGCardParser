@@ -225,3 +225,36 @@
 31266 | tuned | Slide and Witness | Creatures slide out of the world and back, and the witness remembers a card each time.
 92735 | tuned | Cloud over the Cemetery | It buries everybody under a cloud, and only its own creatures climb out.
 92807 | tuned | Crystal Witness | One witness, returned to hand again and again, always with another story.
+2421 | theme | Kami Reborn | Spirits that call an old spirit back each time one of them dies.
+2840 | theme | Snake’s Path | Snakes, and the shamans who look after them. Whatever they bite stays down.
+2878 | theme | Spiritbane | Goblins and ronin who have had quite enough of the spirits, and carry fire.
+3070 | theme | Way of the Warrior | Samurai with good manners, who fight best when somebody stands in the way.
+2002 | theme | Dark Devotion | Ogres who serve demons, and demons who aren’t grateful for it.
+2593 | theme | Ninjutsu | Someone slips past you, and turns out to be a ninja.
+2709 | theme | Rats’ Nest | Rats in the walls, in the cellar and in your hand.
+2879 | theme | Spiritcraft | Every spirit and every arcane spell sets off something else.
+1979 | theme | Critical Mass | Rats that are at their best while your hand is empty and theirs is full.
+2853 | theme | Soratami’s Wisdom | Moonfolk pick up their lands, and know more with each one in hand.
+2880 | theme | Spirit Flames | Spirits that burn you from the table, or straight out of the hand.
+3006 | theme | Truth Seekers | Patient spirits of wood and light, who would rather gain life than argue.
+14785 | tuned | Vial of Rats | Rats climb out of a vial, and go back to hand to do it all again.
+92813 | tuned | Cloud and Reach | It reaches for lands until a cloud that takes everybody’s no longer hurts.
+78700 | tuned | Tooth and Mirror | Urza’s lands again, and now a goblin with a mirror who makes two of everything.
+14787 | tuned | Forges and Beacons | Fire that comes back to hand, and a beacon that is shuffled in to burn again.
+14789 | tuned | Rats with a Jitte | Ninjas and rats take turns, and both of them know how to use a jitte.
+14788 | tuned | Bribes and Shackles | It bribes a creature out of your library, and puts the next one in shackles.
+78690 | tuned | The Dust Drinker | Cat people, a few lanterns and a dog attack, while your lands stay tapped.
+92837 | tuned | Cloud over the Shrine | It puts your lands back on your library, and then takes the ones you kept.
+78720 | tuned | Chokers and Sparks | Cheap red creatures, and a choker nobody wants to be left holding.
+92885 | tuned | Twelve Lands of Urza | It counters early, drives your turns for you later, and never hurries.
+11210 | tuned | Gifts Ungiven | You choose which two cards it gets. It doesn’t matter which.
+11211 | tuned | Heartbeats and Gifts | A heart beats in the ground, and all that mana has to go somewhere.
+19429 | tuned | The Will-o’-the-Wisp | Spirits fetch the auras, foxes do the rest. It looks like a sealed deck and isn’t one.
+19447 | tuned | Seshiro’s Children | Snakes are called two at a time, and then their father comes.
+18535 | tuned | Judgment and Dragons | Lands first, then a dragon that takes your next turn with it when it goes.
+66793 | tuned | Pithing Rats | A needle for your best trick, and rats for all the others.
+78670 | tuned | White Weenie, No Rest | White creatures attack from the first turn. Your lands won’t untap to stop them.
+66801 | tuned | The Apprentice | A young wizard draws cards, says no, and one day learns to do it better.
+78685 | tuned | Essence of Erayo | Four cheap spells in one turn, and your first spell of each turn is gone for good.
+31310 | tuned | Blue Lands of Urza | Three lands pay for the machines, and blue spells guard them.
+66833 | tuned | Slith and Slogger | A slith on turn one, a slogger on turn three, and fire for the rest.

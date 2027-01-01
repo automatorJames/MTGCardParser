@@ -11,6 +11,7 @@ public static class Tempers
         "Goblin King", "Juzám Djinn", "Uncle Istvan", "Orgg", "Balduvian Horde", "Uktabi Orangutan", "Mogg Fanatic", "Crovax the Cursed", "Deranged Hermit", "Volrath the Fallen",
         "Flametongue Kavu", "Kamahl, Pit Fighter", "Phage the Untouchable", "Scornful Egotist",
         "Memnarch",
+        "Heartless Hidetsugu",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -20,6 +21,7 @@ public static class Tempers
         "Karn, Silver Golem", "Mother of Runes", "Goblin Welder", "Academy Rector", "Thieving Magpie", "Cho-Manno, Revolutionary", "Cateran Overlord", "Lin Sivvi, Defiant Hero", "Avatar of Woe",
         "Blind Seer", "Meddling Mage", "Spectral Lynx", "Lieutenant Kirtar", "Catapult Master", "Ixidor, Reality Sculptor", "Akroma, Angel of Wrath",
         "Leonin Abunas", "Platinum Angel", "Trinket Mage", "Eternal Witness",
+        "Meloku the Clouded Mirror", "Sakura-Tribe Elder", "Ninja of the Deep Hours", "Kataki, War's Wage",
     };
 
     /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>

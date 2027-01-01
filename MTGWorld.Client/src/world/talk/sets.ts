@@ -138,4 +138,16 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['With sunburst in Fifth Dawn, a card gets better for every color of mana you pay with. My Skyreach Manta is a five-five, and it flies!', 'Eternal Witness from Fifth Dawn gives me back any card in my graveyard. I’ve never been so glad to have lost something.'],
     against: ['Fifth Dawn wants me to pay in five colors. I play only one, so my Suntouched Myr comes down with a single counter.', 'I thought the artifact decks were strong enough, and then Fifth Dawn gave them Cranial Plating. One little creature hit me for nine.'],
   },
+  'Champions of Kamigawa': {
+    for: ['Champions of Kamigawa has five great dragon spirits, and they’re no easier to bear dead. When my Kokusho dies, you lose five life and I gain five.', 'I love splice in Champions of Kamigawa. I add Glacial Ray to another Arcane spell, and the Ray stays in my hand for next time.'],
+    against: ['Splice in Champions of Kamigawa only works with Arcane spells, and none of my old cards are Arcane. It’s a set that only talks to itself.', 'Beware of Sensei’s Divining Top from Champions of Kamigawa. They look at three cards, put them back and look again, and I’ve learned to knit.'],
+  },
+  'Betrayers of Kamigawa': {
+    for: ['The ninjas in Betrayers of Kamigawa are a lovely trick. My little creature isn’t blocked, so I pick it up, and a ninja hits you instead.', 'I found an Umezawa’s Jitte in Betrayers of Kamigawa! It makes my creature bigger or yours smaller, or it gives me life, and I choose as I go.'],
+    against: ['Umezawa’s Jitte from Betrayers of Kamigawa wins every fight it’s in. Whoever draws theirs first can stop shuffling.', 'I didn’t block an Ornithopter, and it turned into a Ninja of the Deep Hours. Since Betrayers of Kamigawa, I’m afraid of everything small.'],
+  },
+  'Saviors of Kamigawa': {
+    for: ['Saviors of Kamigawa is for people who like to hold on to their cards. With seven in hand, a lot of my creatures get better.', 'Get a Pithing Needle from Saviors of Kamigawa. I name Umezawa’s Jitte, and there it lies, as much use as a spoon.'],
+    against: ['Saviors of Kamigawa wants me to keep seven cards in my hand. I bought them to play them!', 'I cast Enduring Ideal from Saviors of Kamigawa, and then I read the rest of it. I can’t cast another spell for as long as the game lasts.'],
+  },
 }

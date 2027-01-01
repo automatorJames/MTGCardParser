@@ -19,7 +19,7 @@ export interface Deed {
 }
 
 /** Of the creatures that go about, those whose card is a name. */
-const NAMED = new Set(['Ali from Cairo', 'Uncle Istvan', 'Nicol Bolas', 'Dakkon Blackblade', 'Jedit Ojanen', 'Sol\'kanar the Swamp King', 'Baron Sengir', 'Autumn Willow', 'Phelddagrif', 'Teferi\'s Imp', 'Gallowbraid', 'Maraxus of Keld', 'Crovax the Cursed', 'Volrath the Fallen', 'Tsabo Tavoc', 'Draco', 'Lieutenant Kirtar', 'Balthor the Defiled', 'Wonder', 'Anger', 'Genesis', 'Visara the Dreadful', 'Phage the Untouchable', 'Bladewing the Risen', 'Glissa Sunseeker', 'Memnarch', 'Raksha Golden Cub'])
+const NAMED = new Set(['Ali from Cairo', 'Uncle Istvan', 'Nicol Bolas', 'Dakkon Blackblade', 'Jedit Ojanen', 'Sol\'kanar the Swamp King', 'Baron Sengir', 'Autumn Willow', 'Phelddagrif', 'Teferi\'s Imp', 'Gallowbraid', 'Maraxus of Keld', 'Crovax the Cursed', 'Volrath the Fallen', 'Tsabo Tavoc', 'Draco', 'Lieutenant Kirtar', 'Balthor the Defiled', 'Wonder', 'Anger', 'Genesis', 'Visara the Dreadful', 'Phage the Untouchable', 'Bladewing the Risen', 'Glissa Sunseeker', 'Memnarch', 'Raksha Golden Cub', 'Meloku the Clouded Mirror', 'Heartless Hidetsugu', 'Iwamori of the Open Fist'])
 /** Some cards are of many, but it is one of them that goes about. */
 const ONE = { Lions: 'Lion', Bears: 'Bear', Elves: 'Elf', Bees: 'Bee', Mammoths: 'Mammoth', Beebles: 'Beeble', Nomads: 'Nomad' } as const
 export const oneOf = (name: string): string => name.replace(/\b(Savannah |Grizzly |Llanowar |Killer |Woolly |Bouncing |)(Lions|Bears|Elves|Bees|Mammoths|Beebles|Nomads)\b/, (all, of: string, many: keyof typeof ONE) => (of || / of | en-/.test(name) ? of + ONE[many] : all))

@@ -325,6 +325,21 @@
   {"name":"Trinket Mage","from":32,"home":[1],"strength":4,"life":24},
   {"name":"Mephidross Vampire","from":32,"home":[2],"strength":4,"life":36},
   {"name":"Cosmic Larva","from":32,"home":[3],"strength":5,"life":40},
-  {"name":"Eternal Witness","from":32,"home":[4],"strength":4,"life":26}
+  {"name":"Eternal Witness","from":32,"home":[4],"strength":4,"life":26},
+  {"name":"Isamaru, Hound of Konda","from":33,"home":[0],"strength":5,"life":20},
+  {"name":"Meloku the Clouded Mirror","from":33,"home":[1],"strength":3,"life":28},
+  {"name":"Kokusho, the Evening Star","from":33,"home":[2],"strength":4,"life":40},
+  {"name":"Kiki-Jiki, Mirror Breaker","from":33,"home":[3],"strength":5,"life":22},
+  {"name":"Sakura-Tribe Elder","from":33,"home":[4],"strength":4,"life":24},
+  {"name":"Hokori, Dust Drinker","from":34,"home":[0],"strength":5,"life":36},
+  {"name":"Ninja of the Deep Hours","from":34,"home":[1],"strength":3,"life":20},
+  {"name":"Ink-Eyes, Servant of Oni","from":34,"home":[2],"strength":4,"life":30},
+  {"name":"Heartless Hidetsugu","from":34,"home":[3],"strength":5,"life":40},
+  {"name":"Iwamori of the Open Fist","from":34,"home":[4],"strength":3,"life":34},
+  {"name":"Kataki, War's Wage","from":35,"home":[0],"strength":5,"life":28},
+  {"name":"Oboro Breezecaller","from":35,"home":[1],"strength":4,"life":24},
+  {"name":"Kagemaro, First to Suffer","from":35,"home":[2],"strength":2,"life":38},
+  {"name":"Adamaro, First to Desire","from":35,"home":[3],"strength":3,"life":34},
+  {"name":"Arashi, the Sky Asunder","from":35,"home":[4],"strength":3,"life":40}
 ]
 }

@@ -45,6 +45,9 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['Take a good look at yourself! Oh. I\u2019m told it\u2019s Mirrodin, not mirrors!', 'It\u2019s metal from the grass up. The more of it you own, the cheaper it gets. I\u2019ve told my landlord.'],
   ['It\u2019s dark, it\u2019s steel, and it can\u2019t be destroyed! I\u2019ve dropped my bell on it twice!', 'When one of them falls apart, another puts on the pieces. We do that at home, with coats.'],
   ['The fifth dawn! I\u2019ve been up since the first!', 'It likes to be paid in every color at once. I gave the baker all five, and he still wanted money.'],
+  ['Champions! All the way from Kamigawa! Kindly take your boots off before you open a pack!', 'Everything in it has a spirit: the rocks, the rivers, the lanterns. I’ve said sorry to my bell.'],
+  ['I’ve been betrayed! By my own brother! For a pack of these! I’d have done the same!', 'It’s full of ninjas! You can’t see any? Well, there you are!'],
+  ['We’re saved! Nobody’s told me from what! I’d stay indoors, to be safe!', 'It’s wise to hold seven cards, they say. I’ve got nine, and I’m ringing this with my elbow.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']
