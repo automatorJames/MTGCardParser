@@ -324,16 +324,24 @@ public static class KeywordActions
                     var candidates = Beholdable(beheld, ctx);
                     if (candidates.Count == 0)
                         break;
+                    // (701.4a: a card of the hand is revealed.)
+                    void Show(List<TargetRef> these)
+                    {
+                        if (these.Select(x => x.Object.Value).Where(x => game.State.Object(x) is { Zone: Zone.Hand }).ToImmutableList() is { Count: > 0 } held)
+                            game.Emit(new Revealed(held));
+                    }
                     // "Behold three elementals": that many different ones.
                     var wanted = Math.Min(candidates.Count, BeholdCount(beheld, ctx));
                     if (wanted > 1)
                     {
                         var several = game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, wanted, wanted)).Targets?.Where(candidates.Contains).Distinct().Take(wanted).ToList() ?? [];
                         several.AddRange(candidates.Except(several).Take(wanted - several.Count));
+                        Show(several);
                         ctx = ctx with { Last = [.. several], Affected = [.. several] };
                         break;
                     }
                     var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
+                    Show([chosen]);
                     ctx = ctx with { Last = [chosen], Affected = [chosen] };
                     break;
                 }
