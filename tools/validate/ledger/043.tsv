@@ -33,7 +33,7 @@ Exterminatus	ok	Exterminatus_destroys_even_the_indestructible_of_the_opponent
 Barge In	ok	Barge_In_helps_an_attacker_and_lets_those_who_are_not_Human_trample	
 Psychotic Fury	ok	Psychotic_Fury_needs_a_multicolored_creature_and_draws	
 Past in Flames	fixed	Past_in_Flames_gives_flashback_to_the_spells_in_your_graveyard Past_in_Flames_flashes_back_itself_and_lasts_a_turn	engine: x of a spell given flashback at its mana cost could not be chosen; mended by 051
-The Crowd Goes Wild	ok	The_Crowd_Goes_Wild_supports_x_and_lets_all_with_counters_trample	
+The Crowd Goes Wild	ok	The_Crowd_Goes_Wild_supports_x_and_lets_all_with_counters_trample	assist not played: only the opponent could pay, and the engine never asks them
 Prismatic Boon	ok	Protection_from_the_chosen_color	
 Brave the Elements	ok	Protection_from_the_chosen_color	
 Stave Off	ok	Protection_from_the_chosen_color	

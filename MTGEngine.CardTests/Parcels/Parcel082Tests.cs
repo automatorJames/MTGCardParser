@@ -1410,6 +1410,7 @@ public sealed class Parcel082Tests : CardPlay
     {
         var game = Start(null, new Do(yes: false, few: true));
         var it = Cast(game, "Woebringer Demon");
+        Assert.True(Has(game, it, "Flying"));
         if (foe) Put(game, Creature("Foe"), P1);
         Begin(game, Step.Upkeep, new PlayerId(turn));
         Assert.Equal((zone, foe ? 1 : 0), (In(game, it), game.P1().Graveyard.Count));

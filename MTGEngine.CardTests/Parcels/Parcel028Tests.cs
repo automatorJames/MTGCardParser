@@ -685,7 +685,7 @@ public sealed class Parcel028Tests : CardPlay
         Ready(game);
         Top(game, mine == "Junk" ? Junk : Named(mine)); Top(game, theirs == "Junk" ? Junk : Named(theirs), P1);
         Fight(game, [siren]);
-        Assert.Equal((maps, 1, 1, 18), (On(game, "Map"), Hand(game), Hand(game, P1), Life(game, P1)));
+        Assert.Equal((maps, 1, 1, 18, true), (On(game, "Map"), Hand(game), Hand(game, P1), Life(game, P1), Has(game, siren, "Flying")));
         Assert.Equal((mine, theirs), (Names(game, game.P0().Hand), Names(game, game.P1().Hand)));
         if (maps == 0) return;
         Begin(game, Step.Main2);

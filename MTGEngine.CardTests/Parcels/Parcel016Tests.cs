@@ -1228,6 +1228,21 @@ public sealed class Parcel016Tests : CardPlay
     }
 
     [Theory]
+    [InlineData("Goblin Smuggler", true)]
+    [InlineData("Deserter's Disciple", false)]
+    public void Goblin_Smuggler_helps_on_the_turn_it_comes_and_Deserters_Disciple_waits(string name, bool atOnce)
+    {
+        var game = Start(new Do("Mine"));
+        Mine(game, 2, 2);
+        var it = Cast(game, name);
+        Assert.Equal(atOnce, Offered(game, it, "", "be blocked"));
+        Next(game, P1);
+        Next(game, P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Assert.True(Offered(game, it, "", "be blocked"));
+    }
+
+    [Theory]
     [InlineData("Jhessian Balmgiver", "Foe Mine Big Jhessian Balmgiver")]
     [InlineData("Merfolk Sovereign", "Merfolk Sovereign")]
     [InlineData("Goblin Smuggler", "Foe Mine")]

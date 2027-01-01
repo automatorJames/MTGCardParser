@@ -7,7 +7,7 @@ Consume the Meek	ok	All_of_the_kind_are_destroyed_and_the_rest_stay What_cant_be
 Bloodchief's Thirst	ok	One_permanent_of_the_kind_is_removed Bloodchiefs_Thirst_kicked_destroys_any_creature_or_planeswalker_instead	
 Meltdown	ok	All_of_the_kind_are_destroyed_and_the_rest_stay	
 Puncturing Light	ok	A_creature_in_the_fight_is_destroyed	
-Gang Up	ok	Gang_Up_takes_a_creature_with_power_x_or_less	
+Gang Up	ok	Gang_Up_takes_a_creature_with_power_x_or_less	assist not played: only the opponent could pay, and the engine never asks them
 Citywide Bust	ok	All_of_the_kind_are_destroyed_and_the_rest_stay	
 Collar the Culprit	ok	One_permanent_of_the_kind_is_removed	
 Strangling Soot	ok	One_permanent_of_the_kind_is_removed Strangling_Soot_comes_back_for_six_mana	
@@ -63,7 +63,7 @@ Recurring Insight	ok	Recurring_Insight_draws_for_their_hand_and_rebounds_once
 One with the Machine	ok	The_greatest_mana_value_of_yours_is_drawn	
 Rishkar's Expertise	ok	Rishkars_Expertise_draws_for_the_greatest_power_and_casts_a_spell_for_free	
 Traverse Eternity	ok	The_greatest_mana_value_of_yours_is_drawn Traverse_Eternity_counts_a_saga	
-Huddle Up	ok	Huddle_Up_needs_two_different_players	
+Huddle Up	ok	Huddle_Up_needs_two_different_players	assist not played: only the opponent could pay, and the engine never asks them
 Donatello's Science Lesson	ok	Donatellos_Science_Lesson_taps_and_draws_as_far_as_wanted	
 Bargain	ok	Bargain_gives_them_a_card_and_you_seven_life	
 Visions of Duplicity	ok	Visions_of_Duplicity_wants_two_creatures_you_dont_control_and_swaps_nothing_between_one_player	

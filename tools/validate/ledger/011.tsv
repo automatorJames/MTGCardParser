@@ -133,5 +133,5 @@ Panacea	ok	The_next_damage_to_you_is_prevented_once Damage_to_a_creature_is_prev
 Conclave Guildmage	ok	Conclave_Guildmage_gives_trample_and_makes_a_Knight	
 Paragon of Eternal Wilds	ok	Paragon_of_Eternal_Wilds_leads_other_green_creatures	
 Ravenous Robots	ok	Ravenous_Robots_build_more_and_hurry_the_tokens	
-Hidden Hideout	ok	A_land_enters_tapped_or_not Hidden_Hideout_gives_lifelink_to_a_creature_with_a_counter	
+Hidden Hideout	ok	A_land_enters_tapped_or_not Hidden_Hideout_gives_lifelink_to_a_creature_with_a_counter	without a commander its first ability makes no mana (Commander)
 Lord of the Accursed	ok	Lord_of_the_Accursed_makes_all_Zombies_menacing	

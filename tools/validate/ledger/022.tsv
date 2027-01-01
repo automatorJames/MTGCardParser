@@ -15,7 +15,7 @@ Havi, the All-Father	ok	Havi_is_indestructible_with_four_historic_cards_in_the_g
 Circle of the Land Druid	ok	Circle_of_the_Land_Druid_may_mill_four_and_finds_a_land_as_it_dies	
 Sefris of the Hidden Ways	ok	Sefris_ventures_once_a_turn_for_creature_cards_put_into_the_graveyard Sefris_raises_a_creature_when_a_dungeon_is_completed	
 Red XIII, Proud Warrior	ok	Red_XIII_brings_back_an_aura_or_equipment Red_XIII_gives_modified_creatures_vigilance_and_trample	
-Vincent, Vengeful Atoner	ok	Vincent_grows_by_the_hits_of_his_friends_and_burns_no_one_twice	
+Vincent, Vengeful Atoner	ok	Vincent_grows_by_the_hits_of_his_friends_and_burns_no_one_twice	"each other opponent" needs a third player: played only that the one opponent is hurt once
 Viv Vision, Teen Synthezoid	ok	Viv_Vision_draws_with_four_power Viv_Vision_powers_up_for_the_whole_cost_in_a_later_turn	
 Space Marine Scout	ok	Behind_on_lands_a_plains_is_found	
 Scouting Hawk	ok	Behind_on_lands_a_plains_is_found	
@@ -41,7 +41,7 @@ Shocker, Unshakable	ok	Shocker_hurts_a_creature_and_its_controller
 Sanguinary Priest	ok	Sanguinary_Priest_drinks_from_the_deaths_of_the_others	
 Screamer-Killer	ok	Screamer_Killer_screams_at_great_creature_spells	
 Knight Paladin	ok	Knight_Paladin_fires_as_it_enters_and_is_crewed	
-Amarant Coral	ok	Amarant_Coral_must_attack_and_hurts_the_one_opponent_once	
+Amarant Coral	ok	Amarant_Coral_must_attack_and_hurts_the_one_opponent_once	"each other opponent" needs a third player: played only that the one opponent is hurt once
 Zoanthrope	ok	Zoanthrope_blasts_for_x	
 Exocrine	ok	Exocrine_shells_everyone_but_itself	
 Manticore	ok	Manticore_kills_a_hurt_creature_of_theirs	

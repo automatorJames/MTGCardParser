@@ -660,12 +660,13 @@ public sealed class Parcel055Tests : CardPlay
     }
 
     [Theory]
-    [InlineData("Sickle Dancer", true)]
-    [InlineData("Prodigal Sorcerer", false)]
-    public void Aurora_Champion_taps_a_creature_beside_another_warrior(string beside, bool taps)
+    [InlineData("Sickle Dancer", 0, true)]
+    [InlineData("Prodigal Sorcerer", 0, false)]
+    [InlineData("Sickle Dancer", 1, false)]
+    public void Aurora_Champion_taps_a_creature_beside_another_warrior(string beside, int whose, bool taps)
     {
-        var game = Start();
-        Put(game, beside);
+        var game = Start(new Do("Test Bear"));
+        Put(game, beside, new PlayerId(whose));
         var foe = Put(game, Bear, P1);
         var champion = Cast(game, "Aurora Champion");
         Attack(game, champion);

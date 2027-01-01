@@ -1782,6 +1782,31 @@ public sealed class Parcel020Tests : CardPlay
     }
 
     [Theory]
+    [InlineData("Errant and Giada")]
+    [InlineData("Glarb, Calamity's Augur")]
+    [InlineData("Madame Web, Clairvoyant")]
+    [InlineData("Mystic Forge")]
+    [InlineData("Traveling Chocobo")]
+    public void You_see_the_top_card_of_your_library_while_you_have_it(string name)
+    {
+        var game = Start();
+        var theirs = Top(game, Creature("Theirs"), P1);
+        ObjectId[] cards = [Top(game, Creature("Third")), Top(game, Creature("Second")), Top(game, Creature("First")), theirs];
+        string Seen(PlayerId by) => string.Join(",", cards.Select(game.State.Object).Where(x => x.Zone == Zone.Library && x.IsKnownTo(by)).Select(x => x.Card.Name));
+        Settle(game);
+        Assert.Equal("", Seen(P0));
+        var it = Enter(game, name);
+        Assert.Equal(("First", ""), (Seen(P0), Seen(P1)));
+        game.MoveToZone(cards[2], Zone.Hand);
+        Settle(game);
+        Assert.Equal(("Second", ""), (Seen(P0), Seen(P1)));
+        Dies(game, it);
+        game.MoveToZone(cards[1], Zone.Hand);
+        Settle(game);
+        Assert.Equal(("", ""), (Seen(P0), Seen(P1)));
+    }
+
+    [Theory]
     [InlineData("Traveling Chocobo", "Forest,Storm Crow", "Llanowar Elves,Lightning Bolt")]
     [InlineData("Glarb, Calamity's Augur", "Forest,Serra Angel,Contact Other Plane", "Storm Crow,Lightning Bolt,Cancel")]
     [InlineData("Madame Web, Clairvoyant", "Giant Spider,Lightning Bolt,Sol Ring", "Forest,Serra Angel,Ornithopter")]
