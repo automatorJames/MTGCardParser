@@ -6023,6 +6023,16 @@ public static class Interpreter
                 }, ctx);
             }
 
+            // "Put up to four target basic land cards from a player's graveyard on top of their library. That player draws a card …" (Lodestone
+            // Bauble) with none of them: a player is chosen all the same.
+            case Delayed { Effect: Draw { Player: Reference { Binding: null, Text: "that player" } } draws } untold
+                when ctx.TriggerSubject is null && ctx.Affected is { Count: 0 } && ctx.TargetsBySelector.Values.All(x => x.Count == 0):
+            {
+                var players = state.PlayersInGame.Select(TargetRef.Of).ToImmutableList();
+                var drawer = game.Decide(new ChooseTargets(ctx.Controller, "Choose the player who draws the card", players, 1, 1, ctx.Source)).FirstOffered(players, TargetRef.Of(ctx.Controller));
+                return Execute(untold with { Effect = draws with { Player = new PinnedTargets([drawer]) } }, ctx);
+            }
+
             case Delayed delayed:
             {
                 delayed = delayed with { When = DamagedThisWay.Fixed(delayed.When, ctx) };
