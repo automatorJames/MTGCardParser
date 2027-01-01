@@ -152,6 +152,8 @@ public static class Interpreter
         Mill => "MilledThisWay",
         Destroy => "DestroyedThisWay",
         Tap => "TappedThisWay",
+        // "Put that pile into your hand and the other into your graveyard. Create a … token, then … for each card put into your graveyard this way".
+        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Rest }, To.Zone: nameof(Zone.Graveyard) } => "PutIntoAGraveyardThisWay",
         // "Search its controller's graveyard, hand, and library for any number of cards … and exile them" (The End).
         SearchLibrary { Ending: Exile } => "ExiledThisWay",
         // "Each player exiles all cards from their hand …": what they all did (Magus of the Jar gave back the cards discarded instead).
@@ -5006,6 +5008,16 @@ public static class Interpreter
             {
                 foreach (var item in Resolver.Objects(voted, ctx).Select(TargetRef.Of).ToList())
                     ctx = Execute(forEachVoted.Effect, ctx with { Last = [item], TriggerSubject = item }) with { TriggerSubject = ctx.TriggerSubject };
+                return ctx;
+            }
+
+            // "Create a 0/0 … token with flying, then put a +1/+1 counter on it for each card put into your graveyard this way" (Intrude on
+            // the Mind): "it" is the token just made, and not each of those cards.
+            case ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } putThere } } cardsPut, Effect: PutCounters { Objects: ObjectSelector { Quantifier: Quantifier.Those } } countersEach }
+                when putThere.Any(q => q.Quality == "PutIntoAGraveyardThisWay") && ctx.Last is { Count: > 0 } madeNow && madeNow.All(x => x.IsObject && state.Object(x.Object.Value) is { IsToken: true, Zone: Zone.Battlefield }):
+            {
+                for (var left = Quantities.Evaluate(cardsPut, ctx) ?? 0; left > 0; left--)
+                    Execute(countersEach, ctx with { Last = madeNow, Affected = madeNow });
                 return ctx;
             }
 
