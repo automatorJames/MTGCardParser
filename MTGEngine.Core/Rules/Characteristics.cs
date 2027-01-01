@@ -663,7 +663,11 @@ public sealed record Characteristics(
             {
                 foreach (var named in KeywordAbilities.NamesOf(keyword))
                     keywords.Add(named);
-                abilities.AddRange(Game.GrantedAbilities(keyword));
+                // ("Each artifact creature card in your graveyard gains unearth {3} until end of turn", Ghost Ark: what gives it for a while holds what it does already.)
+                var does = Game.GrantedAbilities(keyword);
+                if (does.Count > 0 && state.Temporary.Any(x => x.Target == obj.Id && x.Abilities is { } held && held.Any(a => ReferenceEquals(a, does[0])) && x.ActiveIn(state)))
+                    continue;
+                abilities.AddRange(does);
             }
 
         // "Can block an additional creature" is cumulative: two of them let it block three (Brave the Sands' rulings).
