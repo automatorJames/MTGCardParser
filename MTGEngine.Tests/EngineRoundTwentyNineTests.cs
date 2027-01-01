@@ -259,7 +259,9 @@ public sealed class EngineRoundTwentyNineTests
         Assert.True(horn.Card.IsArtifact);
         Assert.False(Characteristics.Of(game.State, horn).IsCreature);
         Assert.Equal(5, horn.Card.ManaCost.ManaValue);
-        Assert.False(game.Transform(card));
+        // It turns over if told to, since the rules of Marvel's Spider-Man (the rulings of Gwen Stacy).
+        Assert.True(game.Transform(card));
+        Assert.True(Characteristics.Of(game.State, game.State.Object(card)).IsCreature);
 
         game.Destroy(card);
         Assert.Equal("Birgi, God of Storytelling // Harnfel, Horn of Bounty", game.State.Object(card).Card.Name);
