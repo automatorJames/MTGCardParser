@@ -925,7 +925,10 @@ public sealed record CardDefinition(
             {
                 case StaticAbility { Effect: Pump { Keywords: [var gained] } pump, While: HasKeywordsCondition { Keywords: [var had] } has } model when Normalize(gained.Keyword) == Normalize(had):
                     list.RemoveAt(i);
-                    list.InsertRange(i, keywords.Select(k => model with { Effect = pump with { Keywords = [k] }, While = has with { Keywords = [k.Keyword] } }));
+                    // (Hexproof and protection come as what the card has them from: Eater of Virtue, Urborg Scavengers.)
+                    list.InsertRange(i, keywords.Select(k => Normalize(k.Keyword) is "Hexproof" or "Protection" && has.Object is ObjectSelector lenders
+                        ? model with { Effect = new SharesKeywords(pump.Objects, lenders with { Quantifier = Quantifier.All }, [Normalize(k.Keyword)]), While = null }
+                        : model with { Effect = pump with { Keywords = [k] }, While = has with { Keywords = [k.Keyword] } }));
                     break;
                 case TriggeredAbility { Effect: Conditional { If: Controls { Objects: ObjectSelector { Filter.With: [HasKeywords { Keywords: [var had], Negated: false } having] } controlled } controls, Then: Pump { Keywords: [var gained] } pump, Else: null } conditional } trigger
                     when Normalize(gained.Keyword) == Normalize(had):

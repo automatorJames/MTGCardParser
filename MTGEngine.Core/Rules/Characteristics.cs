@@ -90,6 +90,11 @@ public sealed record Characteristics(
         "firststrike", "doublestrike",
     };
 
+    /// <summary>A counter of hexproof from a quality ("hexproof from Black") is a keyword counter too (122.1b).</summary>
+    public const string HexproofFromCounter = "hexproof from ";
+
+    public static bool IsKeywordCounter(string kind) => KeywordCounters.Contains(kind) || kind.StartsWith(HexproofFromCounter, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>What a counter of this kind adds to power and toughness ("+1/+1", "-0/-1", "+2/+0"), or null for other kinds.</summary>
     public static (int Power, int Toughness)? StatCounter(string kind) => _statCounters.GetOrAdd(kind, static k =>
         System.Text.RegularExpressions.Regex.Match(k, @"^([+-]\d+)/([+-]\d+)$") is { Success: true } m
@@ -646,7 +651,7 @@ public sealed record Characteristics(
             }
             // "Put a flying counter on it": a permanent has the keyword of a keyword counter on it, from when it was put
             // (with the other abilities given and taken, below).
-            else if (count > 0 && KeywordCounters.Contains(kind))
+            else if (count > 0 && IsKeywordCounter(kind))
                 counted.Add((obj.CounterStamps?.GetValueOrDefault(kind) ?? 0, kind.ToLowerInvariant() switch { "firststrike" => "FirstStrike", "doublestrike" => "DoubleStrike", _ => CardDefinition.Normalize(kind) }));
 
         // "Each creature card in your graveyard has unearth {2}{b}": what permanents give a card where it is.
@@ -783,6 +788,7 @@ public sealed record Characteristics(
                     foreach (var id in Resolver.Objects(shares.From, EffectContext.Snapshot(state, source.Controller, source.Id)))
                         if (id != obj.Id && state.Object(id) is { } from)
                             foreach (var named in from.Card.Keywords.Where(k => shares.Keywords.Any(wanted => k == wanted
+                                || wanted == "Hexproof" && k.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)
                                 || wanted == "Landwalk" && k.EndsWith("walk", StringComparison.Ordinal) || wanted == "Protection" && k.StartsWith("ProtectionFrom", StringComparison.Ordinal))))
                             {
                                 keywords.Add(named);

@@ -194,7 +194,9 @@ public sealed class EngineRoundOneHundredOneTests
     {
         // Urborg Scavengers: "this creature has flying as long as a card exiled with it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance."
         var scavengers = Cards.Named("Urborg Scavengers");
-        Assert.Equal(12, scavengers.Abilities.Count(x => x is StaticAbility { Effect: Pump { Keywords.Count: 1 }, While: HasKeywordsCondition }));
+        // (Hexproof is handed on as what the exiled card has it from, so it is read from that card: eleven and that one.)
+        Assert.Equal(11, scavengers.Abilities.Count(x => x is StaticAbility { Effect: Pump { Keywords.Count: 1 }, While: HasKeywordsCondition }));
+        Assert.Single(scavengers.Abilities, x => x is StaticAbility { Effect: SharesKeywords { Keywords: ["Hexproof"] } });
         Assert.DoesNotContain(scavengers.Abilities, x => x is StaticAbility { Effect: SameIsTrueFor });
 
         // Thunderous Orator: "whenever this creature attacks, it gains flying until end of turn if you control a creature with flying. the same is true for first strike, double strike, deathtouch, indestructible, lifelink, menace, and trample."

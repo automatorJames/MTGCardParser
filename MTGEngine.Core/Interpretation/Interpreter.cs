@@ -952,7 +952,7 @@ public static class Interpreter
                     // (Declined, "that card" is still the one revealed.)
                     return game.LastOptionalTaken ? mayDone : ctx;
                 }
-                return holds.Value ? Execute(conditional.Then, ctx) : Execute(conditional.Else, ctx);
+                return holds.Value ? Execute(KeywordVariants.Then(conditional, ctx), ctx) : Execute(conditional.Else, ctx);
             }
 
             case Otherwise otherwise:

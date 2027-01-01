@@ -718,7 +718,7 @@ public static class Reducer
                 if (counters.Delta > 0 && obj.Zone == Zone.Battlefield && CounterLimit(obj, counters.Kind) is int most && amount > most)
                     amount = Math.Max(most, obj.CountersOf(counters.Kind));
                 // A keyword counter put on a permanent gives it the keyword from then on: its timestamp is when it was put (613.7).
-                if (counters.Delta > 0 && Characteristics.KeywordCounters.Contains(counters.Kind))
+                if (counters.Delta > 0 && Characteristics.IsKeywordCounter(counters.Kind))
                 {
                     state = state with { Clock = state.Clock + 1 };
                     obj = obj with { CounterStamps = (obj.CounterStamps ?? ImmutableDictionary<string, int>.Empty).SetItem(counters.Kind, state.Clock) };
