@@ -600,6 +600,13 @@ public static class ManaPayment
                         continue;
                     effect = per with { Options = [each with { Symbols = [.. Enumerable.Repeat(each.Symbols, n).SelectMany(x => x)] }] };
                 }
+                // "For each color among permanents you control, add one mana of that color" (Bloom Tender, Faeburrow Elder): those colors together.
+                if (effect is ForEachOf { Count: DistinctCount { Aspect: "Color" or "Colors", Among: { } among }, Effect: AddMana { Options: [ManaChoice { Choice: "ThatColor", Count: null or Fixed { Value: 1 } }] } ofEach })
+                {
+                    if (Quantities.ColorsAmong(among, EffectContext.Snapshot(state, player, obj.Id)).ToList() is not { Count: > 0 } there)
+                        continue;
+                    effect = ofEach with { Options = [new ManaAmount([.. there.Select(x => $"{{{ManaCost.Symbol(x)}}}")])] };
+                }
                 // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower): the mana
                 // the condition gives now.
                 if (effect is Sequence { Steps: [AddMana baseMana, Conditional { Then: Instead { Effect: AddMana insteadMana } } cond] })
