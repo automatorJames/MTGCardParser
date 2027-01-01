@@ -5580,7 +5580,7 @@ public sealed partial class Game
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
             var silencers = TriggerSilencers(evt, before, after);
             var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before, lookBack).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
-                .Where(x => !KeywordSilenced(x, after)).Where(x => !manaTriggered.Contains(evt) || !ManaPayment.IsManaTrigger(x.Ability))
+                .Where(x => !KeywordSilenced(x, after) && !LeftWithIt(x, pending, at)).Where(x => !manaTriggered.Contains(evt) || !ManaPayment.IsManaTrigger(x.Ability))
                 // (Sacrificed or destroyed, it is about to go to its graveyard: "put that card onto the battlefield" is the card there,
                 // It That Betrays and Tergrid, who left everything where it was.)
                 .Select(x => evt is not (Sacrificed or Destroyed) && x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x)
