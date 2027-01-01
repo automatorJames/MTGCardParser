@@ -2764,6 +2764,9 @@ public sealed partial class Game
             // "Pay 3 life for each velocity counter on this enchantment" (Tornado): that many times.
             else if (flat[i] is ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: var life } }, PerEach: { } times } } && source is not null)
                 flat[i] = new PayLife(new Fixed(life * Math.Max(0, Quantities.Evaluate(times, EffectContext.Snapshot(State, player, source.Id)) ?? 0)));
+            // "Pay {1} for each +1/+1 counter on this creature" (Skeleton Scavengers): it was offered for a single {1}.
+            else if (flat[i] is ActionCost { Action: PayCost { Cost: PayMana manaEach, PerEach: { } manaTimes } } && source is not null)
+                flat[i] = manaEach with { Symbols = [.. Enumerable.Repeat(manaEach.Symbols, Math.Max(0, Quantities.Evaluate(manaTimes, EffectContext.Snapshot(State, player, source.Id)) ?? 0)).SelectMany(x => x).DefaultIfEmpty("{0}")] };
             else if (flat[i] is PayGenericMana generic && source is not null)
                 flat[i] = new PayMana([$"{{{Math.Max(0, Quantities.Evaluate(generic.Amount, EffectContext.Snapshot(State, player, source.Id)) ?? 0)}}}"]);
         return flat.Any(x => x is DiscardThis { Cycling: true }) && KeywordCostOffered(player, "Cycling") is PayMana { Symbols: ["{0}"] }
