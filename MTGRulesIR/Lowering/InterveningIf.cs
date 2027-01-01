@@ -20,7 +20,7 @@ public static class InterveningIf
     {
         if (string.IsNullOrEmpty(text) || !_intervening.IsMatch(text.Trim()))
             return abilities;
-        return abilities.Select(Lift).Select(Recheck).Select(AsItDied).ToList();
+        return abilities.Select(Lift).Select(Recheck).Select(OfTheWhole).Select(AsItDied).ToList();
     }
 
     /// <summary>"When this creature dies, if it's not a spirit, …": of what it was as it died, and not of the card in the graveyard.</summary>
@@ -56,6 +56,19 @@ public static class InterveningIf
         LabeledAbility labeled => labeled with { Ability = Recheck(labeled.Ability) },
         FlavorAbility flavor => flavor with { Ability = Recheck(flavor.Ability) },
         TriggeredAbility { If: { } condition, Effect: { } effect } triggered when MayChange(condition) && !LedBy(condition, effect) => triggered with { Effect = new Conditional(condition, effect) },
+        _ => ability,
+    };
+
+    /// <summary>
+    /// "At the beginning of your second main phase, if this creature is tapped, draw a card if you control a glimmer creature. If you don't
+    /// control one, create …" (Glimmer Seeker): the condition is asked again of all the ability does, and not of its first sentence alone.
+    /// </summary>
+    static Ability OfTheWhole(Ability ability) => ability switch
+    {
+        LabeledAbility labeled => labeled with { Ability = OfTheWhole(labeled.Ability) },
+        FlavorAbility flavor => flavor with { Ability = OfTheWhole(flavor.Ability) },
+        TriggeredAbility { If: { } condition, Effect: Sequence { Steps: [Conditional { Else: null } first, _, ..] steps } } triggered when (MayChange(condition) || condition is ObjectIs { Tense: "Is" }) && Halves.Same(condition, first.If)
+            => triggered with { Effect = new Conditional(condition, new Sequence([first.Then, .. steps.Skip(1)])) },
         _ => ability,
     };
 
