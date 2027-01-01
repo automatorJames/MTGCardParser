@@ -536,6 +536,8 @@ public sealed class CorpusLowering
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // "For each opponent, … target creature card from that player's graveyard" (ThatPlayersGraveyard).
         abilities = ThatPlayersGraveyard.Restore(abilities);
+        // "Each opponent exiles a creature with the greatest power among creatures that player controls" (OneOfTheirStrongest).
+        abilities = OneOfTheirStrongest.Restore(abilities);
         // "Clash with an opponent. … Otherwise, that player gains control" (ClashedWith).
         abilities = ClashedWith.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever a Mountain you control enters, if you control at least five other Mountains": than that one (OthersThanTheOneEntering).
