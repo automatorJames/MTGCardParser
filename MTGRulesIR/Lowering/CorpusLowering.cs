@@ -231,7 +231,7 @@ public sealed class CorpusLowering
                         // ability all the same (Geistblast's "{2}{u}, exile this card from your graveyard: copy target instant or
                         // sorcery spell you control. You may choose new targets for the copy" asked about a copy as it resolved).
                         if (ability is SpellAbility sentence && abilities.Count > 0 && reminders[^1] == reminder
-                            && abilities[^1] is ActivatedAbility or TriggeredAbility or LoyaltyAbility && Continue(abilities[^1], sentence.Effect) is { } spellCarried)
+                            && (abilities[^1] is LabeledAbility labeledBefore ? labeledBefore.Ability : abilities[^1]) is ActivatedAbility or TriggeredAbility or LoyaltyAbility && Continue(abilities[^1], sentence.Effect) is { } spellCarried)
                         {
                             ctx.Record(spellCarried, glyph);
                             abilities[^1] = spellCarried;
