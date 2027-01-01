@@ -373,10 +373,8 @@ public static partial class Triggers
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } buried && before.Object(buried.Object) is { } corpse && Characteristics.Of(before, corpse).IsCreature)
             foreach (var card in after.Player(corpse.Owner).Graveyard.Select(after.Object).Where(x => x is not null && x.Id != buried.Object && x.Card.Keywords.Contains("Recover")).ToList())
-                if (Game.KeywordCost(card.Card, "Recover") is PayMana recover)
-                    yield return new PendingTrigger(card, new TriggeredAbility(new NamedEvent("Recover"), new Sequence([
-                        new Optional(new PayCost(recover), new PlayerSelector(PlayerKind.You)),
-                        new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "Did"), new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Hand))), new Exile(new Self()))])), null, card.Owner);
+                if (Game.RecoverFor(card.Card) is { } recover)
+                    yield return new PendingTrigger(card, recover, null, card.Owner);
 
         // Suspend's upkeep and last-counter triggers, from the suspended card in exile.
         foreach (var suspended in Game.SuspendTriggers(evt, after, before))

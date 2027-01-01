@@ -2631,6 +2631,7 @@ public sealed partial class Game
         TapSelf => "{T}",
         UntapSelf => "{Q}",
         PayLife { Amount: Fixed { Value: var life } } => $"pay {life} life",
+        PayLife { Amount: Scaled { Base: LifeTotal { Player: PlayerSelector { Kind: PlayerKind.You } }, Factor: "Half", Rounding: var rounding } } => $"pay half your life{(rounding is null ? "" : $", rounded {rounding.ToLowerInvariant()}")}",
         // "Cycling—pay 2 life" (Street Wraith read "Cycling paycost"): the cost the action pays.
         ActionCost { Action: PayCost { Cost: var wrapped } } => CostText(wrapped),
         ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector { Filter: var filter } } } =>

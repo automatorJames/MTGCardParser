@@ -750,7 +750,7 @@ public static class Interpreter
                             logged = $"{logged} ({string.Join(", ", shown)})";
                     }
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
-                    var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
+                    var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed or Scaled { Base: LifeTotal } } payLife } ? Math.Max(0, Quantities.Evaluate(payLife.Amount, ctx) ?? 0) : 0;
                     // ("May discard up to two cards" likewise: the discard chooses from none.)
                     // (And "you may pay {2}{r} any number of times", Bloodthirsty Adversary: each payment is asked, so the "may" was
                     // asked twice, once more after declining.)
