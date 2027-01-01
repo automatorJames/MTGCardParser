@@ -7584,6 +7584,9 @@ public static class Interpreter
         // "Discard a card, then draw …", "sacrifice a permanent, then draw …": told apart by what they begin with.
         if (labels.Distinct().Count() == 1 && options.All(x => x is Sequence { Steps.Count: > 0 }))
             labels = options.Select(x => Describe(((Sequence)x).Steps[0])).ToImmutableList();
+        // ("Choose an order for artifacts, creatures, and lands", Rite of Ruin: each order read out to its end.)
+        if (options.Count > 2 && labels.Distinct().Count() < options.Count && options.All(x => x is Sequence { Steps: { Count: > 1 } acts } && acts.All(y => y is Sacrifice)))
+            labels = options.Select(x => string.Join(", then ", ((Sequence)x).Steps.Select(Describe))).ToImmutableList();
         if (labels.Distinct().Count() == 1 && options.All(x => x is Exile { Objects: ObjectSelector }))
             labels = options.Select(x => ((ObjectSelector)((Exile)x).Objects).Filter?.Zone?.Zone is { } from && from != nameof(Zone.Battlefield) ? $"Exile a card from your {from.ToLowerInvariant()}" : "Exile a permanent").ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
