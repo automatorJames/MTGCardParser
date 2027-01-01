@@ -250,8 +250,8 @@ public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int 
 /// "You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats,
 /// or with <paramref name="Attackers"/>, the attackers ("you choose which creatures attack this turn").
 /// </summary>
-/// <remarks>How: "RandomPiles" (Game.RandomPiles) for blocks declared by piles assigned at random instead.</remarks>
-public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false, string How = null);
+/// <remarks>How: "RandomPiles" (Game.RandomPiles) for blocks declared by piles assigned at random instead. Combat: the one combat of the turn it is for, counted from 1; null for all.</remarks>
+public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false, string How = null, int? Combat = null);
 
 // Controller: whose ability or spell exiled it ("if it was exiled by an ability you controlled").
 // By: the player who exiled the card where the effect names one ("that player exiles the top card of one of their opponents' libraries").

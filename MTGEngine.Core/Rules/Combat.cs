@@ -141,7 +141,7 @@ public sealed partial class Game
     /// </summary>
     PlayerId BlockChooser(PlayerId defender)
     {
-        if (State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && !x.Attackers && x.How is null) is { } chosen)
+        if (State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && !x.Attackers && x.How is null && (x.Combat is null || x.Combat == CombatsBegun(State))) is { } chosen)
             return chosen.Chooser;
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
             if (effect is ChooseBlocks { Duration: null } standing

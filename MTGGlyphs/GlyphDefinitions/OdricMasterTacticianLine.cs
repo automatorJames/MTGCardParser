@@ -10,7 +10,7 @@ public class OdricMasterTacticianLine : Glyph, ICardSpecific
     // You declare the blocks this combat.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["Attacks"]),
-        new Ir.ChooseBlocks(You, new Ir.ThisTurn()),
+        new Ir.ChooseBlocks(You, new Ir.ThisTurn("Combat")),
         new Ir.CountCondition(
             new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], [CombatState.Attacking]), Other: true),
             Ir.Comparison.GreaterOrEqual,

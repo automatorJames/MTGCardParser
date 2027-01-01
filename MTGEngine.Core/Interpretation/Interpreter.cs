@@ -4114,7 +4114,7 @@ public static class Interpreter
                 return ctx;
             }
             case ChooseBlocks chooseBlocks:
-                return ChooseBlocksFor(chooseBlocks.Chooser, false, ctx);
+                return ChooseBlocksFor(chooseBlocks.Chooser, false, ctx, chooseBlocks.Duration is ThisTurn { Period: "Combat" });
 
             case ChooseAttacks chooseAttacks:
                 return ChooseBlocksFor(chooseAttacks.Chooser, true, ctx);
@@ -7832,12 +7832,12 @@ public static class Interpreter
 
     /// <summary>
     /// "You choose which creatures block this combat" ("... attack this turn"): the chooser declares the blocks (the attackers) in
-    /// this turn's combats (Game.BlockChooser, Game.DeclareAttackers).
+    /// this turn's combats, or in this combat alone (Game.BlockChooser, Game.DeclareAttackers).
     /// </summary>
-    static EffectContext ChooseBlocksFor(Selector chooserSelector, bool attackers, EffectContext ctx)
+    static EffectContext ChooseBlocksFor(Selector chooserSelector, bool attackers, EffectContext ctx, bool thisCombat = false)
     {
         var chooser = Resolver.Players(chooserSelector, ctx).FirstOrDefault(ctx.Controller);
-        ctx.Game.Emit(new BlockChooserSet(new BlockChoice(chooser, ctx.State.Turn, attackers)));
+        ctx.Game.Emit(new BlockChooserSet(new BlockChoice(chooser, ctx.State.Turn, attackers, Combat: thisCombat ? Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1) : null)));
         return ctx;
     }
 

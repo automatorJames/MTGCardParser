@@ -32,7 +32,7 @@ public sealed partial class Lowerer
         Rule<G.ChooseCombatants>((g, ctx) => g.Action switch
         {
             G.CombatAction.Attack when !g.HowTheyBlock => new ChooseAttacks(Actor(ctx), new ThisTurn()),
-            G.CombatAction.Block when g.HowTheyBlock => new ChooseBlocks(Actor(ctx), new ThisTurn()),
+            G.CombatAction.Block when g.HowTheyBlock => new ChooseBlocks(Actor(ctx), new ThisTurn(ctx.TextOf(g)?.Contains("this combat") == true ? "Combat" : "Turn")),
             _ => Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ChooseCombatants)),
         });
         // "Gains landwalk of the chosen type", "snow landwalk of the chosen type".
