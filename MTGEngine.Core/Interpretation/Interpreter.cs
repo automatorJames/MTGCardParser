@@ -847,10 +847,16 @@ public static class Interpreter
                     game.NoFlip |= FlipsCoin(optional.Effect);
                     // "May put a creature card from among them onto the battlefield, then puts the rest into their graveyard": declined,
                     // the rest is all of them.
-                    if (optional.Effect is ChangeZone { Objects: ObjectSelector { Filter.With: { } among } }
+                    // ("You may exile one of those cards. Put the rest on the bottom" (Nahiri's Warcrafting) likewise.)
+                    if ((optional.Effect switch { ChangeZone moved => moved.Objects, Exile exiled => exiled.Objects, _ => null }) is ObjectSelector { Filter.With: { } among }
                         && among.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } pool })
+                    {
                         ctx = ctx with { Rest = pool is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left ? left : Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
                             : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
+                        // (Finding out whether there was one to offer had noted the cards that don't fit as the rest: Gather the Pack.)
+                        if (ctx.Bindings?.ContainsKey("#rest") == true)
+                            ctx.Binds["#rest"] = ctx.Rest;
+                    }
                     // "You may cast a spell … from among cards revealed this way without paying its mana cost" (Sunbird's Invocation): likewise.
                     if (ctx.Rest is null && !ctx.Binds.ContainsKey("#looked")
                         && optional.Effect is PlayCard { Card: ObjectSelector { Filter.Qualifiers: { } fromThem } } && fromThem.Any(x => x.Vocabulary == "FromAmongCards"))
