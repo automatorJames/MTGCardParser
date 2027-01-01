@@ -892,7 +892,9 @@ public static partial class Triggers
                 // about that spell, which needs a context to be judged in.
                 // "Whenever an opponent casts a spell with the same name as a card exiled with this enchantment": the cards it's
                 // compared with are found in that context too.
-                if (filters.Count > 0 && !filters.Any(filter => filter is null || Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: JudgingPlayed(filter, after, source, spellId))))
+                if (filters.Count > 0 && !filters.Any(filter => filter is null || Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id,
+                    // "The first otter spell other than {this} you've cast this turn" (Alania, Divergent Storm): itself neither sets it off nor counts as one before.
+                    cast.Spell is ObjectSelector { Other: true } ? source.Id : null, ctx: JudgingPlayed(filter, after, source, spellId))))
                     return null;
                 // "Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it".
                 if (cast.While is { } meanwhile && Conditions.Evaluate(meanwhile, EffectContext.Snapshot(after, source.Controller, source.Id) with { Subject = TargetRef.Of(spellId) }) != true)

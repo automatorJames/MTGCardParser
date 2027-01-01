@@ -136,7 +136,9 @@ public static class Filters
             var before = casts.Take(latest < 0 ? casts.Count : latest)
                 .Count(x => (anyone || x.Item.Controller == obj.Controller) && state.AsCast(x) is { } spell
                     // Of a permanent that was a spell, every spell before it counts; of a spell, those the rest of the filter fits.
-                    && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack, Controller = x.Item.Controller, CastWith = OptionsOf(state, x) ?? spell.CastWith }, you, source, null, withStatics, ctx)));
+                    && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack, Controller = x.Item.Controller, CastWith = OptionsOf(state, x) ?? spell.CastWith }, you, source,
+                        // ("The first otter spell other than {this} you've cast this turn" (Alania): this one isn't counted.)
+                        other, withStatics, ctx)));
             return before + 1 == wanted != ordinal.Negated;
         }
 
