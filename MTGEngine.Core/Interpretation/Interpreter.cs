@@ -7119,8 +7119,8 @@ public static class Interpreter
             if (objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault() is { Player: PlayerSelector { Kind: PlayerKind.AnyOpponent } }
                 && ctx.State.OpponentsOf(ctx.Controller).FirstOrDefault(player) is var chooser && chooser != player)
                 (player, prompt) = (chooser, $"Choose what {ctx.State.Player(player).Name} gives up");
-            // "Each player secretly votes for up to one creature": or for none.
-            if (mayPass)
+            // "Each player secretly votes for up to one creature": or for none. "Sacrifice up to three Zombies" (Ravenous Rotbelly): as many as the player likes.
+            if (mayPass || objects.UpTo)
                 return (ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 0, take)).Targets ?? []).Where(candidates.Contains).Select(x => x.Object.Value).Take(take).ToImmutableList();
             var chosen = candidates.Count <= take ? candidates : ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, take, take)).Targets ?? candidates.Take(take).ToImmutableList();
             return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take).ToImmutableList();
