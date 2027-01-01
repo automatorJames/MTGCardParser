@@ -628,11 +628,17 @@ public static partial class Resolver
                     var owners = selector2.Filter.Zone.Owner is null ? [ctx.Controller] : Players(selector2.Filter.Zone.Owner, ctx);
                     var isGraveyard = selector2.Filter.Zone.Zone == nameof(Zone.Graveyard);
                     var wanted = selector2.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector2.Count, ctx) ?? 1 : 1;
+                    // "If the card a player revealed has the name they chose" (Conundrum Sphinx): the top card itself, if it has, and not the first
+                    // one further down that does.
+                    var itself = selector2.Filter.With?.Any(x => x is OfChosen) == true;
                     // "The top card of each player's library": each owner's own.
                     var ordered = owners.SelectMany(p =>
-                        (isGraveyard
+                    {
+                        var lying = isGraveyard
                             ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
-                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).Take(wanted)).ToImmutableList();
+                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse());
+                        return itself ? lying.Take(wanted).Where(matches.Contains) : lying.Where(matches.Contains).Take(wanted);
+                    }).ToImmutableList();
                     // "Exile all but the bottom card of target player's library": every card but that one, each owner's own.
                     var top = positioned.Negated
                         ? owners.SelectMany(p => (isGraveyard ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
