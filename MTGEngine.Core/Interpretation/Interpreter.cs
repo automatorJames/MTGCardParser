@@ -6272,6 +6272,9 @@ public static class Interpreter
                         var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take) { Unlike = selector.Filter?.With?.Any(x => x is Distinct) == true ? selector.Filter : null }).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
                         if (chosen.Count < least)
                             chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
+                        // "For exactly two cards … that have different names. If you do" (Burning-Rune Demon): with fewer, none are found.
+                        if (ExactlyUnlike(selector) is { } exactly && chosen.Count < exactly)
+                            continue;
                         // "Up to two basic land cards that share a land type": the first chosen, and those that share one with it.
                         if (selector.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } alike && chosen.Count > 1)
                             chosen = chosen.Where((x, i) => i == 0 || Filters.SharesAspect(state, state.Object(chosen[0].Object.Value), state.Object(x.Object.Value), alike.Aspect)).ToList();
@@ -6295,6 +6298,9 @@ public static class Interpreter
                         theirs.AddRange(chosen);
                     }
                 ctx = ctx with { Affected = found.ToImmutableList(), Last = found.Count > 0 ? found.ToImmutableList() : ctx.Last };
+                // "… if you do, reveal those cards. an opponent chooses one of them": not done, there is only the shuffle.
+                if (found.Count == 0 && search.Placement is not null && search.Wanted is [ObjectSelector only] && ExactlyUnlike(only) is not null)
+                    return search.Ending is null ? ctx : Execute(search.Ending, ctx);
                 // "Search your library for three cards and reveal them" (Intuition): what was found, shown to everyone.
                 if (search.Reveal && found.Count > 0)
                     game.Emit(new Revealed(found.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
@@ -7622,6 +7628,10 @@ public static class Interpreter
 
     /// <summary>The printed line a "you may" or "unless" came from (CardDefinition.From notes it as the card's lines are read).</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();
+
+    /// <summary>The number of "exactly two cards that have different names", which are found all or not at all.</summary>
+    static int? ExactlyUnlike(ObjectSelector wanted) =>
+        wanted is { UpTo: false, Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 and var exactly }, Filter.With: { } with } && with.Any(x => x is Distinct { Characteristic: "Name" }) ? exactly : null;
 
     /// <summary>Coins flipped for heads or tails ("if both coins come up heads", Two-Headed Giant), not to win the flip.</summary>
     internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FlipCoin, string> CalledByItsFaces = new();
