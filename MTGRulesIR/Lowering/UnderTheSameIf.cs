@@ -79,6 +79,8 @@ public static class UnderTheSameIf
     static bool GoesOn(Effect act, Effect next) => (act, next) switch
     {
         (_, Sequence { Steps: { Count: > 0 } steps }) => GoesOn(act, steps[0]),
+        // "If the exiled card is a god card, search its controller's graveyard, hand, and library …. Then that player shuffles" (Deicide).
+        (SearchLibrary, Shuffle { Player: not (null or PlayerSelector { Kind: PlayerKind.You }) }) => true,
         // "Untap that creature. It gains haste.", "it gains haste. Exile it at the beginning of the next end step.": on about the same one.
         (GainControl, Untap untap) => Named(untap.Objects),
         (CreateTokens or ChangeZone { To.Zone: "Battlefield" } or GainControl or Untap or PutCounters or Pump or BecomesAspect or Animate, _) when Changes(next) => true,
