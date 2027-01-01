@@ -11,7 +11,8 @@ namespace MTGRulesIR.Lowering;
 /// is attached to itself, so it's the token just made, the creature named before, or the card. "Sacrifice a permanent …. If you do,
 /// return the chosen card … to the battlefield and it gains '…'" (Spirit-Sister's Call): what was sacrificed gains nothing. "That
 /// player reveals the top card …. If that card is a land card, destroy that creature. Otherwise, it gets +3/+3" (Paroxysm): the
-/// creature this is attached to, not the card.
+/// creature this is attached to, not the card. "Creatures target player controls get +2/+2 until end of turn. Untap them" (Great Oak
+/// Guardian): a player isn't untapped, so it's those creatures.
 /// </summary>
 public static class ReferenceKinds
 {
@@ -73,6 +74,9 @@ public static class ReferenceKinds
             return (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Attach { Attachment: ObjectSelector { Binding: { } attached }, To: Reference { Binding: { } host, Text: "it" } } attach && host == attached
                 ? attach with { To = made ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Token", nameof(ObjectKind))]))
                     : objects.TakeWhile(x => x.Binding != attached).LastOrDefault(x => Kinds(x)?.Contains("Creature") == true) is { } creature ? new Reference(creature.Binding, "it") : about }
+                : node is Untap { Objects: Reference { Binding: { } untapped, Text: "them" } } untap && players.Contains(untapped)
+                    && objects.FirstOrDefault(x => x.Filter?.Controller?.Player is PlayerSelector { Binding: { } theirs } && theirs == untapped) is { } controlled
+                        ? untap with { Objects = new Reference(controlled.Binding, "them") }
                 : node is not Reference { Binding: { } tied, Text: { } text } reference ? node
                 : players.Contains(tied) && text is ( "it" or "its" or "it's" or "itself")
                     ? turnedUp ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))])) : about
