@@ -17,6 +17,7 @@ namespace MTGRulesIR.Lowering;
 /// Nassari): two permissions, over the cards exiled.</item>
 /// <item>"You may play lands from among those cards for as long as they remain exiled" (The Omenkeel): from exile.</item>
 /// <item>"For each of those tokens, you may attach an Equipment you control to it" (Goldwardens' Gambit, Reckless Crew): to the token.</item>
+/// <item>"When this Vehicle attacks, exile it at end of combat, then return it to the battlefield transformed" (Conqueror's Galleon): returned then too.</item>
 /// </list>
 /// </summary>
 public static class ReadAsPrinted
@@ -43,6 +44,8 @@ public static class ReadAsPrinted
             ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: "Token" }] } tokens }, Effect: Optional { Effect: Attach { To: Self, Attachment: ObjectSelector { Quantifier: Quantifier.Any } gear } attach } } =>
                 attach with { Attachment = gear with { Quantifier = Quantifier.All, Binding = null }, To = tokens, OneEach = true },
             ManaSpentRider { On: ObjectSelector { Filter: { Kinds: [{ Value: "SpellOrAbility", Vocabulary: "ObjectKind" }] } kinds } either } spent => spent with { On = either with { Filter = kinds with { Kinds = [new Term("SpellOrAbility", "StackAbilityKind")] } } },
+            Sequence { Steps: [Delayed { When: PhaseEvent, Effect: Exile { Objects: Self, Until: null } gone } later, ChangeZone { Objects: Self, To.Zone: "Battlefield" } back] } =>
+                later with { Effect = new Sequence([gone, back]) },
             Sequence { Steps: { } steps } sequence when Joined(steps) is { } joined => joined.Count == 1 ? joined[0] : sequence with { Steps = joined },
             _ => node,
         })).ToList();
