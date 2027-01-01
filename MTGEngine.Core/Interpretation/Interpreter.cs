@@ -7957,6 +7957,9 @@ public static class Interpreter
             && !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).Subtypes.Contains("Food")),
         // "You may behold a dragon" (Sarkhan, Dragon Ascendant) with none on the battlefield or in the hand: answering yes had counted as done.
         KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector beheld } => KeywordActions.Beholdable(beheld, ctx with { Controller = chooser }).Count == 0,
+        // "You may exile it and collect evidence 4": both or neither.
+        Sequence several => AllOfIt.NotAllCanBeDone(several, ctx, step => NothingToChoose(step, ctx, chooser) || !ExiledInFull(step, ctx)
+            || step is Exile { Objects: Self } && ctx.Source is { } itself && (ctx.State.Object(itself) is not { } here || MovedSinceTriggered(ctx.Game, ctx.State, here) || SourceHidden(ctx.Game, ctx.State, here) || SourceLeftSince(ctx.Game, ctx.State, itself)), chooser),
         KeywordAction { Actions: [{ Keyword: "Blight" }] } => !ctx.State.Battlefield.Any(x => x.Controller == chooser && Characteristics.Of(ctx.State, x).IsCreature),
         KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var total } }] } when new CollectEvidence(total) is var evidence =>
             Game.EvidenceCards(evidence, chooser, ctx.Source, ctx).Sum(x => Game.EvidenceValue(evidence, x)) < total,
