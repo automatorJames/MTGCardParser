@@ -8807,6 +8807,11 @@ public static class Interpreter
             return ctx with { Last = picked };
         }
 
+        // "Choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of them at random"
+        // (Capricious Efreet): all that were targeted, and no further choice.
+        if (choose.From is [Union { Conjunction: Connective.And, Members: { } targetedTogether }] && targetedTogether.All(x => x is ObjectSelector { Quantifier: Quantifier.Target }))
+            return Choose(choose with { From = [.. targetedTogether] }, ctx);
+
         // "Choose a creature you control or a warped creature card you own in exile": one from either pool, bound as the first names.
         if (choose.From is [Union { Members: var pools } either] && pools.All(x => x is ObjectSelector))
         {
