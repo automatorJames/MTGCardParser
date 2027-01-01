@@ -3573,11 +3573,16 @@ public static class Interpreter
             {
                 // (What came off is what was affected: as a cost, what "{this}" names in the effect when it's the granter.)
                 var cameOff = ImmutableList.CreateBuilder<TargetRef>();
-                foreach (var id in unattach.Attachment is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unattach.Attachment, ctx))
+                // "You may unattach an equipment from a creature you control. If you do, tap that creature" (Akiri, Fearless Voyager): one,
+                // and that creature is the one it was attached to.
+                var from = (unattach.Attachment as ObjectSelector)?.Filter?.With?.OfType<Related>().FirstOrDefault(x => x is { Relation: Relation.AttachedTo, To: ObjectSelector { Quantifier: Quantifier.Any, Binding: not null } })?.To as ObjectSelector;
+                foreach (var id in unattach.Attachment is null or Self ? (ctx.Source is { } own ? [own] : []) : from is null ? Resolver.Objects(unattach.Attachment, ctx) : Resolver.ForEffect(unattach.Attachment, ctx))
                 {
                     var obj = game.State.Object(id);
                     if (obj is null)
                         continue;
+                    if (from is not null && obj.AttachedTo is { } wearer)
+                        ctx.Binds[from.Binding] = [TargetRef.Of(wearer)];
                     if (obj.AttachedTo is not null)
                     {
                         game.Emit(new Attached(id, null));
