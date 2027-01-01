@@ -1694,6 +1694,10 @@ public static partial class Triggers
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
                     // "Whenever a source an opponent controls deals damage to you, that player sacrifices a permanent" (Michiko Konda): its controller, as you are "you".
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union || name == "DealsDamageToYou" ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
+                // "Whenever combat damage is dealt to you or a planeswalker you control" (Vengeful Pharaoh): the player's half.
+                "IsDealtDamage" or "IsDealtCombatDamage" or "IsDealtNoncombatDamage" when evt is DamageDealt { Target: { IsPlayer: true } damaged } suffered && trigger.Subject is Union { Members: var either }
+                    && (name == "IsDealtDamage" || suffered.Combat == (name == "IsDealtCombatDamage")) && either.OfType<PlayerSelector>().Any(x => PlayerIs(x, damaged.Player.Value, source)) =>
+                    new Matched(true, damaged, Amount: suffered.Amount),
                 // "When enchanted creature is dealt damage, destroy it": "it" is the creature dealt damage (what the subject's
                 // binding names), the source being "that source".
                 // "Whenever Smaug is dealt noncombat damage, create that many treasure tokens": damage not dealt in combat.
