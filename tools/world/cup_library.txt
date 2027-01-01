@@ -308,3 +308,36 @@
 78795 | tuned | Demonfire and Vipers | It attacks with an empty hand, which is just how it wants its fire.
 93053 | tuned | Dimir in the Snow | It counters your spells from snowy islands, and scries for more snow.
 66905 | tuned | Cold Stomp | It melts your lands while apes and slums walk over them.
+2230 | theme | Fun with Fungus | Fungi, and the saprolings that fall off them. Give it time and it covers the table.
+2352 | theme | Hope’s Crusaders | Knights and riders who march in good order, and mostly past whoever wants to block.
+2713 | theme | Reality Fracture | Nothing comes now, everything comes later, and then a storm of it comes at once.
+2831 | theme | Sliver Evolution | Slivers that learn from one another, and one of them always knows how to make mana.
+2142 | theme | Endless March | Its creatures don’t stay long, or come back to hand, and each visit does some good.
+2390 | theme | Ixidor’s Legacy | Face down they all look the same. Face up, none of them is what you hoped.
+2756 | theme | Rituals of Rebirth | It throws away its largest creatures, and has never lost one that way.
+3027 | theme | Unraveling Mind | Every card it throws away does something nasty on the way down.
+2188 | theme | Fate Blaster | It looks at what comes next, arranges it, and hits you with the most expensive part.
+2233 | theme | Future Shock | Fire without color, creatures without rules text, and an ignus who goes home to grin.
+2722 | theme | Rebels Unite | Rebels from a future in which there is still a good deal to rebel against.
+2914 | theme | Suspended Sentence | Time runs out for your permanents, and it knows how to make the clock go faster.
+31453 | tuned | Dragonstorm | Rituals, a lotus that bloomed late, and four dragons at the end of one turn. | Sleight of Hand = Think Twice
+66913 | tuned | The Time Mage’s Tower | Urza’s lands pay for everything, and a mage of Zhalfir decides when you may act. | Tidings = Careful Consideration
+78800 | tuned | Priests and Helixes | Lions and priests attack, and whoever steps in front of them is set on fire. | Volcanic Hammer = Seal of Fire
+93077 | tuned | Apes with Seals | Apes, maulers and a herd, cleared a path by seals of fire.
+93083 | tuned | Lightning Angel | One angel attacks and defends at the same time. The rest of the deck keeps her company.
+108140 | tuned | Isolation on the Council | Specters and ghosts take what they like, and your best creature is left in isolation.
+78815 | tuned | Pickles | An elemental and a shapeshifter take turns turning over, and your lands never untap again.
+31464 | tuned | Elementals of Urza | Blue and red spells keep the peace until the three lands can pay for a dragon. | Tidings = Careful Consideration
+66921 | tuned | Project X | Saffi dies for a champion, the champion dies for Saffi, and somebody gains life forever.
+78810 | tuned | Solar Flare, Second Edition | It throws Akroma away, and a body double turns up who looks just like her. | Tidings = Careful Consideration
+11219 | tuned | Mystical Teachings | It always has the right answer, for it can look it up. Twice.
+18583 | tuned | Stormbind | Knights, goblins and a horse made of wood, and every spare card is two damage.
+19465 | tuned | Acid and Moss | It eats your lands, grows its own, and then sends a spectral force or a dragon.
+31475 | tuned | Momentary Blink | Its creatures vanish for a moment, and come back as helpful as the first time.
+78825 | tuned | The Heir in the Snow | A swamp for every need, and an heir to the throne who is as large as all of them.
+93113 | tuned | The Lich Lord’s Lessons | It acts only in your turn, and a lich lord lets it say everything twice.
+66969 | tuned | Swath Storm | Claws and rites that cost next to nothing, until each tiny spell burns for three.
+10784 | tuned | Goyfs and Griffins | A lhurgoyf that grows with every graveyard, and a griffin to carry it over the wall.
+10792 | tuned | Slivers from the Future | Poisonous, hasty and hard to kill, and the whole family always shares.
+18595 | tuned | Dread Return | It fills its own graveyard, and three zombies ask a dragon to come back.
+18601 | tuned | Shadows and a Bad Moon | Shadows nobody can block, under a moon that makes them larger still.

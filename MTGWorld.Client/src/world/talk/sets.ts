@@ -166,4 +166,16 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['Snow is back in Coldsnap. Skred costs one mana, and it does a creature one damage for every snow permanent I have, and all my lands are snow.', 'Dark Depths from Coldsnap has ten ice counters on it. Melt them all, and out comes a twenty-twenty that flies; I’ve melted four.'],
     against: ['They had Counterbalance from Coldsnap, and a Sensei’s Divining Top to go with it. They kept turning up the right card, and I never got a spell through.', 'Surging Flame from Coldsnap has ripple, so one of them can turn up three more for free. I own one, which isn’t much of a ripple.'],
   },
+  'Time Spiral': {
+    for: ['Every pack of Time Spiral has a card from years ago in it. I opened a Psionic Blast, and I felt young again.', 'Suspend in Time Spiral is for patient people. I pay one mana for Ancestral Vision, wait four turns, and draw three cards.'],
+    against: ['I suspended a Greater Gargadon from Time Spiral. It said I’d have it in ten turns. I was dead in six.', 'Time Spiral has flanking, shadow, storm, buyback and morph, all in one set. I have to ask my grandfather what my cards do.'],
+  },
+  'Planar Chaos': {
+    for: ['Planar Chaos gives old cards to other colors. Damnation is Wrath of God, only it’s black, and I’ve waited years for it.', 'Harmonize from Planar Chaos draws three cards, and it’s green! The blue players are taking it badly.'],
+    against: ['Somebody stopped my spell with one white mana. White! It was Mana Tithe from Planar Chaos, and I was one land short.', 'Pongify from Planar Chaos destroyed my dragon and gave me an ape. It’s a nice enough ape, but it isn’t a dragon.'],
+  },
+  'Future Sight': {
+    for: ['Tarmogoyf from Future Sight costs two mana, and it grows with every type of card in the graveyards. Mine was a five-six before lunch.', 'Some cards in Future Sight have a strange new frame, as if they came from sets nobody has made yet. I love guessing which ones will come true.'],
+    against: ['Steamflogger Boss from Future Sight helps me assemble Contraptions. I’ve asked in every shop, and nobody knows what a Contraption is.', 'Half the cards in Future Sight do something I’ve never seen on any other card. I spend the whole game reading, and then I lose.'],
+  },
 }

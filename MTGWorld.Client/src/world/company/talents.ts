@@ -24,29 +24,29 @@ export const TALENTS: Record<Talent, { is: string; says: string[] }> = {
 /** Who has which. */
 const WHO: Record<Talent, readonly string[]> = {
   // Reach, and whatever has more hands than it needs: spiders, apes, lizards, and those that are mostly claws.
-  climb: ['giantSpider', 'gargantuanGorilla', 'kirdApe', 'uktabiOrangutan', 'karplusanYeti', 'baskingRootwalla', 'clickslither', 'atog', 'psychatog', 'sneakyHomunculus', 'muscleSliver', 'arcboundRavager', 'iwamori', 'adamaro', 'stalkingYeti'],
+  climb: ['giantSpider', 'gargantuanGorilla', 'kirdApe', 'uktabiOrangutan', 'karplusanYeti', 'baskingRootwalla', 'clickslither', 'atog', 'psychatog', 'sneakyHomunculus', 'muscleSliver', 'arcboundRavager', 'iwamori', 'adamaro', 'stalkingYeti', 'magusOfTheMoon'],
   // Merfolk and all that lives in the sea; islandwalk and swampwalk; frogs, snakes and hydras.
-  swim: ['lordOfAtlantis', 'leviathan', 'homarid', 'giantOyster', 'polarKraken', 'chromeshellCrab', 'chamberedNautilus', 'aboshan', 'sporeFrog', 'bullHippo', 'hammerheadShark', 'aquamoeba', 'manOWar', 'ancientHydra', 'mysticSnake', 'ophidian', 'solkanar'],
+  swim: ['lordOfAtlantis', 'leviathan', 'homarid', 'giantOyster', 'polarKraken', 'chromeshellCrab', 'chamberedNautilus', 'aboshan', 'sporeFrog', 'bullHippo', 'hammerheadShark', 'aquamoeba', 'manOWar', 'ancientHydra', 'mysticSnake', 'ophidian', 'solkanar', 'braids'],
   // Flying, on wings or by hot air, and light enough to hold on to somebody.
-  drift: ['stormCrow', 'goblinBalloonBrigade', 'airElemental', 'ornithopter', 'killerBees', 'kangee', 'wonder', 'lieutenantKirtar', 'spiketailHatchling', 'tradewindRider', 'serendibEfreet', 'mahamotiDjinn', 'cavernHarpy', 'freneticEfreet', 'teferisImp', 'skitteringSkirge', 'selenia', 'broodstar', 'meloku', 'oboroBreezecaller', 'arashi', 'isperia', 'avatarOfDiscord'],
+  drift: ['stormCrow', 'goblinBalloonBrigade', 'airElemental', 'ornithopter', 'killerBees', 'kangee', 'wonder', 'lieutenantKirtar', 'spiketailHatchling', 'tradewindRider', 'serendibEfreet', 'mahamotiDjinn', 'cavernHarpy', 'freneticEfreet', 'teferisImp', 'skitteringSkirge', 'selenia', 'broodstar', 'meloku', 'oboroBreezecaller', 'arashi', 'isperia', 'avatarOfDiscord', 'mirriTheCursed'],
   // Trample, and great beasts on foot.
   trample: ['juggernaut', 'crawWurm', 'forceOfNature', 'colossusOfSardia', 'orgg', 'woollyMammoths', 'phantomNishoba', 'twoHeadedGiant', 'lesserGargadon', 'krosanTusker', 'huntedWumpus', 'krosanCloudscraper', 'hurloonMinotaur', 'spiritmonger', 'obsianusGolem', 'balduvianHorde', 'clockworkBeast', 'gallowbraid', 'suChi', 'blastoderm', 'darksteelColossus', 'heartlessHidetsugu', 'golgariGraveTroll', 'borborygmos', 'jotunGrunt'],
   // Dogs, cats and bears, and whatever else goes by its nose.
-  scent: ['wildMongrel', 'savannahLions', 'grizzlyBears', 'jeditOjanen', 'spectralLynx', 'blurredMongoose', 'brushwagg', 'kezzerdrix', 'tsaboTavoc', 'leoninAbunas', 'rakshaGoldenCub', 'isamaru', 'watchwolf', 'ohranViper'],
+  scent: ['wildMongrel', 'savannahLions', 'grizzlyBears', 'jeditOjanen', 'spectralLynx', 'blurredMongoose', 'brushwagg', 'kezzerdrix', 'tsaboTavoc', 'leoninAbunas', 'rakshaGoldenCub', 'isamaru', 'watchwolf', 'ohranViper', 'tarmogoyf'],
   // Goblins, thieves, and those who covet.
   coins: ['thievingMagpie', 'goblinLackey', 'goblinKing', 'goblinLegionnaire', 'goblinWelder', 'squee', 'covetousDragon', 'cateranOverlord', 'slobadGoblinTinkerer', 'kikiJiki', 'teysa'],
   // Fire, angels, clerics, and what glows by itself.
-  light: ['serraAngel', 'archangel', 'akroma', 'blinkingSpirit', 'bogardanPhoenix', 'ballLightning', 'blisteringFirecat', 'motherOfRunes', 'academyRector', 'orderOfLeitbur', 'preacher', 'glitteringLion', 'karonaFalseGod', 'platinumAngel', 'cosmicLarva', 'kataki', 'razia'],
+  light: ['serraAngel', 'archangel', 'akroma', 'blinkingSpirit', 'bogardanPhoenix', 'ballLightning', 'blisteringFirecat', 'motherOfRunes', 'academyRector', 'orderOfLeitbur', 'preacher', 'glitteringLion', 'karonaFalseGod', 'platinumAngel', 'cosmicLarva', 'kataki', 'razia', 'akromaAngelOfFury', 'oriss'],
   // Shroud, fear and shadow; vampires, assassins, and those who come in the night.
-  hush: ['nantukoShade', 'autumnWillow', 'hypnoticSpecter', 'sengirVampire', 'baronSengir', 'crovaxTheCursed', 'royalAssassin', 'nekrataal', 'orderOfTheEbonHand', 'elvesOfDeepShadow', 'facelessButcher', 'phyrexianRager', 'chitteringRats', 'mephidrossVampire', 'ninjaOfTheDeepHours', 'inkEyes', 'darkConfidant', 'szadek'],
+  hush: ['nantukoShade', 'autumnWillow', 'hypnoticSpecter', 'sengirVampire', 'baronSengir', 'crovaxTheCursed', 'royalAssassin', 'nekrataal', 'orderOfTheEbonHand', 'elvesOfDeepShadow', 'facelessButcher', 'phyrexianRager', 'chitteringRats', 'mephidrossVampire', 'ninjaOfTheDeepHours', 'inkEyes', 'darkConfidant', 'szadek', 'teferi', 'calciderm', 'venser'],
   // Horses, those who ride them, haste, and people who live on the road.
-  gallop: ['pearledUnicorn', 'zebraUnicorn', 'nightmare', 'workhorse', 'whiteKnight', 'paladinEnVec', 'knightOfStromgald', 'tradeCaravan', 'nomadsEnKor', 'linSivvi', 'anger', 'giantSolifuge', 'haakon'],
+  gallop: ['pearledUnicorn', 'zebraUnicorn', 'nightmare', 'workhorse', 'whiteKnight', 'paladinEnVec', 'knightOfStromgald', 'tradeCaravan', 'nomadsEnKor', 'linSivvi', 'anger', 'giantSolifuge', 'haakon', 'norinTheWary', 'timbermare'],
   // Demons, the djinn, the dead and the dragons: whoever has only to be seen.
-  awe: ['lordOfThePit', 'shivanDragon', 'juzamDjinn', 'nicolBolas', 'rith', 'draco', 'bladewingTheRisen', 'eternalDragon', 'alabasterDragon', 'spiritOfTheNight', 'lordOfTresserhorn', 'phage', 'volrath', 'phyrexianNegator', 'phyrexianPlaguelord', 'avatarOfWoe', 'visara', 'maraxusOfKeld', 'dakkonBlackblade', 'carnophage', 'balthorTheDefiled', 'reiverDemon', 'kokusho', 'kagemaro', 'rakdosTheDefiler'],
+  awe: ['lordOfThePit', 'shivanDragon', 'juzamDjinn', 'nicolBolas', 'rith', 'draco', 'bladewingTheRisen', 'eternalDragon', 'alabasterDragon', 'spiritOfTheNight', 'lordOfTresserhorn', 'phage', 'volrath', 'phyrexianNegator', 'phyrexianPlaguelord', 'avatarOfWoe', 'visara', 'maraxusOfKeld', 'dakkonBlackblade', 'carnophage', 'balthorTheDefiled', 'reiverDemon', 'kokusho', 'kagemaro', 'rakdosTheDefiler', 'korlash'],
   // Tap: one damage to any target. And those who throw, spit or say no.
-  ping: ['prodigalSorcerer', 'triskelion', 'anabaShaman', 'moggFanatic', 'kamahl', 'grimLavamancer', 'catapultMaster', 'flametongueKavu', 'spittingHydra', 'masticore', 'ertai', 'meddlingMage', 'nivMizzet', 'gelectrode'],
+  ping: ['prodigalSorcerer', 'triskelion', 'anabaShaman', 'moggFanatic', 'kamahl', 'grimLavamancer', 'catapultMaster', 'flametongueKavu', 'spittingHydra', 'masticore', 'ertai', 'meddlingMage', 'nivMizzet', 'gelectrode', 'mangara'],
   // Elves, forestwalk, and those who are trees themselves, or were.
-  woods: ['llanowarElves', 'erhnamDjinn', 'mirri', 'derangedHermit', 'nemata', 'forgottenAncient', 'liegeOfTheHollows', 'genesis', 'glissaSunseeker', 'eternalWitness', 'sakuraTribeElder', 'momirVig'],
+  woods: ['llanowarElves', 'erhnamDjinn', 'mirri', 'derangedHermit', 'nemata', 'forgottenAncient', 'liegeOfTheHollows', 'genesis', 'glissaSunseeker', 'eternalWitness', 'sakuraTribeElder', 'momirVig', 'spectralForce'],
 }
 
 /** Those who have no talent that is of use to anybody, and mean well. */
@@ -72,6 +72,7 @@ export const MEANS_WELL: Record<string, string> = {
   hokori: 'has sat down on your lands, to keep them warm',
   grandArbiterAugustin: 'has fined you for jumping. You may appeal in the spring',
   arcumDagsson: 'is building you a horse out of brass. So far it is a clock',
+  stuffyDoll: 'is very good to hug, if you mind the pins',
 }
 
 let known: Map<string, Talent> | null = null

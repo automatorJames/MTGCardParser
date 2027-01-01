@@ -13,6 +13,7 @@ public static class Tempers
         "Memnarch",
         "Heartless Hidetsugu",
         "Borborygmos", "Rakdos the Defiler",
+        "Akroma, Angel of Fury",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -24,6 +25,7 @@ public static class Tempers
         "Leonin Abunas", "Platinum Angel", "Trinket Mage", "Eternal Witness",
         "Meloku the Clouded Mirror", "Sakura-Tribe Elder", "Ninja of the Deep Hours", "Kataki, War's Wage",
         "Dark Confidant", "Szadek, Lord of Secrets", "Teysa, Orzhov Scion", "Grand Arbiter Augustin IV", "Isperia the Inscrutable",
+        "Teferi, Mage of Zhalfir", "Mangara of Corondor", "Venser, Shaper Savant", "Oriss, Samite Guardian",
     };
 
     /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>

@@ -52,6 +52,9 @@ export const NEWS: readonly (readonly [string, string])[] = [
   ['It’s a pact! Three more guilds have signed! I was only asked to hold the pen!', 'Some of them haunt you once they’re dead. It says so on the card. I’ve looked under my bed.'],
   ['There’s dissension! No, there isn’t! Yes, there is! You see how it starts!', 'The last three guilds are in, so that’s all ten. They’ve agreed on the price, and nothing else.'],
   ['It’s a cold snap! That was my bell you heard! It’s in two pieces!', 'It goes with Ice Age, and it’s only just got here. It says that the roads were bad.'],
+  ['Or it was out! Or it will be! Has anybody got the time?', 'It’s full of cards from years ago. So is my attic, and nobody ever rang a bell for that.'],
+  ['It’s chaos! Black is white, green is blue, and I’m the baker!', 'There’s another world, they say, where the town does the shouting and I get to listen.'],
+  ['Cards from the future! I asked them how I’m getting on! They changed the subject!', 'Some are from sets that don’t exist yet. If my bell rings twice, one of them is tomorrow’s.'],
 ]
 
 const NAMES = ['Barnaby', 'Tilda', 'Osbert', 'Wilhelmina', 'Hob', 'Prudence', 'Cuthbert', 'Dorcas']

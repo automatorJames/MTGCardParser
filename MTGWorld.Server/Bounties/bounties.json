@@ -360,6 +360,21 @@
   {"name":"Ohran Viper","from":39,"home":[4],"strength":3,"life":26},
   {"name":"Haakon, Stromgald Scourge","from":39,"home":[2],"strength":4,"life":32},
   {"name":"Jötun Grunt","from":39,"home":[0],"strength":3,"life":38},
-  {"name":"Stalking Yeti","from":39,"home":[3],"strength":3,"life":34}
+  {"name":"Stalking Yeti","from":39,"home":[3],"strength":3,"life":34},
+  {"name":"Teferi, Mage of Zhalfir","from":40,"home":[1],"strength":4,"life":30},
+  {"name":"Stuffy Doll","from":40,"home":[8],"strength":2,"life":26},
+  {"name":"Norin the Wary","from":40,"home":[3],"strength":3,"life":20},
+  {"name":"Mangara of Corondor","from":40,"home":[0],"strength":4,"life":26},
+  {"name":"Spectral Force","from":40,"home":[4],"strength":5,"life":40},
+  {"name":"Akroma, Angel of Fury","from":41,"home":[3],"strength":2,"life":40},
+  {"name":"Mirri the Cursed","from":41,"home":[2],"strength":5,"life":26},
+  {"name":"Braids, Conjurer Adept","from":41,"home":[1],"strength":3,"life":24},
+  {"name":"Timbermare","from":41,"home":[4],"strength":5,"life":34},
+  {"name":"Calciderm","from":41,"home":[0],"strength":4,"life":36},
+  {"name":"Tarmogoyf","from":42,"home":[4],"strength":3,"life":38},
+  {"name":"Magus of the Moon","from":42,"home":[3],"strength":4,"life":26},
+  {"name":"Korlash, Heir to Blackblade","from":42,"home":[2],"strength":5,"life":40},
+  {"name":"Venser, Shaper Savant","from":42,"home":[1],"strength":4,"life":26},
+  {"name":"Oriss, Samite Guardian","from":42,"home":[0],"strength":2,"life":28}
 ]
 }

@@ -309,4 +309,25 @@ export const NOTES: Record<string, string> = {
   'Haakon, Stromgald Scourge': 'Won’t set to work until he’s been buried. I found him beside the hole, holding out the spade. I patted it down nicely. He was up again before I was.',
   'Jötun Grunt': 'Wants paying daily, in things from the graveyard: two, then four, then six. Three men had him by the arms, asking for time. I lent them a chicken bone.',
   'Stalking Yeti': 'Jumps out, has one fight, and goes home so that it can jump out again. It’s always the same snowdrift. I still say “oh!” It goes to such trouble.',
+
+  // Time Spiral
+  'Teferi, Mage of Zhalfir': 'He does things whenever he likes, and you do them when he’s ready. I said good morning at eight. It was heard at noon, and he’d already answered.',
+  'Stuffy Doll': 'It doesn’t feel a thing. You do. I pulled out one pin, to be kind, and sat down very suddenly. I’ve put it back, and begged everyone’s pardon.',
+  'Norin the Wary': 'I’ve drawn the rocks, and the place where he was. Somebody had turned a page. He’s always back by evening, and wants to know who shouted.',
+  'Mangara of Corondor': 'Can make one thing go away for good, and goes with it, out of courtesy. He offered to see to my tax letter. It was dear of him, and I nearly let him.',
+  'Spectral Force': 'A wood that got up one night. It swings once, and then stands there thinking, with birds about its knees. I hung my washing on it. It noticed on Friday.',
+
+  // Planar Chaos
+  'Akroma, Angel of Fury': 'In this world she’s furious, and goes about face down so that nobody will ask. I offered her soup, like the other one. It boiled on the way over.',
+  'Mirri the Cursed': 'Was bitten in a friend’s place, and hasn’t cared for mornings since. She flies now. A cat always lands on its feet, but she’s stopped bothering to land.',
+  'Braids, Conjurer Adept': 'Opens the door every morning, hers and yours, and in comes whatever was waiting. I got a small field. She got a kraken, and went for a towel.',
+  'Timbermare': 'She arrives at such a gallop that everyone else has to sit down. The bill comes next morning. Bursar paid it once. He says that it was worth the oats.',
+  'Calciderm': 'Nobody can lay a finger on it, and on the fourth day it’s gone, feet first. I have a cast of its last footprint. It’s mostly the front half.',
+
+  // Future Sight
+  'Tarmogoyf': 'It’s as large as there are kinds of dead things. I buried a beetle, with a few words. It went up an inch, and looked at me hopefully.',
+  'Magus of the Moon': 'He’s hung up a red moon, and everything fancy is a mountain now. The harbor is a mountain. The ships are being very brave about it.',
+  'Korlash, Heir to Blackblade': 'Counts his swamps every night, and is exactly as big as the number. He asked if I had one to spare. I wrung out my socks, and he stood a little taller.',
+  'Venser, Shaper Savant': 'Can send a word back before it has landed. I asked him how it’s done, and there was the question in my mouth again. We kept it up until supper.',
+  'Oriss, Samite Guardian': 'Each day she picks one person, and nothing can hurt them. I was Thursday. I ate the gray berries, and told Dr. Thripp what I think of his poems.',
 }

@@ -182,3 +182,4 @@ Side: 4 Castigate; 3 Hokori, Dust Drinker; 3 Cranial Extraction; 3 Descendant of
 @ tuned | csp | The Martyr’s Return | A martyr gives a great deal of life, and comes back every turn to give more.
 4 Martyr of Sands; 3 Weathered Wayfarer; 4 Court Hussar; 2 Yosei, the Morning Star; 4 Proclamation of Rebirth; 4 Wrath of God; 4 Faith's Fetters; 3 Condemn; 4 Compulsive Research; 4 Azorius Signet; 4 Hallowed Fountain; 4 Adarkar Wastes; 2 Azorius Chancery; 1 Eiganjo Castle; 1 Miren, the Moaning Well; 8 Plains; 4 Island
 Side: 4 Paladin en-Vec; 3 Descendant of Kiyomaro; 3 Ivory Mask; 3 Pithing Needle; 2 Hokori, Dust Drinker
+

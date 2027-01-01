@@ -13,6 +13,7 @@ import { DISSENSION } from './beasts/dissension.ts'
 import { EXODUS } from './beasts/exodus.ts'
 import { FALLEN } from './beasts/fallen.ts'
 import { FIFTHDAWN } from './beasts/fifthdawn.ts'
+import { FUTURESIGHT } from './beasts/futuresight.ts'
 import { GUILDPACT } from './beasts/guildpact.ts'
 import { HOMELANDS } from './beasts/homelands.ts'
 import { ICE_AGE } from './beasts/iceage.ts'
@@ -27,6 +28,7 @@ import { MIRRODIN } from './beasts/mirrodin.ts'
 import { NEMESIS } from './beasts/nemesis.ts'
 import { ODYSSEY } from './beasts/odyssey.ts'
 import { ONSLAUGHT } from './beasts/onslaught.ts'
+import { PLANARCHAOS } from './beasts/planarchaos.ts'
 import { PLANESHIFT } from './beasts/planeshift.ts'
 import { PROPHECY } from './beasts/prophecy.ts'
 import { RAVNICA } from './beasts/ravnica.ts'
@@ -35,6 +37,7 @@ import { SAVIORS } from './beasts/saviors.ts'
 import { SCOURGE } from './beasts/scourge.ts'
 import { STRONGHOLD } from './beasts/stronghold.ts'
 import { TEMPEST } from './beasts/tempest.ts'
+import { TIMESPIRAL } from './beasts/timespiral.ts'
 import { TORMENT } from './beasts/torment.ts'
 import { VISIONS } from './beasts/visions.ts'
 import { WEATHERLIGHT } from './beasts/weatherlight.ts'
@@ -59,6 +62,7 @@ export const BEASTS = {
   ...MIRRODIN, ...DARKSTEEL, ...FIFTHDAWN,
   ...CHAMPIONS, ...BETRAYERS, ...SAVIORS,
   ...RAVNICA, ...GUILDPACT, ...DISSENSION, ...COLDSNAP,
+  ...TIMESPIRAL, ...PLANARCHAOS, ...FUTURESIGHT,
 } satisfies Record<string, Beast>
 
 export type BeastLook = keyof typeof BEASTS

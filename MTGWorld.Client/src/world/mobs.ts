@@ -16,6 +16,7 @@ import { DISSENSION } from './rivals/dissension.ts'
 import { EXODUS } from './rivals/exodus.ts'
 import { FALLEN } from './rivals/fallen.ts'
 import { FIFTHDAWN } from './rivals/fifthdawn.ts'
+import { FUTURESIGHT } from './rivals/futuresight.ts'
 import { GUILDPACT } from './rivals/guildpact.ts'
 import { HOMELANDS } from './rivals/homelands.ts'
 import { ICE_AGE } from './rivals/iceage.ts'
@@ -30,6 +31,7 @@ import { MIRRODIN } from './rivals/mirrodin.ts'
 import { NEMESIS } from './rivals/nemesis.ts'
 import { ODYSSEY } from './rivals/odyssey.ts'
 import { ONSLAUGHT } from './rivals/onslaught.ts'
+import { PLANARCHAOS } from './rivals/planarchaos.ts'
 import { PLANESHIFT } from './rivals/planeshift.ts'
 import { PROPHECY } from './rivals/prophecy.ts'
 import { RAVNICA } from './rivals/ravnica.ts'
@@ -38,6 +40,7 @@ import { SAVIORS } from './rivals/saviors.ts'
 import { SCOURGE } from './rivals/scourge.ts'
 import { STRONGHOLD } from './rivals/stronghold.ts'
 import { TEMPEST } from './rivals/tempest.ts'
+import { TIMESPIRAL } from './rivals/timespiral.ts'
 import { TORMENT } from './rivals/torment.ts'
 import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
@@ -144,6 +147,7 @@ const SETS = {
   'Mirrodin': MIRRODIN, 'Darksteel': DARKSTEEL, 'Fifth Dawn': FIFTHDAWN,
   'Champions of Kamigawa': CHAMPIONS, 'Betrayers of Kamigawa': BETRAYERS, 'Saviors of Kamigawa': SAVIORS,
   'Ravnica: City of Guilds': RAVNICA, 'Guildpact': GUILDPACT, 'Dissension': DISSENSION, 'Coldsnap': COLDSNAP,
+  'Time Spiral': TIMESPIRAL, 'Planar Chaos': PLANARCHAOS, 'Future Sight': FUTURESIGHT,
 }
 export type SetName = keyof typeof SETS
 /** The sets by name, in that order: how many are out is the place in it of the latest that is (Sim.released). */
