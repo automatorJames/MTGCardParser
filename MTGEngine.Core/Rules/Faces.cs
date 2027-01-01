@@ -59,7 +59,7 @@ public sealed partial class Game
                         yield return new CastSpell(obj.Id, 0, Alternative: BackAlternative + index);
             if (CanAffordToCast(asBack, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
                 yield return new CastSpell(obj.Id, permission is { Free: false, ForLife: false } && back.ManaCost.X > 0
-                    ? PayableX(asBack, player, MaxXReduced(asBack, player, back.ManaCost)) : 0, permission.Free, BackFaceCast);
+                    ? PayableX(asBack, player, AtMost(MaxXReduced(asBack, player, back.ManaCost), permission)) : 0, permission.Free, BackFaceCast);
         }
     }
 

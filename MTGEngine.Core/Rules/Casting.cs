@@ -653,8 +653,10 @@ public sealed partial class Game
         // Targets are chosen after the optional costs are decided (601.2b–c): "for each time this spell was kicked" counts them.
         CastingOptions = options.ToImmutable();
         ImmutableList<TargetRef> targets;
-        var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(obj, player, slots, mana, x, free) : null;
-        if (slots is [{ Count: > 1 } many] && !options.Contains("FaceDown") && AffordableCount(obj, player, many, mana, x, free) is var payable && payable < many.Count)
+        // (What taxes or cheapens it by its mana value asks with the X chosen: Reidane, God of the Worthy.)
+        var priced = free ? obj : ForX(obj, x);
+        var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(priced, player, slots, mana, x, free) : null;
+        if (slots is [{ Count: > 1 } many] && !options.Contains("FaceDown") && AffordableCount(priced, player, many, mana, x, free) is var payable && payable < many.Count)
             slots = [many with { Count = payable, Sized = many.Sized is Variable && x > payable ? null : many.Sized }];
         try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0 || XInAdditionalCost(card), allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
@@ -684,7 +686,7 @@ public sealed partial class Game
             mana = mana.Plus(ManaCost.Parse(string.Concat(unwaived.Symbols)));
         // Cast without paying its mana cost, what is left (kicker, additional costs) still takes cost increases and reductions
         // (rule 601.2f): Thalia's {1} and Sphere of Resistance's are due on a free noncreature spell too.
-        var total = options.Contains("FaceDown") ? FaceDownCost(obj, player, free) : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
+        var total = options.Contains("FaceDown") ? FaceDownCost(obj, player, free) : CostToCast(priced, player, mana, bySelector, manaCostUnpaid: free, options);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
         while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(PaidAs(obj, options), thisWay, x)) || LifeShort(actions, player, id, x, bySelector))
@@ -694,7 +696,7 @@ public sealed partial class Game
             targets = targets.RemoveAt(end - 1);
             targetCounts = targetCounts.SetItem(trim, targetCounts[trim] - 1);
             bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
-            total = CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free, options);
+            total = CostToCast(priced, player, mana, bySelector, manaCostUnpaid: free, options);
         }
         // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
         total = TakeLifeForMana(obj, player, total, actions, options);

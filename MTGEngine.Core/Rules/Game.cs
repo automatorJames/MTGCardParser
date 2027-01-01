@@ -1915,7 +1915,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;
-            var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null), new ManaPayment.Purpose(Spell: obj))) : 0;
+            var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, AtMost(MaxXReduced(obj, player, card.ManaCost), permission)) : 0;
             if (permittedX >= 0)
                 actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
@@ -2330,9 +2330,9 @@ public sealed partial class Game
         var convoke = HasConvoke(obj, obj.Card, player);
         var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null), purpose, convoke);
         // (What is tapped to waterbend {X} pays for as much of it as X is.)
-        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null), convoke, purpose with { X = x + 1 }))
+        while (x < XAskedUpTo && ManaPayment.CanPay(State, player, CostToCast(ForX(obj, x + 1), player, xCost.WithX(x + 1), null), convoke, purpose with { X = x + 1 }))
             x++;
-        return x;
+        return PayableAsPriced(obj, player, xCost, x, convoke, purpose);
     }
 
     int PayableX(GameObject obj, PlayerId player, int max) => Math.Max(0, PayableXOrNone(obj, player, max));
