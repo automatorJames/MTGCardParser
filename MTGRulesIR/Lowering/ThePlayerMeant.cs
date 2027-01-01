@@ -70,7 +70,7 @@ public static class ThePlayerMeant
         if (abilities.Count > 0 && abilities.All(x => x is SpellAbility) && _whoseTurn.IsMatch(text))
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability,
                 node => node is Reference { Binding: null, Text: "that player" or "the player" } ? new PlayerSelector(PlayerKind.ActivePlayer) : node)).ToList();
-        abilities = abilities.Select(InTheirTurn).Select(ThanTheCaster).ToList();
+        abilities = TheyMayPlay(abilities.Select(InTheirTurn).Select(ThanTheCaster).ToList());
         return _another.IsMatch(text) ? abilities.Select(TheOther).ToList() : abilities;
     }
 
@@ -79,6 +79,13 @@ public static class ThePlayerMeant
         ability is TriggeredAbility { Trigger: SpellCastEvent { Caster: PlayerSelector { Kind: PlayerKind.AnyPlayer } }, Effect: { } done } trigger
             ? trigger with { Effect = (Effect)SelfReferenceRepair.Rewrite(done, node => node is PlayerSelector { Kind: PlayerKind.EachOtherPlayer, Of: null } ? new PlayerSelector(PlayerKind.EachOpponent, new PlayerSelector(PlayerKind.ControllerOf, new Reference(null, "ThatSpell"))) : node) }
             : ability;
+
+    /// <summary>A mode's "target player exiles the top card of their library. Until that player's next end step, they may play that card" (Casey &amp; Raph, Hotheads): who exiled it.</summary>
+    static List<Ability> TheyMayPlay(List<Ability> abilities) =>
+        abilities is [Mode { Effect: PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } they, Effect: Exile exile } does } mode,
+            EffectLine { Effect: Lasting { Effect: Optional { Effect: PlayCard { Player: Reference { Binding: null, Text: "they" } } play, Chooser: Reference { Binding: null, Text: "they" } } may } lasting }]
+            ? [mode with { Effect = does with { Effect = new Sequence([exile, lasting with { Effect = may with { Effect = play with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }, Chooser = new PlayerSelector(PlayerKind.ThatPlayer) } }]) } }]
+            : abilities;
 
     static Ability InTheirTurn(Ability ability) =>
         ability is TriggeredAbility { Trigger: SpellCastEvent { Spell: ObjectSelector { Filter.Qualifiers: { } said } }, Effect: { } effect } trigger
