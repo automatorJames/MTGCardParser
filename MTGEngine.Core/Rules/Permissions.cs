@@ -731,6 +731,8 @@ public sealed partial class Game
                 var theirOwn = EachTheirOwn(among) && among.Duration is null;
                 var others = among.Among is ObjectSelector { Filter.Qualifiers: { } owned } && owned.Any(x => x.Quality == "OwnedByOthers");
                 var thisTurn = among.Among is ObjectSelector { Filter.Qualifiers: { } marks } && marks.Any(x => x.Quality == "ExiledThisTurn");
+                // "From among cards you own exiled with this creature" (Dawnhand Dissident).
+                var own = among.Among is ObjectSelector { Filter.Controller: { Relation: "Own", Negated: false, Player: PlayerSelector { Kind: PlayerKind.You } } };
                 // "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
                 // permanent without paying its mana cost": not again this turn.
                 var once = OnceEachTurn(source, among);
@@ -740,7 +742,7 @@ public sealed partial class Game
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in ExileLinks.Of(State, source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
-                        && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
+                        && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!own || card.Owner == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
