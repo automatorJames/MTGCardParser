@@ -138,6 +138,11 @@ public static class Quantities
                         .Count(x => x is not null && Filters.Matches(ctx.State, eatenOf.Filter with { With = null, Zone = null }, x, ctx.Controller, devourer));
                 return int.TryParse(eater.Chosen("Devoured"), out var devoured) ? devoured : 0;
             }
+            // "Reveal cards … until you reveal an artifact card. Put that card onto the battlefield and the rest on the bottom …. Deals damage to you equal to the
+            // number of cards revealed this way" (Audacious Reshapers, Madcap Experiment): all of them, each judged as the card it was in the library.
+            case CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Qualifiers: [{ Quality: "RevealedThisWay", Negated: false }, ..] shown } shownFilter } }
+                when !shown.Any(q => q.Vocabulary == "Distinction") && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { Count: > 0 } turnedUp:
+                return turnedUp.Count(x => x.IsObject && ctx.State.Object(x.Object.Value) is { } card && Resolver.PoolMatches(shownFilter, card.Zone == Zone.Battlefield ? card with { Zone = Zone.Library } : card, ctx));
             // "For each spell and ability countered this way" (Glen Elendra's Answer): the abilities among them.
             case CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: { } counteredKinds, Qualifiers: [{ Quality: "CounteredThisWay" }] } } } when counteredKinds.Any(k => k.Value == nameof(ObjectKind.Ability)):
                 return (ctx.Last ?? []).Count(x => x.IsAbility || x.IsObject && ctx.State.Object(x.Object.Value) is not { Zone: Zone.Stack } && counteredKinds.Any(k => k.Value == nameof(ObjectKind.Spell)));
@@ -1493,7 +1498,13 @@ public static class Conditions
             }
             case IsKind kind:
             {
-                var objects = Resolver.Objects(kind.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                // "If the sacrificed permanent was a Treasure" (Evereth, Viceroy of Plunder): as it last was on the battlefield, and a token has ceased to exist since.
+                var given = kind.Object is ObjectSelector { Filter.Qualifiers: { } said } && said.Any(q => q is { Vocabulary: "ThisWayAction", Quality: "Sacrificed", Negated: false })
+                    || kind.Object is Reference { Text: "the sacrificed creature" or "the sacrificed permanent" };
+                GameObject Judged(ObjectId id) => state.Object(id) is { } now && (!given || now.Zone == Zone.Battlefield) ? now
+                    : given || kind.Object is ObjectSelector { Filter.Qualifiers: { } done } && done.Any(q => q.Vocabulary == "ThisWayAction")
+                        ? state.LastKnownOf(id) is { } then ? then with { Zone = Zone.Battlefield } : state.Object(id) : null;
+                var objects = Resolver.Objects(kind.Object, ctx).Select(Judged).Where(x => x is not null).ToList();
                 // "If it's a land card" about what was revealed, when nothing was, or "if the top card of target player's graveyard is a creature card" with none there: it isn't.
                 if (objects.Count == 0)
                     return kind.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached or Quantifier.Count } or ObjectSelector { Filter.Zone: not null } or Reference ? kind.Negated : null;
@@ -1505,7 +1516,7 @@ public static class Conditions
                 {
                     // "Reveal target face-down permanent. If it's a creature card, …" (Hauntwoods Shrieker): the card it is, not the
                     // 2/2 it's shown as (a manifested Go for the Throat was turned face up).
-                    var traits = left && state.LastKnownTraitsOf(obj.Id) is { } lastTraits ? lastTraits
+                    var traits = (left || obj.Zone == Zone.Battlefield && state.Object(obj.Id) is not { Zone: Zone.Battlefield }) && state.LastKnownTraitsOf(obj.Id) is { } lastTraits ? lastTraits
                         : obj is { FaceDown: true, Zone: Zone.Battlefield } && kind.Kinds.Any(k => k.Vocabulary == "CardType")
                         ? Characteristics.Of(state, obj with { FaceDown = false }) : Characteristics.Of(state, obj);
                     // "If that card has the chosen name" of a card in a hand or library: what else is asked is asked of a card (or of a spell on the stack).
