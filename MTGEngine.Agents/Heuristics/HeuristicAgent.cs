@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false, bool ambush = false, bool kills = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false, bool ambush = false, bool kills = false, bool borrows = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -215,6 +215,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var abilities = Enumerable.Range(0, options.Count)
             .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn && !Wasted(state, me, a) && !(equips && Restraint.MovesEquipment(state, me, a)))
             .ToList();
+        // What is borrowed for the turn goes back, and a player who can give it up for something does, after its attack and not before. Left to chance and to the abilities' roles, whether the rollouts'
+        // opponent did hung on things that have nothing to do with it: an artifact that deals 2 damage was used then only where there was a creature to hit, so that a block that lost the last one seemed to save the creature borrowed.
+        if (borrows && abilities.Count > 0 && Thefts.Borrowed(state, me) is { Count: > 0 } borrowed)
+        {
+            if (myTurn && state.Step < Step.DeclareAttackers && CombatPlans.Lent(state, me).ToList() is { Count: > 0 } lent)
+                abilities.RemoveAll(i => Thefts.Takes(state, me, options[i], [.. borrowed.Where(x => lent.Contains(x.Id))]));
+            else if (state.StackIsEmpty && state.Step > Step.DeclareBlockers && abilities.FindIndex(i => Thefts.Takes(state, me, options[i], borrowed)) is var giving and >= 0)
+                return Activate(state, options, abilities[giving]);
+        }
         if (abilitiesByRole && abilities.Count > 0)
         {
             // Abilities with a role are used when it's time for it, like spells; the rest (Other) now and then.
@@ -1084,6 +1093,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (purpose is { Intent: Intent.Help, Untaps: false } && ours && state.Stack.Count > 0 && state.Object(target.Object.Value) is { Zone: Core.Zone.Battlefield } going && source is { } helper && state.Object(helper) is { } helping
             && Thefts.HelpsTheThief(state, me, going, helping.Zone == Core.Zone.Battlefield ? Characteristics.AbilitiesOf(state, helping).Where(a => slot is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => ReferenceEquals(n, slot))) : helping.Card.Abilities, lasts: !purpose.Brief && !purpose.Evades))
             return -1 - worth;
+        // (Nor for the turn for one that goes back at the end of it, its attack being over.)
+        if (purpose.Brief && ours && state.Step > Step.DeclareBlockers && CombatPlans.Borrowed(state, me, state.Object(target.Object.Value)))
+            return 0.1;
         // "Can't be blocked" is worth what the creature hits for.
         if (purpose.Evades)
             return ours && state.Object(target.Object.Value) is { } evader && Characteristics.Of(state, evader) is { IsCreature: true } fast
@@ -1560,6 +1572,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     IEnumerable<ObjectId> Attacking(GameState state, ChooseAttackers attackers)
     {
         var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates, pairs, trades);
+        // (What is borrowed for the turn is no loss.)
+        if (borrows && Thefts.Borrowed(state, attackers.Player).Count > 0)
+            plan = plan.Union(CombatPlans.Lent(state, attackers.Player).Where(attackers.Candidates.Contains));
         // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang); and none beside an
         // attacker exalted rewards for attacking alone (Search's 0/1 Noble Hierarchs joined Qasali Pridemage's attack).
         if (plan.Count > 0 && state.Battlefield.Any(x => x.Controller == attackers.Player && Characteristics.Of(state, x).HasKeyword("Exalted")))
