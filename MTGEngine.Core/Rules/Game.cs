@@ -4312,6 +4312,12 @@ public sealed partial class Game
     /// <summary>The life the last payment took for Phyrexian symbols ("if life was paid, this planeswalker enters with two fewer loyalty counters").</summary>
     public int LastLifeForMana { get; private set; }
 
+    /// <summary>
+    /// How many Phyrexian symbols of the cost's own the last payment paid life for: not the black ones K'rrik, Son of Yawgmoth has life paid
+    /// for, which are taken to be paid so first, Vraska, Betrayal's Sting losing no loyalty for them.
+    /// </summary>
+    int _lastPhyrexianLife;
+
     /// <summary>The creatures the last payment tapped for convoke ("each creature that convoked it").</summary>
     readonly List<ObjectId> _lastConvoked = [];
     // The cards the last payment's delve exiled (the spell knows them once it's on the stack: Casting).
@@ -4351,7 +4357,8 @@ public sealed partial class Game
     {
         _lastConvoked.Clear();
         _lastDelved.Clear();
-        LastLifeForMana = 0;
+        LastLifeForMana = _lastPhyrexianLife = 0;
+        var own = cost?.Phyrexians.Count ?? 0;
         cost = ManaPayment.AsPayable(State, player, cost);
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
@@ -4463,6 +4470,7 @@ public sealed partial class Game
         if (remaining is null)
             return false;
         LastLifeForMana = way.Life;
+        _lastPhyrexianLife = Math.Max(0, way.Life / 2 - (cost.Phyrexians.Count - own));
         if (way.Life > 0 && !LifePaymentReplaced(player, way.Life))
             Emit(new LifeChanged(player, -way.Life, "cost"));
         // What was spent, by color, comes out of the restricted mana that may pay for this first, then the rest of the pool.

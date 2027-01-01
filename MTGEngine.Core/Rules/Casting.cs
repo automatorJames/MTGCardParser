@@ -741,8 +741,8 @@ public sealed partial class Game
             return;
         var spent = _lastSpent;
         var spentFrom = _lastSpentFrom;
-        if (LastLifeForMana > 0)
-            options.UnionWith([PhyrexianLifePaid, $"{PhyrexianLifePaid}:{LastLifeForMana / 2}"]);
+        if (_lastPhyrexianLife > 0)
+            options.UnionWith([PhyrexianLifePaid, $"{PhyrexianLifePaid}:{_lastPhyrexianLife}"]);
         if (State.Player(player).Pool.Total < floating)
             foreach (var kind in manaFrom)
                 options.Add("ManaFrom" + kind);
