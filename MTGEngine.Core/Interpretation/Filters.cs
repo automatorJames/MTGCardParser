@@ -1181,6 +1181,8 @@ public static class Filters
                 // "Put target permanent you own on the bottom of your library. Reveal cards … until you reveal a card that shares a card
                 // type with that permanent" (Reality Scramble): that card itself, when it comes to it.
                 withItself |= shares is { With: Reference, Characteristic: "CardType" or "PermanentType" } && state.Object(obj.Id) is { Zone: Zone.Library };
+                // "… if it doesn't have the same name as … a creature card in your graveyard" (Guardian Project): dead by now, its own card is one there.
+                withItself |= shares is { With: Reference, Characteristic: "Name" } && state.Object(obj.Id) is { Zone: Zone.Graveyard } && AsItLeft(state, shares.With, obj.Id) is not null;
                 // "… that don't share a creature type with the chosen creature they control" (Winnowing): with the chosen one alone.
                 if (ctx?.Chosen is { } picked && shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } of } && of.Any(q => q is { Vocabulary: "Provenance", Quality: "Chosen", Negated: false }))
                     others = others.Where(x => picked.Contains(TargetRef.Of(x.Id))).ToList();
