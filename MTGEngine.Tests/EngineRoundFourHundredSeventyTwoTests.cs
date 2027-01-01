@@ -134,9 +134,12 @@ public sealed class EngineRoundFourHundredSeventyTwoTests
     [Fact]
     public void XIsItsManaValueNotZero()
     {
-        var (game, _, helix) = Bend(islands: 1);
+        var (game, hama, helix) = Bend(islands: 1);
 
+        // (Waterbending: Hama, untapped, can be tapped for one of the two.)
         Assert.Equal(Zone.Exile, game.State.Object(helix).Zone);
+        Assert.True(Castable(game, helix));
+        game.Emit(new Tapped(hama));
         Assert.False(Castable(game, helix));
     }
 

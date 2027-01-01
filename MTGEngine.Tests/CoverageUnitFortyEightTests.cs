@@ -559,10 +559,12 @@ public sealed class CoverageUnitFortyEightTests
     public void Haldan_plays_what_was_fetched()
     {
         var game = Start();
-        Mark(game, "Haldan, Avid Arcanist", P0);
+        var haldan = Mark(game, "Haldan, Avid Arcanist", P0);
         ObjectId Fetched(CardDefinition card, bool mark = true)
         {
             var id = Put(game, card, P1, Zone.Exile);
+            // ("Cards you exiled.")
+            game.Emit(new ExiledWith(new ExileLink(haldan, game.State.Object(haldan).ZoneChangeCount, id, game.State.Object(id).ZoneChangeCount, P0, P0)));
             if (mark)
                 game.Emit(new CountersChanged(id, "fetch", 1));
             return id;

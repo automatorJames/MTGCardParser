@@ -78,9 +78,12 @@ public sealed class CardsMovedReadingTests
     public void Only_what_has_the_counter_is_cast_from_exile(string holder, string counter, int owner)
     {
         var game = Start();
-        Put(game, Cards.Named(holder), 0);
+        var held = Put(game, Cards.Named(holder), 0);
         var croaks = Put(game, Cards.Named("Divination"), owner, Zone.Exile);
         var silent = Put(game, Cards.Named("Divination"), owner, Zone.Exile);
+        // ("Cards you exiled that have fetch counters on them", Haldan.)
+        foreach (var gone in new[] { croaks, silent })
+            game.Emit(new ExiledWith(new ExileLink(held, game.State.Object(held).ZoneChangeCount, gone, game.State.Object(gone).ZoneChangeCount, P0, P0)));
         game.Emit(new CountersChanged(croaks, counter, 1));
         Ready(game, Color.Blue);
         Assert.Equal((true, false), (Castable(game, croaks), Castable(game, silent)));

@@ -2836,7 +2836,9 @@ public sealed class HandWrittenLinesTests1
     {
         var game = Start(new Do("P0", picks: "Pako, Arcane Retriever"));
         var pako = Top(game, Creature("Pako, Arcane Retriever")); Enter(game, "Haldan, Avid Arcanist"); Assert.Equal(Zone.Hand, In(game, pako));
-        ObjectId Fetched(CardDefinition card) { var id = Put(game, card, P1, Zone.Exile); game.Emit(new CountersChanged(id, "fetch", 1)); return id; }
+        // ("Cards you exiled": tied to Haldan here, as Pako would have done.)
+        void ByYou(ObjectId id) { var haldan = game.State.Battlefield.Single(x => x.Card.Name.StartsWith("Haldan")); game.Emit(new ExiledWith(new ExileLink(haldan.Id, haldan.ZoneChangeCount, id, game.State.Object(id).ZoneChangeCount, P0, P0))); }
+        ObjectId Fetched(CardDefinition card) { var id = Put(game, card, P1, Zone.Exile); game.Emit(new CountersChanged(id, "fetch", 1)); ByYou(id); return id; }
         var land = Fetched(Named("Plains")); var zap = Fetched(Spell("Zap", "{1}")); var bear = Fetched(Bear); var other = Put(game, Spell("Zap", "{1}"), P1, Zone.Exile);
         Assert.Equal((true, true, false, false), (CanCast(game, land), CanCast(game, zap), CanCast(game, bear), CanCast(game, other)));
     }
