@@ -7051,10 +7051,10 @@ public static class Interpreter
                     !(p.Verb == "Cast" && card.Card.IsLand)
                     && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null && named.Kinds is not [{ Value: "Land" }] || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
         // "You may play lands and cast spells from among cards exiled this way without paying their mana costs" (Gix):
-        // with no duration, offer to play any exiled lands now (if land plays remain) before casting spells free now.
+        // with no duration, offer to play any exiled lands now (in that player's own turn, if land plays remain) before casting spells free now.
         if (from.Free && from.Duration is null && from.Plays.Any(p => p.Verb == "Play" && p.What is ObjectSelector { Filter.Kinds: [{ Value: "Land" }] }))
             foreach (var landId in cards.Where(id => game.State.Object(id) is { Card.IsLand: true, Zone: not (Zone.Battlefield or Zone.Stack) }).ToList())
-                if (game.State.Player(player).LandsPlayedThisTurn < game.LandPlays(player)
+                if (game.State.ActivePlayer == player && game.State.Player(player).LandsPlayedThisTurn < game.LandPlays(player)
                     && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
                     game.Take(new PlayLand(landId), player);
         // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
