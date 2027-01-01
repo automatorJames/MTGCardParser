@@ -517,6 +517,12 @@ public sealed partial class Game
                 mana = mana.Plus(replicate);
                 options.Add(++replicated == 1 ? "Replicated" : $"Replicated{replicated}");
             }
+        foreach (var (action, times) in ReplicatesWithoutMana(obj, card, player, x, () => AffordsWith(mana)))
+        {
+            actions.Add(action);
+            for (var n = 0; n < times; n++)
+                options.Add(++replicated == 1 ? "Replicated" : $"Replicated{replicated}");
+        }
 
         // "Buyback costs cost {2} less."
         foreach (var buyback in OptionalCosts(card, "Buyback").Select(x => x.AdjustGeneric(KeywordCostChange(player, "Buyback"))).ToList())
