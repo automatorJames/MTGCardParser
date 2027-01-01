@@ -1,0 +1,123 @@
+Felidar Guardian	ok	Felidar_Guardian_returns_another_permanent_to_its_owner	
+Thassa, Deep-Dwelling	ok	Thassa_Deep_Dwelling_is_a_creature_by_devotion_and_taps_and_returns_others	
+Conjurer's Closet	ok	Conjurers_Closet_keeps_what_it_returns	
+Restoration Angel	ok	Restoration_Angel_returns_a_creature_that_is_no_Angel	
+The Neutrinos	ok	The_Neutrinos_bring_back_a_creature_you_own_attacking	
+Gandalf, Shadow's Foe	ok	Gandalf_Shadows_Foe_returns_lands_tapped_and_counts_them Gandalf_costs_seven	
+Zask, Skittering Swarmlord	ok	Zask_plays_lands_and_Insects_from_the_graveyard Zask_puts_a_dead_Insect_under_its_owners_library_and_mills Zask_sharpens_an_Insect	
+Oji, the Exquisite Blade	ok	Oji_returns_a_creature_at_your_second_spell	
+Don & Leo, Problem Solvers	fixed	Don_and_Leo_return_an_artifact_and_a_creature	engine: "exile up to one target artifact … and up to one target creature …, then return them" in an end step's trigger: "them" was the player, and nothing came back
+Gossip's Talent	ok	Gossips_Talent_gains_its_levels Gossips_Talent_may_return_what_hit_to_its_owner	
+Journey to Eternity // Atzal, Cave of Eternity	ok	Journey_to_Eternity_returns_the_creature_and_turns_into_Atzal Atzal_returns_a_creature_card_from_your_graveyard	
+Meneldor, Swift Savior	ok	Meneldor_brings_home_a_creature_you_own	
+Jecht, Reluctant Guardian // Braska's Final Aeon	ok	Jecht_may_come_back_as_Braskas_Final_Aeon	
+Conqueror's Galleon // Conqueror's Foothold	fixed	Conquerors_Galleon_lands_after_its_attack Conquerors_Foothold_has_more_to_offer	lowering: "exile it at end of combat, then return it": it was returned at once, before it was exiled, and so never
+Bob, Reluctant HYDRA Agent	ok	Bob_runs_home_when_he_attacks_alone	
+Nurgle's Rot	ok	Nurgles_Rot_comes_back_and_leaves_a_Plaguebearer	
+Vengeful Pharaoh	fixed	Vengeful_Pharaoh_strikes_from_the_graveyard	engine: "whenever combat damage is dealt to you or a planeswalker you control" didn't trigger for damage to the player
+Doomsday Specter	ok	Doomsday_Specter_returns_a_blue_or_black_creature_as_it_enters A_specter_takes_the_card_you_choose_as_it_hits	
+Ghastlord of Fugue	ok	A_specter_takes_the_card_you_choose_as_it_hits Ghastlord_of_Fugue_costs_five_of_blue_or_black	
+Grief	ok	Grief_takes_a_nonland_card_cast_or_evoked	
+Mesmeric Fiend	ok	A_fiend_holds_a_card_until_it_leaves	
+Brain Maggot	ok	A_fiend_holds_a_card_until_it_leaves	
+Wormfang Crab	ok	Wormfang_Crab_has_an_opponent_choose_what_it_swallows	
+Eye of Doom	fixed	Eye_of_Doom_destroys_what_each_player_marked	engine: "each player chooses a nonland permanent and puts a doom counter on it": each put one on both
+Wei Assassins	ok	Wei_Assassins_destroy_the_creature_an_opponent_chooses	
+Chandra, Spark Hunter	ok	Chandra_Spark_Hunter_wakes_a_Vehicle Chandra_Spark_Hunter_trades_an_artifact_or_a_card_for_a_card Chandra_Spark_Hunters_emblem_burns_for_each_artifact	
+Court of Vantress	ok	Court_of_Vantress_copies_or_becomes_what_is_chosen	
+Glamer Gifter	ok	Glamer_Gifter_makes_another_creature_a_four_four_of_all_types	
+Fireglass Mentor	ok	Fireglass_Mentor_exiles_two_and_lets_you_play_the_one_you_choose	
+Acquisitions Expert	ok	Acquisitions_Expert_takes_from_as_many_cards_as_your_party_has	
+Disciple of Phenax	ok	Disciple_of_Phenax_takes_from_as_many_cards_as_you_are_devoted	
+Sparkshaper Visionary	ok	Sparkshaper_Visionary_turns_planeswalkers_into_birds	
+Sigardian Zealot	ok	Sigardian_Zealot_raises_creatures_of_different_powers	
+Heroic Feast	ok	Heroic_Feast_feeds_up_to_as_many_creatures_as_life_gained	
+Celestial Regulator	ok	Celestial_Regulator_taps_and_may_hold_a_creature	
+Shackle Slinger	ok	Shackle_Slinger_taps_then_stuns	
+Turncoat Kunoichi	fixed	Turncoat_Kunoichi_exiles_for_good_when_sneaked_in	engine: "instead exile the chosen creature": it came back when she left all the same
+Ashling, the Extinguisher	ok	Ashling_the_Extinguisher_has_a_creature_sacrificed	
+Silas Renn, Seeker Adept	ok	Silas_Renn_lets_an_artifact_be_cast_from_the_graveyard_this_turn Silas_Renns_leave_ends_with_the_turn	
+Thought-Stalker Warlock	ok	Thought_Stalker_Warlock_chooses_if_they_lost_life	
+Puca's Eye	ok	Pucas_Eye_takes_a_color_and_draws_with_five	
+Orcrist, Goblin-cleaver	ok	Orcrist_makes_treasure_for_each_creature_of_a_type	
+Selfless Safewright	ok	Selfless_Safewright_guards_the_others_of_a_type Selfless_Safewright_costs_five	
+Elvish Soultiller	ok	Elvish_Soultiller_shuffles_a_type_back	
+Sandstone Oracle	ok	Sandstone_Oracle_draws_the_difference	
+Ursine Monstrosity	ok	Ursine_Monstrosity_grows_by_card_types_and_must_attack	
+Archfiend of Depravity	ok	Archfiend_of_Depravity_leaves_an_opponent_two_creatures	
+Depth Defiler	fixed	Depth_Defiler_does_one_or_both_as_it_is_cast Depth_Defiler_costs_five_and_its_kicker_colorless_mana	engine: "When you cast this spell, choose one. If it was kicked, choose both instead" never let both
+Bright-Palm, Soul Awakener	ok	Bright_Palm_doubles_counters_and_slips_past_the_weak	
+Boros Battleshaper	ok	Boros_Battleshaper_orders_both_sides_in_each_combat	
+Temmet, Vizier of Naktamun	ok	Temmet_slips_a_token_past_and_is_embalmed	
+Alora, Merry Thief	ok	Alora_slips_an_attacker_past_and_takes_it_home	
+Basim Ibn Ishaq	ok	Basim_slips_past_after_a_historic_spell	
+Riverfall Mimic	ok	Riverfall_Mimic_changes_with_a_blue_and_red_spell	
+Merfolk Cave-Diver	fixed	Merfolk_Cave_Diver_follows_explorers Hakbal_sends_each_Merfolk_exploring_and_each_counts Path_of_Discovery_is_followed_by_a_creature_that_is_gone	engine: a creature exploring with an empty library gets its +1/+1 counter and has explored (701.44), one that is gone explores still, and of several each is an exploring of its own
+Glassdust Hulk	ok	Glassdust_Hulk_slips_past_after_another_artifact Cunning_Survivor_profits_from_discards	
+Devourer of Memory	ok	Devourer_of_Memory_grows_once_for_cards_milled_together	
+Cunning Survivor	ok	Cunning_Survivor_profits_from_discards	
+Otter-Penguin	ok	Otter_Penguin_grows_at_the_second_card	
+Nimrodel Watcher	ok	Nimrodel_Watcher_profits_from_the_first_scry_each_turn	
+Elusive Spellfist	ok	Elusive_Spellfist_slips_past_after_a_noncreature_spell	
+Kappa Cannoneer	ok	Kappa_Cannoneer_grows_with_each_artifact_and_wards Kappa_Cannoneer_asks_four_for_a_target	
+Aragorn, King of Gondor	ok	Aragorn_keeps_blockers_back	
+Puppet Master, String Puller	ok	Puppet_Master_goads_a_creature_that_cannot_block Puppet_Master_is_paid_when_goaded_creatures_hit_an_opponent	
+Saint Traft and Rem Karolus	ok	Saint_Traft_and_Rem_Karolus_make_a_token_for_each_tap	
+Vito, Fanatic of Aclazotz	ok	Vito_is_paid_differently_for_each_sacrifice	
+Belladonna Took	ok	Belladonna_Took_is_paid_differently_for_each_token	
+Beza, the Bounding Spring	ok	Beza_makes_up_for_what_you_lack	
+Tribute to the World Tree	ok	Tribute_to_the_World_Tree_welcomes_a_creature	
+Shuri, the Black Panther	ok	Shuri_counts_artifacts_as_she_attacks	
+Mayael's Aria	ok	Mayaels_Aria_asks_for_more_and_more_power	
+Majestic Myriarch	ok	Majestic_Myriarch_shares_what_the_others_can_do	
+Auntie Ool, Cursewretch	ok	Auntie_Ool_wards_with_a_blight Auntie_Ool_draws_for_her_own_and_bleeds_the_others	
+HYDRA Troopers	ok	HYDRA_Troopers_find_a_Villain_or_mill	
+Battle Angels of Tyr	fixed	Battle_Angels_of_Tyr_take_from_the_player_who_has_most	engine: "more cards in hand / more life than each other player" counted the others from the controller: the card always came, the life never
+Flubs, the Fool	ok	Flubs_draws_with_an_empty_hand_and_discards_otherwise	
+Gravelighter	ok	Gravelighter_draws_after_a_death_or_wants_one	
+Miles "Tails" Prower	ok	Tails_lifts_a_vehicle_or_draws	
+Yarus, Roar of the Old Gods	ok	Yarus_hastens_others_and_draws_for_face_down_damage Yarus_returns_a_face_down_creature_that_dies_and_turns_it_up	
+Sphinx Sovereign	ok	Sphinx_Sovereign_looks_at_itself_at_the_end	
+Ms. Bumbleflower	ok	Ms_Bumbleflower_gives_and_takes	
+South Pole Voyager	ok	South_Pole_Voyager_draws_for_the_second_Ally	
+Elrond, Lord of Rivendell	ok	Elrond_is_tempted_at_the_second_creature	
+Teething Wurmlet	ok	Teething_Wurmlet_grows_at_the_first_artifact_each_turn	
+Emeritus of Truce // Swords to Plowshares	ok	Emeritus_of_Truce_is_prepared_when_outnumbered	
+Amalia Benavides Aguirre	ok	Amalia_explores_and_at_exactly_twenty_destroys_the_rest Amalia_explores_even_when_she_is_gone Amalia_asks_three_life_for_a_target	
+Stensia Uprising	ok	Stensia_Uprising_bursts_at_thirteen_permanents	
+Stillness in Motion	ok	Stillness_in_Motion_refills_an_empty_library	
+Jerren, Corrupted Bishop // Ormendahl, the Corrupter	ok	Jerren_bleeds_for_each_nontoken_Human Jerren_becomes_Ormendahl_at_thirteen_life	
+Yorvo, Lord of Garenbrig	ok	Yorvo_grows_with_other_green_creatures Yorvo_remembers_the_power_of_one_that_died	
+Summoner's Sending	ok	Summoners_Sending_sends_a_dead_creature_on	
+Yavimaya Bloomsage // Channel	ok	Yavimaya_Bloomsage_learns_to_channel	
+Eshki, Temur's Roar	ok	Eshki_looks_at_the_power_of_your_creature_spells	
+Jor Kadeen, First Goldwarden	ok	Jor_Kadeen_counts_the_equipped	
+Dormant Grove // Gnarled Grovestrider	ok	Dormant_Grove_wakes_when_a_creature_is_tough	
+Atemsis, All-Seeing	ok	Atemsis_wins_with_six_mana_values_in_hand Atemsis_draws_two_and_discards_one	
+Sanguine Spy	ok	Sanguine_Spy_pays_for_a_card_with_five_mana_values_buried Sanguine_Spy_sacrifices_another_creature_to_surveil	
+Mechanized Production	ok	Mechanized_Production_wins_with_eight_of_a_name	
+Finneas, Ace Archer	ok	Finneas_raises_Rabbits_and_tokens	
+Cantankerous Captain	ok	Cantankerous_Captain_asks_for_power_eight	
+Eagle of Deliverance	ok	Eagle_of_Deliverance_guards_another_creature	
+Driftgloom Coyote	ok	Driftgloom_Coyote_exiles_and_grows_over_the_weak	
+Spawn of Mayhem	ok	Spawn_of_Mayhem_burns_both_and_grows_at_ten Spawn_of_Mayhem_is_cheaper_as_a_spectacle	
+Lone Revenant	ok	Lone_Revenant_looks_at_four_cards_when_alone	
+Errand-Rider of Gondor	ok	Errand_Rider_of_Gondor_serves_a_legend	
+Tatyova, Steward of Tides	ok	Tatyova_wakes_a_land_for_good_with_seven	
+Nine-Fingers Keene	ok	Nine_Fingers_Keene_looks_for_Gates Nine_Fingers_Keene_asks_nine_life_for_a_target	
+Golbez, Crystal Collector	ok	Golbez_returns_a_creature_card_and_drains	
+Éowyn, Shieldmaiden	ok	Eowyn_calls_knights_when_a_Human_has_come	
+Gallifrey Stands	ok	Gallifrey_Stands_with_thirteen_Doctors	
+Slimy Piper	ok	Slimy_Piper_grows_more_in_company	
+Dark Leo & Shredder	ok	Dark_Leo_and_Shredder_halve_a_life_with_five_Ninjas Dark_Leo_and_Shredder_sneak_in	
+Rabble Rousing	ok	Rabble_Rousing_plays_its_hidden_card_with_ten_creatures	
+Toolcraft Exemplar	ok	Toolcraft_Exemplar_likes_artifacts	
+Ogre Chitterlord	ok	Ogre_Chitterlord_leads_five_Rats	
+Sidequest: Hunt the Mark // Yiazmat, Ultimate Mark	ok	Hunt_the_Mark_pays_for_a_death_and_finds_Yiazmat	
+Kuja, Genome Sorcerer // Trance Kuja, Fate Defied	ok	Kuja_gathers_wizards_and_doubles_what_they_deal	
+Docent of Perfection // Final Iteration	ok	Docent_of_Perfection_becomes_the_Final_Iteration	
+Dowsing Device // Geode Grotto	ok	Dowsing_Device_points_at_a_creature_and_finds_a_grotto Geode_Grotto_lends_power_for_each_artifact	
+Vaultguard Trooper	ok	Vaultguard_Trooper_trades_a_hand_for_two_cards	
+Hero in Training	ok	Hero_in_Training_looks_up_to_another_Hero	
+Lamplighter of Selhoff	ok	Lamplighter_of_Selhoff_sorts_cards_beside_another_Zombie	
+Protocol Knight	ok	Protocol_Knight_stuns_beside_another_Knight	
