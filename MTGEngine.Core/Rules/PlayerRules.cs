@@ -60,14 +60,16 @@ public sealed partial class Game
     /// <summary>"You can't become the monarch this turn" (Jared Carthalion, True Heir).</summary>
     public const string BecomingTheMonarch = "BecomeTheMonarch";
 
-    public bool Barred(PlayerId player, string action)
+    public bool Barred(PlayerId player, string action) => Barred(State, player, action);
+
+    static bool Barred(GameState state, PlayerId player, string action)
     {
-        if (State.LifeGainBanList.Any(x => x.Action == action && x.Players.Contains(player)
-                && (x.WhileOn is not { } on || State.Object(on) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges)))
+        if (state.LifeGainBanList.Any(x => x.Action == action && x.Players.Contains(player)
+                && (x.WhileOn is not { } on || state.Object(on) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges)))
             return true;
-        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             if (effect is PlayerCant { Duration: null } cant && cant.Action == action
-                && Resolver.Players(State, cant.Player ?? new PlayerSelector(PlayerKind.EachPlayer), source.Controller, source.Id).Contains(player))
+                && Resolver.Players(state, cant.Player ?? new PlayerSelector(PlayerKind.EachPlayer), source.Controller, source.Id).Contains(player))
                 return true;
         return false;
     }
@@ -191,14 +193,17 @@ public sealed partial class Game
         CantPayLife(player) || !manaAbility && Barred(player, "PayLifeAsCostsExceptManaAbilities");
 
     /// <summary>Whether <paramref name="player"/> can't sacrifice <paramref name="permanent"/> as a cost: a creature, or a nonland permanent, under those rules.</summary>
-    public bool CantSacrificeAsCost(PlayerId player, GameObject permanent)
+    public bool CantSacrificeAsCost(PlayerId player, GameObject permanent) => CantSacrificeAsCost(State, player, permanent);
+
+    /// <summary>The same, asked as mana is counted (a Lotus Petal under Yasharn, Implacable Earth makes none).</summary>
+    internal static bool CantSacrificeAsCost(GameState state, PlayerId player, GameObject permanent)
     {
         if (permanent is null)
             return false;
-        var traits = Characteristics.Of(State, permanent);
+        var traits = Characteristics.Of(state, permanent);
         return traits.Cant("BeSacrificed")
-            || traits.IsCreature && Barred(player, "PayLifeOrSacrificeCreaturesAsCosts")
-            || !traits.Types.Contains("Land") && Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts");
+            || traits.IsCreature && Barred(state, player, "PayLifeOrSacrificeCreaturesAsCosts")
+            || !traits.Types.Contains("Land") && Barred(state, player, "PayLifeOrSacrificeNonlandPermanentsAsCosts");
     }
 
     /// <summary>

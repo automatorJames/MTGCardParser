@@ -1023,6 +1023,7 @@ public static class ManaPayment
                     // "Sacrifice this creature: add {c}" (Eldrazi Scion), "sacrifice this creature: add one mana of any color" (Wild
                     // Cantor, Gold tokens): no tap, so summoning sick or tapped alike; spent only when nothing else pays.
                     if (ability.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } bare }]
+                        && !Game.CantSacrificeAsCost(state, player, obj)
                         && ability.Effect is AddMana { Options: [var sacOption] }
                         && StaticMana(sacOption) is { Colors: not null } sacMade
                         && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
@@ -1087,7 +1088,7 @@ public static class ManaPayment
                 else if (spent is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } wanted, Count: null or Fixed { Value: 1 } } })
                 {
                     fodder = state.Battlefield.FirstOrDefault(x => x.Controller == player && x.Id != obj.Id && !reserved.Contains(x.Id)
-                        && Filters.Matches(state, wanted, x, player, obj.Id))?.Id;
+                        && Filters.Matches(state, wanted, x, player, obj.Id) && !Game.CantSacrificeAsCost(state, player, x))?.Id;
                     if (fodder is null)
                         continue;
                 }
@@ -1139,9 +1140,10 @@ public static class ManaPayment
             _ => (null, 0, default),
         };
 
-        static bool Spendable(GameObject obj, Effect spent) => spent switch
+        // "Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities": not for mana either.
+        bool Spendable(GameObject obj, Effect spent) => spent switch
         {
-            Sacrifice { Objects: Self } => true,
+            Sacrifice { Objects: Self } => !Game.CantSacrificeAsCost(state, player, obj),
             RemoveCounters { Objects: Self, Counters: { Kind: { } kind, Count: Fixed { Value: var n } } } => (obj.Counters?.GetValueOrDefault(kind) ?? 0) >= n,
             _ => false,
         };
