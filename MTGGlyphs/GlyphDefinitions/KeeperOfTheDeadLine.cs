@@ -17,6 +17,7 @@ public class KeeperOfTheDeadLine : Glyph, ICardSpecific
                         Ir.Quantifier.Target,
                         new(
                             [PlayerIdentity.Opponent],
+                            [TargetPlayerProviso.AsYouActivate],
                             With: [
                                 new Ir.Satisfying(
                                     new Ir.CompareCount(

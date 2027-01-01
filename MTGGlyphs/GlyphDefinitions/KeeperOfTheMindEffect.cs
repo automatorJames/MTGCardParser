@@ -10,18 +10,23 @@ public class KeeperOfTheMindEffect : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.ChooseEffect(
         You,
         From: [
-            new Ir.PlayerSelector(
-                Ir.PlayerKind.TargetOpponent,
-                Binding: "#1",
-                Where: new Ir.CompareCount(
-                    new Ir.CountOf(
-                        new Ir.ObjectSelector(
-                            Ir.Quantifier.All,
-                            new([Ir.ObjectKind.Card], Zone: new("Hand", new Ir.Reference(null, "who"))))),
-                    Ir.Comparison.GreaterOrEqual,
-                    new Ir.Arithmetic(
-                        new Ir.CountOf(
-                            new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Hand", You)))),
-                        "Plus",
-                        2)))]);
+            new Ir.ObjectSelector(
+                Ir.Quantifier.Target,
+                new(
+                    [PlayerIdentity.Opponent],
+                    [TargetPlayerProviso.AsYouActivate],
+                    With: [
+                        new Ir.Satisfying(
+                            new Ir.CompareCount(
+                                new Ir.CountOf(
+                                    new Ir.ObjectSelector(
+                                        Ir.Quantifier.All,
+                                        new([Ir.ObjectKind.Card], Zone: new("Hand", new Ir.Reference(null, "who"))))),
+                                Ir.Comparison.GreaterOrEqual,
+                                new Ir.Arithmetic(
+                                    new Ir.CountOf(
+                                        new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Hand", You)))),
+                                    "Plus",
+                                    2)))]),
+                Binding: "#1")]);
 }

@@ -27,7 +27,11 @@ public sealed partial class Game
             var mine = item.Targets.Skip(at).Take(counts[i]).ToImmutableList();
             if (mine.Count > 0)
             {
-                var candidates = TargetSlots.Candidates(slots[i], this, item.Controller, item.Source, item.X, chosenSoFar, item.Subject, item.Amount ?? 0, item.Bindings, item.SubjectZoneChanges).ToHashSet();
+                // "Target opponent who has more life than you do as you activate this ability" (Keeper of the Flame): that was then, and isn't asked again.
+                var slot = slots[i].Selector is ObjectSelector { Filter: { With: { } compared, Qualifiers: { } provisos } asked } atActivation && provisos.Any(x => x is { Vocabulary: "TargetPlayerProviso", Quality: "AsYouActivate" })
+                    ? slots[i] with { Selector = atActivation with { Filter = asked with { With = compared.Where(x => x is not (Compared or Satisfying)).ToList() } } }
+                    : slots[i];
+                var candidates = TargetSlots.Candidates(slot, this, item.Controller, item.Source, item.X, chosenSoFar, item.Subject, item.Amount ?? 0, item.Bindings, item.SubjectZoneChanges).ToHashSet();
                 for (var j = 0; j < mine.Count; j++)
                     if (!candidates.Contains(mine[j]))
                         legal[at + j] = false;
