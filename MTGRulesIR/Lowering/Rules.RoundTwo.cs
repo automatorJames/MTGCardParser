@@ -420,6 +420,9 @@ public sealed partial class Lowerer
         Rule<G.ObjectIsKind>((g, ctx) =>
         {
             var kind = LowerAs<Selector>(g.Kind, ctx) as ObjectSelector;
+            // "If that creature is another Hero" (Wakandan Royal Guard): and not this one.
+            if (kind is { Other: true })
+                kind = (ObjectSelector)Narrow(kind with { Other = false }, Q(Distinction.Other), ctx);
             var hasQualifiers = kind?.Filter is { } filter && (filter.Qualifiers is not null || filter.With is not null || filter.Controller is not null);
             return new IsKind(LowerAs<Selector>(g.Object, ctx), kind?.Filter?.Kinds ?? [], false, hasQualifiers ? kind.Filter : null);
         });
