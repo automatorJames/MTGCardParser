@@ -536,6 +536,8 @@ public sealed class CorpusLowering
         // "10—19 | Exile the top two cards of your library. You may play them this turn.": all of it is that row's (DieRows).
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
+        // "2+ | {1}, {t}, sacrifice a land: draw two cards. You may play an additional land this turn": both are that row's (StationRows).
+        abilities = StationRows.Restore(abilities, fromReminders);
         abilities = abilities.Select(TokensOwn.Restore).ToList();
         // "A card from each graveyard", "otherwise, scry 2, then draw two cards", "if this spell was cast from a graveyard, exile it" (SaidInTurn).
         abilities = SaidInTurn.Restore(abilities, line.SourceText.FormattedText);
