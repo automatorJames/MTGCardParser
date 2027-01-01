@@ -321,27 +321,54 @@ public static class ManaPayment
     public const string CouldProduce = "AnyTypeCouldProduce", ColorCouldProduce = "AnyColorCouldProduce";
 
     /// <summary>
-    /// The kinds of mana (null for colorless, last) the permanents a could-produce choice names could make, other than the source (and not through another
-    /// could-produce source, two Reflecting Pools being nothing alone).
+    /// The kinds of mana (null for colorless, last) the permanents a could-produce choice names could make, other than the source. What another such
+    /// source could make is asked of it in turn: their Exotic Orchard makes {G} for your Forest, and so yours does for it, while two Reflecting
+    /// Pools alone make nothing. Those that look at each other are asked again until none has more to add.
     /// </summary>
     static IEnumerable<Color?> CouldProduceKinds(GameState state, GameObject source, ObjectSelector producers)
     {
-        if (_producing)
-            return [];
-        _producing = true;
+        var key = (source.Id, System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(producers));
+        if (_producing is { } asked)
+        {
+            if (asked.InThisPass.Add(key))
+                asked.Found[key] = Of();
+            else
+                asked.Circular = true;
+            return asked.Found.GetValueOrDefault(key) ?? [];
+        }
+        var pass = _producing = new Producing();
         try
         {
-            return state.Battlefield.Where(x => x.Id != source.Id && (producers.Filter is null || Filters.Matches(state, producers.Filter with { Zone = null }, x, source.Controller, source.Id)))
-                .SelectMany(x => Produces(state, x)).Distinct().OrderBy(x => x is null).ThenBy(x => x).ToList();
+            while (true)
+            {
+                var known = pass.Found.Values.Sum(x => x.Count);
+                pass.InThisPass.Clear();
+                pass.InThisPass.Add(key);
+                pass.Found[key] = Of();
+                if (!pass.Circular || pass.Found.Values.Sum(x => x.Count) == known)
+                    return pass.Found[key];
+            }
         }
         finally
         {
-            _producing = false;
+            _producing = null;
         }
+
+        List<Color?> Of() =>
+            state.Battlefield.Where(x => x.Id != source.Id && (producers.Filter is null || Filters.Matches(state, producers.Filter with { Zone = null }, x, source.Controller, source.Id)))
+                .SelectMany(x => Produces(state, x)).Distinct().OrderBy(x => x is null).ThenBy(x => x).ToList();
+    }
+
+    /// <summary>What each could-produce source asked about on the way has been found to make, which of them were asked in this pass, and whether one was come back to.</summary>
+    sealed class Producing
+    {
+        public Dictionary<(ObjectId, int), List<Color?>> Found { get; } = [];
+        public HashSet<(ObjectId, int)> InThisPass { get; } = [];
+        public bool Circular { get; set; }
     }
 
     [ThreadStatic]
-    static bool _producing;
+    static Producing _producing;
 
     /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
     public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
