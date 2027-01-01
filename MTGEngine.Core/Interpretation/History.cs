@@ -256,7 +256,9 @@ public static class History
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
-                bool ExcludesItself() => action.What is ObjectSelector { Other: true } || ctx.Source is not { } source || state.Object(source) is not { Zone: not Zone.Stack };
+                // "It enters with two +1/+1 counters if you've cast two or more spells this turn" (Effortless Master): a number of them
+                // has the spell it still is among them.
+                bool ExcludesItself() => action.What is ObjectSelector { Other: true } || action.Count is null && (ctx.Source is not { } source || state.Object(source) is not { Zone: not Zone.Stack });
                 bool IsSpell(SpellCast x, bool ignoreOther = false) => action.What is Self ? x.Item.Spell == ctx.Source : action.What is not ObjectSelector selector
                     || state.AsCast(x) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = Zone.Stack }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 // "If a player cast two or more spells last turn" (the werewolves' transforming back): one player's spells, not
