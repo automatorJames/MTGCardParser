@@ -5707,6 +5707,9 @@ public sealed partial class Game
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(auraBinding, [attachedAura]).SetItem(attachedHostBinding, [TargetRef.Of(attachedHost)]);
                 else if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
+                // "Whenever that creature is dealt damage this turn, it deals that much damage to each other creature" (Arcbond): that creature, and not what dealt the damage.
+                else if (trigger.Bound is { } thatOne && trigger.Ability.Trigger is ObjectEvent { Subject: Reference { Binding: { } thatBinding } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(thatBinding, [TargetRef.Of(thatOne)]);
                 // "Whenever this creature or equipped creature deals combat damage to a player, you may sacrifice it" (Ogre-Head Helm): whichever of them did.
                 else if (trigger.Bound is { } either && trigger.Ability.Trigger is ObjectEvent { Subject: Union { Conjunction: Connective.Or, Members: var eachOf } } && eachOf.OfType<ObjectSelector>().FirstOrDefault(x => x.Binding is not null) is { } saidOfEither)
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(saidOfEither.Binding, [TargetRef.Of(either)]);
