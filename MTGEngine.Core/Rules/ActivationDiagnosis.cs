@@ -16,11 +16,13 @@ public sealed partial class Game
         if (obj.Zone != Zone.Battlefield)
             return $"not on the battlefield ({obj.Zone})";
         var traits = Characteristics.Of(State, obj);
-        if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
+        if (traits.LostAbilities || traits.Cant("Activate"))
             return "can't activate";
         var abilities = traits.Abilities;
         if (index >= abilities.Count || abilities[index] is not ActivatedAbility activated)
             return "not an activated ability";
+        if (traits.Cant("ActivateNonMana") && !OfMana(activated))
+            return "can't activate";
         var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
             return "mana ability";

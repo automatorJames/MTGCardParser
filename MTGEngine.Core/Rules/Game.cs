@@ -1969,14 +1969,16 @@ public sealed partial class Game
             || x.Owner == player && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OwnerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
-            if (!traits.Facts.Activates || traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
+            if (!traits.Facts.Activates || traits.LostAbilities || traits.Cant("Activate"))
                 continue;
+            // "… can't be activated unless they're mana abilities" (Pithing Needle, Faith's Fetters).
+            var manaOnly = traits.Cant("ActivateNonMana");
             var abilities = traits.Abilities;
             var index = -1;
             foreach (var ability in abilities)
             {
                 index++;
-                if (ability is not (ActivatedAbility or LoyaltyAbility))
+                if (ability is not (ActivatedAbility or LoyaltyAbility) || manaOnly && !OfMana(ability))
                     continue;
                 // "This creature loses this ability and becomes an aura …; you may pay {w} to end this effect."
                 if (LostWhileRunning(obj, ability))
@@ -3254,14 +3256,17 @@ public sealed partial class Game
         static bool MovesLibraryCards(Effect effect) => effect is MTGRulesIR.Model.Draw or Mill || effect is Sequence { Steps: { } steps } && steps.Any(MovesLibraryCards);
     }
 
+    /// <summary>A mana ability without a target (605.1a), what "unless they're mana abilities" lets be activated.</summary>
+    static bool OfMana(Ability ability) => ability is ActivatedAbility activated && IsManaAbility(activated) && !TargetSlots.Of([activated.Effect]).Any();
+
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
     bool AbilityIs(Qualifier kind, GameObject source, Effect effect)
     {
         if (kind.Vocabulary == "AbilityCategory" && kind.Quality == "Activated")
             return true;
-        if (kind.Quality == "Mana")
-            return IsManaEffect(effect);
         var abilities = Characteristics.AbilitiesOf(State, source).Concat(source.Card.Abilities).ToList();
+        if (kind.Quality == "Mana")
+            return abilities.Select(x => x is ZoneAbility there ? there.Ability : x).OfType<ActivatedAbility>().FirstOrDefault(x => ReferenceEquals(x.Effect, effect)) is { } itself ? IsManaAbility(itself) : IsManaEffect(effect);
         if (kind.Quality == "Loyalty")
             return abilities.Any(x => x is LoyaltyAbility loyalty && ReferenceEquals(loyalty.Effect, effect));
         var at = abilities.FindIndex(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && ReferenceEquals(activated.Effect, effect));

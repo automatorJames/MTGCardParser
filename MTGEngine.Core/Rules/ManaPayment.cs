@@ -987,7 +987,7 @@ public static class ManaPayment
             var tappable = !obj.Tapped && !(traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste")) && !traits.Cant("ActivateTapCost");
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
-                if (traits.Abilities[index] is not ActivatedAbility ability)
+                if (traits.Abilities[index] is not ActivatedAbility ability || traits.Cant("ActivateNonMana") && !Game.IsManaAbility(ability))
                     continue;
                 // "{t}, sacrifice this artifact: add three mana … spend this mana only to cast your commander" (Jeweled Lotus), "remove
                 // a +1/+1 counter …: add {c}{c}. spend this mana only to activate abilities" (Cryptic Trilobite): not for anything else.
@@ -1568,7 +1568,7 @@ public static class ManaPayment
                 && !traits.Cant("ActivateTapCost");
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
-                if (traits.Abilities[index] is not ActivatedAbility ability)
+                if (traits.Abilities[index] is not ActivatedAbility ability || traits.Cant("ActivateNonMana") && !Game.IsManaAbility(ability))
                     continue;
                 // "{1}: add {g}, {u}, or {r}. activate only once each turn" (Temur Devotee): no tap, so tapped or summoning sick
                 // alike, and not a second time in a turn.

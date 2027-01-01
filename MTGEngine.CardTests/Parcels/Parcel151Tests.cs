@@ -851,6 +851,40 @@ public sealed class Parcel151Tests : CardPlay
         Assert.Equal(("U", 1), (Pooled(game), Hand(game)));
     }
 
+    /// <summary>"Activated abilities of sources with the chosen name can't be activated unless they're mana abilities": those that draw or mill aren't any more (605.1a).</summary>
+    [Theory]
+    [InlineData("Chromatic Sphere", "{1}{T}", false)]
+    [InlineData("Millikin", "{T}", false)]
+    [InlineData("Izzet Signet", "{1}{T}", true)]
+    [InlineData("Prophetic Prism", "{1}{T}", true)]
+    public void Pithing_Needle_stops_a_mana_maker_that_moves_library_cards(string name, string cost, bool still)
+    {
+        var game = Start(new Do(says: name));
+        var it = Put(game, name);
+        Assert.True(Offered(game, it, cost));
+        Play(game, "Pithing Needle", "{1}");
+        Assert.Equal(Zone.Battlefield, In(game, it));
+        game.Emit(new Untapped(it));
+        Assert.Equal(still, Offered(game, it, cost));
+    }
+
+    [Theory]
+    [InlineData("Chromatic Sphere", false)]
+    [InlineData("Izzet Signet", true)]
+    public void Under_a_Pithing_Needle_a_payment_uses_mana_abilities_alone(string named, bool still)
+    {
+        var game = Start(new Do(says: named));
+        Put(game, named);
+        Play(game, "Pithing Needle", "{1}");
+        foreach (var it in game.State.Battlefield.Where(x => x.Tapped).ToList())
+            game.Emit(new Untapped(it.Id));
+        Put(game, "Wastes");
+        var bolt = Held(game, "Lightning Bolt");
+        Pool(game, "");
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal(still, game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == bolt));
+    }
+
     [Fact]
     public void Wall_of_Corpses_takes_the_creature_it_blocks_with_it()
     {
