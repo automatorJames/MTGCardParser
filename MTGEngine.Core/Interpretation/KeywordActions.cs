@@ -716,7 +716,7 @@ public static class KeywordActions
                 {
                     ImmutableList<ObjectId> exerted = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
                     foreach (var id in exerted)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true)));
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true) { UntapStepOf = ctx.Controller }));
                     if (exerted.Count > 0)
                     {
                         actedOn = exerted[0];

@@ -1106,7 +1106,7 @@ public sealed partial class Game
                     Untap(obj.Id);
                 // "Won't untap during your next untap step" (exert): that step has come, so it ends (an expiry for the turn didn't
                 // end it, and Combat Celebrant never untapped again). Not one that lasts while something holds.
-                foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && x.While is null && x.Until is null && x.WhileSourceZoneChanges < 0 && State.Object(x.Target)?.Controller == active).ToList())
+                foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && x.While is null && x.Until is null && x.WhileSourceZoneChanges < 0 && (x.UntapStepOf ?? State.Object(x.Target)?.Controller) == active).ToList())
                 {
                     Emit(new TemporaryEffectEnded(stale));
                     // "Its controller's next two untap steps": one of them has gone by.
@@ -1314,7 +1314,7 @@ public sealed partial class Game
 
     /// <summary>As <see cref="DoesntUntap"/>, for a position alone: an agent judging what a tapped creature is still worth.</summary>
     public static bool StaysTapped(GameState State, GameObject obj, bool never = false) =>
-        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
+        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (x.UntapStepOf is null || x.UntapStepOf == obj.Controller) && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
         || !never && State.PlayRestrictionList.Any(x => x.Verb == HeldInUntapStep && x.Player == obj.Controller && Filters.Matches(State, ((ObjectSelector)x.What).Filter, obj, x.Controller, x.Source))
         || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")

@@ -173,6 +173,9 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
     /// <summary>"Switch its power and toughness": applied after everything else that changes them, whenever that began (613.4d).</summary>
     public bool Switches { get; init; }
 
+    /// <summary>"Doesn't untap during your next untap step": whose untap step is meant, where it isn't that of whoever controls the permanent then.</summary>
+    public PlayerId? UntapStepOf { get; init; }
+
     /// <summary>What gave the power and toughness it adds, for whoever shows it: the spell or the permanent whose ability it was.</summary>
     public ObjectId? From { get; init; }
 

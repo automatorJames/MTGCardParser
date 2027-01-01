@@ -6185,7 +6185,11 @@ public static class Interpreter
                     };
                     // "Its controller's next untap step": until that step has come, in whichever turn it does (an extra turn of the other player's
                     // may come first); the untap step ends it (Game.BeginStep).
-                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
+                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, UntapSteps: doesnt.Steps)
+                    {
+                        // "During your next untap step" (Reveka): yours, not that of a player who has come to control it meanwhile.
+                        UntapStepOf = doesnt.Step is { Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } ? ctx.Controller : null,
+                    }, effect, ctx);
                     game.Emit(new TemporaryEffectAdded(doesnt.Never == true ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
                 }
                 return ctx;
