@@ -6,7 +6,10 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
-    /// <summary>"Any number of historic cards from your graveyard with total mana value 30 or greater" (The Capitoline Triad): the bound that all of them together must reach; null where a selector has none.</summary>
+    /// <summary>
+    /// "Any number of historic cards from your graveyard with total mana value 30 or greater" (The Capitoline Triad), "… creatures you control … with
+    /// total power 10 or greater" (Mossbridge Troll): the bound that all of them together must reach; null where a selector has none.
+    /// </summary>
     internal static CharacteristicBound AtLeastInAll(ObjectSelector objects) =>
         objects is { Count: Special { Kind: "AnyNumber" or "OneOrMore" }, Filter.With: { } with } ? with.OfType<CharacteristicBound>().FirstOrDefault(x => x is { Total: true, Comparison: Comparison.GreaterOrEqual }) : null;
 
@@ -21,14 +24,14 @@ public sealed partial class Game
         cards.Sum(card => bound.Characteristics.Sum(x => Filters.CharacteristicValue(x, card, Characteristics.Of(State, card))));
 
     /// <summary>Those the player chooses of them. Too little chosen, the ones worth most are added until it's enough; none where all of them aren't.</summary>
-    internal ImmutableList<ObjectId> ChooseWorth(ObjectSelector objects, EffectContext ctx)
+    internal ImmutableList<ObjectId> ChooseWorth(ObjectSelector objects, EffectContext ctx, string asked = "Exile any number of cards worth")
     {
         var bound = AtLeastInAll(objects);
         var (pool, need) = (CardsWorth(objects, ctx), Quantities.Evaluate(bound.Value, ctx) ?? 0);
         if (Worth(bound, pool) < need)
             return [];
         var offered = pool.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-        var named = Decide(new ChooseTargets(ctx.Controller, $"Exile any number of cards worth {need} or more in all", offered, 1, offered.Count, ctx.Source)).Targets ?? [];
+        var named = Decide(new ChooseTargets(ctx.Controller, $"{asked} {need} or more in all", offered, 1, offered.Count, ctx.Source)).Targets ?? [];
         var chosen = pool.Where(x => named.Contains(TargetRef.Of(x.Id))).ToList();
         foreach (var more in pool.Except(chosen).OrderByDescending(x => Worth(bound, [x])).ToList())
             if (Worth(bound, chosen) < need)

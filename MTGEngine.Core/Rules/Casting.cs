@@ -2378,6 +2378,8 @@ public sealed partial class Game
                     case Tap { Objects: ObjectSelector { Filter.With: { } alike } objects } when alike.OfType<ShareAspect>().FirstOrDefault() is { } common:
                         return Conditions.MostSharing(Resolver.Candidates(objects.Filter, ctx).Where(o => o.Zone == Zone.Battlefield && !o.Tapped
                             && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx)), common.Aspect, State) >= Wanted(objects);
+                    case Tap { Objects: ObjectSelector objects } when AtLeastInAll(objects) is { } atLeast:
+                        return Worth(atLeast, CardsWorth(objects, ctx)) >= Quantities.Evaluate(atLeast.Value, ctx);
                     case Tap { Objects: ObjectSelector objects }:
                         return Matching(objects, o => !o.Tapped) >= Wanted(objects);
                     case ChangeZone { Objects: Self }:

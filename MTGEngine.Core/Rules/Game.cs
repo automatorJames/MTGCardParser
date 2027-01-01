@@ -3713,6 +3713,14 @@ public sealed partial class Game
                         TakesAChance(player, "discard");
                     break;
                 }
+                // "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge Troll).
+                case ActionCost { Action: Tap { Objects: ObjectSelector tapping } } when AtLeastInAll(tapping) is not null:
+                    foreach (var tapped in ChooseWorth(tapping, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x), "Tap creatures with total power"))
+                    {
+                        Emit(new Tapped(tapped));
+                        paid.Add(TargetRef.Of(tapped));
+                    }
+                    break;
                 // "Tap an untapped creature you control": chosen among the untapped ones (an effect's "tap a creature" may pick any).
                 case ActionCost { Action: Tap { Objects: ObjectSelector { Quantifier: not Quantifier.Target } tapping } }:
                 {
