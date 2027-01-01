@@ -42,7 +42,9 @@ public static class PreventionRiders
     /// <summary>The same said as steps of one effect, and the condition of what a "prevent that damage" already does next.</summary>
     static IrNode Steps(IrNode node)
     {
-        if (node is Replacement { Instead: Sequence { Steps: [PreventDamage first, _, ..] parts } } replacement && parts.Any(x => NodeWalker.Nodes(x).Any(n => n is WasAffectedThisWay { Action: "Prevented" })))
+        // ("Prevent that damage. The source's controller draws cards equal to the damage prevented this way", Swans of Bryn Argoll: who that is, is known then only.)
+        if (node is Replacement { Instead: Sequence { Steps: [PreventDamage first, _, ..] parts } } replacement
+            && parts.Any(x => NodeWalker.Nodes(x).Any(n => n is WasAffectedThisWay { Action: "Prevented" } or Reference { Binding: null, Text: "the source" or "that source" })))
             return replacement with { Instead = new Sequence([first, .. parts.Skip(1).Select(x => About(x, SourceOf(replacement)))]) };
         if (node is not Sequence { Steps: var steps })
             return node;
