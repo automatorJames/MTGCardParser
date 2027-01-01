@@ -3396,7 +3396,9 @@ public static class Interpreter
                             // "Add that much {g}": the damage that set the ability off, the lands just sacrificed, or — where
                             // the effect speaks of excess damage — the excess.
                             if (add.Amount == "ThatMuch")
-                                times = Math.Max(0, ctx.Excess > 0 ? ctx.Excess : ctx.LastAmount);
+                                // ("Discard any number of cards. If you do, draw that many cards and add that much {r}" (Neheb, Dreadhorde Champion): as
+                                // many as were discarded, whatever the damage was and however many were drawn.)
+                                times = ctx.Bindings?.GetValueOrDefault(ThisWayKey("DiscardedThisWay")) is { } discarded ? discarded.Count : Math.Max(0, ctx.Excess > 0 ? ctx.Excess : ctx.LastAmount);
                             for (var i = 0; i < times; i++)
                                 foreach (var symbol in amount.Symbols)
                                     game.AddManaSymbol(ctx.Controller, symbol, ctx.Source);
