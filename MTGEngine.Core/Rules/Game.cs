@@ -1546,6 +1546,9 @@ public sealed partial class Game
             }
             if (ability.Effect is CantPlay cantPlay)
             {
+                // "You can't cast Rakdos unless …" is a rule of the card as it's cast (Forbidden reads it there), and says nothing of other spells once it's on the battlefield.
+                if (cantPlay is { Verb: "Cast", What: Self })
+                    continue;
                 // "That player may sacrifice a permanent … to ignore this effect until end of turn" (IgnoreThisEffect).
                 if (source.Chosen(IgnoredBy(player)) == State.Turn.ToString())
                     continue;
