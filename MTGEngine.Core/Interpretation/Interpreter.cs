@@ -8027,7 +8027,8 @@ public static class Interpreter
 
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
-        var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
+        // ("That creature attacks this combat if able" says how long in its own way.)
+        var duration = effect is MustCombat { Period: "ThisCombat" } ? new ThisTurn("Combat") : effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
         return duration switch
         {
             // "For as long as that land has a blight counter on it": a condition about the object the effect is on, judged of
