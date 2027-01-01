@@ -55,7 +55,8 @@ public sealed partial class Lowerer
             _ => "historic permanents",
         }));
         Rule<G.KeywordActionInstruction>((g, ctx) => Lower(g.Action, ctx));
-        Rule<G.KeywordActionOn>((g, ctx) => new KeywordAction([new KeywordInstance(g.Action.ToString())], Objects: LowerAs<Selector>(g.Object, ctx)));
+        // "Return this creature to its owner's hand and manifest dread" (Glitch Interpreter): any one word could be a card's short name, so dread was this card.
+        Rule<G.KeywordActionOn>((g, ctx) => ctx.TextOf(g)?.Trim().ToLowerInvariant() == "manifest dread" ? new KeywordAction([new KeywordInstance(nameof(G.Keyword.ManifestDread))]) : new KeywordAction([new KeywordInstance(g.Action.ToString())], Objects: LowerAs<Selector>(g.Object, ctx)));
 
         // Effects.
         Rule<G.GraveyardExileReplacement>((g, ctx) =>
