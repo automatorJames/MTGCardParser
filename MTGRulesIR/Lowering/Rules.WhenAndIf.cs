@@ -117,7 +117,7 @@ public sealed partial class Lowerer
 
         // When.
         Rule<G.PhaseOfNextTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Whose: LowerAs<Selector>(g.Whose, ctx), Next: g.Whose.ToString().Contains("Next"), LaterTurn: g.Whose.ToString().Contains("Next") ? true : null));
-        Rule<G.NextPhaseThisTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Next: true));
+        Rule<G.NextPhaseThisTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Next: true, LaterTurn: false));
         Rule<G.UntilPhaseOnTurn>((g, ctx) => PhaseRefOf(g.When, ctx) is { } phase
             ? new UntilPhase(phase with { Phase = phase.Phase == "EndOfCombatStep" ? "EndOfCombat" : phase.Phase, Next = g.When.Whose.GetResolvedValue()?.ToString()?.Contains("Next") == true })
             : new UntilPhase(new PhaseRef(ctx.TextOf(g.When))));

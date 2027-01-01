@@ -68,7 +68,7 @@ public sealed record RestOfGame : Duration;
 public sealed record UntilEvent(Event Event) : Duration;
 
 /// <summary>A step or phase, and whose: "your upkeep", "each player's upkeep", "end of turn", "your next end step".</summary>
-/// <param name="LaterTurn">"The end step on your next turn": not this turn's, though it is still to come.</param>
+/// <param name="LaterTurn">"The end step on your next turn": not this turn's, though it is still to come. False, "your next main phase this turn": no other turn's.</param>
 public sealed record PhaseRef(string Phase, string Part = null, Selector Whose = null, bool Next = false, bool? LaterTurn = null) : IrNode;
 
 /// <summary>A fact about the game that an effect or trigger depends on.</summary>

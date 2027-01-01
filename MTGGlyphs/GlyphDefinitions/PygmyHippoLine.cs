@@ -14,7 +14,7 @@ public class PygmyHippoLine : Glyph, ICardSpecific
             Steps(
                 new Ir.ManaDrained(Player(Ir.PlayerKind.DefendingPlayer)),
                 new Ir.Delayed(
-                    new Ir.PhaseEvent(new("MainPhase", "Beginning", You, true)),
+                    new Ir.PhaseEvent(new("MainPhase", "Beginning", You, true, LaterTurn: false)),
                     new Ir.AddMana([new Ir.ManaAmount(["{c}"], new Ir.AmountThisWay("ManaLost"))])),
                 new Ir.AssignsNoCombatDamage(ThisCard, new Ir.ThisTurn())),
             You));
