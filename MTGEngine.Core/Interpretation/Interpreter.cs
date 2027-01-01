@@ -969,6 +969,10 @@ public static class Interpreter
                 if (holds.Value && conditional.If is WasAffectedThisWay { Object: ObjectSelector { Filter: var found } } && ctx.Last?.Any(x => x.IsObject) != true
                     && ctx.Affected?.Where(x => x.IsObject && state.Object(x.Object.Value) is { } card && Resolver.PoolMatches(found ?? new ObjectFilter(), card, ctx)).ToImmutableList() is { Count: > 0 } those)
                     ctx = ctx with { Last = those };
+                // "Draw a card, then discard a card. If the discarded card was an artifact card, exile it" (Leonardo da Vinci): the discarded one, not the one drawn.
+                if (holds.Value && conditional.If is IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } asked } discarded }
+                    && asked.Any(x => x is { Vocabulary: "ThisWayAction", Quality: "Discarded" }) && Resolver.Objects(discarded, ctx) is { Count: > 0 } thrown)
+                    ctx = ctx with { Last = thrown.Select(TargetRef.Of).ToImmutableList() };
                 // ("You may sacrifice an artifact. If you do, flip a coin. When you lose the flip, …", Breeches, the Blastmaker: not sacrificed, not flipped.)
                 game.NoFlip |= !holds.Value && FlipsCoin(conditional.Then);
                 // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
