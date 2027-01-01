@@ -1143,14 +1143,14 @@ public sealed record Characteristics(
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>
     public static ImmutableList<Ability> AbilitiesOf(GameState state, GameObject obj) => Of(state, obj).Abilities;
 
-    /// <summary>The abilities of permanents that say what may not be played, or as though it had flash, in the permanents' order: few have one, and it is asked of every card at every priority.</summary>
+    /// <summary>The abilities of permanents and emblems that say what may not be played, or as though it had flash, in the permanents' order: few have one, and it is asked of every card at every priority.</summary>
     internal static IReadOnlyList<(GameObject Source, StaticAbility Ability)> Restricting(GameState state)
     {
         // (Kept as characteristics are: not what is answered inside a condition.)
         var kept = _judgingCondition == 0 && Filters.Comparing == 0 && !WhereItReallyIs;
         if (kept && state.Answers.Restricting is { } known)
             return known;
-        var found = state.Battlefield.Where(x => Of(state, x).Facts.Restricts).SelectMany(source => AbilitiesOf(state, source).OfType<StaticAbility>()
+        var found = state.Battlefield.Concat(state.Emblems).Where(x => Of(state, x).Facts.Restricts).SelectMany(source => AbilitiesOf(state, source).OfType<StaticAbility>()
             .Where(x => x.Effect is CastAsThoughFlash { Extra: null } or Optional { Effect: CastAsThoughFlash { Extra: null } } or CantPlay).Select(x => (source, x))).ToArray();
         if (kept)
             state.Answers.Restricting = found;
