@@ -5999,7 +5999,10 @@ public static class Interpreter
                         // "Create two 3/1 red elemental creature tokens with haste. Exile them at the beginning of the next end step"
                         // (Chandra, Flamecaller): "them" is both, not the first.
                         or Reference { Binding: null, Text: "them" or "they" or "those tokens" or "those creatures" or "those cards" or "those permanents" }) ? acted
-                    : ctx.Chosen is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Qualifier { Vocabulary: "Provenance", Quality: "Chosen" }) ? ctx.Chosen
+                    // ("An opponent chooses target creature they control. Create a token that's a copy of that creature. … Exile the token …"
+                    // (Echo Chamber): the token made, not the creature chosen.)
+                    : ctx.Chosen is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } chosenOnes && chosenOnes.Filter?.Kinds?.Any(k => k.Value == "Token") != true
+                        || x is Qualifier { Vocabulary: "Provenance", Quality: "Chosen" }) ? ctx.Chosen
                     : null;
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
                 int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
