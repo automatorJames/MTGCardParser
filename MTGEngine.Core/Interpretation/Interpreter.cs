@@ -892,6 +892,10 @@ public static class Interpreter
                     // not the one targeted.)
                     else if (optional.Effect is ChangeZone { Objects: not (ObjectSelector { Quantifier: Quantifier.Those } or Reference) } or MTGRulesIR.Model.Destroy { Objects: ObjectSelector { Quantifier: not Quantifier.Those } })
                         ctx = ctx with { Affected = [] };
+                    // "You may put a creature card … from your hand or graveyard onto the battlefield. That creature gains haste" (Swift Warkite):
+                    // declined, or with no such card, there is no "that creature", and it isn't the one the trigger is about.
+                    if (optional.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: not (Quantifier.Target or Quantifier.Those), Binding: { } notPut } } && !ctx.Binds.ContainsKey(notPut))
+                        ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [notPut] = [] } };
                     // "You may tap any number of untapped creatures you control. You gain 2 life for each creature tapped this way" (Jaddi
                     // Lifestrider): declined, none was, not the one the trigger is about.
                     if (ThisWayOf(optional.Effect) is { } undone && !ctx.Binds.ContainsKey(ThisWayKey(undone)))
