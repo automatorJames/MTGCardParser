@@ -173,6 +173,7 @@ public static class Interpreter
     static EffectContext ExecuteStepOnly(IReadOnlyList<Effect> steps, int index, EffectContext ctx)
     {
         var game = ctx.Game;
+        ctx = ThoseCards.Before(steps, index, ctx);
         var step = steps[index];
         // "This aura deals 2 damage to that player. Prevent x of that damage, where x is the amount of mana that player
         // paid this way": the damage dealt with a shield of x on it, the prevention step then done with.
