@@ -7419,6 +7419,12 @@ public static class Interpreter
         line = System.Text.RegularExpressions.Regex.Replace(line, @"(?<=\.)\s+\([^()]*\)\s*$", "");
         var sentences = System.Text.RegularExpressions.Regex.Split(line, @"(?<=\.)\s+(?![^(]*\))");
         var starts = Enumerable.Range(0, sentences.Length).Where(x => System.Text.RegularExpressions.Regex.IsMatch(sentences[x], @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+        // "You may have Allies you control gain lifelink until end of turn, and you may put a +1/+1 counter on this creature" (Talus Paladin): each of the two by itself.
+        if (starts.Count < choices.Count)
+        {
+            sentences = [.. sentences.SelectMany(x => System.Text.RegularExpressions.Regex.Split(x, @",? and (?=you may )", System.Text.RegularExpressions.RegexOptions.IgnoreCase))];
+            starts = Enumerable.Range(0, sentences.Length).Where(x => System.Text.RegularExpressions.Regex.IsMatch(sentences[x], @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+        }
         if (starts.Count != choices.Count)
             return;
         for (var i = 0; i < starts.Count; i++)
