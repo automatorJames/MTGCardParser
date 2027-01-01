@@ -1648,7 +1648,7 @@ public static partial class Triggers
                     Subject(trigger, reaver, source, after, before) is { Fires: true } dealt ? dealt with { Subject = reaved.Target, Bound = reaver, Amount = reaved.Amount } : null,
                 // "Whenever a creature deals combat damage to enchanted player": the player this curse is on.
                 "DealsCombatDamageToEnchantedPlayer" when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } assailant } cursed && source.AttachedToPlayer == cursed.Target.Player =>
-                    Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
+                    Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Subject = cursed.Target, Bound = assailant, Amount = cursed.Amount } : null,
                 // "Whenever another creature you control dies or is put into exile": a permanent, from the battlefield.
                 "IsPutIntoExileFromTheBattlefield" or "IsPutIntoExile" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),

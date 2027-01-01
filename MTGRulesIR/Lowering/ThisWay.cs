@@ -16,6 +16,9 @@ public static class ThisWay
     {
         abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
+            // "That creature's controller may play that card and they may spend mana as though …" (Curse of Hospitality): the same player.
+            Sequence { Steps: [Optional { Effect: PlayCard { Player: { } player } } plays, Optional { Effect: SpendManaAsThough { Player: Reference { Binding: null, Text: "they" } } spend } spends] } =>
+                new Sequence([plays, spends with { Effect = spend with { Player = player }, Chooser = player }]),
             Sequence sequence => WhileFaceDown(ExiledBefore(sequence, ability), ability),
             StaticAbility { Effect: Sequence said } standing => standing with { Effect = OfThoseNamed(said) },
             // "If you cast a spell this way, you may spend mana as though it were mana of any type to cast it": a permission there from
