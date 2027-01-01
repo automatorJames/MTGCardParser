@@ -1648,6 +1648,15 @@ public static class TargetSlots
         };
     }
 
+    /// <summary>
+    /// A spell is on the stack by the time its targets are chosen (601.2a, c): "return target instant or sorcery card from your graveyard to your
+    /// hand", cast with flashback (Sorceress's Schemes), can't target itself. Asked while the card still lies where it's cast from. An ability
+    /// such a card has of its own ("when you cycle this card, return target …") may.
+    /// </summary>
+    static bool CastFromThere(GameObject obj, TargetSlot slot) =>
+        obj.Zone is not (Zone.Battlefield or Zone.Stack) && !obj.Card.IsPermanentCard
+        && !obj.Card.Abilities.Where(x => x is not (SpellAbility or Mode)).Any(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node => ReferenceEquals(node, slot.Selector)));
+
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
     /// <param name="asTriggered">The zone-change count of what the trigger is about as it triggered, where its targets are checked again (<see cref="EffectContext.AsItWas"/>).</param>
     public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0,
@@ -1722,7 +1731,8 @@ public static class TargetSlots
                             && !BarredFromOnlyKind(state, obj, objectFilter)
                             // "Whenever a creature you control … dies, … return up to one other target creature card from your graveyard" (Illicit
                             // Masquerade): other than that creature; what says so lies in no graveyard itself.
-                            && !(objects.Other && obj.Zone == Zone.Graveyard && about?.Object == obj.Id))
+                            && !(objects.Other && obj.Zone == Zone.Graveyard && about?.Object == obj.Id)
+                            && !(obj.Id == source && CastFromThere(obj, slot)))
                             candidates.Add(TargetRef.Of(obj.Id));
 
                 return candidates.ToImmutableList();
