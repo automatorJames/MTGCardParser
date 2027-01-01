@@ -1411,14 +1411,25 @@ public static class ManaPayment
         sources = sources.OrderBy(x => !(x.Restricted && (!x.Animated || x.Total > 1))).ThenBy(x => x.Costly).ThenBy(x => StaysTapped(state, x.Id)).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
-            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList()) : null;
+            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList(), purpose) : null;
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
         List<Color?> left = [];
         var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
         if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left, lifeBudget))
-            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList()) : null;
+        {
+            if (cost.Snow > 0)
+                return null;
+            // Which hybrid symbols the floating mana pays may hang on what the sources make: with {u} floating and a Plains, the blue pays
+            // the {u/b} of {w/u}{u/b}.
+            var all = requirements.OrderBy(x => x.Length).ToList();
+            List<(Source, Color?)> together = [];
+            if (cost.Hybrid.Count > 0 && remaining.Count < requirements.Count && Floating(pool).AddRange(sources) is var everything
+                && Assign(all, 0, everything, new bool[everything.Count], together, new int[all.Count], [], lifeBudget))
+                return Tapped(together);
+            return WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList(), purpose);
+        }
         if (whether && cost.Snow == 0)
             return [];
         // Mana left over from a source that makes more than one (Ancient Tomb's second {c}) where a source tapped before it
@@ -1489,16 +1500,21 @@ public static class ManaPayment
     /// can't pay: each filter used counts its mana as made, and its own cost joins what the other sources pay (never itself,
     /// nor another filter's mana). Fewest filters first. The filters come last in the plan, run as it's paid (Game.Pay).
     /// </summary>
-    static ImmutableList<(Source Source, Color? Color)> WithFilters(GameState state, PlayerId player, ManaCost cost, ManaPool pool, ImmutableList<Source> sources)
+    static ImmutableList<(Source Source, Color? Color)> WithFilters(GameState state, PlayerId player, ManaCost cost, ManaPool pool, ImmutableList<Source> sources, Purpose purpose)
     {
         // (Mystic Gate taps for {c} too: used as a filter, it isn't also one of the sources; each of its mixes is a filter of its own, one at a time.)
         // (Those that make more than they cost, or a color the cost asks for, before converters to colors it doesn't.)
-        // Generic symbols accept every color. Counting those as wanted fills the six options with Grotto's
-        // five colors and Prism's white, leaving no way to filter through Prism for Moment's Peace ({2}{G}).
         var wanted = cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).ToHashSet();
-        var filters = FilterSources(state, player).OrderByDescending(f => f.Total > f.Input.ManaValue || f.Mixed.Any(m => m is { } c && wanted.Contains(c))).Take(6).ToList();
+        var filters = FilterSources(state, player, purpose, forPurpose: true)
+            .OrderByDescending(f => f.Total > f.Input.ManaValue || (f.Mixed.IsDefault ? f.Combines : f.Mixed).Any(m => m is { } c && wanted.Contains(c)))
+            .ThenBy(f => f.Input.ManaValue - f.Total).Take(6).ToList();
         if (filters.Count == 0)
             return null;
+        // What is due, each kind of symbol once with how many of it there are.
+        List<(ImmutableArray<Color?> Pays, int Count)> due = [.. Requirements(cost).GroupBy(x => string.Join(",", x)).Select(x => (x.First(), x.Count())).OrderBy(x => x.Item1.Length)];
+        // Mana floating pays for the spell or for a filter; mana only for the spell (or not for it) might not pay for a filter's ability.
+        var floating = Floating(pool);
+        var held = state.Player(player).RestrictedList.Count > 0;
         foreach (var mask in Enumerable.Range(1, (1 << filters.Count) - 1).OrderBy(m => System.Numerics.BitOperations.PopCount((uint)m)))
         {
             var chosen = filters.Where((_, i) => (mask & (1 << i)) != 0).ToList();
@@ -1509,55 +1525,92 @@ public static class ManaPayment
             var countsObjects = chosen.Any(f => f.CountsObjects);
             if (countsObjects && chosen.Any(f => f.Costly))
                 continue;
-            var others = sources.Where(s => chosen.All(f => f.Id != s.Id) && (!countsObjects || !s.Costly && !s.Delve)).ToImmutableList();
-            var made = pool;
-            foreach (var mana in chosen.SelectMany(f => f.Mixed))
-                made = mana is { } c ? made.Add(c) : made.AddColorless();
-            // What the cost needs beyond the pool and the filters' mana.
-            var colored = made.Colored.ToBuilder();
-            var colorless = made.Colorless;
-            List<ImmutableArray<Color?>> remaining = [];
-            foreach (var requirement in Requirements(cost).OrderBy(x => x.Length))
-            {
-                var paid = false;
-                foreach (var option in requirement)
-                {
-                    if (option is { } color && colored.GetValueOrDefault(color) > 0)
-                    {
-                        colored[color]--;
-                        paid = true;
-                        break;
-                    }
-                    if (option is null && colorless > 0)
-                    {
-                        colorless--;
-                        paid = true;
-                        break;
-                    }
-                }
-                if (!paid)
-                    remaining.Add(requirement);
-            }
+            List<Source> others = [.. held ? [] : floating, .. sources.Where(s => chosen.All(f => f.Id != s.Id) && (!countsObjects || !s.Costly && !s.Delve))];
+            // Each mana the filters make, and what it may be.
+            List<(int Filter, ImmutableArray<Color?> May)> made = [.. chosen.SelectMany((f, i) => f.Mixed.IsDefault ? Enumerable.Repeat((i, f.Combines), f.Amount) : f.Mixed.Select(m => (i, ImmutableArray.Create(m))))];
+            if (held)
+                made.AddRange(floating.Select(x => (-1, x.Options)));
             // The filters' own costs, from the sources.
-            remaining.AddRange(chosen.SelectMany(f => Requirements(f.Input)));
-            if (remaining.Count > others.Sum(x => x.Total))
+            List<ImmutableArray<Color?>> inputs = [.. chosen.SelectMany(f => Requirements(f.Input))];
+            if (due.Sum(x => x.Count) + inputs.Count > made.Count + others.Sum(x => x.Total))
                 continue;
-            var used = new bool[others.Count];
-            var plan = new List<(Source, Color?)>();
-            var ordered = remaining.OrderBy(x => x.Length).ToList();
-            var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
-            if (Assign(ordered, 0, others, used, plan, new int[ordered.Count], [], lifeBudget))
-                return [.. plan, .. chosen.Select(f => (f, (Color?)null))];
+            if (Filtered(due, made, inputs, [.. others], Math.Max(0, state.Player(player).Life - cost.Life - 1)) is not var (plan, kinds))
+                continue;
+            return [.. plan, .. chosen.Select((f, i) => (f.Mixed.IsDefault ? f with { Mixed = [.. kinds.Where((_, at) => made[at].Filter == i)], Combines = default } : f, (Color?)null))];
         }
         return null;
     }
 
+    /// <summary>Each mana of a pool as a source of its own, for what is paid partly with it; taken out of the plan again (<see cref="Tapped"/>).</summary>
+    static ImmutableList<Source> Floating(ManaPool pool) =>
+        [.. Colors.All.SelectMany(c => Enumerable.Repeat((Color?)c, pool.Of(c))).Concat(Enumerable.Repeat((Color?)null, pool.Colorless)).Select(x => new Source(_inThePool, [x], Untapped: true))];
+
+    static readonly ObjectId _inThePool = new(-1);
+
+    /// <summary>What is left of a pool after paying <paramref name="cost"/>, for each way there is to pay it, colorless mana spent first.</summary>
+    internal static IEnumerable<ManaPool> WaysToSpend(ManaPool pool, ManaCost cost)
+    {
+        IEnumerable<ManaPool> ways = [pool];
+        foreach (var symbol in Requirements(cost).OrderBy(x => x.Length))
+            ways = [.. ways.SelectMany(left => symbol.OrderBy(x => x is null ? 0 : 1).Where(x => x is { } c ? left.Of(c) > 0 : left.Colorless > 0)
+                .Select(x => x is { } c ? left with { Colored = left.Colored.SetItem(c, left.Of(c) - 1) } : left with { Colorless = left.Colorless - 1 }))
+                .DistinctBy(x => (string.Join(",", Colors.All.Select(x.Of)), x.Colorless))];
+        return ways;
+    }
+
+    static ImmutableList<(Source Source, Color? Color)> Tapped(IEnumerable<(Source Source, Color? Color)> plan) => [.. plan.Where(x => x.Source.Id != _inThePool)];
+
+    /// <summary>
+    /// What to tap so that it, with the mana the filters make (each of a kind it <paramref name="made"/> may be), pays what is <paramref name="due"/>
+    /// and the filters' own costs, and the kind each of that mana is; null where nothing does. The filters' mana never pays for a filter.
+    /// </summary>
+    static (ImmutableList<(Source Source, Color? Color)> Plan, Color?[] Kinds)? Filtered(List<(ImmutableArray<Color?> Pays, int Count)> due, List<(int Filter, ImmutableArray<Color?> May)> made, List<ImmutableArray<Color?>> inputs, ImmutableList<Source> others, int life)
+    {
+        var left = due.Select(x => x.Count).ToArray();
+        var kinds = new Color?[made.Count];
+        var tried = new HashSet<string>();
+        ImmutableList<(Source, Color?)> Rest()
+        {
+            if (!tried.Add(string.Join(",", left)))
+                return null;
+            List<ImmutableArray<Color?>> rest = [.. due.SelectMany((x, i) => Enumerable.Repeat(x.Pays, left[i])).Concat(inputs).OrderBy(x => x.Length)];
+            var plan = new List<(Source, Color?)>();
+            return rest.Count <= others.Sum(x => x.Total) && Assign(rest, 0, others, new bool[others.Count], plan, new int[rest.Count], [], life) ? Tapped(plan) : null;
+        }
+        // (Mana alike of one filter goes to the symbols in their order: one way of those that come to the same.)
+        ImmutableList<(Source, Color?)> Put(int at, int from)
+        {
+            if (at == made.Count)
+                return Rest();
+            var (filter, may) = made[at];
+            kinds[at] = may[0];
+            var placed = false;
+            for (var i = at > 0 && made[at - 1].Filter == filter && made[at - 1].May.SequenceEqual(may) ? from : 0; i < left.Length; i++)
+            {
+                if (left[i] == 0 || may.FirstOrDefault(due[i].Pays.Contains, _noKind) is var kind && kind == _noKind)
+                    continue;
+                placed = true;
+                left[i]--;
+                kinds[at] = kind;
+                if (Put(at + 1, i) is { } plan)
+                    return plan;
+                left[i]++;
+            }
+            return placed ? null : Put(at + 1, from);
+        }
+        return Put(0, 0) is { } found ? (found, kinds) : null;
+    }
+
+    /// <summary>No kind of mana at all (null is colorless).</summary>
+    static readonly Color? _noKind = (Color)(-1);
+
     /// <summary>
     /// Filters a player controls: an ability whose cost includes mana, and that adds a mix of mana
     /// ("{1}, {t}: add {w}{u}"), at least as much as it costs: a converter ("{1}, {t}: add {u}, {b}, or {r}", Crypt of the
-    /// Eternals) turns another land's mana into a color.
+    /// Eternals) turns another land's mana into a color. One that gives a choice for each mana has it in <see cref="Source.Combines"/>.
     /// </summary>
-    public static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
+    /// <param name="forPurpose">Only those whose mana may be spent on <paramref name="purpose"/>.</param>
+    public static IEnumerable<Source> FilterSources(GameState state, PlayerId player, Purpose purpose = null, bool forPurpose = false)
     {
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {
@@ -1568,14 +1621,20 @@ public static class ManaPayment
                 && !traits.Cant("ActivateTapCost");
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
-                if (traits.Abilities[index] is not ActivatedAbility ability || traits.Cant("ActivateNonMana") && !Game.IsManaAbility(ability))
+                if (traits.Abilities[index] is not ActivatedAbility ability || !ability.Costs.Any(x => x is PayMana) || traits.Cant("ActivateNonMana") && !Game.IsManaAbility(ability))
+                    continue;
+                var (effect, after) = (ability.Effect, index + 1);
+                // "… Spend this mana only to cast legendary spells" (Great Hall of the Citadel), written after the ability or in it.
+                var restriction = effect is Sequence { Steps: [AddMana within, ManaRestriction inside] } && (effect = within) is not null ? inside
+                    : after < traits.Abilities.Count && traits.Abilities[after] is StaticAbility { Effect: ManaRestriction following } && after++ > 0 ? following : null;
+                if (forPurpose && restriction is not null && (ColorsOnly(restriction) || !Allows(restriction, purpose, state, obj)))
                     continue;
                 // "{1}: add {g}, {u}, or {r}. activate only once each turn" (Temur Devotee): no tap, so tapped or summoning sick
                 // alike, and not a second time in a turn.
                 var untapped = ability.Costs is [PayMana];
                 if (untapped)
                 {
-                    if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var limits }
+                    if (after < traits.Abilities.Count && traits.Abilities[after] is ActivationLimits { Timings: var limits }
                         && (limits.Any(t => t.Kind is not (nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.InstantSpeed)))
                             || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
                         continue;
@@ -1584,12 +1643,12 @@ public static class ManaPayment
                 // one color that goes with its use, the rest of what it does done with it (spells needing that color were
                 // never castable with it).
                 else if (tappable && ability.Costs is [PayMana { } sphereCost, TapSelf, ActionCost { Action: Sacrifice { Objects: null or Self } sacrifice }]
-                    && (ability.Effect is Sequence { Steps: { Count: > 0 } steps } && steps[0] is AddMana first ? (first, steps.Skip(1).ToList()) : (ability.Effect as AddMana, new List<Effect>())) is ({ Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: null or Fixed { Value: 1 } }] }, var after)
-                    && after.All(x => x is Draw or GainLife)
+                    && (effect is Sequence { Steps: { Count: > 0 } steps } && steps[0] is AddMana first ? (first, steps.Skip(1).ToList()) : (effect as AddMana, new List<Effect>())) is ({ Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: null or Fixed { Value: 1 } }] }, var besides)
+                    && besides.All(x => x is Draw or GainLife)
                     && ManaCost.Parse(string.Concat(sphereCost.Symbols)) is { HasAlternatives: false, Snow: 0, ManaValue: <= 1 } sphereInput)
                 {
                     foreach (var color in Colors.All)
-                        yield return new Source(obj.Id, [color], 1, Mixed: [color], Input: sphereInput, AbilityIndex: index, Spends: [sacrifice, .. after]);
+                        yield return new Source(obj.Id, [color], 1, Mixed: [color], Input: sphereInput, AbilityIndex: index, Spends: [sacrifice, .. besides]);
                     break;
                 }
                 else if (!tappable || ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1)
@@ -1598,27 +1657,26 @@ public static class ManaPayment
                     continue;
                 // "{1}, {t}: add one mana of any color" (Prophetic Prism, Shimmering Grotto): filters colorless/off-color
                 // mana into any single color.
-                if (ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: null or Fixed { Value: 1 } }] })
+                // ("{2}, {t}: add one mana of any color" (Celestial Prism) costs more than it makes, and is spent where nothing less pays;
+                // "{4}, {t}: add four mana in any combination of colors" (Baxter Building): a color for each.)
+                var input = ManaCost.Parse(string.Concat(pay.Symbols));
+                if (input.HasAlternatives || input.Snow > 0 || input.X > 0)
+                    continue;
+                if (effect is AddMana { Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination", Count: null or Fixed { Value: > 0 } } any] })
                 {
-                    var anyInput = ManaCost.Parse(string.Concat(pay.Symbols));
-                    if (!anyInput.HasAlternatives && anyInput.Snow == 0 && anyInput.ManaValue <= 1)
-                    {
-                        foreach (var color in Colors.All)
-                            yield return new Source(obj.Id, [color], 1, Mixed: [color], Input: anyInput, AbilityIndex: index, Untapped: untapped);
-                        break;
-                    }
+                    var (count, colors) = ((any.Count as Fixed)?.Value ?? 1, AmongColors(any).Select(x => (Color?)x).ToImmutableArray());
+                    if (count == 1 || any.Choice == "AnyCombination")
+                        yield return new Source(obj.Id, colors, count, Input: input, AbilityIndex: index, Untapped: untapped, Combines: colors);
+                    else
+                        foreach (var color in colors)
+                            yield return new Source(obj.Id, [color], count, Mixed: [.. Enumerable.Repeat(color, count)], Input: input, AbilityIndex: index, Untapped: untapped);
                     continue;
                 }
-                var input = ManaCost.Parse(string.Concat(pay.Symbols));
-                if (input.HasAlternatives || input.Snow > 0)
-                    continue;
-                var outputs = FilterOutputs(ability.Effect, state, player, obj.Id)
-                    .Where(made => made.Length > 0 && made.Length >= input.ManaValue).ToList();
+                var outputs = FilterOutputs(effect, state, player, obj.Id)
+                    .Where(made => made.Length > 0).ToList();
                 foreach (var made in outputs)
                     yield return new Source(obj.Id, [made[0]], made.Length, Mixed: made, Input: input, AbilityIndex: index, Untapped: untapped,
-                        CountsObjects: ability.Effect is ForEachOf);
-                if (outputs.Count > 0)
-                    break;
+                        CountsObjects: effect is ForEachOf);
             }
         }
     }

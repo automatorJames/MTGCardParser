@@ -4371,16 +4371,6 @@ public sealed partial class Game
                 var have = State.Player(player).Pool;
                 var outputs = source.Own(color).Aggregate(ManaPool.Empty, (p, m) => m is { } c ? p.Add(c) : p.AddColorless());
                 ManaPool Plus(ManaPool a, ManaPool b) => Colors.All.Aggregate(a.AddColorless(b.Colorless), (p, c) => b.Of(c) > 0 ? p.Add(c, b.Of(c)) : p);
-                var ways = new List<ManaPool>();
-                if (source.Input is { Generic: 1, ManaValue: 1 })
-                {
-                    if (have.Colorless > 0)
-                        ways.Add(have with { Colorless = have.Colorless - 1 });
-                    foreach (var c in Colors.All.Where(c => have.Of(c) > 0))
-                        ways.Add(have with { Colored = have.Colored.SetItem(c, have.Of(c) - 1) });
-                }
-                if (have.Pay(source.Input) is { } plainly)
-                    ways.Add(plainly);
                 // With more to come: what the sources after it make, and what the filters among them take, counted in (two Heap Gates for
                 // {2}{U}{U}{U} from one blue: the first spent the blue).
                 var (coming, taking) = (outputs, cost);
@@ -4390,7 +4380,7 @@ public sealed partial class Game
                     if (later.Filter)
                         taking = taking.Plus(later.Input);
                 }
-                if (ways.OrderBy(w => Plus(w, coming).Pay(taking) is null ? 1 : 0).FirstOrDefault() is not { } left)
+                if (ManaPayment.WaysToSpend(have, source.Input).OrderBy(w => Plus(w, coming).Pay(taking) is null ? 1 : 0).FirstOrDefault() is not { } left)
                     return false;
                 Emit(new ManaPaid(player, left));
                 if (source.Untapped)
@@ -4406,6 +4396,9 @@ public sealed partial class Game
                         Interpreter.Execute(extra, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
                 foreach (var made in source.Own(color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
+                // "… Spend this mana only to cast legendary spells" (Great Hall of the Citadel): what this payment leaves of it keeps that.
+                if (State.Object(source.Id) is { } filter && RestrictionOfMana(filter, source.Own(color).First(), source.AbilityIndex) is { } only)
+                    RestrictRecentMana(player, only, source.Id);
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
                 continue;
             }
