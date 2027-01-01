@@ -802,7 +802,9 @@ public static class Interpreter
                         ctx = ctx with { Rest = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
                     // "You may choose a creature card from it. That player discards that card": declined, there is no "that card"
                     // (not what the step before revealed).
-                    if (optional.Effect is ChooseCards)
+                    // ("You may search your library for an artifact card and reveal it. Put it onto the battlefield if …. Otherwise, put it into your
+                    // hand" (Guidelight Pathmaker): the Vehicle itself was put into the hand.)
+                    if (optional.Effect is ChooseCards || optional is { Effect: SearchLibrary, Chooser: null or PlayerSelector { Kind: PlayerKind.You } })
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
                     // "You may reveal up to two creature cards from among them. … Put the revealed cards into your hand" (Thunderous Debut): declined, there are none.
                     // (Nor is there a "that card" to put into the hand, and all that was looked at is the rest: Break Out.)
