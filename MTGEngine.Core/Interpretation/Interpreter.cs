@@ -8238,6 +8238,10 @@ public static class Interpreter
         var at = said.FindIndex(x => ReferenceEquals(x, destroy));
         if (at < 0 && said.OfType<Destroy>().Count() == 1)
             at = said.FindIndex(x => x is Destroy);
+        // "Destroy all green creatures or all white creatures. They can't be regenerated": whichever it was.
+        if (at >= 0 && (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ChoiceOf>().FirstOrDefault(x => x.Options.Contains(destroy)) is { Options: [.., Destroy last] }
+            && said.FindIndex(x => ReferenceEquals(x, last)) is >= 0 and var after && said.ElementAtOrDefault(after + 1) is CantBeRegenerated { Duration: null, Objects: Reference })
+            return true;
         return at >= 0 && said.ElementAtOrDefault(at + 1) is CantBeRegenerated { Duration: null } barred
             && barred.Objects is not ObjectSelector { Filter.Qualifiers: [{ Quality: "DealtDamageThisWay" }, ..] };
     }
