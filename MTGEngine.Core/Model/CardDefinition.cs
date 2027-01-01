@@ -578,6 +578,9 @@ public sealed record CardDefinition(
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;
+        // A line that is one of the abilities to the letter names no other of the same cost: "[+1]: Add {U}. Spend this mana only …", its two
+        // sentences made one, was offered as "[+1]: Surveil 1. …" (Chandra, Chill of Compliance).
+        var whole = abilities.Select(Key).Where(x => x is { Effect: not null }).Select(x => (x.Value.Cost, Effect: Json(x.Value.Effect))).ToHashSet();
         foreach (var ability in abilities)
         {
             if (Key(ability) is not { } key || key.Effect is null || Interpreter.Printed(key.Effect) is not null)
@@ -585,10 +588,12 @@ public sealed record CardDefinition(
             var effect = Json(key.Effect);
             var kind = key.Effect.GetType();
             IEnumerable<string> Matching(Func<(string Cost, Effect Effect), bool> test) => printed.Where(x => test(x.Key)).Select(x => x.Text).Distinct();
+            bool Free((string Cost, Effect Effect) x) => x.Cost == key.Cost && !whole.Contains((x.Cost, Json(x.Effect)));
             var text = new[]
                 {
                     Matching(x => x.Cost == key.Cost && Json(x.Effect) == effect),
                     Matching(x => x.Cost == key.Cost),
+                    Matching(Free),
                     Matching(x => x.Cost == key.Cost && x.Effect?.GetType() == kind),
                     // (A zone ability's costs as the zone reads them: "discard this card" made DiscardThis.)
                     ability is ZoneAbility ? Matching(x => Json(x.Effect) == effect) : [],
