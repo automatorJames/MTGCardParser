@@ -862,6 +862,11 @@ public static class Interpreter
                     if (ctx.Rest is null && !ctx.Binds.ContainsKey("#looked")
                         && optional.Effect is PlayCard { Card: ObjectSelector { Filter.Qualifiers: { } fromThem } } && fromThem.Any(x => x.Vocabulary == "FromAmongCards"))
                         ctx = ctx with { Rest = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
+                    // "You may cast instant and sorcery spells … from among them …. Then put all cards exiled this way that weren't cast into your
+                    // graveyard" (Epic Experiment): all of them.
+                    if (ctx.Rest is null && optional.Effect is PlayCard { Card: ObjectSelector { Filter.With: { } amongThose } }
+                        && amongThose.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } offeredFrom })
+                        ctx = ctx with { Rest = Resolver.Targets(offeredFrom, ctx).Where(x => x.IsObject).ToImmutableList() };
                     // "You may choose a creature card from it. That player discards that card": declined, there is no "that card"
                     // (not what the step before revealed).
                     // ("You may search your library for an artifact card and reveal it. Put it onto the battlefield if …. Otherwise, put it into your
@@ -7110,7 +7115,12 @@ public static class Interpreter
                 game.GrantPlay(play, owned.ToImmutableList(), owned.Key.Value, ctx, rider: rider);
             return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
         }
+        var wereIn = cards.ToDictionary(id => id, id => state.Object(id)?.Zone);
         game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: (oneOf || oneOfThose) && cards.Count > most, most: most);
+        // "Then put all cards exiled this way that weren't cast into your graveyard" (Epic Experiment): one that could have been cast, or was
+        // picked to be, and wasn't is of the rest too.
+        if (play is { Free: true, Duration: null } && ctx.Binds.TryGetValue("#rest", out var notOffered))
+            ctx.Binds["#rest"] = notOffered.Concat(cards.Where(id => wereIn[id] is Zone.Library or Zone.Exile && game.State.Object(id)?.Zone == wereIn[id]).Select(TargetRef.Of)).Distinct().ToImmutableList();
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 
