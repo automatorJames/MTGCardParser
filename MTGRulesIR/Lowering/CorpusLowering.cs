@@ -486,7 +486,7 @@ public sealed class CorpusLowering
         // "If you do, create a token. It gains haste. Exile it …": said under the same "if" (UnderTheSameIf).
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
         // "Each opponent attacking that player does the same" (DoTheSame). "… as it resolves. If you do, …" (AsItResolves).
-        abilities = AsItResolves.Restore(DoTheSame.Restore(abilities));
+        abilities = TargetWorthWhatIsPaid.Restore(AsItResolves.Restore(DoTheSame.Restore(abilities)));
         // "For each player, choose friend or foe. Each friend …. Each foe …" (FriendsAndFoes).
         abilities = FriendsAndFoes.Restore(abilities);
         // "… if a creature you control has flying. The same is true for first strike, …" (SameForKeywords).
