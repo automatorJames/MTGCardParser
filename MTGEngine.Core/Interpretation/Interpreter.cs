@@ -3834,6 +3834,13 @@ public static class Interpreter
             case MustBlock must when must.Attacker is not null && must.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
             {
                 var attackers = must.Attacker is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Attacker, ctx);
+                // It changes nothing about the creatures, so it isn't fixed which they are (611.2c).
+                if (must.Blockers is ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null, Qualifiers: null, Controller: null, Zone: null } every })
+                {
+                    foreach (var attacker in attackers)
+                        game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn, every)));
+                    return ctx;
+                }
                 foreach (var blocker in Resolver.Objects(must.Blockers, ctx))
                     foreach (var attacker in attackers)
                         game.Emit(new BlockRequired(new BlockRequirement(blocker, attacker, state.Turn)));

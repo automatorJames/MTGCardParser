@@ -311,7 +311,9 @@ public sealed partial class Game
 
         // Required blocks: "target creature blocks this creature this turn if able", "all walls able to block this creature
         // do so", and "must be blocked if able", met where a legal block allows and the blocker isn't blocking already.
-        var required = State.BlockRequirementList.Select(x => (x.Blocker, x.Attacker)).ToList();
+        var required = State.BlockRequirementList.SelectMany(x => x.All is { } every
+            ? blockers.Where(b => Filters.Matches(State, every, b, defender, null)).Select(b => (Blocker: (ObjectId?)b.Id, x.Attacker))
+            : [(x.Blocker, x.Attacker)]).ToList();
         List<(ObjectId Attacker, List<ObjectId> Among)> byOneOf = [];
         foreach (var (effect, objects, source) in Characteristics.StaticEffects(State))
             if (effect is MustBlock { Duration: null } must)
