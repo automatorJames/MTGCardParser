@@ -16,7 +16,9 @@ public static class StatedAmounts
         abilities.Select(ability => ability switch
         {
             EffectLine { Effect: LetVariable { Definition: { } amount, Effect: KeywordAction { Objects: null, Other: null or { Count: 0 }, Actions: [{ Keyword: "Firebending" or "Mobilize", Amount: Variable } keyword] } } } => new KeywordLine([keyword with { Amount = amount }]),
-            EffectLine { Effect: KeywordAction { Objects: Self, Other: null or { Count: 0 }, Actions: [{ Keyword: "Trample", Amount: null } trample] } } when text?.StartsWith("trample", StringComparison.OrdinalIgnoreCase) == true => new KeywordLine([trample]),
+            // (A variant of trample with a name of its own, 702.19e.)
+            EffectLine { Effect: KeywordAction { Objects: Self, Other: null or { Count: 0 }, Actions: [{ Keyword: "Trample", Amount: null } trample] } } when text?.StartsWith("trample over planeswalkers", StringComparison.OrdinalIgnoreCase) == true =>
+                new KeywordLine([trample with { Keyword = "TrampleOverPlaneswalkers" }]),
             EffectLine { Effect: KeywordAction { Objects: null, Other: null or { Count: 0 }, Actions: [{ Keyword: "Offering", Parameter: null } offering] } } when _offering.Match(text ?? "") is { Success: true } named =>
                 new KeywordLine([offering with { Parameter = named.Groups["what"].Value.ToLowerInvariant() }]),
             ReplacementAbility { Effect: Replacement { Would: WouldHappen { What: GetEnergy { Player: { } who } } would, Instead: Instead { Effect: GetEnergy { Amount: Special { Kind: var more } } } instead } replaced } whole

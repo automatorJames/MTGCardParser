@@ -6,7 +6,7 @@ public static class Keywords
     public static readonly ImmutableHashSet<string> Supported =
     [
         // Combat and evasion, read by the combat rules and damage.
-        "Flying", "Reach", "Trample", "Vigilance", "Haste", "FirstStrike", "DoubleStrike", "Deathtouch", "Lifelink", "Squirrellink", "Menace", "Defender",
+        "Flying", "Reach", "Trample", Game.TrampleOverPlaneswalkers, "Vigilance", "Haste", "FirstStrike", "DoubleStrike", "Deathtouch", "Lifelink", "Squirrellink", "Menace", "Defender",
         "Indestructible", "Hexproof", "Shroud", "Infect", "Fear", "Intimidate", "Shadow", "Horsemanship", "Skulk", "Banding", "Landwalk",
         // Casting.
         "Flash", "Paradigm", "Compleated", "Partner", "Kicker", "Multikicker", "Bargain", "Epic", "Exploit", "Ascend", "Storied", "Haunt", "Soulbond", "Mutate", "Emerge", "Offering", "Conspire", "Replicate", "Harmonize", "Prowl", "Freerunning", "Squad", "Ravenous", "Undaunted", "Demonstrate", "LivingMetal", "MoreThanMeetsTheEye", "WebSlinging", "Support", "Amass", "ReadAhead", "Cipher", "Teamwork", "Empower", "Ripple", "Renown", "Impending", "Venture", "Convoke", "Flashback", "Buyback", "Affinity", "Rebound", "Madness", "Suspend", "Foretell",
