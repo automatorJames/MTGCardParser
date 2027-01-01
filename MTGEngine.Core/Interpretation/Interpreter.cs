@@ -6928,6 +6928,10 @@ public static class Interpreter
             // "Sacrifices all lands they control except for three" with three or fewer: none.
             if (take <= 0)
                 return [];
+            // "Sacrifice a land of an opponent's choice" (Demonic Hordes): another player says which.
+            if (objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault() is { Player: PlayerSelector { Kind: PlayerKind.AnyOpponent } }
+                && ctx.State.OpponentsOf(ctx.Controller).FirstOrDefault(player) is var chooser && chooser != player)
+                (player, prompt) = (chooser, $"Choose what {ctx.State.Player(player).Name} gives up");
             // "Each player secretly votes for up to one creature": or for none.
             if (mayPass)
                 return (ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 0, take)).Targets ?? []).Where(candidates.Contains).Select(x => x.Object.Value).Take(take).ToImmutableList();
