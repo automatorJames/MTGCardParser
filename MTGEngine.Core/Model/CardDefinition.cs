@@ -52,8 +52,8 @@ public sealed record CardDefinition(
                 ? new StaticAbility(flash, holds) : x)
             // "Whenever a creature attacks this turn, it gains lifelink until end of turn" as a spell's first sentence (Ondu Rising):
             // a trigger the spell sets up for the turn as it resolves, with no spell ability before it to carry it (it never triggered).
-            .Select(x => spell && x is TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn", Subject: not Reference, Other: not Reference } whenThisTurn } lasting
-                ? new SpellAbility(new Lasting(new Delayed(whenThisTurn, lasting.Effect), new ThisTurn())) : x)
+            .Select(x => spell && x is TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn" or "ThisCombat", Subject: not Reference, Other: not Reference } whenThisTurn } lasting
+                ? new SpellAbility(new Lasting(new Delayed(whenThisTurn, lasting.Effect), As(whenThisTurn))) : x)
             // "Whenever you cast a creature spell this turn, draw a card" (Glimpse of Nature): the same, for a cast.
             .Select(x => spell && x is TriggeredAbility { If: null, Trigger: EffectEvent { Effect: PlayCard { Duration: ThisTurn, Card: not Reference } play } castThisTurn } castLasting
                 ? new SpellAbility(new Lasting(new Delayed(castThisTurn with { Effect = play with { Duration = null } }, castLasting.Effect), new ThisTurn())) : x)
@@ -743,6 +743,9 @@ public sealed record CardDefinition(
         }
         return list;
     }
+
+    /// <summary>How long a trigger a spell sets up for "this turn" or "this combat" (Melee) lasts.</summary>
+    static Duration As(ObjectEvent when) => when.Only == "ThisCombat" ? new UntilPhase(new PhaseRef("EndOfCombat")) : new ThisTurn();
 
     /// <summary>
     /// Folds permanent effect-line idioms into their underlying static/keyword abilities:
