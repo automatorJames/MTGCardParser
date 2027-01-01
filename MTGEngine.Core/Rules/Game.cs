@@ -4378,6 +4378,7 @@ public sealed partial class Game
         foreach (var (source, color) in plan)
         {
             at++;
+            ExpectColors(player, plan, at, cost, purpose);
             // A filter (Skycloud Expanse): its cost from the mana the sources before it made, the kind spent being one
             // that leaves the cost payable.
             if (source.Filter)
@@ -4467,6 +4468,7 @@ public sealed partial class Game
             if (source.RiderFor(color) is { } rider)
                 WithTheMana(rider, player, source.Id);
         }
+        _addedColors.Clear();
 
         var usable = ManaPayment.Usable(State, player, purpose);
         // {B/P}: the way the plan was made for, whose life is paid with the mana.

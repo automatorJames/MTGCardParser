@@ -3643,9 +3643,7 @@ public static class Interpreter
                         {
                             var count = Quantities.Evaluate(choice.Count, ctx) ?? 1;
                             var open = choice.Choice == "AnyOtherColor" && game.Log.OfType<ManaAdded>().LastOrDefault() is { Color: { } first } ? Colors.All.Where(x => x != first).ToList() : [.. Colors.All];
-                            var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", open.Select(x => x.ToString()).ToImmutableList()));
-                            var color = open[Math.Clamp(pick.Index, 0, open.Count - 1)];
-                            game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
+                            game.Emit(new ManaAdded(ctx.Controller, game.ChooseManaColor(ctx.Controller, open), count, Source: ctx.Source));
                             break;
                         }
                         // "Add two mana of different colors": a color for each, none twice.
@@ -3732,10 +3730,7 @@ public static class Interpreter
                                 ? Colors.All.Where(c => Resolver.Objects(colorsOf, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToArray()
                                 : ManaPayment.AmongColors(combination).ToArray();
                             for (var n = 0; n < count && palette.Length > 0; n++)
-                            {
-                                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", palette.Select(x => x.ToString()).ToImmutableList()));
-                                game.Emit(new ManaAdded(ctx.Controller, palette[Math.Clamp(pick.Index, 0, palette.Length - 1)], 1, Source: ctx.Source));
-                            }
+                                game.Emit(new ManaAdded(ctx.Controller, game.ChooseManaColor(ctx.Controller, palette), 1, Source: ctx.Source));
                             break;
                         }
                         // "For each colored mana symbol in the milled card's mana cost, add one mana of that color" (Charmed Pendant).
