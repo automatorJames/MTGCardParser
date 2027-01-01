@@ -736,7 +736,7 @@ public sealed class Parcel087Tests : CardPlay
         Played("Kishla Trawlers", "{2}{U}", board, after, aims, no);
 
     [Theory]
-    [InlineData(1, "Cheap of Cheap", null, "Cheap field, Sandbender exile")]
+    [InlineData(1, "Cheap of Cheap|Dead", null, "Cheap field, Sandbender exile")]
     [InlineData(1, "", "", "Cheap grave, Sandbender grave")]
     [InlineData(0, "", null, "Cheap field, Dead grave, Sandbender exile")]
     public void Sandbender_Scavengers_grow_by_what_I_sacrifice_and_trade_places_by_their_power(int given, string aims, string no, string after)
