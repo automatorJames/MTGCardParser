@@ -289,6 +289,11 @@ public sealed record CardDefinition(
             static bool MakesMana(IrNode node) => MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is AddMana);
             switch (list[i - 1])
             {
+                // "Its controller may add an additional {u}. If that island is snow, its controller may add an additional {u}{u} instead" (Snowfall): one
+                // or the other, added as the land is tapped. (It isn't asked: mana that isn't needed is only lost again.)
+                case TriggeredAbility { Trigger: ObjectEvent { Events: ["IsTappedForMana"] }, Effect: Sequence { Steps: [Optional { Effect: AddMana plain }, Conditional { Then: Optional { Effect: Instead { Effect: AddMana more } }, Else: null } which] } } tapped:
+                    list[i - 1] = tapped with { Effect = which with { Then = new Sequence([more, restriction]), Else = new Sequence([plain, restriction]) } };
+                    break;
                 case TriggeredAbility triggered when MakesMana(triggered.Effect):
                     list[i - 1] = triggered with { Effect = new Sequence([triggered.Effect, restriction]) };
                     break;

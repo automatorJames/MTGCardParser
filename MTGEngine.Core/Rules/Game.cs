@@ -4490,7 +4490,9 @@ public sealed partial class Game
     {
         // (Past a rider attached to the mana: Cavern of Souls' "that spell can't be countered" follows its mana, and the
         // restriction was lost, so Search paid for Leyline Binding with it.)
-        var recent = _log.AsEnumerable().Reverse().TakeWhile(x => x is ManaAdded or EffectSkipped or ManaRiderAttached).OfType<ManaAdded>().Where(x => x.Player == player).ToList();
+        var recent = _log.AsEnumerable().Reverse().TakeWhile(x => x is ManaAdded or EffectSkipped or ManaRiderAttached).OfType<ManaAdded>()
+            // (Not what the land itself made just before, with Snowfall's mana added to it.)
+            .Where(x => x.Player == player && (x.Source is null || x.Source == source)).ToList();
         foreach (var added in recent)
             Emit(new ManaRestricted(player, new RestrictedMana(added.Color, added.Amount, restriction, source, player)));
     }

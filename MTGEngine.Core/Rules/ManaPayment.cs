@@ -280,7 +280,7 @@ public static class ManaPayment
     /// where it's known before they resolve: mana of set kinds, of the color chosen for their source, of the kind the permanent made where
     /// it makes only one, and how much is of whichever kind it is tapped for where it makes one of several. Mana of a color chosen as they resolve isn't counted on.
     /// </summary>
-    static (ImmutableArray<Color?> Extra, int Again) TriggeredExtra(GameState state, GameObject tapped, PlayerId player, List<Color?> kinds, bool together = false)
+    static (ImmutableArray<Color?> Extra, int Again) TriggeredExtra(GameState state, GameObject tapped, PlayerId player, List<Color?> kinds, bool together, Purpose purpose, ref bool forPurpose)
     {
         var again = 0;
         var after = Reducer.Apply(state, new Tapped(tapped.Id));
@@ -292,8 +292,21 @@ public static class ManaPayment
         {
             if (!fired.Add((trigger.Source.Id, trigger.Ability)))
                 continue;
-            if (!IsManaTrigger(trigger.Ability) || trigger.Ability.If is not null || ManaOf(trigger.Ability.Effect) is not { Options: [var option] })
+            if (!IsManaTrigger(trigger.Ability) || trigger.Ability.If is not null)
                 continue;
+            // "If that island is snow, … instead": which of the two it is.
+            var effect = trigger.Ability.Effect is Conditional { Then: { } then, Else: { } otherwise } which
+                ? Conditions.Evaluate(which.If, EffectContext.Snapshot(after, player, trigger.Source.Id) with { Last = [TargetRef.Of(tapped.Id)] }) == true ? then : otherwise
+                : trigger.Ability.Effect;
+            if (ManaOf(effect) is not { Options: [var option] })
+                continue;
+            // "Spend this mana only to pay cumulative upkeep costs": counted on for those alone.
+            if (effect is Sequence { Steps: [_, ManaRestriction only] })
+            {
+                forPurpose = true;
+                if (!Allows(only, purpose, state, player, trigger.Source.Id))
+                    continue;
+            }
             switch (option)
             {
                 case ManaAmount { Count: null, Symbols: var symbols } when symbols.All(x => x.Length == 3 && "wubrgc".Contains(char.ToLowerInvariant(x[1]))):
@@ -812,7 +825,7 @@ public static class ManaPayment
             // "You may spend colorless mana as though it were mana of any color to cast that spell."
             if (colorlessAsAny && options.Contains(null))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
-            var (extra, again) = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList(), mixed is not null) : default;
+            var (extra, again) = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList(), mixed is not null, purpose, ref forPurpose) : default;
             if (options.Count > 0)
                 sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits,
                     Combines: combines is null || changing ? default : [.. combines.Where(options.Contains)]));
@@ -835,7 +848,7 @@ public static class ManaPayment
             sources.AddRange(CostlySources(state, player, sources, purpose).Select(source =>
                 // (A Treasure tapped and sacrificed for mana under Roxanne, Starfall Savant.)
                 source.Untapped || source.Filter || !source.Mixed.IsDefault || state.Object(source.Id) is not { Zone: Zone.Battlefield } tapped || !TriggersOnMana(state) ? source
-                : TriggeredExtra(state, tapped, player, [.. source.Options]) is var (extra, again) ? source with { Extra = extra, Again = again } : source));
+                : TriggeredExtra(state, tapped, player, [.. source.Options], false, purpose, ref forPurpose) is var (extra, again) ? source with { Extra = extra, Again = again } : source));
         // What is given up for the spell another way makes none of its mana.
         if (purpose?.Held is { Count: > 0 } held)
             sources.RemoveAll(x => held.Contains(x.Id));
