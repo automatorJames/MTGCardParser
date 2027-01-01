@@ -30,17 +30,16 @@ public class ZiatorasEnvoyLine : Glyph, ICardSpecific
                     new Ir.PlayCard(
                         You,
                         new Ir.ObjectSelector(
-                            Ir.Quantifier.Count,
+                            Ir.Quantifier.All,
                             new(
                                 [Ir.ObjectKind.Card],
-                                [Ir.Position.Top],
                                 With: [
+                                    new Ir.Related(Ir.Relation.Is, new Ir.Reference("#1", "that card")),
                                     new Ir.CharacteristicBound(
                                         ["ManaValue"],
                                         new Ir.AmountThisWay("DamageDealt"),
                                         Ir.Comparison.LessOrEqual)],
-                                Zone: new("Library", You)),
-                            1),
+                                Zone: new("Library", You))),
                         Free: true),
                     You)),
             new Ir.ChangeZone(
