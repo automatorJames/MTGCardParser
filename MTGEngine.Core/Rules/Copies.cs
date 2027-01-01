@@ -9,12 +9,8 @@ public sealed partial class Game
     /// </summary>
     public ImmutableList<ObjectId> CopySpell(ObjectId spell, PlayerId controller, int times, bool newTargets, Func<CardDefinition, CardDefinition> altered = null, bool counted = true)
     {
-        var item = State.Stack.LastOrDefault(x => x.Spell == spell);
+        var item = ItemOf(spell);
         var original = State.Object(spell);
-        // A spell that has left the stack (Brain Freeze countered before its storm trigger resolved): copied as it last was
-        // there, as it was cast (rule 707.10, 702.40a).
-        if (item is null && original is { Zone: not Zone.Stack } && Log.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == spell) is { Item: var cast })
-            item = cast;
         if (item is null || original is null)
             return [];
         // "This spell can't be copied."
@@ -24,6 +20,8 @@ public sealed partial class Game
             return [];
         }
 
+        // (Kicked and the like, which a card off the stack no longer has.)
+        var castWith = original.CastWith ?? (original.Zone != Zone.Stack ? Log.OfType<CastOptionsChosen>().LastOrDefault(x => x.Spell == spell)?.Options : null);
         List<ObjectId> copies = [];
         // "If you would copy a spell one or more times, instead copy it that many times plus an additional time. You may choose
         // new targets for the additional copy." (Twinning Staff)
@@ -37,7 +35,7 @@ public sealed partial class Game
             var copied = original.Card with { IsToken = true };
             Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack,
                 // (A copy of a spell isn't cast (707.10), though it keeps what was chosen and paid for.)
-                CastWith: original.CastWith?.Remove("Cast"),
+                CastWith: castWith?.Remove("Cast"),
                 // "A copy of a permanent spell becomes a token": it enters with the x the spell was cast with, and the type chosen for it.
                 Choices: original.Choices?.Where(x => x.Key is GameObject.PaidX or "CreatureType").ToImmutableDictionary() is { Count: > 0 } chosen ? chosen : null)));
             var copy = item with { Id = State.NextStackId, Controller = controller, Source = id, Spell = id, Description = $"copy of {item.Description}" };
@@ -48,6 +46,16 @@ public sealed partial class Game
         }
         return copies.ToImmutableList();
     }
+
+    /// <summary>
+    /// The spell's stack item. One that has left the stack (Brain Freeze countered before its storm trigger resolved) is copied
+    /// as it was cast (rule 707.10, 702.40a).
+    /// </summary>
+    StackItem ItemOf(ObjectId spell) => State.Stack.LastOrDefault(x => x.Spell == spell)
+        ?? (State.Object(spell) is { Zone: not Zone.Stack } ? Log.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == spell)?.Item : null);
+
+    /// <summary>Whether the last this object did was to leave the stack: a spell that was countered or taken off it, rather than a card moved since.</summary>
+    public bool LeftTheStackLast(ObjectId id) => State.Object(id) is { Zone: not (Zone.Stack or Zone.Battlefield) } && Log.OfType<ZoneMoved>().LastOrDefault(x => x.Object == id)?.From == Zone.Stack;
 
     /// <summary>
     /// What happened, with each copy put on the stack having the targets its controller then chose for it and the choosing left
@@ -135,7 +143,7 @@ public sealed partial class Game
     /// takes in, other than what it targets now, each copy aimed at one of them.
     /// </summary>
     public ImmutableList<TargetRef> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false, PayMana perCopy = null) =>
-        CopyForEachTarget(State.Stack.LastOrDefault(x => x.Spell == spell), controller, among, chooseOne, perCopy);
+        CopyForEachTarget(ItemOf(spell), controller, among, chooseOne, perCopy);
 
     /// <summary>How many more times <paramref name="player"/> copies a spell they would copy (Twinning Staff).</summary>
     int AdditionalCopies(PlayerId player) => Standing<MTGRulesIR.Model.CopySpell>().Count(x => x.Holder.Controller == player);

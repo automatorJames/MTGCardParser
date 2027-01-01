@@ -4328,8 +4328,9 @@ public static class Interpreter
                     ? Resolver.Players(copy.Controller, ctx).OrderBy(state.TurnOrderFrom(state.ActivePlayer).ToList().IndexOf).ToImmutableList()
                     : [copier];
                 List<TargetRef> copies = [];
-                // ("Copy it for each spell cast before it": the spell's own trigger copies it even if it was countered.)
-                foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack || copy.Spell is Self && state.Object(id) is { Zone: Zone.Graveyard or Zone.Exile }))
+                // ("Copy it for each spell cast before it", "whenever you cast …, copy that spell": the spell that set it off is copied even if it was countered.)
+                bool WasThatSpell(ObjectId id) => copy.Spell is (Reference or ObjectSelector { Quantifier: Quantifier.Those }) and not ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Card) }] } && ctx.TriggerSubject?.Object == id && game.LeftTheStackLast(id);
+                foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack || copy.Spell is Self && state.Object(id) is { Zone: Zone.Graveyard or Zone.Exile } || WasThatSpell(id)))
                     if (copy.ForEachTarget is { } each)
                     {
                         // "For each other creature you control that the spell could target": judged as the copier sees it.
@@ -4342,7 +4343,7 @@ public static class Interpreter
                             copies.AddRange(game.CopySpell(spell, one, times, copy.NewTargets).Select(TargetRef.Of));
                 // "Copy that card. You may cast the copy", "copy each card exiled with this enchantment": a card off the stack is
                 // copied where it is (rule 707.12), for the cast that follows (Game.GrantPlay casts it then or it ceases to exist).
-                foreach (var card in (named ? spells : []).Select(state.Object).Where(x => x is { Zone: not (Zone.Stack or Zone.Battlefield or Zone.Command) }).ToList())
+                foreach (var card in (named ? spells : []).Select(state.Object).Where(x => x is { Zone: not (Zone.Stack or Zone.Battlefield or Zone.Command) } && !WasThatSpell(x.Id)).ToList())
                     foreach (var one in copiers)
                         for (var i = 0; i < times; i++)
                             copies.Add(TargetRef.Of(game.CopyCard(card, one)));
