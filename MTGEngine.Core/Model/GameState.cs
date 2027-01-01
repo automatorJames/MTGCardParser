@@ -139,6 +139,9 @@ public sealed record StackItem(
     int SacrificedToActivate = 0,
     ImmutableList<int> Shares = null)
 {
+    /// <summary>The x that what it divides among its targets is defined as ("where x is the number of Mountains you control as you cast this spell"), counted as it was put on the stack.</summary>
+    public int? Divides { get; init; }
+
     /// <summary>
     /// Of an activated ability, the zone-change count of its source once its costs were paid: a source that has moved since is another object
     /// (400.7), which "return this creature to its owner's hand" or "put a charge counter on this artifact" doesn't find. -1 where unknown.

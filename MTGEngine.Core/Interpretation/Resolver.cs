@@ -1375,6 +1375,11 @@ public static class TargetSlots
             foreach (var divided in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<DealDamage>())
                 if (divided is { Divided: not null, Portions: [{ Amount: { } total, To: ObjectSelector { Count: Special { Kind: "AnyNumber" } } among }] })
                     dividedAmong.TryAdd(among, total);
+        // "Where x is the number of Mountains you control as you cast this spell": as many as that comes to.
+        foreach (var root in roots)
+            foreach (var let in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<LetVariable>().Where(x => x.Name is "X" or "x" && x.Definition is not null))
+                if (let.Effect switch { DealDamage { Portions: [{ Amount: Variable, To: { } to }] } => to, DistributeCounters { Counters.Count: Variable, Among: { } to } => to, _ => null } is { } among && (dividedAmong.ContainsKey(among) || let.Effect is DistributeCounters))
+                    dividedAmong[among] = let.Definition;
         // "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another player
         // controls …": a target the ability's controller doesn't choose.
         var choosers = new Dictionary<IrNode, Selector>(ReferenceEqualityComparer.Instance);
@@ -1432,6 +1437,12 @@ public static class TargetSlots
                         // cards from among theirs.
                         if (objects.Filter?.Zone?.Owner is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } owner && Fresh(owner, owner.Binding))
                             yield return new TargetSlot(owner, owner.Binding, owner.UpTo == true, 1);
+                        // "Up to x target cards from your graveyard, where x is the number of black permanents target opponent controls" (Reap):
+                        // there is nothing to count before the player is chosen.
+                        if (defined.TryGetValue(objects, out var countedBy))
+                            foreach (var counted in MTGRulesIR.Lowering.NodeWalker.Nodes(countedBy).OfType<PlayerSelector>().Where(x => x.Kind is PlayerKind.TargetPlayer or PlayerKind.TargetOpponent))
+                                if (Fresh(counted, counted.Binding))
+                                    yield return new TargetSlot(counted, counted.Binding, counted.UpTo == true, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
@@ -1455,8 +1466,8 @@ public static class TargetSlots
                         // Each target gets at least one counter (601.2d): "four +1/+1 counters among any number of target creatures"
                         // takes four at most (Verdurous Gearhulk).
                         // "Among up to two target creatures": as few as none.
-                        yield return new TargetSlot(among, among.Binding, distribute.Range?.StartsWith("UpTo", StringComparison.Ordinal) == true, Math.Min(distribute.Range switch { "OneOrTwo" or "UpToTwo" => 2, "OneTwoOrThree" or "UpToThree" => 3, "UpToFour" => 4, _ => int.MaxValue },
-                            distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
+                        yield return new TargetSlot(among, among.Binding, distribute.Range?.StartsWith("UpTo", StringComparison.Ordinal) == true || dividedAmong.ContainsKey(among), Math.Min(distribute.Range switch { "OneOrTwo" or "UpToTwo" => 2, "OneTwoOrThree" or "UpToThree" => 3, "UpToFour" => 4, _ => int.MaxValue },
+                            distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue), dividedAmong.GetValueOrDefault(among));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):
                         yield return new TargetSlot(player, player.Binding, player.UpTo == true, 1);

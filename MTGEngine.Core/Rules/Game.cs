@@ -3942,7 +3942,7 @@ public sealed partial class Game
             // (all there are where there are fewer; none where x is 0). "Where x is the number of cards looked at while scrying
             // this way": the trigger's amount.
             var sizedBy = each.Sized is Variable ? xChosen ? x : (int?)null
-                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, judge, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, LastAmount: amount)) : null;
+                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, judge, source, chosenSoFar, x, LastAmount: amount)) : null;
             if (sizedBy is { } size)
             {
                 if (size <= 0)

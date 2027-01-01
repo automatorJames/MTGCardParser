@@ -28,12 +28,23 @@ public sealed partial class Game
         return shares;
     }
 
+    /// <summary>"Deals x damage divided as you choose among any number of targets, where x is …": x is what it is as the damage is divided, and so as the spell is cast.</summary>
+    static bool DividesItsX(LetVariable let) =>
+        let is { Name: "X" or "x", Definition: not null, Effect: DealDamage { Divided: "AsYouChoose", Portions: [{ Amount: Variable, To: ObjectSelector { Quantifier: Quantifier.Target } }] } or DistributeCounters { Targeted: true, Range: not "AtRandom", Counters.Count: Variable } };
+
+    /// <summary>What was counted for <paramref name="let"/> as the resolving spell was cast, where it divides its x; null for any other.</summary>
+    public int? DividedX(LetVariable let) =>
+        DividesItsX(let) ? State.Stack.FirstOrDefault(x => x.Id == _resolvingItem)?.Divides : null;
+
     /// <summary>
     /// The item with what it divides among its targets divided; as it was where nothing is, or where how much there is to
     /// divide isn't known until it resolves (<see cref="SharesOf"/> asks then).
     /// </summary>
     StackItem WithShares(StackItem item)
     {
+        if (item.Effects.SelectMany(e => MTGRulesIR.Lowering.NodeWalker.Nodes(e, x => x is not (Ability or WhenDone or Delayed))).OfType<LetVariable>().FirstOrDefault(DividesItsX) is { } let
+            && Quantities.Evaluate(let.Definition, EffectContext.For(this, item, item.Subject)) is { } counted)
+            item = item with { Divides = Math.Max(0, counted) };
         if (item.Targets.Count < 2)
             return item;
         var dividing = item.Effects.SelectMany(e => MTGRulesIR.Lowering.NodeWalker.Nodes(e, x => x is not (Ability or WhenDone or Delayed)))
@@ -47,7 +58,9 @@ public sealed partial class Game
             DistributeCounters counters => (counters.Among, counters.Counters.Count),
             _ => (null, null),
         };
-        if (among is not (ObjectSelector { Quantifier: Quantifier.Target } or Union) || amount is Special or AmountThisWay || Quantities.Evaluate(amount, ctx) is not { } total)
+        if (item.Divides is { } defined)
+            ctx = ctx with { X = defined };
+        if (among is not (ObjectSelector { Quantifier: Quantifier.Target } or Union) && dividing[0] is not DistributeCounters || amount is Special or AmountThisWay || Quantities.Evaluate(amount, ctx) is not { } total)
             return item;
         var targets = item.Targets.Where(Resolver.Targets(among, ctx).Contains).Distinct().ToList();
         // (Two damage among two targets is one to each, and stays so when one of them is gone: 608.2b.)

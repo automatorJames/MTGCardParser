@@ -4630,7 +4630,7 @@ public static class Interpreter
                 var aimedAt = MTGRulesIR.Lowering.NodeWalker.Nodes(let.Definition).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer })
                     && MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetOpponent or PlayerKind.TargetPlayer or PlayerKind.DefendingPlayer) is { } aim
                     ? Resolver.Players(aim, ctx) : [];
-                var value = Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
+                var value = game.DividedX(let) ?? Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
                 if (value is null)
                     return Skipped(game, let, "variable definition", ctx);
                 // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven, "+x/+x, where x is this creature's
