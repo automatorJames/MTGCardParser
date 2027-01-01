@@ -1379,8 +1379,8 @@ public sealed partial class Game
     /// </summary>
     /// <summary>Whether a cost names X ("remove x loyalty counters from among planeswalkers you control").</summary>
     internal static bool HasX(Cost cost) => MTGRulesIR.Lowering.NodeWalker.Nodes(KeywordAbilities.CostOf(cost)).Any(n => n is Variable { Name: "X" or "x" })
-        // "Flashback {x}{r}{r}": an x among its mana symbols.
-        || KeywordAbilities.CostOf(cost) is PayMana { Symbols: var symbols } && symbols.Any(x => x.Equals("{x}", StringComparison.OrdinalIgnoreCase));
+        // "Flashback {x}{r}{r}": an x among its mana symbols, which "equal to its mana cost" gives as one (Snapcaster Mage and Blaze).
+        || KeywordAbilities.CostOf(cost) is PayMana { Symbols: var symbols } && symbols.Any(x => x.Contains("{x}", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The largest X a flashback cost naming X can be paid for.</summary>
     int FlashbackX(GameObject obj, PlayerId player, Cost flashback)
