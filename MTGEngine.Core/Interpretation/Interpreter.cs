@@ -7763,6 +7763,9 @@ public static class Interpreter
             || Resolver.Objects(tapping with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= tapped.Value)
         && (effect is not Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: > 1 } discarded, Filter: null, UpTo: false }
             || ctx.State.Player(ctx.Controller).Hand.Count >= discarded.Value)
+        // "You may put two cards your opponents own from exile into their owners' graveyards" (Ulamog's Despoiler, Blight Herder) with one there.
+        && (effect is not ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } moved, UpTo: false, Filter.Zone.Zone: nameof(Zone.Exile) } moving }
+            || Resolver.Objects(moving with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= moved.Value)
         && (effect is not Exile { Objects: var objects }
         || (objects is Union { Conjunction: Connective.And } parts ? parts.Members : [objects]).All(part =>
             part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } wanted, UpTo: false } counted

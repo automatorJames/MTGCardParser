@@ -25,7 +25,7 @@ public static class ReadAsPrinted
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         text ??= "";
-        abilities = SaidOfAllListed.Restore(abilities);
+        abilities = ChosenAsItEnters.Restore(SaidOfAllListed.Restore(abilities));
         abilities = SaidAgain.Restore(AsTheTriggerCounted.Restore(ThePlayerMeant.Restore(NotTheCardItself.Restore(InsteadOfWhat.Restore(abilities, text), text), text), text), text);
         abilities = TheyOfAStatic.Restore(Repeated(abilities));
         var worn = text.Contains(" is attached to a creature you control", StringComparison.OrdinalIgnoreCase);

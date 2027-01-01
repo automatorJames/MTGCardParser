@@ -6325,7 +6325,11 @@ public sealed partial class Game
                 onEntry.Add(let with { Effect = new Sequence(counters) });
         // "If this creature was kicked, it enters with …": an entry replacement stated as an effect line under a condition.
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
-            if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self } enters, Else: null } conditional
+            // "As this creature enters, you may exile a card from your graveyard. If you do, it enters with two +1/+1 counters"
+            // (Rescuer Sphinx, Devouring Hellion): whether it was done is known once it was asked, as it enters.
+            if (line.Effect is Conditional { If: OutcomeCondition { Result: "Did" or "DidNot" } asked, Then: EntersBattlefield { Objects: null or Self, If: null, States: null or { Count: 0 }, With: { Count: > 0 } askedWith }, Else: null })
+                onEntry.Add(new Conditional(asked, new Sequence(askedWith)));
+            else if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self } enters, Else: null } conditional
                 && Conditions.Evaluate(conditional.If, AsItEnters()) == true)
                 Consider(new ReplacementAbility(enters), entering);
             else if (line.Effect is Conditional { Then: LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With: { Count: > 0 } with } } letWith, Else: null } conditionalLet
