@@ -2085,11 +2085,13 @@ public static partial class Triggers
                 return null;
         }
 
+        // ("When it dies under your control this turn" (Desperate Measures): who controlled it as it left; in the graveyard it is its owner's.)
+        var whose = obj.Zone != Zone.Battlefield && before?.Object(id) is { Zone: Zone.Battlefield } had ? had.Controller : obj.Controller;
         if (fits && (under ?? trigger.UnderControlOf) is PlayerSelector controller)
             fits = controller.Kind switch
             {
-                PlayerKind.You => obj.Controller == source.Controller,
-                PlayerKind.EachOpponent or PlayerKind.AnyOpponent => obj.Controller != source.Controller,
+                PlayerKind.You => whose == source.Controller,
+                PlayerKind.EachOpponent or PlayerKind.AnyOpponent => whose != source.Controller,
                 _ => true,
             };
 
