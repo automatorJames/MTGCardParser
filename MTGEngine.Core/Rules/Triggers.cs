@@ -613,6 +613,18 @@ public static partial class Triggers
 
     /// <summary>Whether what's targeting is what "becomes the target of …" names: any spell or ability, a spell, an instant or sorcery spell, an aura spell, one an opponent controls.</summary>
     /// <summary>"When a spell or ability an opponent controls causes you to discard this card": a discard made by someone's effect, that someone fitting the trigger's "by".</summary>
+    /// <summary>
+    /// "Whenever you attack with creatures with total power 6 or greater" (Ugin's Mastery): the attackers' power added up, not asked of each of
+    /// them; and not every creature has to attack.
+    /// </summary>
+    static Matched AttackedWithTotal(ObjectSelector pack, CharacteristicBound total, AttackersDeclared declared, GameObject source, GameState after)
+    {
+        var filter = pack.Filter with { With = pack.Filter.With.Where(x => x != total).ToList() };
+        var those = declared.Attackers.Where(id => after.Object(id) is { } attacker && Filters.Matches(after, filter, attacker, source.Controller, source.Id)).ToList();
+        var sum = those.Select(id => Characteristics.Of(after, after.Object(id))).Sum(x => total.Characteristics.Sum(c => c switch { "Power" => x.Power, "Toughness" => x.Toughness, _ => 0 }));
+        return new Matched(those.Count > 0 && total.Value is Fixed { Value: var wanted } && Filters.Compare(sum, total.Comparison, wanted), TargetRef.Of(declared.Player), Amount: those.Count, Group: those.Select(TargetRef.Of).ToImmutableList());
+    }
+
     static bool DiscardedBy(ObjectEvent trigger, Discarded discarded, GameObject source, GameState after)
     {
         if (trigger.By is null && trigger.ByController is null)
@@ -1206,6 +1218,8 @@ public static partial class Triggers
             {
                 if (!PlayerIs(attacked.Player, declared.Player, source))
                     return null;
+                if (attacked.What is ObjectSelector { Filter.With: { } narrowing } pack && narrowing.OfType<CharacteristicBound>().FirstOrDefault(x => x.Total) is { } total)
+                    return AttackedWithTotal(pack, total, declared, source, after);
                 var those = declared.Attackers.Where(id => attacked.What is not ObjectSelector selector || after.Object(id) is { } attacker && Filters.Matches(after, selector.Filter, attacker, source.Controller, source.Id))
                     .Select(TargetRef.Of).ToImmutableList();
                 var count = those.Count;
