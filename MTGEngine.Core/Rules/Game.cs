@@ -2089,7 +2089,9 @@ public sealed partial class Game
             return (effect, null);
 
         // "Choose one. If this spell was cast using teamwork, choose both instead.": the way it is being cast is in the options so far.
-        var count = modal.InsteadIf is { } when && (when is WasCastWith { Spell: Self or null or Reference { Text: "ThisSpell" }, How: var how }
+        var count = modal.InsteadIf is { } when && (when is WasCastWith { Spell: var asked, How: var how } && (asked is Self or null or Reference { Text: "ThisSpell" }
+                    // ("When you cast this spell, choose one. If it was kicked, choose both instead", Depth Defiler.)
+                    || asked is Reference { Binding: null, Text: "it" } && (subject is null || source is { } itself && subject == TargetRef.Of(itself)))
                 ? castOptions?.Contains(how) == true || (source is { } castSource && State.Object(castSource)?.WasCastWith(how) == true)
                 : Conditions.Evaluate(when, EffectContext.Snapshot(State, player, source)) == true)
             ? modal.InsteadCount : modal.Count;
