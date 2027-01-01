@@ -32,7 +32,7 @@ public static class WhichOneIsMeant
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         text = (text ?? "").ToLowerInvariant();
-        var result = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(Triggered(ability), node => node is Sequence { Steps.Count: > 1 } sequence ? AfterTheMove(sequence, ability) : node)).ToList();
+        var result = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(Triggered(NotTheOnePaid(ability)), node => node is Sequence { Steps.Count: > 1 } sequence ? AfterTheMove(sequence, ability) : node)).ToList();
         for (var i = 1; i < result.Count; i++)
             if (result[i - 1] is Mode { Effect: CounterSpell { Objects: ObjectSelector { Quantifier: Quantifier.Target, Binding: null } countered } counter } mode && result[i] is EffectLine { Effect: { } then } line
                 && NodeWalker.Nodes(then).Any(x => x is Reference { Binding: null, Text: "its" }))
@@ -75,6 +75,21 @@ public static class WhichOneIsMeant
 
     static ObjectSelector OtherThan(ObjectSelector another, Selector one) =>
         another with { Other = false, Filter = (another.Filter ?? new ObjectFilter()) with { With = [.. another.Filter?.With ?? [], new Related(Relation.OtherThan, one)] } };
+
+    /// <summary>
+    /// "Sacrifice a white creature: for each attacking red creature, prevent all combat damage that would be dealt by that creature" (Heroism): each
+    /// of those, not the one sacrificed.
+    /// </summary>
+    static Ability NotTheOnePaid(Ability ability)
+    {
+        if (ability is not ActivatedAbility { Costs: { } costs, Effect: ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Binding: { } each } } } effect } activated)
+            return ability;
+        var paid = costs.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null && x != each).ToHashSet();
+        return activated with
+        {
+            Effect = (Effect)SelfReferenceRepair.Rewrite(effect, node => node is Reference { Text: "that creature" or "that permanent", Binding: { } named } that && paid.Contains(named) ? that with { Binding = each } : node),
+        };
+    }
 
     /// <summary>What a trigger is about, where its effect names the other party.</summary>
     static Ability Triggered(Ability ability)
