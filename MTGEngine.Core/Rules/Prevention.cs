@@ -178,6 +178,16 @@ public sealed partial class Game
         var (to, toSelector) = Fix(prevent.To, ctx, choose: false);
         var (from, fromSelector) = Fix(prevent.Source, ctx, choose: true);
 
+        // "The next 1 damage that would be dealt to each creature" (Samite Censer-Bearer, Kitsune Palliator), "to target creature and each other
+        // creature that shares a color with it" (Wojek Apothecary): a shield of its own for each there is now.
+        if (amount is not null && (prevent.To is ObjectSelector { Quantifier: Quantifier.Each } || prevent.To is Union { Conjunction: Connective.And } every && every.Members.Any(x => x is ObjectSelector { Quantifier: Quantifier.Each })))
+        {
+            var members = prevent.To is Union all ? all.Members : [prevent.To];
+            foreach (var one in members.SelectMany(x => Resolver.Targets(x, ctx)).Distinct().ToList())
+                Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, [one], null, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, NoncombatOnly: noncombat, ThisCombat: thisCombat)));
+            return;
+        }
+
         // "To any number of targets, divided as you choose": a shield for each.
         if (prevent.Divided)
         {
