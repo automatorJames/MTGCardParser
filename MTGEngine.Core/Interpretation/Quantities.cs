@@ -547,6 +547,10 @@ public static class Quantities
                         return Filters.CharacteristicValue(characteristic.Characteristic, asItWas, itsTraits);
                     objects = [ceased];
                 }
+                // "Sacrifice this creature: it deals damage equal to its power …" of one that has come back since (persist): another object, so as
+                // the one that did it last was (400.7, 608.2h).
+                if (objects.Count == 0 && characteristic.Of is Self && ctx.BlinkedSource is { } back && back == ctx.Source && ctx.State.LastKnownOf(back) is { } before && ctx.State.LastKnownTraitsOf(back) is { } traitsBefore)
+                    return Filters.CharacteristicValue(characteristic.Characteristic, before, traitsBefore);
                 // "Gain life equal to that creature card's toughness" when no card was chosen: nothing.
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;
