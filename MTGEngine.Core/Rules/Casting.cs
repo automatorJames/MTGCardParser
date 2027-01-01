@@ -790,8 +790,8 @@ public sealed partial class Game
             if (actions.Any(a => a is ChooseEffect { Kinds: ["Number"] }))
                 x = ctx.X;
         }
-        // "If that mana is spent on a creature spell, …": a rider stays with the spell only if the spell is one it names.
-        if (State.Object(id) is { } ridden)
+        // "If that mana is spent on a creature spell, …": a rider stays with the spell only if the spell is one it names (its mana value with the X chosen).
+        if (State.Object(id) is { } uncounted && ForX(uncounted, x) is var ridden)
             spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
         KeepGivenAsCast(id, given, player, options.ToImmutable());
