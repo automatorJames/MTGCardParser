@@ -817,13 +817,20 @@ public sealed partial class Game
     bool CanAffordFreeCast(GameObject obj, PlayerId player) =>
         CanAffordToCast(obj, player, new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, Free: true, Cost: ManaCost.Free));
 
-    /// <summary>The least a modal spell whose every mode has a mana cost adds for the one mode it must have (spree, tiered); null otherwise.</summary>
-    static ManaCost CheapestModeCost(CardDefinition card) =>
-        card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).OfType<ModalEffect>().FirstOrDefault() is { Modes: { Count: > 0 } modes } && modes.All(m => m.Cost is PayMana)
-            ? modes.Select(m => ManaCost.Parse(string.Concat(((PayMana)m.Cost).Symbols))).MinBy(c => c.ManaValue)
-            : null;
+    /// <summary>A modal spell's modes where each has a mana cost to add to the spell's (spree, tiered); null for any other spell.</summary>
+    static IReadOnlyList<Mode> CostedModes(CardDefinition card) =>
+        card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).OfType<ModalEffect>().FirstOrDefault() is { Modes: { Count: > 0 } modes } && modes.All(m => m.Cost is PayMana) ? modes : null;
 
-    bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null)
+    /// <summary>
+    /// Spree and tiered: at least one mode is chosen, so its cost is due too, whichever can be chosen and paid: Three Steps Ahead's "+ {2}" off
+    /// an island and two other lands, though "+ {1}{U}" is no dearer; not Phantom Interference's "+ {1} — counter target spell" with no spell there.
+    /// </summary>
+    bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null) =>
+        permission?.Free != true && CostedModes(obj.Card) is { } modes
+            ? modes.Any(mode => ModePossible(mode.Effect, player, obj.Id, 0) && CanAffordToCast(obj, player, permission, ManaCost.Parse(string.Concat(((PayMana)mode.Cost).Symbols))))
+            : CanAffordToCast(obj, player, permission, null);
+
+    bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission, ManaCost mode)
     {
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
@@ -844,10 +851,8 @@ public sealed partial class Game
         var card = obj.Card;
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
             mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
-        // Spree and tiered: at least one mode is chosen, so its cost is due too (Insatiable Avarice's {b} with "+ {2}" or "+ {b}{b}"
-        // was offered with two lands and then couldn't be cast).
-        if (permission?.Free != true && CheapestModeCost(card) is { } cheapest)
-            mana = mana.Plus(cheapest);
+        if (mode is not null)
+            mana = mana.Plus(mode);
         // "Costs {2} less for each creature sacrificed this way": as many as it takes, none of them making mana for it too.
         if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(GivesUpAnyNumber))
             return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
