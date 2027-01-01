@@ -10,6 +10,7 @@ namespace MTGRulesIR.Lowering;
 /// </summary>
 public static class AskedLater
 {
+    static readonly Regex _targetsThen = new(@"\. at the beginning of [^,.]+, target\b", RegexOptions.IgnoreCase);
     static readonly Regex _theyCreate = new(@"\bif (the|that) player does, they create\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
@@ -17,6 +18,11 @@ public static class AskedLater
         var theyCreate = _theyCreate.IsMatch(text ?? "");
         if (text?.Contains("return that card", StringComparison.OrdinalIgnoreCase) == true)
             abilities = abilities.Select(x => (Ability)SelfReferenceRepair.Rewrite(x, node => node is Sequence sequence ? ThatCard(sequence) : node)).ToList();
+        // "…. At the beginning of the next end step, target land deals 3 damage to that creature" (Swooping Pteranodon): a trigger that has a target
+        // of its own, chosen as it triggers (603.7c, 603.3d).
+        if (_targetsThen.IsMatch(text ?? ""))
+            abilities = abilities.Select(x => (Ability)SelfReferenceRepair.Rewrite(x, node => node is Delayed { When: PhaseEvent, Effect: { } then } later
+                && NodeWalker.Nodes(then).Any(n => n is ObjectSelector { Quantifier: Quantifier.Target }) ? later with { TargetsThen = true } : node)).ToList();
         var result = new List<Ability>();
         foreach (var ability in abilities)
         {
