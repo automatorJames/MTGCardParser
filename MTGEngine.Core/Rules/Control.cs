@@ -57,10 +57,15 @@ public sealed partial class Game
                 Emit(new SpellControlChanged(item.Id, player));
         foreach (var id in objects)
             if (State.Object(id) is { Zone: Zone.Battlefield } obj && !(player != obj.Controller && Characteristics.Of(State, obj).Cant("BeGainedControlOfByOpponents")))
-                Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, obj.Controller, expires, holds, ctx.Source, ctx.Controller, WhileAttachedBy: attachedBy)));
+                Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, HeldBefore(obj), expires, holds, ctx.Source, ctx.Controller, WhileAttachedBy: attachedBy)));
         UpdateControl();
         return true;
     }
+
+    /// <summary>Who controls a permanent without any of the control effects on it: its controller, or who that was before the first of them still there
+    /// (a creature taken for the turn and then enchanted with Control Magic goes back to its owner, not to who had taken it for the turn).</summary>
+    PlayerId HeldBefore(GameObject obj) =>
+        State.ControlEffectList.Where(x => x.Object == obj.Id && x.ZoneChangeCount == obj.ZoneChangeCount).MinBy(x => x.Id)?.From ?? obj.Controller;
 
     int NextControlId() => (State.ControlEffectList.Count == 0 ? 0 : State.ControlEffectList.Max(x => x.Id)) + 1;
 
@@ -98,7 +103,16 @@ public sealed partial class Game
             if (!State.ControlEffectList.Any(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == State.Object(id).ZoneChangeCount && x.Player == to)
                 // "Other players can't gain control of them" (Guardian Beast).
                 && !(to != State.Object(id).Controller && Characteristics.Of(State, State.Object(id)).Cant("BeGainedControlOfByOpponents")))
-                Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, State.Object(id).ZoneChangeCount, to, State.Object(id).Controller, Source: source, Static: true)));
+            {
+                var made = new ControlEffect(NextControlId(), id, State.Object(id).ZoneChangeCount, to, HeldBefore(State.Object(id)), Source: source, Static: true);
+                // Another monarch: the same effect, as old as the Aura, for another player (Fealty to the Realm).
+                if (State.ControlEffectList.FirstOrDefault(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == made.ZoneChangeCount) is { } before)
+                {
+                    Emit(new ControlEffectEnded(before.Id));
+                    made = made with { Id = before.Id };
+                }
+                Emit(new ControlEffectCreated(made));
+            }
 
         foreach (var group in State.ControlEffectList.GroupBy(x => x.Object).ToList())
         {
