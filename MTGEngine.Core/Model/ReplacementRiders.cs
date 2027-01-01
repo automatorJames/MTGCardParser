@@ -294,7 +294,7 @@ public static class ReplacementRiders
                 return x;
             for (var i = 1; i < steps.Count; i++)
                 // (Only on a permission that lasts: what is cast at once, "if you do" can ask about.)
-                if (EntryRiderOf(steps[i]) is { } entry && steps[i - 1] is Optional { Effect: PlayCard { Duration: not null } })
+                if (EntryRiderOf(steps[i]) is { } entry && steps[i - 1] is Optional { Effect: PlayCard { Duration: not null } or MayPlayFrom { From.Zone: nameof(Zone.Graveyard) } })
                     return new Sequence([.. steps.Take(i - 1), (Effect)Ridden(steps[i - 1], entry), .. steps.Skip(i + 1)]);
                 else if (steps[i] is Replacement said && SpellRiderOf(said) is { } rider && steps.Take(i).Select(s => (Effect)Ridden(s, rider)).ToList() is var before
                     && before.Zip(steps).Any(p => !ReferenceEquals(p.First, p.Second)))

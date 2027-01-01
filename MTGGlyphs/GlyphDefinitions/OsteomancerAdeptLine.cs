@@ -12,32 +12,19 @@ public class OsteomancerAdeptLine : Glyph, ICardSpecific
         [
             new Ir.ActivatedAbility(
                 [new Ir.TapSelf()],
-                Steps(
-                    new Ir.Lasting(
-                        new Ir.GrantAbility(
-                            ThisCard,
-                            new Ir.StaticAbility(
-                                new Ir.MayPlayFrom(
-                                    You,
-                                    [
-                                        new(
-                                            "Cast",
-                                            new Ir.ObjectSelector(
-                                                Ir.Quantifier.Any,
-                                                new([Ir.ObjectKind.Spell], [CardType.Creature])))],
-                                    new("Graveyard", You),
-                                    Using: new Ir.KeywordCost(new("Forage"))))),
-                        new Ir.UntilPhase(new("EndOfTurn"))),
-                    new Ir.Lasting(
-                        new Ir.GrantAbility(
-                            ThisCard,
-                            new Ir.StaticAbility(
-                                new Ir.EntersBattlefield(
-                                    new Ir.ObjectSelector(
-                                        Ir.Quantifier.All,
-                                        new([CardType.Creature], With: [new Ir.CastFrom(new("Graveyard", You))])),
-                                    With: [new Ir.PutCounters(null, new("finality", 1))]))),
-                        new Ir.UntilPhase(new("EndOfTurn"))))),
+                new Ir.Lasting(
+                    Steps(
+                        new Ir.Optional(
+                            new Ir.MayPlayFrom(
+                                You,
+                                [new("Cast", new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Spell], [CardType.Creature])))],
+                                new("Graveyard", You),
+                                Using: new Ir.KeywordCost(new("Forage"))),
+                            You),
+                        new Ir.Conditional(
+                            new Ir.OutcomeCondition(You, "Did"),
+                            new Ir.EntersBattlefield(ThisCard, With: [new Ir.PutCounters(null, new("finality", 1))]))),
+                    new Ir.UntilPhase(new("EndOfTurn")))),
             new Ir.ReplacementAbility(
                 new Ir.Replacement(
                     new Ir.ObjectEvent(

@@ -4976,6 +4976,17 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(opening, 0, 0, [], state.Turn, Abilities: [new StaticAbility(buried with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast
+            // a spell this way, that creature enters with a finality counter on it" (Osteomancer Adept): likewise, whatever becomes of the
+            // creature, and with what the permission has the spell do.
+            case RiddenPlayFrom { Play: { Among: null, Free: false, OnePerPermanentType: null, Player: PlayerSelector { Kind: PlayerKind.You }, From: { Zone: nameof(Zone.Graveyard), Position: null, Owner: PlayerSelector { Kind: PlayerKind.You } },
+                Duration: ThisTurn or UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } } } riding } ridingHeld when ctx.Source is { } rider && Game.PlayFromHandled(riding with { Duration = null }) && riding.Plays.All(x => x.What is ObjectSelector { Quantifier: Quantifier.All }):
+            {
+                var held = new StaticAbility(riding with { Duration = null });
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rider, 0, 0, [], state.Turn, Abilities: [held, new RiddenAbility(held, ridingHeld.Rider)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+            }
+
             // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets): also what they draw later in the turn.
             case MayPlayFrom { From: { Zone: nameof(Zone.Hand), Owner: { } theirs }, Player: PlayerSelector { Kind: PlayerKind.You }, Duration: ThisTurn, Free: false, Using: null } when theirs is not PlayerSelector { Kind: PlayerKind.You }:
                 if (Resolver.Players(theirs, ctx) is { Count: > 0 } playedFrom)
