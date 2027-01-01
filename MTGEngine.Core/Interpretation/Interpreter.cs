@@ -242,6 +242,12 @@ public static class Interpreter
         // "Choose a player at random. When you do, …" (Strax, Sontaran Nurse): the choice is what is done.
         if (inner is ChooseEffect { Kinds: ["RandomPlayer"] } && game.Log.Skip(before).Any(x => x is MTGEngine.Core.ChoiceMade))
             did = true;
+        // "Roll a d20. When you do, …" (Ancient Brass Dragon): a roll leaves nothing in the log but its result.
+        if (inner is RollDice)
+            did = game.LastDice.Count > 0;
+        // "Reveal any number of Dragon cards from your hand. When you do, …" (Invasion of Tarkir): none is a number too.
+        if (inner is Reveal { What: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } && steps[index + 1] is WhenDone)
+            did = true;
         // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
         if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
             did = false;
