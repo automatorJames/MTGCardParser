@@ -367,8 +367,9 @@ public static class Interpreter
             }
         }
         // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them": a counted take
-        // from among "them" leaves the rest of them for the next one; any other step ends the chain.
-        if (effect is not (null or Sequence))
+        // from among "them" leaves the rest of them for the next one; any other step ends the chain. ("You may put one of them …": what
+        // is offered has seen to it.)
+        if (effect is not (null or Sequence or Optional))
         {
             var counted = effect.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Quantifier: Quantifier.Count, Filter.With: { } takenWith }
                 && takenWith.OfType<Related>().Any(x => x is { Relation: Relation.Among, To: Reference { Text: "them" or "those cards" } });
@@ -728,7 +729,7 @@ public static class Interpreter
                     // the rest is all of them.
                     if (optional.Effect is ChangeZone { Objects: ObjectSelector { Filter.With: { } among } }
                         && among.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } pool })
-                        ctx = ctx with { Rest = Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
+                        ctx = ctx with { Rest = pool is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left ? left : Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
                             : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
                     // "You may choose a creature card from it. That player discards that card": declined, there is no "that card"
                     // (not what the step before revealed).
