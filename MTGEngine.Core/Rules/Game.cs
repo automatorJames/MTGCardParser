@@ -5472,6 +5472,8 @@ public sealed partial class Game
         List<(GameObject Object, GameState Before)> leftTogether = [];
         // Those of them sacrificed together: "whenever a player sacrifices another permanent" (Mazirek) of one sees the others given with it.
         List<(GameObject Object, GameState Before)> sacrificedTogether = [];
+        // And those destroyed by one effect: "whenever a spell or ability an opponent controls destroys a noncreature permanent you control" (Karmic Justice).
+        List<(GameObject Object, GameState Before)> destroyedTogether = [];
         // "You may have this creature enter as a copy of any creature on the battlefield": the copy is how it enters (614.1c),
         // though it's recorded just after; what triggers on its entering sees it as the copy (Clone of Kitchen Finks gains 2 life).
         Dictionary<int, GameState> enteredAsCopy = [];
@@ -5521,15 +5523,21 @@ public sealed partial class Game
             else if (enteredTogether.TryGetValue(at, out var together))
                 after = together;
             if (evt is ResolutionBegan or Resolved or Triggered or SpellCast or AbilityActivated or PriorityGiven or StepBegan or TurnBegan or CombatEnded)
+            {
                 leftTogether.Clear();
+                destroyedTogether.Clear();
+            }
             if (!SacrificesRunOn(evt))
                 sacrificedTogether.Clear();
-            var lookBack = evt is ZoneMoved { From: Zone.Battlefield } ? leftTogether.ToList() : evt is Sacrificed && sacrificedTogether.Count > 0 ? sacrificedTogether.ToList() : null;
+            var lookBack = evt is ZoneMoved { From: Zone.Battlefield } ? leftTogether.ToList() : evt is Sacrificed && sacrificedTogether.Count > 0 ? sacrificedTogether.ToList()
+                : evt is Destroyed && destroyedTogether.Count > 0 ? destroyedTogether.ToList() : null;
             if (evt is ZoneMoved { From: Zone.Battlefield } gone && before.Object(gone.Object) is { } was)
             {
                 leftTogether.Add((was, before));
                 if (at > 0 && pending[at - 1].Event is Sacrificed given && given.Object == gone.Object)
                     sacrificedTogether.Add((was, before));
+                if (at > 0 && pending[at - 1].Event is Destroyed wrecked && wrecked.Object == gone.Object)
+                    destroyedTogether.Add((was, before));
             }
             // "Creatures entering don't cause abilities to trigger."
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.

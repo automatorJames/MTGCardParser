@@ -129,8 +129,9 @@ public static partial class Triggers
                     lookedBack[earlier] = then;
                 }
         }
-        // "Whenever a player sacrifices another permanent" of one sacrificed with it, and gone first (Mazirek's ruling, 603.10a).
-        if (evt is Sacrificed)
+        // "Whenever a player sacrifices another permanent" of one sacrificed with it, and gone first (Mazirek's ruling, 603.10a);
+        // "whenever a spell or ability an opponent controls destroys …" of one destroyed with it (Karmic Justice).
+        if (evt is Sacrificed or Destroyed)
             foreach (var (earlier, then) in lookBack ?? [])
                 if (!sources.Any(x => x.Id == earlier.Id))
                 {
