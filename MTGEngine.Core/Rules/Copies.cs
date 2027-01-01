@@ -49,10 +49,23 @@ public sealed partial class Game
 
     /// <summary>
     /// The spell's stack item. One that has left the stack (Brain Freeze countered before its storm trigger resolved) is copied
-    /// as it was cast (rule 707.10, 702.40a).
+    /// as it was last there (rule 707.10, 702.40a).
     /// </summary>
     StackItem ItemOf(ObjectId spell) => State.Stack.LastOrDefault(x => x.Spell == spell)
-        ?? (State.Object(spell) is { Zone: not Zone.Stack } ? Log.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == spell)?.Item : null);
+        ?? (State.Object(spell) is { Zone: not Zone.Stack } && Log.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == spell)?.Item is { } cast ? AsLastOnStack(cast) : null);
+
+    /// <summary>An item that has left the stack with the targets and the x it last had there, had something changed them (707.10, 608.2h).</summary>
+    StackItem AsLastOnStack(StackItem item)
+    {
+        foreach (var change in Log)
+            item = change switch
+            {
+                TargetsChanged changed when changed.StackId == item.Id => item with { Targets = changed.Targets, TargetCounts = changed.Counts ?? item.TargetCounts },
+                StackXChanged changed when changed.StackId == item.Id => item with { X = changed.X },
+                _ => item,
+            };
+        return item;
+    }
 
     /// <summary>Whether the last this object did was to leave the stack: a spell that was countered or taken off it, rather than a card moved since.</summary>
     public bool LeftTheStackLast(ObjectId id) => State.Object(id) is { Zone: not (Zone.Stack or Zone.Battlefield) } && Log.OfType<ZoneMoved>().LastOrDefault(x => x.Object == id)?.From == Zone.Stack;
@@ -87,9 +100,7 @@ public sealed partial class Game
         if (State.Object(id) is not { Zone: Zone.Exile, IsToken: false } card || State.LastOnStackOf(id) is not { } was
             || Log.Select(x => x switch { SpellCast cast => cast.Item, SpellCopied copied => copied.Item, _ => null }).LastOrDefault(x => x?.Spell == id) is not { } item)
             return;
-        // Its targets as they last were, had something changed them.
-        foreach (var changed in Log.OfType<TargetsChanged>().Where(x => x.StackId == item.Id))
-            item = item with { Targets = changed.Targets, TargetCounts = changed.Counts ?? item.TargetCounts };
+        item = AsLastOnStack(item);
         MoveToZone(id, Zone.Stack, was.Controller);
         Emit(new CastOptionsChosen(id, was.CastWith?.Remove("Cast") ?? [], was.SpentToCast, was.SpentFrom));
         if (was.XPaid > 0)
