@@ -1311,7 +1311,11 @@ public static partial class Resolver
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
 /// <param name="Sized">"X target creatures": what says how many, where it isn't a number — the x chosen, or what "where x is …" defines.</param>
 /// <param name="ChosenBy">"Its controller chooses target permanent …": the player who chooses it, where that isn't the ability's controller.</param>
-public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null, Quantity XDefined = null, Selector Shares = null);
+public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null, Quantity XDefined = null, Selector Shares = null)
+{
+    /// <summary>Said to be another than a target before it, and so not "another" than the source (<see cref="SecondTarget"/>).</summary>
+    public bool AfterAnother { get; init; }
+}
 
 public static class TargetSlots
 {
@@ -1329,7 +1333,9 @@ public static class TargetSlots
     /// name another one already has is the same target again ("target creature gets +1/+1 and gains flying"), not
     /// another slot.
     /// </summary>
-    public static IEnumerable<TargetSlot> Of(IEnumerable<IrNode> roots)
+    public static IEnumerable<TargetSlot> Of(IEnumerable<IrNode> roots) => SecondTarget.Marked(Listed(roots));
+
+    static IEnumerable<TargetSlot> Listed(IEnumerable<IrNode> roots)
     {
         var seen = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
         var bound = new HashSet<string>();
@@ -1592,7 +1598,7 @@ public static class TargetSlots
 
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })
                     foreach (var obj in Resolver.Candidates(objectFilter, ctx))
-                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
+                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other && !slot.AfterAnother ? source : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
                             && !BarredFromOnlyKind(state, obj, objectFilter)
                             // "Whenever a creature you control … dies, … return up to one other target creature card from your graveyard" (Illicit
                             // Masquerade): other than that creature; what says so lies in no graveyard itself.
