@@ -546,9 +546,10 @@ public sealed record CardDefinition(
             ? x with { Abilities = [beside, .. x.Abilities.Skip(1)], Text = x.Text[(bar + 1)..].Trim() } : x)];
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
+                // (And the same ability again for another zone: "activate only if it is on the battlefield or in your graveyard", Skyblade's Boon.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
                 // creature deals combat damage … this turn, …".)
-                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } or BecomesAspect { Negated: true, Aspects: [{ Value: "Prepared" }] } })))
+                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivatedAbility or ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } or BecomesAspect { Negated: true, Aspects: [{ Value: "Prepared" }] } })))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;
