@@ -6348,7 +6348,8 @@ public static class Interpreter
                 var chooser = choosers.Count > 0 ? choosers[0] : ctx.Controller;
                 // "Choose a creature card with mana value 1 in your graveyard": from the zone the filter names, where nothing else is named.
                 var from = choose.From is null && choose.Filter?.Zone is not null ? Resolver.Objects(new ObjectSelector(Quantifier.All, choose.Filter), ctx) : Resolver.Objects(choose.From, ctx);
-                var pool = from.Count > 0 ? from : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+                // ("… or a card from their graveyard", Agonizing Remorse, with none there: no card of the hand revealed before.)
+                var pool = from.Count > 0 || choose.From is ObjectSelector { Quantifier: Quantifier.All, Filter.Zone: not null } ? from : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 var candidates = pool.Where(id => state.Object(id) is { } obj && (choose.Filter is null || Resolver.PoolMatches(choose.Filter with { Zone = null }, obj, ctx))).Select(TargetRef.Of).ToImmutableList();
                 var anyNumber = choose.Count is Special { Kind: "AnyNumber" };
                 var count = anyNumber ? candidates.Count : Math.Min(Quantities.Evaluate(choose.Count, ctx) ?? 1, candidates.Count);
@@ -7402,8 +7403,9 @@ public static class Interpreter
                 return Any(buried);
             case UnlockDoors { OrLock: false } doors:
                 return Resolver.Objects(doors.Rooms, ctx).Select(ctx.State.Object).Any(x => x is { Zone: Zone.Battlefield } && Game.LockedDoor(x) is not null);
-            case ChooseCards { From: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone.Zone: nameof(Zone.Exile) } exiled }:
-                return Resolver.Objects(exiled, ctx).Count > 0;
+            // ("A nonland card from it or a card from their graveyard", Agonizing Remorse: not the hand where it holds lands alone.)
+            case ChooseCards { From: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone.Zone: nameof(Zone.Exile) or nameof(Zone.Hand) or nameof(Zone.Graveyard) } there } among:
+                return Resolver.Objects(there, ctx).Any(id => among.Filter is null || ctx.State.Object(id) is { } card && Resolver.PoolMatches(among.Filter with { Zone = null }, card, ctx));
             case Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { Controller: null } filter } } sacrifice:
                 var payers = Resolver.Players(sacrifice.Player ?? new PlayerSelector(PlayerKind.You), ctx);
                 return ctx.State.Battlefield.Any(x => payers.Contains(x.Controller) && Filters.Matches(ctx.State, filter, x, x.Controller, ctx.Source, ctx: ctx));
