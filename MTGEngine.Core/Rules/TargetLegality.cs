@@ -45,10 +45,34 @@ public sealed partial class Game
                             legal[at + j] = false;
                 }
             }
+            if (mine.Count > 0 && slots[i].Selector is ObjectSelector { Filter.With: { } held } && held.OfType<SharedController>().FirstOrDefault()?.Which is { } which)
+                JudgeControllers(item, which, at, mine.Count, legal);
             chosenSoFar[slots[i].Selector] = mine;
             at += counts[i];
         }
         return legal;
+    }
+
+    /// <summary>
+    /// "Another target creature with the same controller" as the targets before it (Simic Guildmage, Bioshift), "two target creatures
+    /// controlled by the same player" (Incriminate) or "by different players" (Run Away Together): where that no longer holds, none of these
+    /// targets is legal. One that is gone counts as it last was controlled.
+    /// </summary>
+    void JudgeControllers(StackItem item, string which, int at, int count, List<bool> legal)
+    {
+        // (A card chosen in a graveyard is its owner's.)
+        PlayerId? Of(TargetRef target, int i) => !target.IsObject || State.Object(target.Object.Value) is not { } there ? null
+            : there.Zone == Zone.Battlefield ? there.Controller : legal[i] ? there.Owner : State.LastKnownOf(there.Id)?.Controller;
+        var mine = Enumerable.Range(at, count).Select(i => Of(item.Targets[i], i)).OfType<PlayerId>().ToList();
+        var holds = which switch
+        {
+            "WithEarlier" => item.Targets.Take(at).Select(Of).OfType<PlayerId>().All(x => mine.All(y => x == y)),
+            "SamePlayer" or "SameOpponent" => mine.Distinct().Count() < 2,
+            "DifferentPlayers" => mine.Distinct().Count() == mine.Count,
+            _ => true,
+        };
+        for (var j = at; !holds && j < at + count; j++)
+            legal[j] = false;
     }
 
     /// <summary>Whether a target still exists as the object it was: a player still in the game, an ability still on the stack, an object that hasn't changed zones since.</summary>
