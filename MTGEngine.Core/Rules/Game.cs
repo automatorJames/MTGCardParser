@@ -5608,7 +5608,7 @@ public sealed partial class Game
                 && !limited.Add((onceOnly.Source.Id, onceOnly.AbilityIndex)))
                 triggered.RemoveAt(i--);
 
-        var any = false;
+        var any = ChooseAsItHappens(triggered);
         // 702.179d: Start your engines! speed increase is an inherent triggered ability that uses the stack.
         if (_speedTriggerPending is { } racerId)
         {
