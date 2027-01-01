@@ -7276,7 +7276,9 @@ public static class Interpreter
         if (sentences.Length < 2 || offering <= 0 || sentences.Count(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 1)
             return line;
         // From that sentence on: "… may choose a creature card. If you do, return it …" keeps what it's for.
-        return string.Join(" ", sentences[offering..]).TrimEnd('.');
+        // ("You may shuffle. Draw a card" (Ponder): the card is drawn either way, so it isn't asked about.)
+        var after = Array.FindIndex(sentences, offering + 1, x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^(draw|you draw|scry|surveil|investigate|you gain)\b(?!.*\b(this way|that|those|where|it|if|for each)\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        return string.Join(" ", sentences[offering..(after < 0 ? sentences.Length : after)]).TrimEnd('.');
     }
 
     /// <summary>
