@@ -5082,11 +5082,15 @@ public static class Interpreter
                             if (unless.Payment.More is { Cost: PayMana more, PerEach: { } forEach })
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
-                            var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
+                            // "Ward—waterbend {4}" (The Unagi of Kyoshi Island), "unless you waterbend {2}" (Waterbending Lesson): artifacts and creatures tapped help.
+                            var bends = unless.Payment.Cost is KeywordCost { Keyword.Keyword: "Waterbend" };
+                            var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : bends ? new ManaPayment.Purpose { Bends = cost.Generic } : null;
                             asked = cost.ToString();
                             game.ManaAbilitiesToPay(who, cost, purpose);
                             if (ManaPayment.CanPay(game.State, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
                                 paid = game.PayMana(who, cost, purpose);
+                            if (paid && bends)
+                                game.Emit(new KeywordActionTaken("Waterbend", who, ctx.Source));
                             break;
                         }
                         case PayLife life:

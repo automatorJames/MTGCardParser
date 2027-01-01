@@ -16,6 +16,9 @@ public static class ManaPayment
     {
         /// <summary>The X a spell is cast for, for "as an additional cost to cast this spell, waterbend {X}": as many may be tapped to help.</summary>
         public int X { get; init; }
+
+        /// <summary>How much of it is a waterbend cost paid as an effect asks ("ward—waterbend {4}").</summary>
+        public int Bends { get; init; }
     }
 
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
@@ -825,6 +828,8 @@ public static class ManaPayment
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
+        if (purpose is { Bends: > 0 })
+            return purpose.Bends;
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
         return purpose?.Spell is { } spell && CardFacts.Of(spell.Card) is var facts ? facts.Waterbent + facts.WaterbentX * purpose.X : 0;
