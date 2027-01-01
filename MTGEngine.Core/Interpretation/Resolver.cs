@@ -778,6 +778,10 @@ public static partial class Resolver
             // "For each creature dealt damage this way" (Shellshock): not where X was 0, or all of it was prevented.
             if (filter.Qualifiers.Any(q => q.Quality == "DealtDamageThisWay"))
                 affected = affected.Where(id => ctx.Game?.DamagedWhileResolving(TargetRef.Of(id)) != false);
+            // "Put one of them into your hand. You gain life equal to that card's mana value. Put all other cards revealed this way into your
+            // graveyard" (Reviving Vapors): none that has been put somewhere since, whatever step came between.
+            if (named is not null && filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && filter.Qualifiers.Any(q => q is { Quality: "RevealedThisWay", Negated: false }))
+                affected = affected.Where(id => ctx.Game?.MovedWhileResolving(id) != true).ToList();
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));

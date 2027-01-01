@@ -28,6 +28,6 @@ public class TruthOrTaleLine : Glyph, ICardSpecific
                     1)),
             new Ir.ChangeZone(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])), new("Hand", You)),
             new Ir.ChangeZone(
-                new Ir.ObjectSelector(Ir.Quantifier.Rest, new([Ir.ObjectKind.Card])),
+                new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], [Ir.AffectedThisWay.RevealedThisWay, Ir.Distinction.Other])),
                 new("Library", You, "Bottom", "AnyOrder"))));
 }
