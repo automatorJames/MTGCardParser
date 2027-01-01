@@ -1212,6 +1212,11 @@ public static partial class Resolver
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent"
             && !(reference.Text is "them" && ctx.Chosen is { Count: > 0 } && ctx.Last?.Where(x => x.IsObject).Any() == true))
             return [TargetRef.Of(acting)];
+        // "2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls"
+        // (Ravager of the Fells): the planeswalker targeted, if one was, and not the creature the trigger is about.
+        if (reference is { Binding: null, Text: "that planeswalker" } && ctx.TriggerSubject is { IsObject: true } turned && turned.Object == ctx.Source && ctx.TargetsBySelector.Count > 0
+            && ctx.State.Object(ctx.Source.Value) is { } itsSource && !itsSource.Card.Types.Contains("Planeswalker"))
+            return ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject && (ctx.State.Object(x.Object.Value) ?? ctx.State.LastKnownOf(x.Object.Value))?.Card.Types.Contains("Planeswalker") == true).Distinct().ToImmutableList();
         // "When this creature enters, counter target spell. Put x +1/+1 counters on this creature, where x is that spell's mana value"
         // (Draining Whelk): the spell acted on or targeted, not the permanent the trigger is about.
         if (reference is { Binding: null, Text: "ThatSpell" or "that spell" } && ctx.TriggerSubject is { IsObject: true } entered && entered.Object == ctx.Source
