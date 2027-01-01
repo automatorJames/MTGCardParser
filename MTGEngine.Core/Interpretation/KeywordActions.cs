@@ -271,55 +271,17 @@ public static class KeywordActions
                     }
                     break;
                 }
-                // "Target creature you control explores", "it explores": the creature named, and its controller's library.
+                // "Target creature you control explores", "it explores", "each Merfolk creature you control explores": each in turn, an event of its own.
                 case "Explore" when action.Objects is { } exploring:
                     foreach (var explorer in Resolver.Objects(exploring, ctx).ToList())
-                    {
-                        if (ctx.State.Object(explorer) is not { Zone: Zone.Battlefield } scout)
-                            continue;
-                        actedOn = explorer;
-                        game.BeforeActing("Explore", explorer);
-                        var library = game.State.Player(scout.Controller).Library;
-                        if (library.Count == 0)
-                            continue;
-                        var top = library[0];
-                        eaten = top;
-                        // 701.44a: the card is revealed, land or not, so both players see what was explored.
-                        game.Emit(new Revealed([top], By: explorer));
-                        if (ctx.State.Object(top).Card.IsLand)
-                            game.MoveToZone(top, Zone.Hand, scout.Controller);
-                        else
-                        {
-                            game.Emit(new CountersChanged(explorer, "+1/+1", 1));
-                            if (game.Decide(new YesNo(scout.Controller, $"Explore: put {ctx.State.Object(top).Card.Name} into your graveyard?")).Yes)
-                                game.MoveToZone(top, Zone.Graveyard);
-                        }
-                    }
+                        if (ctx.State.Object(explorer) is { Zone: Zone.Battlefield } || exploring is not ObjectSelector { Quantifier: Quantifier.Target } && ctx.State.LastKnownOf(explorer) is not null)
+                            Exploring.Explore(game, explorer, ctx.Controller);
+                    handled = false;
                     break;
                 case "Explore":
-                {
-                    var explorer = ctx.Source is { } s && ctx.State.Object(s) is { Zone: Zone.Battlefield } ? s : (ctx.Last?.FirstOrDefault(x => x.IsObject).Object);
-                    actedOn = explorer;
-                    if (explorer is { } exploringNow)
-                        game.BeforeActing("Explore", exploringNow);
-                    var library = game.State.Player(ctx.Controller).Library;
-                    if (library.Count == 0)
-                        break;
-                    var top = library[0];
-                    eaten = top;
-                    // 701.44a: the card is revealed, land or not, so both players see what was explored.
-                    game.Emit(new Revealed([top], By: explorer));
-                    if (ctx.State.Object(top).Card.IsLand)
-                        game.MoveToZone(top, Zone.Hand, ctx.Controller);
-                    else
-                    {
-                        if (explorer is { } id)
-                            game.Emit(new CountersChanged(id, "+1/+1", 1));
-                        if (game.Decide(new YesNo(ctx.Controller, $"Explore: put {ctx.State.Object(top).Card.Name} into your graveyard?")).Yes)
-                            game.MoveToZone(top, Zone.Graveyard);
-                    }
+                    Exploring.Explore(game, ctx.Source is { } itself && ctx.State.Object(itself) is { Zone: Zone.Battlefield } ? itself : ctx.Last?.FirstOrDefault(x => x.IsObject).Object ?? ctx.Source, ctx.Controller);
+                    handled = false;
                     break;
-                }
                 case "Adapt":
                     if (ctx.Source is { } adapting && ctx.State.Object(adapting) is { } creature)
                     {
