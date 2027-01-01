@@ -63,6 +63,27 @@
   {"set": "m12", "asOf": "2011-08-14", "name": "Standard", "word": "Magic 2012 joins the sets that are allowed, and Magic 2011 stays until the autumn.", "sets": ["m11", "zen", "wwk", "roe", "som", "mbs", "nph", "m12"], "banned": ["Jace, the Mind Sculptor", "Stoneforge Mystic"]},
   {"set": "isd", "asOf": "2011-10-30", "name": "Standard", "word": "Magic 2011, Zendikar, Worldwake and Rise of the Eldrazi have left.", "sets": ["m12", "som", "mbs", "nph", "isd"]},
   {"set": "dka", "asOf": "2012-03-04", "name": "Standard", "word": "Dark Ascension joins the sets that are allowed, and none of the others leaves.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka"]},
-  {"set": "avr", "asOf": "2012-06-03", "name": "Standard", "word": "Avacyn Restored joins the sets that are allowed, and none of the others leaves.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka", "avr"]}
+  {"set": "avr", "asOf": "2012-06-03", "name": "Standard", "word": "Avacyn Restored joins the sets that are allowed, and none of the others leaves.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka", "avr"]},
+  {"set": "m13", "asOf": "2012-08-12", "name": "Standard", "word": "Magic 2013 joins the sets that are allowed, and Magic 2012 stays until the autumn.", "sets": ["m12", "som", "mbs", "nph", "isd", "dka", "avr", "m13"]},
+  {"set": "rtr", "asOf": "2012-11-04", "name": "Standard", "word": "Magic 2012, Scars of Mirrodin, Mirrodin Besieged and New Phyrexia have left.", "sets": ["m13", "isd", "dka", "avr", "rtr"]},
+  {"set": "gtc", "asOf": "2013-03-03", "name": "Standard", "word": "Gatecrash joins the sets that are allowed, and none of the others leaves.", "sets": ["m13", "isd", "dka", "avr", "rtr", "gtc"]},
+  {"set": "dgm", "asOf": "2013-06-02", "name": "Standard", "word": "Dragon’s Maze joins the sets that are allowed, and none of the others leaves.", "sets": ["m13", "isd", "dka", "avr", "rtr", "gtc", "dgm"]},
+  {"set": "m14", "asOf": "2013-08-11", "name": "Standard", "word": "Magic 2014 joins the sets that are allowed, and Magic 2013 stays until the autumn.", "sets": ["m13", "isd", "dka", "avr", "rtr", "gtc", "dgm", "m14"]},
+  {"set": "ths", "asOf": "2013-10-27", "name": "Standard", "word": "Magic 2013, Innistrad, Dark Ascension and Avacyn Restored have left.", "sets": ["m14", "rtr", "gtc", "dgm", "ths"]},
+  {"set": "bng", "asOf": "2014-03-09", "name": "Standard", "word": "Born of the Gods joins the sets that are allowed, and none of the others leaves.", "sets": ["m14", "rtr", "gtc", "dgm", "ths", "bng"]},
+  {"set": "jou", "asOf": "2014-06-01", "name": "Standard", "word": "Journey into Nyx joins the sets that are allowed, and none of the others leaves.", "sets": ["m14", "rtr", "gtc", "dgm", "ths", "bng", "jou"]},
+  {"set": "m15", "asOf": "2014-08-17", "name": "Standard", "word": "Magic 2015 joins the sets that are allowed, and Magic 2014 stays until the autumn.", "sets": ["m14", "rtr", "gtc", "dgm", "ths", "bng", "jou", "m15"]},
+  {"set": "ktk", "asOf": "2014-10-26", "name": "Standard", "word": "Magic 2014 and the three sets of Ravnica have left.", "sets": ["m15", "ths", "bng", "jou", "ktk"]},
+  {"set": "frf", "asOf": "2015-02-22", "name": "Standard", "word": "Fate Reforged joins the sets that are allowed, and none of the others leaves.", "sets": ["m15", "ths", "bng", "jou", "ktk", "frf"]},
+  {"set": "dtk", "asOf": "2015-04-26", "name": "Standard", "word": "Dragons of Tarkir joins the sets that are allowed, and none of the others leaves.", "sets": ["m15", "ths", "bng", "jou", "ktk", "frf", "dtk"]},
+  {"set": "ori", "asOf": "2015-08-16", "name": "Standard", "word": "Magic Origins joins the sets that are allowed, and Magic 2015 stays until the autumn.", "sets": ["m15", "ths", "bng", "jou", "ktk", "frf", "dtk", "ori"]},
+  {"set": "bfz", "asOf": "2015-11-01", "name": "Standard", "word": "Magic 2015, Theros, Born of the Gods and Journey into Nyx have left.", "sets": ["ori", "ktk", "frf", "dtk", "bfz"]},
+  {"set": "ogw", "asOf": "2016-02-21", "name": "Standard", "word": "Oath of the Gatewatch joins the sets that are allowed, and none of the others leaves.", "sets": ["ori", "ktk", "frf", "dtk", "bfz", "ogw"]},
+  {"set": "soi", "asOf": "2016-05-08", "name": "Standard", "word": "Khans of Tarkir and Fate Reforged have left. From now on, old sets leave sooner.", "sets": ["ori", "dtk", "bfz", "ogw", "soi"]},
+  {"set": "emn", "asOf": "2016-08-21", "name": "Standard", "word": "Eldritch Moon joins the sets that are allowed, and none of the others leaves.", "sets": ["ori", "dtk", "bfz", "ogw", "soi", "emn"]},
+  {"set": "kld", "asOf": "2016-10-30", "name": "Standard", "word": "Dragons of Tarkir and Magic Origins have left. There are no core sets for a while.", "sets": ["bfz", "ogw", "soi", "emn", "kld"]},
+  {"set": "aer", "asOf": "2017-02-20", "name": "Standard", "word": "Emrakul, the Promised End, Reflector Mage and Smuggler’s Copter are banned, the first in years.", "sets": ["bfz", "ogw", "soi", "emn", "kld", "aer"], "banned": ["Emrakul, the Promised End", "Reflector Mage", "Smuggler's Copter"]},
+  {"set": "akh", "asOf": "2017-06-25", "name": "Standard", "word": "Felidar Guardian, which made an endless army of cats with Saheeli Rai, is banned, and so is Aetherworks Marvel.", "sets": ["bfz", "ogw", "soi", "emn", "kld", "aer", "akh"], "banned": ["Aetherworks Marvel", "Emrakul, the Promised End", "Felidar Guardian", "Reflector Mage", "Smuggler's Copter"]},
+  {"set": "hou", "asOf": "2017-08-13", "name": "Standard", "word": "Hour of Devastation joins the sets that are allowed, and none of the others leaves.", "sets": ["bfz", "ogw", "soi", "emn", "kld", "aer", "akh", "hou"], "banned": ["Aetherworks Marvel", "Emrakul, the Promised End", "Felidar Guardian", "Reflector Mage", "Smuggler's Copter"]}
 ]
 }

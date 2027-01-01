@@ -19,6 +19,12 @@ public static class Tempers
         "Vengevine",
         "Inferno Titan", "Vorinclex, Voice of Hunger",
         "Vexing Devil",
+        "Nefarox, Overlord of Grixis", "Ruric Thar, the Unbowed",
+        "Stormbreath Dragon",
+        "Ob Nixilis, Unshackled", "Zurgo Helmsmasher",
+        "Reality Smasher",
+        "Bristling Hydra",
+        "Glorybringer",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -36,6 +42,13 @@ public static class Tempers
         "Baneslayer Angel", "Stoneforge Mystic", "Kozilek, Butcher of Truth", "Wall of Omens",
         "Sun Titan", "Steel Hellkite", "Consecrated Sphinx", "Elesh Norn, Grand Cenobite", "Jin-Gitaxias, Core Augur",
         "Grand Abolisher", "Bloodlord of Vaasgoth", "Snapcaster Mage", "Creepy Doll", "Thalia, Guardian of Thraben", "Griselbrand",
+        "Sublime Archangel", "Krenko, Mob Boss", "Niv-Mizzet, Dracogenius", "Obzedat, Ghost Council", "Duskmantle Seer", "Blood Baron of Vizkopa",
+        "Tidebinder Mage", "Thassa, God of the Sea", "Gray Merchant of Asphodel", "Pain Seer", "Keranos, God of Storms",
+        "Mantis Rider", "Monastery Mentor", "Dragonlord Ojutai", "Dragonlord Silumgar",
+        "Jace, Vryn's Prodigy", "Nissa, Vastwood Seer", "Thought-Knot Seer", "Kozilek, the Great Distortion",
+        "Tireless Tracker", "Thraben Inspector", "Thalia, Heretic Cathar",
+        "Rashmi, Eternities Crafter", "Padeem, Consul of Innovation", "Sram, Senior Edificer",
+        "Hapatra, Vizier of Poisons", "Angel of Sanctions", "Ramunap Excavator",
     };
 
     /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>

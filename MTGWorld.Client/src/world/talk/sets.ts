@@ -254,4 +254,88 @@ export const VERDICTS: Record<SetName, Verdict> = {
     for: ['A miracle in Avacyn Restored is cheap if it’s the first card I draw in a turn. I turned up Entreat the Angels when I needed it, and I got three angels!', 'With soulbond in Avacyn Restored, two creatures pair up, and both get better. I paired Wolfir Silverheart with a little elf, and the elf hit for five.'],
     against: ['They drew Bonfire of the Damned from Avacyn Restored, and it cost them next to nothing. It burned me and every creature I had, and none of theirs.', 'I play blue, and Cavern of Souls from Avacyn Restored is a land that stops me from countering their creatures. My Mana Leaks may as well stay at home.'],
   },
+  'Magic 2013': {
+    for: ['Thragtusk from Magic 2013 gives me five life when it comes, and a three-three when it goes. They’ve stopped killing it, out of spite.', 'Rancor is back in Magic 2013. For one green mana my creature hits for two more and tramples, and when it dies, the Rancor comes back to my hand.'],
+    against: ['They cast Nicol Bolas, Planeswalker from Magic 2013. He destroyed my Oblivion Ring, and then he took my Serra Angel, and she’s been hitting me ever since.', 'My four Spirits fly, so I felt safe. Then Thundermaw Hellkite from Magic 2013 came in, killed all four, and hit me for five on the same turn.'],
+  },
+  'Return to Ravnica': {
+    for: ['With overload in Return to Ravnica, I pay more, and one small spell hits everything. My Cyclonic Rift sent back all they had but their lands.', 'I play Selesnya from Return to Ravnica. Whenever I populate, I get a copy of a token I have, so one good Centaur turns into a whole street of them.'],
+    against: ['They cast Sphinx’s Revelation from Return to Ravnica at the end of my turn, for eight life and eight cards. I’d nearly had them.', 'Supreme Verdict from Return to Ravnica destroys every creature, and it can’t be countered. I play blue, and I’d been saving a counterspell all day.'],
+  },
+  'Gatecrash': {
+    for: ['I love evolve in Gatecrash. My Cloudfin Raptor starts out as a zero-one that flies, and it grows whenever something bigger moves in beside it.', 'Battalion in Gatecrash is for people who attack with three or more. My Boros Elite costs one mana, and with two friends along he’s a three-three.'],
+    against: ['With extort in Gatecrash, they pay one more mana with every spell and take one life off me. I lost nine like that, and I never saw anything to block.', 'My Thragtusk was about to give me five life, and they cast Skullcrack from Gatecrash. Nobody could gain any that turn, and I lost three.'],
+  },
+  "Dragon's Maze": {
+    for: ['With fuse in Dragon’s Maze, I can cast both halves of a split card at once. Far sends one creature home, and Away makes you sacrifice another.', 'With Maze’s End from Dragon’s Maze and ten different Gates, I win the game on the spot. I got to nine once, and I had to hold on to the table.'],
+    against: ['I cast one spell on their turn, and Voice of Resurgence from Dragon’s Maze gave them an Elemental for it. So I killed the Voice, and they got another.', 'Every pack of Dragon’s Maze has a land in it, and mine is always a Guildgate. My neighbor opened a Breeding Pool, and he only plays red.'],
+  },
+  'Magic 2014': {
+    for: ['The slivers are back in Magic 2014, and they share whatever they’ve got. My little Galerider Sliver flies, so my great big Megantic Sliver flies too.', 'With Young Pyromancer from Magic 2014, I get an Elemental for every instant or sorcery I cast. I only meant to Shock somebody, and I made a friend.'],
+    against: ['My grandfather’s slivers helped every sliver on the table, even mine. The ones in Magic 2014 only help their own side, and they’ve grown legs to do it with.', 'I saved up for two years to buy a Mutavault, and then they put it in Magic 2014. The boy next door opened one, and he asked me if it was any good.'],
+  },
+  'Theros': {
+    for: ['I love heroic in Theros. I cast Gods Willing on my Favored Hoplite, and he gets a counter, and nothing can hurt him for the rest of the turn.', 'With bestow in Theros, I can cast a creature as an Aura. They killed the one that was wearing my Boon Satyr, and the Satyr stayed and fought on.'],
+    against: ['On the very first turn they cast Thoughtseize from Theros, looked at my whole hand and took the best card. It cost them two life, and it cost me the game.', 'Elspeth, Sun’s Champion from Theros makes three Soldiers a turn, or she destroys every creature with power four or more. My giants have all started to slouch.'],
+  },
+  'Born of the Gods': {
+    for: ['Courser of Kruphix from Born of the Gods lets me play lands right off the top of my deck, and I gain a life for each. I’m never short of a field.', 'I tap my Pain Seer from Born of the Gods to play a Springleaf Drum, so he needn’t go near a fight. When he untaps, I pay some life and get a card.'],
+    against: ['With tribute in Born of the Gods, I get to choose, and I’m wrong both ways. Their Fanatic of Xenagos is a four-four for good, or it’s a four-four and hits me at once.', 'Spirit of the Labyrinth from Born of the Gods won’t let anyone draw more than one card a turn. I play blue, and that was the whole of my plan.'],
+  },
+  'Journey into Nyx': {
+    for: ['I love constellation in Journey into Nyx. With Eidolon of Blossoms out, I draw a card for every enchantment I play, and she counts herself as the first.', 'With strive in Journey into Nyx, I pay a bit more and aim at one more creature. I cast Launch the Fleet on four of mine, and eight of them came at you.'],
+    against: ['Eidolon of the Great Revel from Journey into Nyx does two damage to me for each cheap spell I cast. I’m a thrifty person, and it nearly killed me.', 'They had Athreos, God of Passage from Journey into Nyx. Each time I killed something, I could pay three life or watch it go back to their hand.'],
+  },
+  'Magic 2015': {
+    for: ['Convoke is back in Magic 2015, so my creatures can help pay for my spells. I tapped four goblins, and Stoke the Flames did four damage for no mana at all.', 'Each Soul in Magic 2015 is a six-six, and it has one more favor to do once it’s dead. My Soul of Innistrad got me back three creatures from the graveyard.'],
+    against: ['Goblin Rabblemaster from Magic 2015 costs three mana, and he brought them a new goblin every turn. I was still tidying up the small ones when he hit me himself.', 'Hornet Queen from Magic 2015 is five creatures on one card, and they all fly and have deathtouch. My dragon won’t leave the house.'],
+  },
+  'Khans of Tarkir': {
+    for: ['With delve in Khans of Tarkir, my graveyard helps to pay. I cast Treasure Cruise for one blue mana, and I drew three cards.', 'Morph is back in Khans of Tarkir. You thought that my face-down card was a two-two, and then I turned it over, and it was a Woolly Loxodon.'],
+    against: ['Siege Rhino from Khans of Tarkir takes three life from me and gives it to them, and then it’s a four-five with trample. They had one three turns in a row.', 'My clan in Khans of Tarkir has three colors, and I had lands for two of them. All my best cards stayed in my hand and watched.'],
+  },
+  'Fate Reforged': {
+    for: ['With manifest in Fate Reforged, the top card of my deck comes down as a two-two, face down. If it’s a creature, I can pay for it and turn it over.', 'My Humble Defector from Fate Reforged draws me two cards, and then he’s yours. You draw two, and he’s mine again, so we both like him.'],
+    against: ['Crux of Fate from Fate Reforged destroys all the Dragons, or else everything that isn’t one. They play Dragons, and I play rabbits.', 'Gurmag Angler from Fate Reforged costs seven mana, but their graveyard paid for six of it. I met a five-five on the third turn.'],
+  },
+  'Dragons of Tarkir': {
+    for: ['Collected Company from Dragons of Tarkir looks at my top six cards and puts two small creatures on the table. I do it at the end of your turn, to be polite.', 'It pays to hold a Dragon in Dragons of Tarkir. If I show you one, my Draconic Roar does three damage to your creature, and three to you as well.'],
+    against: ['Roast from Dragons of Tarkir does five damage to a creature, as long as it can’t fly. I bought four of them, for a set that’s full of Dragons.', 'Dragonlord Silumgar from Dragons of Tarkir took my best creature, and they keep it for as long as they keep him. I was beaten by my own angel.'],
+  },
+  'Magic Origins': {
+    for: ['Jace, Vryn’s Prodigy from Magic Origins is a boy who costs two mana. He fills my graveyard, and once it has five cards in it, I turn him over, and he’s a planeswalker.', 'I feed Hangarback Walker from Magic Origins a mana whenever I have one to spare. They finally killed it, and then I had four Thopters that fly.'],
+    against: ['Demonic Pact from Magic Origins did me three good turns. On the fourth it had one thing left to do, and that was to lose me the game.', 'They say that Magic Origins is the last summer core set for a while. It didn’t go quietly: Languish gave every creature minus four, and I’d only just put out my elves.'],
+  },
+  'Battle for Zendikar': {
+    for: ['Gideon, Ally of Zendikar makes me a Knight every turn, and he’s from Battle for Zendikar. Once I have enough Knights, he gets up and fights as a five-five.', 'I love the Allies in Battle for Zendikar. With rally, each new one helps them all: my Lantern Scout came in, and everybody who hit you gained me life.'],
+    against: ['Void Winnower from Battle for Zendikar won’t let me cast a spell if its cost is even. Zero is even, too, and the card says so, as if I’d been going to argue.', 'With ingest in Battle for Zendikar, Mist Intruder exiles the top card of my deck when it hits me. Then a Processor puts it in my graveyard, and gets paid for it.'],
+  },
+  'Oath of the Gatewatch': {
+    for: ['Some cards in Oath of the Gatewatch want colorless mana, and that’s what Wastes are for. It’s a basic land with nothing on it at all, and I’ve never felt so at home.', 'Surge in Oath of the Gatewatch makes my second spell of a turn cheaper. I cast something small, then Crush of Tentacles, and the only creature left was my new octopus.'],
+    against: ['They had two Eldrazi Temples, and Reality Smasher from Oath of the Gatewatch hit me on turn three. I may aim a spell at it, if I throw away a card as well.', 'While Kalitas from Oath of the Gatewatch is out, my creatures don’t die. They’re exiled, and each one leaves a Zombie behind, and the Zombie isn’t mine.'],
+  },
+  'Shadows over Innistrad': {
+    for: ['I love the Clues in Shadows over Innistrad. My Thraben Inspector costs one mana and finds one on the way in, and for two more I get to draw a card.', 'They made me discard Fiery Temper from Shadows over Innistrad. It has madness, so I thanked them, paid one red mana and hit them for three.'],
+    against: ['Triskaidekaphobia from Shadows over Innistrad kills anybody who has exactly thirteen life. I was at fourteen, and all they did was take one.', 'I had a good block for everything. Then Archangel Avacyn from Shadows over Innistrad flew in, in the middle of it, and nothing of theirs could be destroyed.'],
+  },
+  'Eldritch Moon': {
+    for: ['Emrakul, the Promised End from Eldritch Moon costs less for every type of card in my graveyard. I cast it for seven, and then I got to play your whole next turn for you.', 'I love emerge in Eldritch Moon. I give up a creature that was done for anyway, and an Elder Deep-Fiend climbs out of it and taps four of your things.'],
+    against: ['Collective Brutality from Eldritch Moon took my best spell, killed my elf and drained me for two, all for two mana. They had to discard two cards for that, and they wanted to.', 'I cast my best spell, and a Spell Queller from Eldritch Moon flew down and took it away. I get it back if the Queller leaves, but that spell was how I make things leave.'],
+  },
+  'Kaladesh': {
+    for: ['Kaladesh has vehicles. One small creature climbs aboard my Smuggler’s Copter, and it’s a three-three that flies and lets me trade a bad card for a new one.', 'I like energy in Kaladesh, because I can save it up and spend it when I please. My Longtusk Cub began as a two-two, and it’s a seven-seven by now.'],
+    against: ['They had an Aetherworks Marvel from Kaladesh, and out came a thirteen-thirteen on turn four. I had three lands and a bird.', 'I attacked into an empty table, and a Torrential Gearhulk from Kaladesh stood up on it. It’s a five-six, and it cast their best instant again for nothing.'],
+  },
+  'Aether Revolt': {
+    for: ['Fatal Push from Aether Revolt gets rid of a small creature for one black mana. With revolt, if something of mine has left the table that turn, it can be a bigger one.', 'I like improvise in Aether Revolt, where my artifacts help to pay. I tapped three trinkets, and Herald of Anguish cost me four mana instead of seven.'],
+    against: ['They had Saheeli Rai copy a Felidar Guardian from Aether Revolt, and the copy reset Saheeli, and she did it again. I’m told it never stops, and I didn’t stay to check.', 'I tried to kill a Walking Ballista from Aether Revolt. It took off all its counters first, and shot one of my elves with each.'],
+  },
+  'Amonkhet': {
+    for: ['I love embalm in Amonkhet. My Angel of Sanctions died, so I wrapped her up and brought her back, and she took a second thing away from you.', 'Glorybringer from Amonkhet attacks the turn it lands, and if I exert it, it burns one of your creatures for four. It’s tired next turn, but so are you.'],
+    against: ['Half the creatures in Amonkhet hurt their own side. Channeler Initiate looks huge for two mana, until you see the three -1/-1 counters that come with it.', 'I lost to Approach of the Second Sun from Amonkhet. They cast it, gained seven life and cast it again, and nobody had attacked me all day.'],
+  },
+  'Hour of Devastation': {
+    for: ['Hour of Devastation has The Scarab God. It raises creatures from my graveyard and yours, and if you kill it, it only goes back to my hand.', 'I love eternalize in Hour of Devastation. Champion of Wits draws me two cards early on, and late in the game it’s back as a 4/4 and draws me four.'],
+    against: ['The card Hour of Devastation does five damage to every creature, and even gods aren’t indestructible that turn. I’d just put down my second god.', 'In Hour of Devastation even the lands burn you. I thought I was safe at two life, and then they sacrificed a Desert to Ramunap Ruins.'],
+  },
 }

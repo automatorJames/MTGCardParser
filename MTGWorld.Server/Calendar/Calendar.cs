@@ -40,7 +40,11 @@ public sealed class Calendar : ICalendar
     sealed record Way(int Weight, Dictionary<string, int> Slots);
 
     /// <summary>The sets, the place of each by its codes, and for each card its sets and how rare it was in them. Read when first asked for.</summary>
-    sealed record Pages(IReadOnlyList<CardSet> Sets, Dictionary<string, int> Codes, Dictionary<string, List<(int Set, int Rarity)>> Cards);
+    sealed record Pages(IReadOnlyList<CardSet> Sets, Dictionary<string, int> Codes, Dictionary<string, List<(int Set, int Rarity)>> Cards)
+    {
+        /// <summary>The whole names of the cards with two faces, by that of the front.</summary>
+        public Dictionary<string, string> Fronts { get; } = [];
+    }
 
     readonly Lazy<Pages> _pages;
     Dictionary<string, int> Codes => _pages.Value.Codes;
@@ -48,7 +52,7 @@ public sealed class Calendar : ICalendar
     public IReadOnlyList<CardSet> Sets => _pages.Value.Sets;
 
     /// <summary>The last set that is ready to come out: those after it have their cards and packs, but not yet all of their creatures, tournament rules, decks and news.</summary>
-    public const string Last = "avr";
+    public const string Last = "hou";
 
     public Calendar(CardPool pool) : this(pool, false) { }
 
@@ -73,6 +77,8 @@ public sealed class Calendar : ICalendar
                 {
                     if (!all.Cards.TryGetValue(name, out var sets))
                         all.Cards[name] = sets = [];
+                    if (name.Split(" // ") is [var front, _])
+                        all.Fronts.TryAdd(front, name);
                     sets.Add((set.Index, rarity));
                 }
         }
@@ -106,8 +112,8 @@ public sealed class Calendar : ICalendar
 
     public CardSet Set(string code) => IndexOf(code) is >= 0 and var index ? Sets[index] : null;
 
-    /// <summary>The set a card first came out in, or null for one of none of these.</summary>
-    public CardSet FirstSet(string card) => Cards.TryGetValue(card, out var sets) ? Sets[sets[0].Set] : null;
+    /// <summary>The set a card first came out in, or null for one of none of these. A creature of the road goes by the front of its card, so that is enough of a card with two faces.</summary>
+    public CardSet FirstSet(string card) => Cards.TryGetValue(card, out var sets) || Cards.TryGetValue(_pages.Value.Fronts.GetValueOrDefault(card, ""), out sets) ? Sets[sets[0].Set] : null;
 
     /// <summary>Every set of the calendar with the card in it, the oldest first.</summary>
     public IReadOnlyList<CardSet> SetsOf(string card) => Cards.TryGetValue(card, out var sets) ? [.. sets.Select(x => Sets[x.Set])] : [];

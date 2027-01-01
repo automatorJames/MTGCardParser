@@ -5,6 +5,9 @@ namespace MTGWorld.Server;
 /// <summary>A creature of an early set that roams the overworld, and the deck it plays, which is built about its own card.</summary>
 public sealed class Rival(string name, string deckName, string cards)
 {
+    /// <summary>Whether a card is its own, the one it is named for: it goes by the front alone of one with two faces.</summary>
+    public bool IsOwn(string card) => card == Name || card.StartsWith(Name + " // ", StringComparison.Ordinal);
+
     public string Name => name;
     public string DeckName => deckName;
     public IReadOnlyList<DeckEntry> Deck { get; } = [.. cards.Split("; ").Select(x => new DeckEntry(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')])))];
@@ -52,6 +55,13 @@ public static class Rivals
         .. Magic2010Rivals.All, .. ZendikarRivals.All, .. WorldwakeRivals.All, .. EldraziRivals.All,
         .. Magic2011Rivals.All, .. ScarsRivals.All, .. BesiegedRivals.All, .. NewPhyrexiaRivals.All,
         .. Magic2012Rivals.All, .. InnistradRivals.All, .. DarkAscensionRivals.All, .. AvacynRivals.All,
+        .. Magic2013Rivals.All, .. ReturnToRavnicaRivals.All, .. GatecrashRivals.All, .. DragonsMazeRivals.All,
+        .. Magic2014Rivals.All, .. TherosRivals.All, .. BornOfTheGodsRivals.All, .. NyxRivals.All,
+        .. Magic2015Rivals.All, .. KhansRivals.All, .. FateReforgedRivals.All, .. DragonsOfTarkirRivals.All,
+        .. OriginsRivals.All, .. BattleForZendikarRivals.All, .. GatewatchRivals.All,
+        .. ShadowsRivals.All, .. EldritchMoonRivals.All,
+        .. KaladeshRivals.All, .. AetherRevoltRivals.All,
+        .. AmonkhetRivals.All, .. DevastationRivals.All,
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);

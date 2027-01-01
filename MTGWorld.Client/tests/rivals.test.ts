@@ -29,11 +29,11 @@ test('five creatures at least to a color and to none, and to each set, each with
 
 test('all of a land are met there, and those of the latest set in every land, the weak ones mostly near home and the strong ones far off', () => {
   for (const region of [0, 1, 2, 3, 4, Colorless]) {
-    const own = new Set([...RIVALS[region], ...all.filter(k => k.set === SET_NAMES.at(-1))].map(k => k.name)), near = met(region, 1, 12000), far = met(region, 5, 12000)
+    const own = new Set([...RIVALS[region], ...all.filter(k => k.set === SET_NAMES.at(-1))].map(k => k.name)), times = own.size * 300, near = met(region, 1, times), far = met(region, 5, times)
     assert.deepEqual([...near.keys()].filter(n => !own.has(n)), [])
     assert.equal(near.size, own.size)
     assert.equal(far.size, own.size)
-    const mean = (n: Map<string, number>) => [...n].reduce((s, [name, k]) => s + k * all.find(x => x.name === name)!.strength, 0) / 12000
+    const mean = (n: Map<string, number>) => [...n].reduce((s, [name, k]) => s + k * all.find(x => x.name === name)!.strength, 0) / times
     assert.ok(mean(near) < 3.5 && mean(far) > mean(near) + 0.7, `${RIVALS[region][0].name}: ${mean(near)} and ${mean(far)}`)
   }
   for (const region of [Heath, Flats, Works]) assert.equal(met(region, 3, all.length * 600).size, all.length)

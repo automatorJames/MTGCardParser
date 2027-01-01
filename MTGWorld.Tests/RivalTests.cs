@@ -18,7 +18,7 @@ public sealed class RivalTests(Cards cards)
             Assert.Empty(cards.Pool.Problems(x.Deck, []));
             Assert.Equal(40, x.Deck.Sum(c => c.Count));
             // Twice at least, or it would seldom be seen.
-            Assert.True(x.Deck.Single(c => c.Name == x.Name).Count >= 2, x.Name);
+            Assert.True(x.Deck.Single(c => x.IsOwn(c.Name)).Count >= 2, x.Name);
             // What it stakes the player may win, and must be able to have.
             Assert.All(x.Deck.Where(c => !Starters.IsFree(c.Name)), c => Assert.True(cards.Market.Of(c.Name) is { Price: > 0, Joke: false }, $"{x.Name}: {c.Name}"));
         }
@@ -29,7 +29,7 @@ public sealed class RivalTests(Cards cards)
     {
         foreach (var x in Rivals.All)
         {
-            var own = cards.Pool.Card(x.Name).Identity;
+            var own = cards.Pool.Card(x.Deck.Single(c => x.IsOwn(c.Name)).Name).Identity;
             foreach (var card in x.Deck)
                 Assert.True(cards.Pool.Card(card.Name).Colors.All(c => own.Contains(c)), $"{x.Name}: {card.Name}");
         }

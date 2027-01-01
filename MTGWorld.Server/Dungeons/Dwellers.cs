@@ -66,7 +66,7 @@ public sealed partial class Dwellers(CardPool pool, CardCatalog catalog, DeckCat
             var (creatures, heavy, burns) = (Count(x => x.Creature), Count(x => x.Cost >= 5), Balance.Burns(deck.Select(x => new DeckEntry(x.Key, x.Value))));
             var done = false;
             // The weakest first; whoever's deck it is stays as many as they are.
-            foreach (var old in cards.Values.Where(x => !x.Land && x.Name != rival.Name && deck.GetValueOrDefault(x.Name) > 0).OrderBy(x => x.Score).ThenBy(x => x.Name, StringComparer.Ordinal).ToList())
+            foreach (var old in cards.Values.Where(x => !x.Land && !rival.IsOwn(x.Name) && deck.GetValueOrDefault(x.Name) > 0).OrderBy(x => x.Score).ThenBy(x => x.Name, StringComparer.Ordinal).ToList())
             {
                 var next = shelf.FirstOrDefault(x => x.Score >= old.Score + Better && deck.GetValueOrDefault(x.Name) < (x.Cost >= 5 ? 2 : 3) && (!old.Creature || x.Creature || creatures > Creatures) && (x.Creature || creatures >= Creatures)
                     && heavy - (old.Cost >= 5 ? 1 : 0) + (x.Cost >= 5 ? 1 : 0) <= Math.Max(Heavy, heavy) && burns + Balance.QuickBurn.GetValueOrDefault(x.Name) <= Balance.MostQuickBurn);

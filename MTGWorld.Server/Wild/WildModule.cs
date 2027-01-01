@@ -148,7 +148,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     }
 
     /// <summary>A creature's own card, which every one of them has in its deck; or if it is a basic land's neighbor in name only, the dearest there.</summary>
-    string Own(Rival x) => x.Deck.Any(c => c.Name == x.Name) ? x.Name : x.Deck.Where(c => !Starters.IsFree(c.Name)).MaxBy(c => market.Of(c.Name)?.Price ?? 0).Name;
+    string Own(Rival x) => x.Deck.FirstOrDefault(c => x.IsOwn(c.Name)) is { } own ? own.Name : x.Deck.Where(c => !Starters.IsFree(c.Name)).MaxBy(c => market.Of(c.Name)?.Price ?? 0).Name;
 
 
 

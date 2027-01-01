@@ -507,3 +507,202 @@
 79130 | tuned | The Archdruid’s Headcount | Each elf pays for the next one, and after thirty of them somebody thinks of attacking.
 105361 | tuned | Five Trinkets, One More Turn | It puts five trinkets through a sieve, and your next turn isn’t among what’s left.
 67281 | tuned | The Demigod’s Revenge | Lightning, javelins and a demigod who brings along every demigod who died before him.
+67361 | tuned | The Pyromancer’s Ascension | It casts everything twice, and after a while it casts everything three times.
+33918 | tuned | The Phoenix and the Shrine | A phoenix keeps coming back, and a shrine counts every spark until there are enough.
+79650 | tuned | Solemn in Jund | Solemn machines fetch the land, and titans come to live on it.
+1783 | theme | Azorius Advance | Lawmakers in the air and arresters on the ground. Everything is done by the book.
+2274 | theme | Golgari Growth | What dies here is compost, and something twice as large grows out of it.
+2394 | theme | Izzet Ingenuity | Goblins and mages try things out. Some of them even work, and the rest still burn.
+2699 | theme | Rakdos Raid | They attack before they have quite made up their minds, and can’t block anyway.
+2804 | theme | Selesnya Surge | Centaurs and birds, and for every one there is a spell that makes a second.
+1877 | theme | Boros Battalion | Alone they’re just soldiers. When three attack together, something catches fire.
+2054 | theme | Dimir Dementia | It takes the cards from your library, one secret after another, and reads them all.
+2318 | theme | Gruul Goliaths | Large creatures who can also be thrown at somebody. They don’t seem to mind.
+2612 | theme | Orzhov Oppression | Every spell costs you one life more, and the bank counts to twenty.
+2824 | theme | Simic Synthesis | Its creatures adapt whenever something larger turns up, and something always does.
+1786 | theme | Azorius Authority | The gates of the law stand open, and behind them every attack needs a permit.
+2319 | theme | Gruul Siege | Druids for the mana and beasts for the gate. They didn’t bring any other plan.
+2613 | theme | Orzhov Power | Ghosts who collect, priests who collect, and an envoy who collects from both.
+2700 | theme | Rakdos Revelry | A party with devils, drakes and minotaurs, and you are the entertainment.
+35616 | tuned | The Miracle Workers | It clears the table with miracles, and then a choir of angels comes down for one card.
+35896 | tuned | War Falcons and Knights | A falcon who won’t fight without a knight, and a great many knights to keep him happy.
+35936 | tuned | Craterhoof | Elves and birds wait quietly, and then a behemoth comes back from the grave at a gallop.
+80139 | tuned | Zombies with Borrowed Teeth | It borrows your best creature for one attack, and feeds it to a vampire afterward.
+36066 | tuned | The Glorious Rise | One angel rises, and every human in the graveyard with her. They kill you politely.
+36126 | tuned | Sphinx’s Revelation | It answers everything, draws seven cards at the end of your turn, and answers the rest.
+80149 | tuned | The Mayor’s Townsfolk | Humans with familiars and good manners, except for the mayor when the moon is out.
+36476 | tuned | The Aristocrats | They live very well on other people’s lives, mostly those of their own servants.
+36546 | tuned | The Angel of Serenity | It buries an angel, pays for the rites, and she takes your three best creatures along.
+36556 | tuned | Naya Blitz | Creatures in three colors, two or three to a turn. It means to be home by turn four.
+94841 | tuned | The Thundermaw Hellkite | It acts in your turn and burns in its own, until a dragon clears the air.
+36516 | tuned | Demons by Appointment | It kills whatever you play, and its demon will stay quiet if you just keep feeding him.
+36636 | tuned | Fog over Breeding Pool | Every attack gets lost in the fog, and its library is never the first to run out.
+94865 | tuned | The Untouchable Saint | It puts all its enchantments on a man you can’t point at, and sends him on his way.
+36586 | tuned | The Cloudfin Patrol | Two cheap blue fliers, a saint, and a charm for each thing that might go wrong.
+36786 | tuned | Esper by Installments | It wipes, draws and says no. Your library will be empty long before its patience is.
+36736 | tuned | Voices and Blood | Whatever you do to its creatures only makes more of them, and somebody bleeds each time.
+94907 | tuned | The Aetherling | Four colors’ worth of answers in three, and one blue creature that is never there to hit.
+94889 | tuned | Parallel Wurms | Wurms come in pairs here, and if you wait too long they come in pairs of pairs.
+69101 | tuned | Black Market Beasts | Swamps, demons and a curse that counts the swamps. The green is mostly for the beast.
+105949 | tuned | Nivix Cyclops | A cyclops grows with every spell, slips past your line, and then hits for everything.
+36861 | tuned | Experiment One | A small green ooze takes lessons from its larger friends. They all wear the same rancor.
+80269 | tuned | The Deathtouch Peddler | A peddler sells poison to a man with a static gun, and your whole army falls over.
+35156 | tuned | The Trading Post | A goat for a card, a card for a relic, a relic for a goat, and you’re out of business.
+35276 | tuned | Liliana’s Dark Realms | Nothing but swamps. It takes your hand first, and then whatever you got onto the table.
+1737 | theme | Anthousa’s Army | Every trick makes a hero a little greater. It brings a pocketful of tricks.
+1836 | theme | Blazing Beasts of Myth | Satyrs make the mana, and something with too many heads or too few eyes spends it.
+2047 | theme | Devotion to Darkness | The dead come back with golden masks on, and a merchant collects from you for each of them.
+2494 | theme | Manipulative Monstrosities | It moves your creatures out of the way until the kraken has had time to grow.
+2020 | theme | Death’s Beginning | It throws cards in the graveyard, and its monsters cost less for every creature there.
+2224 | theme | Forged in Battle | Soldiers who are nobody in particular, until somebody throws a spell at them.
+2374 | theme | Insatiable Hunger | Satyrs, centaurs and cyclopes. You may pay them tribute or fight them, and neither helps.
+2375 | theme | Inspiration-Struck | Its creatures have a bright idea whenever they untap, so it sees to it that they get tired.
+2560 | theme | Mortals of Myth | No gods, only people with spears. Aim at two of them at once and they both improve.
+2625 | theme | Pantheon’s Power | Its creatures are half enchantment, and every new one costs you a card or a little life.
+2960 | theme | The Wilds and the Deep | Hinds and giants from the woods, krakens from the water, and nobody in a hurry.
+3053 | theme | Voracious Rage | Minotaurs, and the minotaurs who shout at them. There are no other ideas, and no need of any.
+16909 | tuned | Devotion to Black | Rats and demons for the work, and a gray merchant who counts black mana and drinks it.
+95175 | tuned | Devotion to Blue | Small blue creatures wake a goddess, and a master calls an army out of the waves.
+110859 | tuned | Nykthos in Bloom | Each green creature makes a shrine richer, and the shrine pays for a hydra and a walker.
+37761 | tuned | Elspeth in Esper | It says no and sweeps up for ten turns, and then Elspeth brings three soldiers a turn.
+95015 | tuned | Armor for a Scout | One scout nobody can target puts on everything there is in the wardrobe and goes to work.
+95033 | tuned | Burn in Two Colors | A phoenix and a great deal of fire, all of it aimed at you and not at your creatures.
+37806 | tuned | The Soldiers of Heliod | One-mana soldiers on turn one, two on turn two, and a god’s spear behind them all.
+37752 | tuned | The Denizens of Foundry Street | Thirty goblins, zealots and cacklers, and eighteen mountains. There is no late game.
+80414 | tuned | Jund Monsters | Mana first, then a hydra, then a dragon. Everything on the way out is the size of a house.
+38157 | tuned | The Maze’s End | It walks through ten gates in the fog. At the tenth the maze ends, and so do you.
+69395 | tuned | The Whip of Erebos | It throws its best cards away, and a whip drives them out of the grave for one more day.
+38166 | tuned | The Pain Seer | Cheap creatures who hurt themselves and you more, and a marauder who gets them all past.
+105465 | tuned | Kiora’s Crashing Wave | Kiora plays an extra land and keeps your best creature quiet, until a large thing surfaces.
+104868 | tuned | The King of Oreskos | A lion king and his cats keep the gate, and a god finds a card whenever somebody new drops in.
+105977 | tuned | The Xenagos Party | Elves and a satyr pay for dragons in a hurry. Ral Zarek sometimes buys everyone a turn.
+80429 | tuned | The Necromancer’s Humans | Honest humans attack for two. Kill one, and he gets up as a zombie and attacks for two.
+69458 | tuned | The Eidolon of Blossoms | Every enchantment draws a card, most creatures are one, and a giant makes yours wither.
+38616 | tuned | The Dictate of Heliod | Soldiers, a lion king, and in the middle of your turn they’re all two sizes larger.
+110904 | tuned | The Forge of Purphoros | A god’s forge burns you for each newcomer, and his fanatic counts up all the red.
+69514 | tuned | The Dissolving Revelation | It dissolves, detains and sweeps, draws more than it needs, and wins only as an afterthought.
+107284 | tuned | The Voyaging Satyr | A satyr untaps the shrine again and again. All of it goes into hydras and a fresh hand.
+80439 | tuned | The Prophet of Kruphix | Its prophet lets it have your turn as well as its own. It needs them both.
+94937 | tuned | Burning Earth | Your fine lands of two colors burn you, and what’s left is done by dragons and hellriders.
+94967 | tuned | The Caller of Beasts | Elves call a planeswalker, the planeswalker calls beasts, and the last beast tramples.
+1700 | theme | Abzan Siege | A family that takes its time. They outlast you, with a counter on each and a wall of spears.
+2409 | theme | Jeskai Monks | Monks who hit harder with every spell, and keep a few cheap ones up their sleeves.
+2498 | theme | Mardu Raiders | They must attack this turn, and everything in it is better if they have.
+2906 | theme | Sultai Schemers | It fills its own graveyard and spends the dead like money. Mandrills are quite cheap that way.
+2930 | theme | Temur Avalanche | Bears, mammoths and a rhino or two. Once the big ones are there, the rest learn from them.
+1993 | theme | Cunning Plan | Sages, djinns and birds who wait for the next spell. There is a plan, and it’s mostly lightning.
+2282 | theme | Grave Advantage | The more it throws away, the less its zombies cost. The anglers come almost free.
+2913 | theme | Surprise Attack | Everything lies face down. Some of it’s a mammoth, some of it’s a spring, and you may guess.
+3021 | theme | Unflinching Assault | Warriors with sharp edges, who attack together and drain whatever they can’t cut.
+1984 | theme | Cruel Plots | It sends its own servants to their death for a card, or a dragon’s good opinion.
+2146 | theme | Enlightened Mastery | Monks who study in the air. Each spell comes back a turn later, to be learned again.
+2231 | theme | Furious Forces | Beasts and dragons, who get formidable once there are enough of them to shake the ground.
+2741 | theme | Relentless Rush | Its creatures dash in, hit you, and are back in hand before you can complain.
+39588 | tuned | Siege Rhino | A rhino arrives and takes three life, and then three more. People play four of them.
+39471 | tuned | Sidisi’s Whip | Sidisi throws cards away and gets zombies for it. The whip fetches back a queen and her bees.
+39480 | tuned | Tokens on the Ascendancy | Three goblins for one spell, and the next spell makes them all larger and finds a better one.
+80634 | tuned | The Endless Ascendancy | A bush untaps, a rock bounces, and with each spell it gets bigger. It can do this all day.
+39390 | tuned | The Heroes of Iroas | It picks one hero, throws every spell it has at him, and hopes that you have no answer.
+39327 | tuned | The Perilous Vault | It’s almost all answers. The largest one is a vault that blows up everything, itself included.
+80529 | tuned | The Savage Knuckleblade | A creature that does everything for one mana more, and a walker who becomes a dragon.
+69542 | tuned | Chiefs of the Edge | Warriors with two chiefs. The tired ones are fed to a demon with a good many talents.
+39831 | tuned | The Warriors’ Shadowspear | Warriors from turn one. Each attack costs you a life before anybody has even hit you.
+95421 | tuned | Soulflayer and Chromanticore | A demon eats a beast of five colors out of the grave, and can then do all that it could.
+95403 | tuned | The Nightmare Weaver | It answers one thing after another, and its walkers bring your own creatures out against you.
+39732 | tuned | The Goblin Rabblemaster | He brings a goblin every turn and sends them all at you. A dragon looks after the rest.
+80674 | tuned | The Rabble in Red | Satyrs, scouts and a rabble with no brakes. What they don’t finish, the burn does.
+80744 | tuned | The Temur Sabertooth | A cat sends creatures home to be played again, and the shrine has the mana for it all.
+80679 | tuned | The Spirit Dragon | It counters, sweeps and burns for eight turns, and then Ugin takes all the colors away.
+69724 | tuned | Dragonlord Ojutai | It shows you a dragon and says no. Later the dragon comes himself, and can’t be touched.
+110929 | tuned | Red-Green Bees | There is a hornet nest on the table. It very much hopes that you will hit it.
+95457 | tuned | The Monastery Mentor | Heroes, monks and two gods’ ordeals. Every cheap spell brings another student to the class.
+80834 | tuned | Raptors in Company | Two friends at the end of your turn, and a raptor who never stays dead for long.
+40191 | tuned | The Dragonlords | Three kinds of mana creature for one purpose, which costs six or seven and has wings.
+80794 | tuned | Rally the Merchants | It buries a whole family of merchants and calls them all up at once to send you the bill.
+80784 | tuned | The Thunderbreak Regents | Two sorts of dragon at four and five mana, and a removal spell for each turn before that.
+38625 | tuned | The Sunblade Elf | Lions, elves and a wurm at the end of your turn. Two colors, and no patience in either.
+38787 | tuned | The Herald of Torment | It fills its own graveyard, and then a troll comes to fight in a suit of nightmares.
+1908 | theme | Call of Blood | Clerics and vampires. It gains a little life all the time, and each time somebody gets worse.
+2108 | theme | Eldrazi Assault | Pale things without a color, who exile your cards first and then find a use for them.
+2916 | theme | Swarming Instinct | Scions by the dozen. They give their lives so that something very large can show up early.
+3132 | theme | Zendikar’s Rage | It plays lands and the lands are angry. So is everything that was standing nearby.
+1955 | theme | Concerted Effort | A whole camp of allies, who hand counters around until nobody in it is small anymore.
+2041 | theme | Desperate Stand | Vampires and kor on the same side for once. They heal a good deal and hate every minute.
+2911 | theme | Surge of Resistance | The second spell of a turn is always the cheaper one, so it likes to play two.
+3048 | theme | Vicious Cycle | Spawn are born, sacrificed and dug up, and the spiders and drones live on what is left. | Wastes = Crumbling Vestige
+41172 | tuned | Atarka Red | Goblin tokens and monks. Once one of them gets through, a single attack is enough.
+80919 | tuned | Dark Jeskai | It’s a blue, white and red deck. It has black cards in it too, because the lands allow it.
+40650 | tuned | The Foremost of the Abzan | Every creature is a better deal than yours, and the rhino is still the best of them.
+40722 | tuned | Bring to Light | Five colors pay for a spell that finds another, and it has the right one for each trouble.
+69906 | tuned | The Hardened Scales | One counter is always two here. Small creatures don’t stay so for a whole turn.
+81024 | tuned | The Retreat to Emeria | Every land brings a soldier, and three planeswalkers take care of anybody who objects.
+80874 | tuned | See the Unwritten | It looks at eight cards, and two things that eat worlds step onto the table for nothing.
+95871 | tuned | The Shaman of the Pack | Elves call elves, and the shaman takes a life from you for each one who heard it.
+70039 | tuned | The Bant Company | At the end of your turn it has two more creatures, and one sent yours back to your hand.
+41523 | tuned | Four-Color Rally | It feeds its whole team to a husk, calls them all back, and feeds them to it again.
+81054 | tuned | The Thought-Knot Seer | Eldrazi without a color look at your hand, take the good card, and then smash reality.
+41804 | tuned | The World Breaker | Ten mana comes sooner than you think. Ulamog takes two things, and then your library.
+41708 | tuned | The Stormchaser Mage | A mage and two monks grow with each cheap spell, and the graveyard pays for new cards.
+70053 | tuned | The Whirler Rogue | Eldrazi and thopters in the air, and a rogue who sees to it that someone is never blocked.
+41652 | tuned | Kolaghan’s Thopters | Devoid fliers and thopters start the fight, and a dragon in a hurry ends it.
+40380 | tuned | The Herald of the Pantheon | Every enchantment draws a card or calls an angel, and there’s nothing in it but enchantments.
+69808 | tuned | Ensoul Artifact | Somebody puts a soul into a piece of scrap, and on turn two it hits for five.
+1727 | theme | Angelic Fury | Wolves, foxes and good dogs run ahead, and a burning angel comes when they’re tired.
+2244 | theme | Ghostly Tide | Ghosts in white and blue. Most of them fly, and all of them have unfinished business.
+2353 | theme | Horrific Visions | With enough different things in the graveyard, it loses its mind and its creatures gain by it.
+3043 | theme | Vampiric Thirst | They’re young, rich and mad. Whatever they throw away is played on the way down.
+2806 | theme | Shallow Graves | Zombies dug up in black and sewn together in blue. Three of them died twice already.
+3023 | theme | Unlikely Alliances | Villagers, ghosts and a vampire, in one house against something worse. It’s a long night.
+3029 | theme | Untamed Wild | Werewolves without the man, and vampires who run with them. Everything here bites.
+3072 | theme | Weapons and Wards | Humans with staffs, cleavers and faith. One of them alone is a peasant; two are an army.
+16912 | tuned | The Voice of Zendikar | Two planeswalkers make plants and soldiers, and an angel keeps anyone from killing them.
+70137 | tuned | Humans, Always Watching | Nineteen plains and nearly thirty townsfolk. Every newcomer makes the others bolder.
+96165 | tuned | Seasons Past | One card brings half the graveyard back to hand. Another finds that card, year after year. | Wastes = Crumbling Vestige
+95943 | tuned | The Pyromancer’s Goggles | Through these goggles every red spell is two. It looks at you through them a good deal.
+42004 | tuned | The Unmaking | Anything you play is unmade, and then two planeswalkers discuss who gets to finish you.
+70200 | tuned | The Cryptolith Rite | Each creature taps for mana, which pays for more of them, until the whole valley is full.
+96219 | tuned | Olivia’s Hunting Party | Vampires throw fire away and it burns all the same. Olivia keeps them in a hurry.
+81439 | tuned | Engulf the Shore | All your creatures go back to hand each turn, and then it takes two turns of its own.
+111044 | tuned | The Grafwidow | The more kinds of card there are in its graveyard, the closer a spider and something worse.
+70333 | tuned | The Elder Deep-Fiend | A beast climbs out of another one, taps your lands, and sets off a fire in the grave.
+111079 | tuned | The Spell Queller | Spirits appear in the middle of your turn, and one of them is sitting on your best spell.
+111059 | tuned | The Prized Amalgam | It discards its zombies, and when one gets up, the others don’t want to be left lying.
+96417 | tuned | A Harmless Offering | It signs a pact with a demon, enjoys the first three clauses, and makes you a gift of it.
+81509 | tuned | The Thermo-Alchemist | An alchemist pokes you with every spell, and everything else in the deck is mostly fire.
+111074 | tuned | The Oblivion Sower | Red only for the sweeping. The rest is colorless, costs a fortune, and takes your library.
+1934 | theme | Chandra’s Road Race | Dwarves drive, everybody crews, and Chandra sets fire to whatever is in the road. | Chandra, Pyrogenius = Chandra, Torch of Defiance; Renegade Firebrand = Brazen Scourge; Liberating Combustion = Welding Sparks; Flame Lash = Chandra's Pyrohelix
+2597 | theme | Nissa’s Energy | It saves up energy and spends it on larger beasts. Nissa wakes the land to help them. | Nissa, Nature's Artisan = Nissa, Vital Force; Terrain Elemental = Kujar Seedsculptor; Guardian of the Great Conduit = Peema Outrider; Verdant Crescendo = Nature's Way
+1715 | theme | Ajani’s Renegades | Something of its own always leaves the table first, and then the rebels are twice as good. | Ajani, Valiant Protector = Ajani Unyielding; Ajani's Comrade = Scrounging Bandar; Inspiring Roar = Caught in the Brights; Ajani's Aid = Dawnfeather Eagle
+2934 | theme | Tezzeret’s Metalwork | Machines help pay for other machines, and Tezzeret turns their number into your bad day. | Tezzeret, Master of Metal = Tezzeret the Schemer; Tezzeret's Simulacrum = Watchful Automaton; Tezzeret's Betrayal = Tezzeret's Ambition; Pendulum of Patterns = Implement of Malice
+96507 | tuned | Mardu Vehicles | A dwarf with a hammer on turn one, and on turn two a copter that somebody else flies.
+43212 | tuned | The Flash of Avacyn | It plays nearly everything in your turn, and the angel always when you have just attacked.
+43220 | tuned | Delirium under the Blooming Marsh | A flayer, a spider, and at the end a horror from the moon who plays one turn for you.
+43300 | tuned | The Aetherworks Marvel | Six energy and one spin of the wheel. Sometimes the end of the world comes on turn four.
+43244 | tuned | The Dynavolt Tower | Each spell charges the tower, and each charge becomes lightning. It’s a patient machine.
+81699 | tuned | The Electrostatic Pummeler | One small robot doubles itself, doubles itself again, and then it’s larger than life.
+42836 | tuned | The Paradoxical Outcome | It picks up its worthless trinkets, plays them all again, and a reservoir fires on you.
+96502 | tuned | The Metalwork Colossus | A colossus that costs less for every machine on the table, and quite often nothing.
+82059 | tuned | The Cat and Saheeli | Saheeli copies a cat, the cat resets Saheeli. The cats are on you before you have counted.
+43924 | tuned | The Winding Constrictor | A snake adds a counter to every counter, and ballistas and cubs queue up beside it.
+44044 | tuned | The Heart of Kiran | A legendary ship that Gideon can fly by himself, and a ballista for anything in the way.
+104993 | tuned | The Herald of Anguish | Cheap junk pays for a demon on turn four, and the demon takes a card from you every turn.
+70865 | tuned | The Furyblade Vampires | Mono-red vampires who discard for fun. Nobody here plans to block, or to be here long.
+97052 | tuned | The Torrential Gearhulk | It waits, kills and says no, and a great blue machine plays the best of it a second time.
+43660 | tuned | Ballistas and Avacyn | Nissa on the third turn, Gideon on the fourth, and then an angel to keep them both safe.
+2247 | theme | Gideon’s Trials | You may pass the trials or fail them. Either way somebody in gold armor attacks you. | Gideon, Martial Paragon = Gideon of the Trials; Companion of the Trials = Trueheart Duelist; Graceful Cat = Rhet-Crop Spearmaster; Gideon's Resolve = Trial of Solidarity
+2481 | theme | Liliana’s Mummies | It makes its own creatures a little smaller, and then yours a good deal smaller. | Liliana, Death Wielder = Liliana, Death's Majesty; Tattered Mummy = Miasmic Mummy; Desiccated Naga = Soulstinger; Liliana's Influence = Wander in Death
+2586 | theme | The God-Pharaoh’s Army | Everyone who passed the trials is back, blue all over, and no longer on your side. | Nicol Bolas, the Deceiver = Nicol Bolas, God-Pharaoh; Wasp of the Bitter End = Khenra Scrapper; Zealot of the God-Pharaoh = Fervent Paincaster; Visage of Bolas = Torment of Venom
+2596 | theme | Nissa on the Luxa | Hippos, cheetahs and birds of the river. Something is always on its way back to hand. | Nissa, Genesis Mage = Nissa, Steward of Elements; Avid Reclaimer = Oasis Ritualist; Brambleweft Behemoth = Rampaging Hippo; Nissa's Encouragement = Beneath the Sands
+97287 | tuned | Liliana’s Mastery | Every zombie makes the next one better, and there are twenty-two swamps full of them.
+82144 | tuned | The Fevered Visions | It throws half its hand in the grave, and the better half climbs out and attacks.
+4827 | tuned | Censor and Disallow | Twelve ways to say no, four wandering fumaroles, and a machine that says it all again.
+111174 | tuned | The Glorybringer | Energy first, then a dragon who shoots something down each time he exerts himself.
+97132 | tuned | New Perspectives | It throws away its hand, gets the whole of it back from a shadow, and does that until it wins.
+82164 | tuned | Liliana and the Spiders | Four kinds of card in the grave, and then a spider, a demon and two Lilianas.
+71033 | tuned | The Bone Picker | When something dies, a large black bird costs one mana. It sees to it that something dies.
+44636 | tuned | The Ramunap Ruins | Red one-drops and a god with no patience. Even the deserts burn you at the end.
+71187 | tuned | Oketra’s Monument | Each creature brings a cat along, and the one that stands on the clouds brings two cards.
+44836 | tuned | The Hour of Promise | Two lands at a time, until something from between the worlds can eat your library.
+44788 | tuned | Vehicles and Seers | Dwarves, a flying ship, and a thing without a face who picks the best card in your hand.
+5091 | tuned | The Second Sun | The sun rises once and nothing happens. When it rises the second time, the game is over.
+71194 | tuned | The Scarab God | Zombies as always, but their god calls up the dead of both sides and makes them his.

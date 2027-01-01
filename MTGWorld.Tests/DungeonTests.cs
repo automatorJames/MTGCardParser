@@ -282,7 +282,7 @@ public sealed class DungeonTests : IDisposable
                     if (Worth(now) < Worth(was) + 5)
                         same++;
                 }
-                if (now.Name != rival.Name || now.DeckName != was.DeckName || now.Deck.Sum(x => x.Count) != was.Deck.Sum(x => x.Count) || now.Deck.FirstOrDefault(x => x.Name == rival.Name)?.Count < had.GetValueOrDefault(rival.Name))
+                if (now.Name != rival.Name || now.DeckName != was.DeckName || now.Deck.Sum(x => x.Count) != was.Deck.Sum(x => x.Count) || now.Deck.Where(x => rival.IsOwn(x.Name)).Sum(x => x.Count) < was.Deck.Where(x => rival.IsOwn(x.Name)).Sum(x => x.Count))
                     wrong.Add($"{rival.Name} at {released} isn't itself any more");
                 if (Balance.Burns(now.Deck) > Math.Max(Balance.MostQuickBurn, Balance.Burns(was.Deck)))
                     wrong.Add($"{rival.Name} at {released} burns too much");

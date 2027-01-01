@@ -84,7 +84,7 @@ const day = (at: string) => new Date(at).toLocaleDateString('en-US', { month: 'l
 function Findings({ entry: e, chosen, onLook }: { entry: Entry; chosen: string | null; onLook(name: string): void }) {
   const decided = e.won + e.lost, name = (n: string, count = 1) => <li key={n}><button aria-pressed={chosen === n} onClick={() => onLook(n)}>{n}</button>{count > 1 ? <small>×{count}</small> : null}</li>
   // The dearest to it first is its own card, then the rest by name; how many of each were seen at once.
-  const deck = e.deck ? [...e.deck.cards].sort((a, b) => Number(b.name === e.creature.name) - Number(a.name === e.creature.name) || (a.name < b.name ? -1 : 1)) : [], seen = deck.length
+  const deck = e.deck ? [...e.deck.cards].sort((a, b) => Number(b.name.split(' // ')[0] === e.creature.name) - Number(a.name.split(' // ')[0] === e.creature.name) || (a.name < b.name ? -1 : 1)) : [], seen = deck.length
   return (
     <div className="sheetlet findings">
       <h3>From the field</h3>
