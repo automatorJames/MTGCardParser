@@ -317,7 +317,8 @@ public sealed partial class Game
         // new targets for their copies" — with one opponent, that opponent.
         if (spell.Card.Keywords.Contains("Demonstrate") || granted.Any(x => x.Keyword == "Demonstrate"))
             yield return new PendingTrigger(spell, _demonstrate, null, controller);
-        for (var cascades = (spell.Card.Keywords.Contains("Cascade") ? 1 : 0) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
+        // ("Cascade, cascade": once for each.)
+        for (var cascades = spell.Card.Abilities.OfType<KeywordLine>().Sum(x => x.Keywords.Count(k => CardDefinition.Normalize(k.Keyword) == "Cascade")) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
                 new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.ManaValue - 1))])), null, controller);
     }
