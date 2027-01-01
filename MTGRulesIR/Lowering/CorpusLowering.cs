@@ -458,6 +458,8 @@ public sealed class CorpusLowering
         abilities = XNotZero.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "Tap all … or untap all …": one of the two is done (OneDeedOrAnother).
+        abilities = OneDeedOrAnother.Restore(abilities);
         // "Draw a card if you control a Demon": asked as the ability resolves only (ClosingIf).
         abilities = ClosingIf.Restore(abilities, line.SourceText.FormattedText);
         // "Sorin deals 13 damage" on Sorin the Mirthless: this planeswalker (OwnFirstName).
