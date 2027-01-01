@@ -130,7 +130,8 @@ public sealed record Destroyed(ObjectId Object, PlayerId? By = null) : GameEvent
 public sealed record Regenerated(ObjectId Object, int? Shield = null) : GameEvent;
 public sealed record Exiled(ObjectId Object) : GameEvent;
 public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
-public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;
+/// <param name="By">Who put the counters, where known ("whenever you put one or more counters on a permanent or player").</param>
+public sealed record PoisonChanged(PlayerId Player, int Delta, PlayerId? By = null) : GameEvent;
 /// <summary>State-based actions saw that a player had drawn from an empty library: it isn't held against them at a later check (704.5b), whether it lost them the game or not.</summary>
 public sealed record EmptyLibraryDrawChecked(PlayerId Player) : GameEvent;
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
@@ -190,9 +191,9 @@ public sealed record EntryRiderAdded(EntryRider Rider) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
 /// <summary>A lasting rule about a player that ends before its turn does: "their next combat phase this turn" was skipped, "your next untap step" has come.</summary>
 public sealed record PlayRestrictionEnded(PlayRestriction Restriction) : GameEvent;
-public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
+public sealed record EnergyChanged(PlayerId Player, int Delta, PlayerId? By = null) : GameEvent;
 /// <summary>A player's counters of another kind (experience, rad) changing by <paramref name="Delta"/>.</summary>
-public sealed record PlayerCountersChanged(PlayerId Player, string Kind, int Delta) : GameEvent;
+public sealed record PlayerCountersChanged(PlayerId Player, string Kind, int Delta, PlayerId? By = null) : GameEvent;
 
 /// <summary>Mutate: a creature merged with the card of a mutating spell (now exiled, the merge noted on it).</summary>
 public sealed record Mutated(ObjectId Object, ObjectId Card) : GameEvent;

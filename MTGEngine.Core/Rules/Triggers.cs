@@ -1397,6 +1397,19 @@ public static partial class Triggers
                 };
                 return fits ? new Matched(true, TargetRef.Of(placed.Object), Amount: placed.Delta) : null;
             }
+            // "… on a permanent or player" (All Will Be One): poison, energy and other counters a player gets.
+            case EffectEvent { Effect: PutCounters { Objects: ObjectSelector { Filter.Kinds: { } receivers } } given } when evt is PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 } or PlayerCountersChanged { Delta: > 0 }
+                && receivers.Any(x => x.Value == nameof(ObjectKind.Player)):
+            {
+                var (getter, kind, count, giver) = evt switch
+                {
+                    PoisonChanged x => (x.Player, "poison", x.Delta, x.By),
+                    EnergyChanged x => (x.Player, "energy", x.Delta, x.By),
+                    PlayerCountersChanged x => (x.Player, x.Kind, x.Delta, x.By),
+                    _ => default,
+                };
+                return giver == source.Controller && (given.Counters?.Kind is not { } named || named == kind) ? new Matched(true, TargetRef.Of(getter), Amount: count) : null;
+            }
 
             // "Whenever this creature deals damage to a dinosaur", "whenever a creature deals damage to this creature", "whenever this
             // creature deals 6 or more damage to an opponent", "whenever equipped creature deals combat damage to defending player".

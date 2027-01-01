@@ -465,7 +465,13 @@ public sealed partial class Game
         // "If one or more +1/+1 counters would be put on a creature you control, that many plus one are put on it instead."
         if (evt is CountersChanged { Delta: > 0 } or PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 } or PlayerCountersChanged { Delta: > 0 })
         {
-            evt = CountersInstead(evt);
+            evt = CountersInstead(evt) switch
+            {
+                PoisonChanged { By: null } given => given with { By = CounterPlacer ?? given.Player },
+                EnergyChanged { By: null } given => given with { By = CounterPlacer ?? given.Player },
+                PlayerCountersChanged { By: null } given => given with { By = CounterPlacer ?? given.Player },
+                var other => other,
+            };
             if (evt is null)
                 return;
         }
