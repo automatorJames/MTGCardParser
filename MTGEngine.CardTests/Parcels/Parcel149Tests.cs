@@ -2154,14 +2154,20 @@ public sealed class Parcel149Tests : CardPlay
     [InlineData(1, false, 18)]
     public void Nafs_Asp_bites_again_unless_one_mana_is_paid(int lands, bool pays, int life)
     {
-        var game = Start(new Do(), new Do(yes: pays));
+        var game = Start(new Do(), new Do());
         var it = Play(game, "Nafs Asp", "{G}");
         Lands(game, "Plains", lands, P1);
         Declare(game, it);
         Strike(game);
         Turn(game, P0, Step.Draw);
         Assert.Equal("20:19", Lives(game));
-        Turn(game, P1, Step.Untap, Step.Upkeep, Step.Draw);
+        Turn(game, P1, Step.Untap, Step.Upkeep);
+        // (A special action before that step, whenever they have priority: nothing is asked as it comes.)
+        game.Emit(new PriorityGiven(P1));
+        var offers = game.LegalActions(P1).OfType<PayBeforehand>().ToList();
+        Assert.Equal(lands, offers.Count);
+        if (pays && offers.Count > 0) game.Take(offers[0], P1);
+        Go(game, Step.Draw);
         Assert.Equal(life, Life(game, P1));
         Turn(game, P1, Step.Untap, Step.Upkeep, Step.Draw);
         Assert.Equal(life, Life(game, P1));

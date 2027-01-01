@@ -1795,13 +1795,16 @@ public sealed class Parcel144Tests : CardPlay
         var game = Start();
         for (var i = 0; i < 2; i++) Put(game, "Plains", P1);
         var it = Play(game, "Glass Asp", "{1}{G}{G}");
-        Of(game, P1).Says = (_, asked) => asked is YesNo ? new DecisionResponse(Yes: pays) : null;
         Fight(game, [it]);
         Assert.Equal(18, Life(game, P1));
         Turn(game, P0, Step.Upkeep, Step.Draw, Step.Main1, Step.End);
         Assert.Equal(18, Life(game, P1));
         Turn(game, P1, Step.Upkeep);
         Assert.Equal(18, Life(game, P1));
+        // (A special action before that step, whenever they have priority: nothing is asked as it comes.)
+        game.Emit(new PriorityGiven(P1));
+        var offers = game.LegalActions(P1).OfType<PayBeforehand>().ToList();
+        if (pays) game.Take(Assert.Single(offers), P1);
         Go(game, Step.Draw);
         Assert.Equal((life, 20), (Life(game, P1), Life(game)));
         Assert.Equal(left, game.State.Battlefield.Count(x => x.Card.Name == "Plains" && !x.Tapped));
