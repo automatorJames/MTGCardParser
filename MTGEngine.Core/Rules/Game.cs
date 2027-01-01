@@ -2170,11 +2170,7 @@ public sealed partial class Game
             max = Math.Min(max, modal.Modes.Count);
 
         List<int> chosen = [];
-        // "Choose one that hasn't been chosen [this turn]": the modes this permanent's choices have spent, since it
-        // entered or since the turn began.
-        HashSet<int> spent = [];
-        if (modal.Unchosen is { } unchosen && source is { } chooser)
-            spent.UnionWith(_modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode));
+        var spent = ModesSpentOf(modal, source);
         // "• Gain control of all creatures with power 3 or less until end of turn. …": the mode as printed, where it's known.
         // "An opponent chooses one —": the opponent chooses the mode (two players: the one opponent).
         var modeChooser = modal.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.TargetOpponent } && State.OpponentsOf(player).Select(x => (PlayerId?)x).FirstOrDefault() is { } other ? other : player;
@@ -2355,6 +2351,11 @@ public sealed partial class Game
         return x;
     }
 
+    /// <summary>"Choose one that hasn't been chosen [this turn]": the modes that the permanent's choices have spent, since it entered or since the turn began.</summary>
+    HashSet<int> ModesSpentOf(ModalEffect modal, ObjectId? source) =>
+        modal.Unchosen is not { } unchosen || source is not { } chooser ? []
+            : [.. _modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode)];
+
     /// <summary>
     /// Whether an activated ability has targets to choose: for "{X}: … target creature card with mana value X", with some X
     /// that could be paid for (X is chosen before targets as it's activated); otherwise with X as 0.
@@ -2362,7 +2363,9 @@ public sealed partial class Game
     bool TargetsAvailableForSomeX(ActivatedAbility activated, GameObject obj, PlayerId player)
     {
         // Reconfigure unattached, with no other creature to attach to: neither mode can be done (Acquisition Octopus paid {2} to "unattach").
-        if (activated.Effect is ModalEffect { Count: "One" } oneMode && !oneMode.Modes.Any(m => ModePossible(m.Effect, player, obj.Id, 0)))
+        // Nor is there a mode left to choose where "one that hasn't been chosen" has been each of them (Kargan Intimidator).
+        if (activated.Effect is ModalEffect { Count: "One" } oneMode && ModesSpentOf(oneMode, obj.Id) is var spent
+            && !oneMode.Modes.Where((_, at) => !spent.Contains(at)).Any(m => ModePossible(m.Effect, player, obj.Id, 0)))
             return false;
         var slots = TargetSlots.Of([activated.Effect]).ToList();
         // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
