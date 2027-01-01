@@ -30,9 +30,10 @@ public sealed partial class Lowerer
         Rule<G.WithNoAbilities>((g, ctx) => Q("NoAbilities", "AbilityPresence", negated: g.No != true));
         // "The "legend rule" doesn't apply to tokens you control": those permanents are exempt (Game.LegendRule).
         Rule<G.LegendRuleExemption>((g, ctx) => new StaticAbility(new LegendRuleOff(Group(g.Permanents, Quantifier.All, ctx))));
-        // "Only if you've been attacked this step" (the Portal fogs): two-player, so an opponent controls an attacking creature.
+        // "Only if you've been attacked this step" (the Portal fogs): two-player, so an opponent controls a creature attacking you
+        // (and not a planeswalker of yours).
         Rule<G.BeenAttacked>((g, ctx) =>
-            new Controls(new PlayerSelector(PlayerKind.AnyOpponent), new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")]))));
+            new Controls(new PlayerSelector(PlayerKind.AnyOpponent), new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new InCombatWith(new PlayerSelector(PlayerKind.You), nameof(CombatRelation.Attacking))]))));
         // "Enters with a number of +1/+1 counters on it equal to the amount of mana spent to cast it": counters it enters with, counted after.
         Rule<G.EntersWithNumberOfCounters>((g, ctx) =>
             new PutCounters(null, new CounterSpec(PatternOf(g.Kind), LowerAs<Quantity>(g.Amount, ctx), g.Additional)));
