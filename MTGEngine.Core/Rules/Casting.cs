@@ -173,7 +173,7 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var given = GivenAsCast(obj, player).Concat(GrantedInZone(State, obj).Where(x => CardDefinition.Normalize(x.Keyword) == "Warp")).ToList();
-        var card = WithGranted(obj, player);
+        var card = AsWorded(WithGranted(obj, player));
         // "You may cast this spell as though it had flash if it targets a permanent you control": cast so, it must.
         if (_offered && AimedForFlash(obj, player) is { } aimedCard)
             card = aimedCard;

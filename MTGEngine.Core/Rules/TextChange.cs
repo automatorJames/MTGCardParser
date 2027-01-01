@@ -132,6 +132,38 @@ public sealed partial class Game
         return card with { Abilities = abilities, Keywords = keywords, Subtypes = subtypes };
     }
 
+    /// <summary>What a card's words are as a spell under the standing changes of color words, by the change.</summary>
+    readonly Dictionary<(CardDefinition Card, string To), CardDefinition> _worded = new(ReferenceKeys.Instance);
+
+    sealed class ReferenceKeys : IEqualityComparer<(CardDefinition Card, string To)>
+    {
+        public static readonly ReferenceKeys Instance = new();
+        public bool Equals((CardDefinition Card, string To) x, (CardDefinition Card, string To) y) => ReferenceEquals(x.Card, y.Card) && x.To == y.To;
+        public int GetHashCode((CardDefinition Card, string To) x) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Card), x.To);
+    }
+
+    (IEnumerable<GameObject> Of, ImmutableList<string> To) _colorsNamed = (null, []);
+
+    /// <summary>
+    /// <paramref name="card"/> as the spell it will be when it is cast, with the color words in its text changed as they are for every spell (Swirl
+    /// the Mists): it is one on the stack before its targets are chosen (601.2a, 601.2c), so Doom Blade under "red" is aimed at a nonred creature.
+    /// </summary>
+    CardDefinition AsWorded(CardDefinition card)
+    {
+        if (!ReferenceEquals(_colorsNamed.Of, State.Battlefield))
+            _colorsNamed = (State.Battlefield, [.. State.Battlefield.Where(x => CardFacts.Of(x.Card).ChangesWords).Select(x => Colors.OfName(x.Chosen("Color") ?? "")).Where(x => x is not null).Select(x => x.Value.ToString())]);
+        foreach (var to in _colorsNamed.To)
+        {
+            if (!_worded.TryGetValue((card, to), out var worded))
+            {
+                worded = WordsIn(card, ColorWord).Where(x => x != to).Aggregate(card, (said, word) => WithTextChanged(said, word, to, ColorWord));
+                _worded[(card, to)] = _worded[(worded, to)] = worded;
+            }
+            card = worded;
+        }
+        return card;
+    }
+
     /// <summary>The cards already as a standing text change makes them, by source and word: those it changed and those with nothing to change.</summary>
     readonly Dictionary<(ObjectId Source, string To), HashSet<CardDefinition>> _textSettled = [];
 

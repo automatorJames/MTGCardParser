@@ -2117,6 +2117,7 @@ public sealed partial class Game
 
     List<TargetSlot> SpellSlots(CardDefinition card, bool casting = true)
     {
+        card = AsWorded(card);
         // (As it's cast, with none of its optional costs paid: PaidForTargets sees to the others.)
         var slots = casting && !card.IsPermanentCard ? [.. PlainSlots(card)] : SpellSlotsOf(card);
         if (!casting || card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CastTargetRestriction>().FirstOrDefault() is not { Filter.Qualifiers: { Count: > 0 } narrower })
@@ -2330,7 +2331,7 @@ public sealed partial class Game
 
     /// <summary>Whether a modal spell has enough modes whose targets can be chosen ("choose one —" with each mode's target missing can't be cast).</summary>
     bool ModesAvailable(CardDefinition card, PlayerId player, ObjectId source) =>
-        card.SpellEffects.OfType<ModalEffect>().All(modal =>
+        AsWorded(card).SpellEffects.OfType<ModalEffect>().All(modal =>
             modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= MinimumDistinctModes(modal));
 
     static int MinimumDistinctModes(ModalEffect modal) => modal.Count switch
