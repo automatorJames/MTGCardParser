@@ -151,6 +151,7 @@ public static class Interpreter
         Discard => "DiscardedThisWay",
         Mill => "MilledThisWay",
         Destroy => "DestroyedThisWay",
+        Tap => "TappedThisWay",
         // "Search its controller's graveyard, hand, and library for any number of cards … and exile them" (The End).
         SearchLibrary { Ending: Exile } => "ExiledThisWay",
         // "Each player exiles all cards from their hand …": what they all did (Magus of the Jar gave back the cards discarded instead).
@@ -746,6 +747,10 @@ public static class Interpreter
                     // not the one targeted.)
                     else if (optional.Effect is ChangeZone { Objects: not (ObjectSelector { Quantifier: Quantifier.Those } or Reference) } or MTGRulesIR.Model.Destroy { Objects: ObjectSelector { Quantifier: not Quantifier.Those } })
                         ctx = ctx with { Affected = [] };
+                    // "You may tap any number of untapped creatures you control. You gain 2 life for each creature tapped this way" (Jaddi
+                    // Lifestrider): declined, none was, not the one the trigger is about.
+                    if (ThisWayOf(optional.Effect) is { } undone && !ctx.Binds.ContainsKey(ThisWayKey(undone)))
+                        ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [ThisWayKey(undone)] = [] } };
                     // "If they don't, they lose 3 life": the one who declined.
                     // ("You may pay {3}{b}. If you don't, return that card" (Koya, Death from Above): declining it yourself, "that card"
                     // is still what it was.)
