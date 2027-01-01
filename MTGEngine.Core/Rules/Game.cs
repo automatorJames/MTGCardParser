@@ -2224,6 +2224,9 @@ public sealed partial class Game
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
             // announced (Profane Command's "creature card with mana value x or less" at X 4).
             var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x, subject)).ToList();
+            // (Nor one whose every target is taxed beyond what its caster can pay: Izzet Charm's 2 damage, Icefall Regent the only creature.)
+            if (_modesPaidFor is { Spell: { } taxed, Due: var beforeTax })
+                possible = possible.Where(m => TargetSlots.Of([modal.Modes[m].Effect]).ToList() is not { Count: > 0 } aimed || PayableForATarget(taxed, player, beforeTax, SpellPurpose(taxed), aimed)).ToList();
             // Spree: a mode whose "+ {2}" can't be paid on top of the spell and the modes chosen isn't offered (Search chose Three
             // Steps Ahead's copy and draw modes with five lands nine times, and each cast was undone).
             if (_modesPaidFor.Spell is { } paying && modal.Modes.All(m => m.Cost is PayMana))

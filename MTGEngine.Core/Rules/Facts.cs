@@ -81,7 +81,7 @@ sealed class CardFacts
 sealed class AbilityFacts
 {
     [Flags]
-    enum Kind { None = 0, Triggers = 1, Activates = 2, OffersCosts = 4, CastsFree = 8, ReducesByTargets = 16, SpendsSnow = 32, Sculpts = 64, Restricts = 128 }
+    enum Kind { None = 0, Triggers = 1, Activates = 2, OffersCosts = 4, CastsFree = 8, ReducesByTargets = 16, SpendsSnow = 32, Sculpts = 64, Restricts = 128, TaxesByTargets = 256 }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, System.Runtime.CompilerServices.StrongBox<Kind>> _kinds = new();
 
@@ -92,6 +92,7 @@ sealed class AbilityFacts
             | (ability is AlternativeCost || said is { Effect: LetVariable { Effect: AlternativeCostOffer } } ? Kind.OffersCosts : 0)
             | (Game.FreeCastPermission(ability) is not null ? Kind.CastsFree : 0)
             | (said is not null && Game.ReducesByTargets(said) ? Kind.ReducesByTargets : 0)
+            | (Game.TaxesByTargets(ability) ? Kind.TaxesByTargets : 0)
             | (said is { Effect: SpendManaAsThough { Spent: "Snow" } } ? Kind.SpendsSnow : 0)
             | (said is { Effect: SpaceSculptor } ? Kind.Sculpts : 0)
             | (said is { Effect: CastAsThoughFlash { Extra: null } or Optional { Effect: CastAsThoughFlash { Extra: null } } or CantPlay } ? Kind.Restricts : 0);
@@ -120,6 +121,9 @@ sealed class AbilityFacts
 
     /// <summary>It makes spells cost less for what they target (Game.ReducedByTargets).</summary>
     public bool ReducesByTargets => (_all & Kind.ReducesByTargets) != 0;
+
+    /// <summary>It makes spells cost more for what they target (Game.TaxedByTargets).</summary>
+    public bool TaxesByTargets => (_all & Kind.TaxesByTargets) != 0;
 
     /// <summary>It lets snow mana be spent as another kind (ManaPayment.SnowAsAnyColor).</summary>
     public bool SpendsSnow => (_all & Kind.SpendsSnow) != 0;

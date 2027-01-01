@@ -868,6 +868,8 @@ public sealed partial class Game
     {
         bool Affords(Dictionary<IrNode, ImmutableList<TargetRef>> targets) =>
             ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana, targets)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
+        if (!PayableForATarget(obj, player, mana, SpellPurpose(obj)))
+            return false;
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
         // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
         return Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player, mana) is { } kindest && Affords(kindest);
@@ -885,9 +887,65 @@ public sealed partial class Game
     bool ReducedByTargets(PlayerId player) =>
         State.Battlefield.Any(holder => !holder.FaceDown && holder.Card.Abilities.Count > 0 && Characteristics.Of(State, holder).Facts.ReducesByTargets);
 
-    internal static bool ReducesByTargets(StaticAbility ability) =>
-        CostModifications(ability).Any(x => x.Modification is { Change: "Less", Action: null or "Cast" } less
-            && MTGRulesIR.Lowering.NodeWalker.Nodes(less).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] }));
+    internal static bool ReducesByTargets(StaticAbility ability) => ChangesByTargets(ability, "Less");
+
+    static bool ChangesByTargets(StaticAbility ability, string change) =>
+        CostModifications(ability).Any(x => x.Modification is { Action: null or "Cast" } changing && changing.Change == change
+            && MTGRulesIR.Lowering.NodeWalker.Nodes(changing).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] }));
+
+    /// <summary>Whether it makes spells cost more, mana or life, for what they target ("spells your opponents cast that target this creature cost {2} more").</summary>
+    internal static bool TaxesByTargets(Ability ability) => ability switch
+    {
+        StaticAbility says => ChangesByTargets(says, "More"),
+        AdditionalCost { Spells: ObjectSelector { Filter.With: { } with }, Cost: PayLife } => with.Any(x => x is Targeting),
+        _ => false,
+    };
+
+    /// <summary>Whether a permanent, or a spell on the stack (Kaervek's Torch), makes some spells cost more for what they target.</summary>
+    bool TaxedByTargets() =>
+        State.Battlefield.Any(holder => !holder.FaceDown && holder.Card.Abilities.Count > 0 && Characteristics.Of(State, holder).Facts.TaxesByTargets)
+        || State.Stack.Any(x => x.Spell is { } there && State.Object(there) is { } spell && spell.Card.Abilities.Any(TaxesByTargets));
+
+    /// <summary>
+    /// Whether a spell can be paid for with some targets it could have, where something taxes those: with Icefall Regent the only creature
+    /// to target, Doom Blade costs {2} more, and its caster without that can't cast it. <paramref name="slots"/>: what it targets, where
+    /// that isn't what its card says (bestowed, an aura).
+    /// </summary>
+    bool PayableForATarget(GameObject obj, PlayerId player, ManaCost mana, ManaPayment.Purpose purpose, List<TargetSlot> slots = null)
+    {
+        if (!TaxedByTargets())
+            return true;
+        bool Pays(List<TargetSlot> asked) => LeastTargets(asked, obj, player, mana) is not { } least || PaysAimed(obj, player, mana, least, purpose);
+        var aimed = slots ?? SpellSlots(obj.Card);
+        // (Of a modal spell, one mode that can be paid for.)
+        var modes = slots is null ? obj.Card.SpellEffects.OfType<ModalEffect>().SelectMany(x => x.Modes).Select(m => TargetSlots.Of([m.Effect]).ToList()).Where(x => TargetsAvailable(x, player, obj.Id)).ToList() : [];
+        return modes.Count == 0 ? Pays(aimed) : modes.Any(x => Pays([.. aimed, .. x]));
+    }
+
+    bool PaysAimed(GameObject obj, PlayerId player, ManaCost mana, Dictionary<IrNode, ImmutableList<TargetRef>> targets, ManaPayment.Purpose purpose, bool free = false)
+    {
+        var life = StandingAdditionalLife(obj, player, targets);
+        return (life == 0 || !CantPayLifeAsCost(player) && State.Player(player).Life >= life)
+            && ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana, targets, manaCostUnpaid: free)), HasConvoke(obj, obj.Card, player), purpose);
+    }
+
+    /// <summary>The fewest targets a spell can be cast with, those it costs least for; null where one it needs is missing.</summary>
+    Dictionary<IrNode, ImmutableList<TargetRef>> LeastTargets(IEnumerable<TargetSlot> slots, GameObject obj, PlayerId player, ManaCost mana)
+    {
+        var targets = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in slots)
+        {
+            if (slot.UpTo || slot.Selector is ObjectSelector { UpTo: true } || slot.Sized is Variable)
+                continue;
+            Dictionary<IrNode, ImmutableList<TargetRef>> At(TargetRef target) => new(ReferenceEqualityComparer.Instance) { [slot.Selector] = [target] };
+            var candidates = TargetSlots.Candidates(slot, this, player, obj.Id).OrderBy(x => targets.Values.Any(t => t.Contains(x)) ? 1 : 0)
+                .ThenBy(x => CostToCast(obj, player, mana, At(x)).ManaValue).ThenBy(x => StandingAdditionalLife(obj, player, At(x))).ToList();
+            if (candidates.Count == 0)
+                return null;
+            targets[slot.Selector] = [candidates[0]];
+        }
+        return targets;
+    }
 
     /// <summary>
     /// Targets a spell could be cast with, as many as each of its slots takes, different ones where there are enough,
@@ -926,7 +984,7 @@ public sealed partial class Game
     HashSet<TargetRef> AffordableTargets(GameObject obj, PlayerId player, List<TargetSlot> slots, ManaCost mana, int x, bool free)
     {
         if (slots is not [{ Count: 1, UpTo: false } slot])
-            return null;
+            return slots.Count == 0 || !TaxedByTargets() ? null : Untaxed();
         var candidates = TargetSlots.Candidates(slot, this, player, obj.Id, x);
         if (candidates.Count < 2)
             return null;
@@ -944,6 +1002,21 @@ public sealed partial class Game
             return can;
         }).ToHashSet();
         return able.Count == 0 || able.Count == candidates.Count ? null : able;
+
+        // Of a spell with several targets, or that may go without: each it can be paid for with the fewest others.
+        HashSet<TargetRef> Untaxed()
+        {
+            var (offered, paid) = (new HashSet<TargetRef>(), new HashSet<TargetRef>());
+            foreach (var each in slots)
+                if (LeastTargets(slots.Where(x => x != each), obj, player, mana) is { } others)
+                    foreach (var target in TargetSlots.Candidates(each, this, player, obj.Id, x))
+                    {
+                        offered.Add(target);
+                        if (!paid.Contains(target) && PaysAimed(obj, player, mana, new(others, ReferenceEqualityComparer.Instance) { [each.Selector] = [target] }, SpellPurpose(obj), free))
+                            paid.Add(target);
+                    }
+            return paid.Count == offered.Count || paid.Count == 0 && slots.Any(x => !x.UpTo) ? null : paid;
+        }
     }
 
     /// <summary>
@@ -1089,7 +1162,8 @@ public sealed partial class Game
         var mana = new[] { alternative.Cost, alternative.Additional, added }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
-        return HoldingTapped(obj, player, () => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative)))
+        return HoldingTapped(obj, player, () => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative))
+                && PayableForATarget(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), SpellPurpose(obj, alternative)))
             && (NamingX(alternative) is not { } named || ExiledForX(named, player, obj.Id).Any(x => x.Id != obj.Id))
             && new[] { NamingX(alternative) is null ? alternative.Cost : null, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
@@ -2150,7 +2224,8 @@ public sealed partial class Game
     /// </summary>
     bool KeywordCastPayable(Cost cost, GameObject obj, PlayerId player) =>
         BesidesManaPayable(cost, player, obj.Id)
-        && ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaIn(KeywordAbilities.CostOf(cost)).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
+        && ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaIn(KeywordAbilities.CostOf(cost)).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
+        && PayableForATarget(obj, player, ManaIn(KeywordAbilities.CostOf(cost)).Plus(RequiredAdditionalMana(obj, player)), SpellPurpose(obj));
 
     /// <summary>
     /// The parts of a keyword's cost other than mana ("escape—{3}{g}, exile four other cards"): the mana is judged with what the spell
