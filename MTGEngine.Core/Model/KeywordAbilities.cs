@@ -415,12 +415,13 @@ public static class KeywordAbilities
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Rebel"], Colors: ["Red"], Power: new Fixed(2), Toughness: new Fixed(2)), new Fixed(1)),
                     new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
                 break;
-            // Mobilize N: whenever this creature attacks, create N tapped and attacking 1/1 red Warrior tokens, each sacrificed at the beginning of the next end step.
+            // Mobilize N: whenever this creature attacks, create N tapped and attacking 1/1 red Warrior tokens; sacrifice them at the beginning of the next end step
+            // (that one alone, where they can't be sacrificed in it: Zurgo, Thunder's Decree; and not what is a copy of such a token).
             // "Mobilize x, where x is the number of creature cards in your graveyard": x counted as the trigger resolves.
             case "Mobilize" when keyword.Amount is not null:
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
-                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Warrior"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true, Attacking: true,
-                        Abilities: [new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", Next: true)), new Sacrifice(You, new Self()))]), keyword.Amount is Fixed ? new Fixed(amount) : keyword.Amount));
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Sequence([
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Warrior"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true, Attacking: true), keyword.Amount is Fixed ? new Fixed(amount) : keyword.Amount),
+                    new Delayed(new PhaseEvent(new PhaseRef("EndStep", Next: true)), new Sacrifice(You, new Reference(null, "them")))]));
                 break;
             // Enlist: as this creature attacks, you may tap a nonattacking creature you control without summoning sickness (702.154a: untapped, and
             // hasty or yours since the turn began); when you do, add its power to this creature's until end of turn.
