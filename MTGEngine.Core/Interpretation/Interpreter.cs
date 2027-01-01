@@ -484,6 +484,10 @@ public static class Interpreter
         return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList() };
     }
 
+    /// <summary>"A creature card from among them", "a creature card and/or a land card from among them".</summary>
+    static bool FromAmongThem(Selector cards) =>
+        cards is ObjectSelector { Filter.With: { } with } ? with.Any(x => x is Related { Relation: Relation.Among }) : cards is Union { Members: { Count: > 0 } members } && members.All(FromAmongThem);
+
     /// <summary>Whether a quantity counts something of "that player" / "they" ("the number of lands they control").</summary>
     static bool MentionsThatPlayer(IrNode node) =>
         node is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference { Binding: null, Text: "they" or "their" or "them" or "that player" });
@@ -797,8 +801,12 @@ public static class Interpreter
                     if (optional.Effect is ChooseCards)
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
                     // "You may reveal up to two creature cards from among them. … Put the revealed cards into your hand" (Thunderous Debut): declined, there are none.
-                    else if (optional.Effect is Reveal { What: ObjectSelector { Filter.With: { } amongLooked } } && amongLooked.Any(x => x is Related { Relation: Relation.Among }))
+                    // (Nor is there a "that card" to put into the hand, and all that was looked at is the rest: Break Out.)
+                    else if (optional.Effect is Reveal { What: { } amongLooked } && FromAmongThem(amongLooked))
+                    {
                         ctx.Binds["#revealed"] = [];
+                        ctx = ctx with { Last = [], Affected = [], Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last };
+                    }
                     // "Each player may put a card from their hand onto the battlefield. Repeat until no one puts a card" (Hypergenesis):
                     // declined, nothing was put, not what was put the time before (which repeated it forever).
                     // (Not where it's the card spoken of already: "you may return that card. If you don't, at the beginning of the next end
@@ -3903,7 +3911,8 @@ public static class Interpreter
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 // "You may reveal up to two instant and/or sorcery cards from among them and put the revealed cards into your hand"
                 // with none among them: none were revealed, not every card looked at, and "the rest" are all of those.
-                if (shown.Count == 0 && reveal.What is ObjectSelector { Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.Among }))
+                // ("A creature card and/or a land card from among them", Gift of the Gargantuan, with neither.)
+                if (shown.Count == 0 && FromAmongThem(reveal.What))
                     // (And "all land cards revealed this way", after the rest have been put away, are none: Zimone's Experiment.)
                     return ctx with { Last = [], Affected = [], LastAmount = 0, Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last, Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [ThisWayKey("RevealedThisWay")] = [] } };
                 // Remember what was revealed under "#revealed" so a later "put the cards you revealed this way on the bottom"
@@ -3911,7 +3920,7 @@ public static class Interpreter
                 if (shown.Count > 0)
                     ctx.Binds["#revealed"] = shown;
                 // Revealed from among the cards looked at: the ones not revealed are the rest.
-                var notShown = reveal.What is ObjectSelector { Filter.With: { } amongShown } && amongShown.Any(x => x is Related { Relation: Relation.Among }) && (ctx.Rest ?? ctx.Bindings?.GetValueOrDefault("#looked")) is { Count: > 0 } lookedAt
+                var notShown = FromAmongThem(reveal.What) && (ctx.Rest ?? ctx.Bindings?.GetValueOrDefault("#looked")) is { Count: > 0 } lookedAt
                     ? lookedAt.Where(x => !shown.Contains(x)).ToImmutableList() : null;
                 return shown.Count == 0 ? NoneFound(reveal.What, ctx) : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = notShown };
             }
