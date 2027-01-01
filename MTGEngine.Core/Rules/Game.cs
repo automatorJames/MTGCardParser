@@ -4575,12 +4575,15 @@ public sealed partial class Game
         var searchers = SearchersThisWay;
         _resolvingItem = State.Stack[^1].Id;
         SearchersThisWay = [];
+        var owed = TakeOwedShuffles();
         try
         {
             ResolveTopItem();
+            MakeOwedShuffles();
         }
         finally
         {
+            _owedShuffles = owed;
             _resolvingItem = outer;
             SearchersThisWay = searchers;
         }
@@ -6525,7 +6528,8 @@ public sealed partial class Game
     public void Shuffle(PlayerId player)
     {
         var order = State.Player(player).Library.OrderBy(_ => Rng.Next()).ToImmutableList();
-        Emit(new LibraryShuffled(player, order, _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
+        Emit(new LibraryShuffled(player, order, _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller ?? OwedBy(player) : null));
+        NoShuffleOwed(player);
     }
 
     /// <summary>Whether <paramref name="player"/> can't gain life: "players can't gain life" on a permanent, or a one-shot ban that hasn't run out.</summary>

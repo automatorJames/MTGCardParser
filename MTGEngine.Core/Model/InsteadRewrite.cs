@@ -249,7 +249,9 @@ public static class InsteadRewrite
     {
         // "Instead it deals 10 damage to that permanent or player and the damage can't be prevented": the one step of the replaced kind takes what it leaves unsaid.
         if (replacement is Sequence parts && previous is not Sequence && parts.Steps.Count(x => x.GetType() == previous.GetType()) == 1)
-            return new Sequence(parts.Steps.Select(x => x.GetType() == previous.GetType() ? Fill(x, previous) : x).ToList());
+            // ("If you have no cards in hand, instead search your library for a card, put it into your hand, then shuffle" (Infernal Tutor): it says its own shuffle.)
+            return new Sequence(parts.Steps.Select((x, i) => x.GetType() == previous.GetType()
+                ? Fill(x, previous is SearchLibrary { Ending: Shuffle } search && parts.Steps.Skip(i + 1).Any(step => step is Shuffle) ? search with { Ending = null } : previous) : x).ToList());
         // "If you control a white or blue permanent, this deals 1 damage to target creature. If you control a white permanent and a blue
         // permanent, this deals 3 damage instead" (Raka Sanctuary): the step replaced stands under a condition of its own.
         if (previous is Conditional { Then: { } under, Else: null } && replacement.GetType() == under.GetType())

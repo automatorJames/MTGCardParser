@@ -6167,9 +6167,10 @@ public static class Interpreter
                         game.Shuffle(searcher);
                 else if (search.Ending is not null)
                     ctx = Execute(search.Ending, ctx);
+                // (Where the spell says "then shuffle" in a sentence of its own, that is the shuffle there is: LateShuffles.)
                 else
                     foreach (var searcher in searchers)
-                        game.Shuffle(searcher);
+                        game.ShuffleAfterSearch(searcher);
                 return ctx;
             }
 
