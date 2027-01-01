@@ -87,6 +87,8 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
 
         _follow = null;
         Stats.Decisions++;
+        if (PaysBeforehand.Due(state, choose) is { } due)
+            return DecisionResponse.Choose(due);
         var moves = Moves(state, decision, _options);
         if (moves is null || moves.Count == 0)
             return fallback.Decide(state, decision);
@@ -270,7 +272,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
                 for (var i = 0; i < action.Options.Count; i++)
                 {
                     var option = action.Options[i];
-                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority)
+                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority || option is PayBeforehand)
                         continue;
                     var key = SearchAgent.Key(state, option);
                     if (seen.Add(key))

@@ -515,6 +515,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 return DecisionResponse.Choose(mode);
             case ChooseAction { Paying: not null }:
                 return fallback.Decide(state, decision);
+            // (Not weighed: a few rollouts can't tell one life from one mana.)
+            case ChooseAction choose when Heuristics.PaysBeforehand.Due(state, choose) is { } due:
+                return DecisionResponse.Choose(due);
             case ChooseAction choose when BazaarForDredge(state, choose) is { } bazaar:
                 return DecisionResponse.Choose(bazaar);
             case ChooseAction choose when LootForDredge(state, choose) is { } loot:
@@ -2439,7 +2442,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             // A person's seat may tap lands by hand (Game.TapsForManaByHand); a bot playing it on, in an audit, would tap and untap them for ever.
-            if (options[i] is TapForMana or UndoManaTap)
+            // And what can be paid any time before a step is paid when it's due (PaysBeforehand).
+            if (options[i] is TapForMana or UndoManaTap or PayBeforehand)
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;

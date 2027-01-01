@@ -1941,18 +1941,22 @@ public sealed class Parcel135Tests : CardPlay
     }
 
     [Theory]
-    [InlineData(0, true, 2)]
+    [InlineData(0, false, 2)]
     [InlineData(2, true, 1)]
     [InlineData(2, false, 2)]
-    public void Sabertooth_Cobra_poisons_again_at_the_next_upkeep_unless_they_pay(int lands, bool yes, int poison)
+    public void Sabertooth_Cobra_poisons_again_at_the_next_upkeep_unless_they_pay(int lands, bool pays, int poison)
     {
-        var game = Start(second: new Do(yes: yes));
+        var game = Start();
         for (var i = 0; i < lands; i++) Put(game, "Plains", P1);
         var it = Play(game, "Sabertooth Cobra", "{2}{G}");
         Fight(game, [it]);
         Assert.Equal((1, 18), (game.P1().Poison, Life(game, P1)));
         Turn(game, P0, Step.Upkeep);
         Assert.Equal(1, game.P1().Poison);
+        game.Emit(new PriorityGiven(P1));
+        var offers = game.LegalActions(P1).OfType<PayBeforehand>().ToList();
+        Assert.Equal(lands == 0 ? 0 : 1, offers.Count);
+        if (pays) game.Take(offers[0], P1);
         Turn(game, P1, Step.Untap, Step.Upkeep);
         Assert.Equal(poison, game.P1().Poison);
         Turn(game, P1, Step.Untap, Step.Upkeep);

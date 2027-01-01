@@ -172,7 +172,8 @@ public sealed class CorpusLowering
         var card = document as MTGGlyphs.Data.Card;
         var again = ProcessedLine.GetAll(new MTGGlyphs.Data.Card { Name = document.Name, Text = reworded, Types = types, Subtypes = card?.Subtypes }, Glyphotype.StaticRegistry.GlyphGrammar.Default).Single();
         var (rules, origins) = LowerLineWithOrigins(document, types, again, reworded: true);
-        return (rules with { Line = line.SourceText.LineIndex, Text = line.SourceText.FormattedText }, new LineOrigins(new Dictionary<IrNode, Glyphotype.Lowering.SourceSpan>(), origins.UnboundReferences));
+        // (What the other words leave out: PaidBeforehand.)
+        return (rules with { Line = line.SourceText.LineIndex, Text = line.SourceText.FormattedText, Abilities = PaidBeforehand.Restore([.. rules.Abilities], line.SourceText.FormattedText) }, new LineOrigins(new Dictionary<IrNode, Glyphotype.Lowering.SourceSpan>(), origins.UnboundReferences));
     }
 
     (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line, bool reworded = false)

@@ -44,6 +44,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // agreed to: a mana ability activated, the ones sacrificing nothing first (Search passed with Heritage Druid's "tap three
             // untapped Elves" offered for Summoner's Pact's {2}{G}{G}, and lost the game). The window closes once the cost can be paid.
             ChooseAction { Paying: not null } paying => DecisionResponse.Choose(PayingWith(state, paying)),
+            ChooseAction toll when PaysBeforehand.Due(state, toll) is { } due => DecisionResponse.Choose(due),
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets piles when piles.Prompt.StartsWith(Interpreter.FirstPilePrompt, StringComparison.Ordinal) => DecisionResponse.Of(FirstPile(state, piles)),

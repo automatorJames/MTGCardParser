@@ -5520,6 +5520,10 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Unless they pay {1} before that step": too late now, or it would not have triggered (Game.BeforehandActions).
+            case UnlessPaid { Beforehand: true } unpaid:
+                return Execute(unpaid.Effect, ctx);
+
             case UnlessPaid unless:
             {
                 var payer = Payer(unless, ctx);
@@ -6878,7 +6882,7 @@ public static class Interpreter
         who == ctx.Controller && unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } && unless.Effect is not (Destroy or Sacrifice or Exile or DealDamage or LoseLife or MTGRulesIR.Model.Discard);
 
     /// <summary>Who an "unless … pays" asks: the named player, else the controller of what the effect targets, else that player, else an opponent.</summary>
-    static PlayerId? Payer(UnlessPaid unless, EffectContext ctx)
+    internal static PlayerId? Payer(UnlessPaid unless, EffectContext ctx)
     {
         // "Cumulative upkeep—an opponent gains 1 life": the permanent's controller pays, whoever the action names.
         if (IsCumulativeUpkeep(unless))

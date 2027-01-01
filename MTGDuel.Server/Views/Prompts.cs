@@ -114,6 +114,8 @@ public static class Prompts
         TurnFaceUp turn => new ActionOption(index, "activate", turn.Permanent.Value,
             state.Object(turn.Permanent) is { } down && Game.PrintedFaceUpMana(down) is { } cost ? $"Turn {Name(state, turn.Permanent)} face up ({cost})" : $"Turn {Name(state, turn.Permanent)} face up"),
         EndEffect end => new ActionOption(index, "activate", end.Permanent.Value, $"Pay to end the effect on {Name(state, end.Permanent)}"),
+        // (A button rather than the card, which may be the opponent's, or a spell long gone.)
+        PayBeforehand pay => new ActionOption(index, "other", null, BeforehandWording.Text(state, pay)),
         // Anything else: its own words, never an object's number.
         _ => new ActionOption(index, "other", null, System.Text.RegularExpressions.Regex.Replace(action.ToString(), @"#\d+", m => Name(state, new ObjectId(int.Parse(m.Value[1..]))))),
     };

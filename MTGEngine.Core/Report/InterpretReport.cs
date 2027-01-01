@@ -751,6 +751,8 @@ public static class InterpreterSupport
             UnlessPaid { Payment.Cost: CompoundCost { Parts: var unlessParts } } when unlessParts.Any(p => KeywordAbilities.CostOf(p) is not (PayMana or PayLife or ActionCost)) => "UnlessPaid[CompoundCost.Part]",
             UnlessPaid { Payment.Cost: not (PayMana or PayLife or PayEnergy or ActionCost or CostChoice or CompoundCost or PayManaCostOf) } unless when KeywordAbilities.CostOf(unless.Payment.Cost) is not (PayMana or PayLife or ActionCost) => $"UnlessPaid[{unless.Payment.Cost?.GetType().Name}]",
             UnlessPaid { Payment.Cost: CostChoice { Options: var unlessChoices } } when unlessChoices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "UnlessPaid[CostChoice.Option]",
+            // "Before that step": mana alone, whoever it asks (Game.BeforehandActions).
+            UnlessPaid { Beforehand: true, Payment: not { Cost: PayMana, PerEach: null, More: null } } => "UnlessPaid.Beforehand",
             UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } perEach when !(perEach is { Effect: CombatRestriction or Lasting { Effect: CombatRestriction }, Payment.Cost: PayLife or ActionCost } && Game.PerCreatureTax(perEach.Payment.PerEach)) => "UnlessPaid.PerEach",
             CombatRestriction { Modifiers: { Count: > 0 } modifiers } when modifiers.Any(x => x is not ("Alone" or "OnlyAlone" or "Except")) => "CombatRestriction.Modifiers",
             CombatRestriction { By: not (null or Self or ObjectSelector or Union) } => "CombatRestriction.By",

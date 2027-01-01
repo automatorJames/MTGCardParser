@@ -494,11 +494,14 @@ public sealed class HandWrittenLinesTests6
     [InlineData(false, 14)]
     public void Quenchable_Fire_is_paid_off_by_the_player_burnt(bool pays, int life)
     {
-        var them = new Do(yes: pays); var me = new Do("P1");
-        var game = Start(me, them);
+        var game = Start(new Do("P1"));
         Cast(game, "Quenchable Fire"); Put(game, "Island", P1); game.Emit(new PoolEmptied(P0));
         Assert.Equal(17, Life(game, P1));
-        Next(game, P1); Next(game, P0, Step.Upkeep);
+        Next(game, P1);
+        game.Emit(new PriorityGiven(P1));
+        var offer = Assert.Single(game.LegalActions(P1).OfType<PayBeforehand>());
+        if (pays) game.Take(offer, P1);
+        Next(game, P0, Step.Upkeep);
         Assert.Equal(life, Life(game, P1));
     }
 

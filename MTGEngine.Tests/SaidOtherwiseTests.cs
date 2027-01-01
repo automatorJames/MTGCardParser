@@ -484,12 +484,13 @@ public sealed class SaidOtherwiseTests
     [InlineData(false, 2)]
     public void Another_poison_counter_unless_paid(bool pays, int poison)
     {
-        var game = Start(second: new Do(yes: pays));
+        var game = Start();
         Hit(game, Put(game, "Sabertooth Cobra"), P1, 2);
         Assert.Equal(1, game.State.Player(P1).CountersOf("poison"));
-        Next(game, P1, Step.Untap);
         Mana(game, 4, P1);
-        Begin(game, Step.Upkeep, P1);
+        game.Emit(new PriorityGiven(P1));
+        if (pays) game.Take(Assert.Single(game.LegalActions(P1).OfType<PayBeforehand>()), P1);
+        Next(game, P1, Step.Upkeep);
         Assert.Equal(poison, game.State.Player(P1).CountersOf("poison"));
     }
 

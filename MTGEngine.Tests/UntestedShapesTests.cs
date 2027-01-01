@@ -794,11 +794,13 @@ public sealed class UntestedShapesTests
     [InlineData(false)]
     public void Quenchable_Fire_unless_they_pay(bool pays)
     {
-        var game = Start(new Do("P1", yes: false), new Do(yes: pays));
+        var game = Start(new Do("P1", yes: false));
         Cast(game, "Quenchable Fire");
         Assert.Equal(17, Life(game, P1));
         Next(game, P1);
-        if (pays) Put(game, "Island", P1);
+        Put(game, "Island", P1);
+        game.Emit(new PriorityGiven(P1));
+        if (pays) game.Take(Assert.Single(game.LegalActions(P1).OfType<PayBeforehand>()), P1);
         Next(game, P0, Step.Upkeep);
         Assert.Equal(pays ? 17 : 14, Life(game, P1));
     }
@@ -6466,10 +6468,12 @@ public sealed class UntestedShapesTests
     [InlineData(true, 18, 1)]
     public void Glass_Asp_and_Sabertooth_Cobra_unless_they_pay(bool pays, int life, int poison)
     {
-        var game = Start(second: new Do(yes: pays));
+        var game = Start();
         Hit(game, Put(game, "Glass Asp"), P1, 1);
         Hit(game, Put(game, "Sabertooth Cobra"), P1, 1);
-        if (pays) for (var i = 0; i < 4; i++) Put(game, "Island", P1);
+        for (var i = 0; i < 4; i++) Put(game, "Island", P1);
+        game.Emit(new PriorityGiven(P1));
+        if (pays) foreach (var offer in game.LegalActions(P1).OfType<PayBeforehand>().ToList()) game.Take(offer, P1);
         Next(game, P1, Step.Upkeep);
         Begin(game, Step.Draw, P1);
         Assert.Equal((life, poison), (Life(game, P1), game.P1().Poison));

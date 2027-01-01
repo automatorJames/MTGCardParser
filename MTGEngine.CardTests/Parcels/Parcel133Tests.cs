@@ -588,7 +588,7 @@ public sealed class Parcel133Tests : CardPlay
     [InlineData("Walker", false, 4, 1)]
     public void Quenchable_Fire_burns_again_at_your_next_upkeep(string target, bool paid, int first, int second) => Quench(target, paid, first, second);
 
-    [Theory(Skip = "fault: who was burnt is asked to pay {U} as the delayed trigger resolves, in the upkeep, and can't pay before it (so Nafs Asp, Sabertooth Cobra)")]
+    [Theory]
     [InlineData("P1", true, 17, 17)]
     [InlineData("Walker", true, 4, 4)]
     public void Quenchable_Fire_is_quenched_for_blue_paid_any_time_before_your_next_upkeep(string target, bool paid, int first, int second) => Quench(target, paid, first, second);

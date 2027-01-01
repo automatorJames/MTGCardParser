@@ -91,6 +91,9 @@ public sealed class StopPolicy
             return false;
         }
         var me = decision.Player;
+        // "Unless they pay {1} before that step" (Nafs Asp), at the last moment for it: asked like any other payment, whatever the stops say and however far ahead they pass.
+        if (state.StackIsEmpty && decision.Options.OfType<PayBeforehand>().Any(x => Game.LastChanceToPay(state, x)))
+            return false;
         // On the way to the attack; past it (nothing could attack after all), the stops hold again.
         if (_mode == PassMode.AttackWithAll && (state.ActivePlayer != me || state.Step is not (Step.Main1 or Step.BeginCombat)))
             _mode = PassMode.None;

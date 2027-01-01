@@ -1834,6 +1834,7 @@ public sealed partial class Game
         actions.AddRange(FaceUpActions(player));
         actions.AddRange(UnlockActions(player, sorcerySpeed));
         actions.AddRange(EndEffectActions(player));
+        actions.AddRange(BeforehandActions(player));
         actions.AddRange(ForetellActions(player, sorcerySpeed));
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
@@ -3565,6 +3566,9 @@ public sealed partial class Game
                 return;
             case EndEffect end:
                 EndEffectByPaying(end.Permanent, player);
+                return;
+            case PayBeforehand beforehand:
+                Pay(beforehand, player);
                 return;
             case ActivateAbility activate:
                 Activate(activate.Source, activate.Index, player);

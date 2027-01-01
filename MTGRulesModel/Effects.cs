@@ -439,8 +439,8 @@ public sealed record LetVariable(Effect Effect, string Name, Quantity Definition
 /// </summary>
 public sealed record PayCost(Cost Cost, Selector Player = null, Quantity PerEach = null, IrNode Plus = null, Quantity Times = null, PayCost More = null) : Effect;
 
-/// <summary>An effect that happens unless a payment is made.</summary>
-public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
+/// <summary>An effect that happens unless a payment is made; <paramref name="Beforehand"/>: "unless they pay {1} before that step", at any time until the delayed trigger it is the effect of, and not as that resolves.</summary>
+public sealed record UnlessPaid(Effect Effect, PayCost Payment, bool? Beforehand = null) : Effect;
 
 /// <summary><paramref name="Divided"/>: the amount is shared out among the recipients, each with a shield of its own.</summary>
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
