@@ -714,7 +714,7 @@ public sealed partial class Game
                 return players.Filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Player)) == true
                     && !(players.Filter.Qualifiers?.Any(x => x.Quality == "Opponent") == true && target.Player == shield.Controller)
                     && (players.Filter.Controller is not { } whose || Resolver.Players(State, whose.Player, shield.Controller, shield.Source).Contains(target.Player.Value) != whose.Negated);
-            case ObjectSelector objects when target.IsObject && State.Object(target.Object.Value) is { } obj:
+            case ObjectSelector objects when target.IsObject && InDamage(target.Object.Value) is { } obj:
                 // (The players named beside them are no kind of object.)
                 if (objects.Filter?.Kinds is { Count: > 0 } kinds && kinds.Any(x => x.Value == nameof(ObjectKind.Player)))
                 {

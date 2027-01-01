@@ -441,6 +441,10 @@ public sealed partial class Game
         return steps;
     }
 
+    /// <summary>An object of a damage event: a source that left the battlefield deals its damage as it last existed there (608.2h), a token that died or a creature its owner has back.</summary>
+    GameObject InDamage(ObjectId id) =>
+        State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } there ? there : State.LastKnownOf(id) is { } left ? left with { Zone = Zone.Battlefield } : State.Object(id);
+
     /// <summary>Whether a modifier's source or recipient selector means <paramref name="side"/>: "a source you control", "a permanent or player", "an opponent", "this creature".</summary>
     bool DamageSide(Selector selector, TargetRef? side, GameObject holder)
     {
@@ -466,7 +470,7 @@ public sealed partial class Game
                 var whose = objects.Filter.Controller;
                 return whose is null || Resolver.Players(State, whose.Player, holder.Controller, holder.Id).Contains(player.Player.Value) != whose.Negated;
             }
-            case ObjectSelector objects when side is { IsObject: true } thing && State.Object(thing.Object.Value) is { } obj:
+            case ObjectSelector objects when side is { IsObject: true } thing && InDamage(thing.Object.Value) is { } obj:
             {
                 var kinds = objects.Filter?.Kinds?.Where(x => x.Value != nameof(ObjectKind.Player)).ToList();
                 if (objects.Filter?.Kinds is { Count: > 0 } && kinds.Count == 0)
