@@ -953,12 +953,12 @@ public static class Filters
                 return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";
             case Related { Relation: Relation.ExiledWith } exiledWith:
             {
-                // "If it was exiled by an ability you controlled": whichever permanent's it was.
-                if (exiledWith.To is PlayerSelector { Kind: PlayerKind.You })
-                    return obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount && x.Controller == you);
-                var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 // (A spell cast from among them, or a card asked as one: the card it was in exile.)
                 var cast = obj.Zone == Zone.Stack && obj.WasCastWith("FromExile");
+                // "If it was exiled by an ability you controlled", "cards you exiled": whichever permanent's it was.
+                if (exiledWith.To is PlayerSelector { Kind: PlayerKind.You })
+                    return (obj.Zone == Zone.Exile || cast) && state.ExileLinkList.Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount - (cast ? 1 : 0) && x.Controller == you);
+                var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 return (obj.Zone == Zone.Exile || cast) && holders.SelectMany(x => ExileLinks.Of(state, x, ctx)).Any(x => x.Card == obj.Id
                     && (x.CardZoneChanges == obj.ZoneChangeCount || cast && x.CardZoneChanges == obj.ZoneChangeCount - 1));
             }

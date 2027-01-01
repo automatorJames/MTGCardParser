@@ -24,6 +24,7 @@ public static class PermissionApart
         (new(@"\bcards you exiled that have (?<which>\w+ counters on them)", RegexOptions.IgnoreCase), "cards a player owns in exile with ${which}"),
         (new(@"\bplay cards you don't own (?<which>with \w+ counters on them) from exile\b", RegexOptions.IgnoreCase), "play lands and cast spells from among cards your opponents own in exile ${which}"),
     ];
+    static readonly Regex _yourExiling = new(@"\bcards you exiled that have ", RegexOptions.IgnoreCase);
     static readonly Regex _mana = new(@"(?<=\bmay (?:play|cast) [^."";]*? from [^."";]*?),? and (?:you may spend mana(?<snow> from snow sources)? as though it were mana of any (?<as>color|type)|mana of any (?<as>type) can be spent) to cast (?:those spells|that spell|them|it)\b", RegexOptions.IgnoreCase);
     static readonly Regex _then = new(@"(?<=\byou may (?:play|cast) [^."";]+)\. if you do, it gains (?<given>""[^""]+"")$", RegexOptions.IgnoreCase);
     static readonly Regex _gerund = new(@"(?<=^| and )(?<verb>[a-z]+ing)\b(?: (?=(?:\{[^}]+\})+(?: and |$)))?", RegexOptions.IgnoreCase);
@@ -76,6 +77,9 @@ public static class PermissionApart
             if ((node as MayPlayFrom ?? (node is PlayCard played ? StandingPermissions.Permission(played) : null)) is not { Using: null } permission)
                 return node;
             given++;
+            // "Cards you exiled that have fetch counters on them" (Haldan, Avid Arcanist): not those another player exiled.
+            if (_yourExiling.IsMatch(said) && permission.Among is ObjectSelector { Filter: { } filter } among)
+                permission = permission with { Among = among with { Filter = filter with { With = [.. filter.With ?? [], new Related(Relation.ExiledWith, new PlayerSelector(PlayerKind.You))] } } };
             return paid is null ? permission : permission with { Using = paid };
         })).ToList();
         if (given != 1)
