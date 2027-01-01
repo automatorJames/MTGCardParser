@@ -83,7 +83,7 @@ public sealed class EngineRoundFiveHundredSixtyEightTests
     sealed class ModeAgent(int mode) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) =>
-            decision is ChooseOne { Prompt: "Choose a mode" } ? new DecisionResponse(mode) : new EagerAgent().Decide(state, decision);
+            decision is ChooseOne { Options.Count: 6 } ? new DecisionResponse(mode) : new EagerAgent().Decide(state, decision);
     }
 
     static Game Ruined(int mode)
