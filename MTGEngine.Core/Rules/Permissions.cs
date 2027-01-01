@@ -72,8 +72,12 @@ public sealed partial class Game
     {
         PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, AnyMana: CastingNowAnyMana, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
             ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider);
-        bool Castable(ObjectId id) => State.Object(id) is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } obj && !Forbidden(player, obj)
-            && TargetsAvailable(SpellSlots(obj.Card), player, id) && ModesAvailable(obj.Card, player, id) && CanAffordToCast(obj, player, For(obj));
+        bool CastableAs(GameObject face) => face is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } && !Forbidden(player, face)
+            && TargetsAvailable(SpellSlots(face.Card), player, face.Id) && ModesAvailable(face.Card, player, face.Id) && CanAffordToCast(face, player, For(face));
+        // A modal card's back, an adventure, a split card's other half or a room's second door is cast as well as the front (712.11b, 715.3, 709.3).
+        List<(GameObject Face, int Way)> Faces(ObjectId id) => State.Object(id) is not { } card ? []
+            : [.. new[] { (Face: card, Way: -1) }.Concat(HasBackToPlay(card) ? [(AsBackFace(card), BackFaceCast)] : []).Where(x => CastableAs(x.Face))];
+        bool Castable(ObjectId id) => Faces(id).Count > 0;
         var open = cards.Where(Castable).ToList();
         if (oneOf && open.Count > 1)
             open = [open[Math.Clamp(Decide(new ChooseOne(player, "Cast which?", open.Select(id => State.Object(id).Card.Name).ToImmutableList())).Index, 0, open.Count - 1)]];
@@ -82,12 +86,14 @@ public sealed partial class Game
             // (The "you may" before it asked already when there is one to cast.)
             if (State.Object(id) is not { } obj || !Castable(id) || open.Count > 1 && !Decide(new YesNo(player, $"Cast {obj.Card.Name}?")).Yes)
                 continue;
-            var permission = For(obj);
+            var faces = Faces(id);
+            var (face, way) = faces[faces.Count == 1 ? 0 : Math.Clamp(Decide(new ChooseOne(player, "Cast which face?", [.. faces.Select(x => x.Way == -1 ? x.Face.Card.Name.Split(" // ")[0] : x.Face.Card.Name)])).Index, 0, faces.Count - 1)];
+            var permission = For(face);
             Emit(new PermissionGranted(permission));
-            var maxX = XCostOf(obj.Card).X == 0 ? 0 : PayableX(obj, player, MaxXReduced(obj, player, permission.Cost ?? obj.Card.ManaCost));
+            var maxX = XCostOf(face.Card).X == 0 ? 0 : PayableX(face, player, MaxXReduced(face, player, permission.Cost ?? face.Card.ManaCost));
             var outer = CastingNowUnder;
             CastingNowUnder = permission;
-            Cast(id, player, maxX);
+            Cast(id, player, maxX, alternative: way);
             CastingNowUnder = outer;
             RideSpell(id, player, rider, ctx.Source);
         }
