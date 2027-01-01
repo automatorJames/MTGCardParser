@@ -5650,6 +5650,9 @@ public sealed partial class Game
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(auraBinding, [attachedAura]).SetItem(attachedHostBinding, [TargetRef.Of(attachedHost)]);
                 else if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
+                // "Whenever this creature or equipped creature deals combat damage to a player, you may sacrifice it" (Ogre-Head Helm): whichever of them did.
+                else if (trigger.Bound is { } either && trigger.Ability.Trigger is ObjectEvent { Subject: Union { Conjunction: Connective.Or, Members: var eachOf } } && eachOf.OfType<ObjectSelector>().FirstOrDefault(x => x.Binding is not null) is { } saidOfEither)
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(saidOfEither.Binding, [TargetRef.Of(either)]);
                 // "Whenever this equipment becomes attached to a creature, … that creature": the creature is what the other binding names.
                 else if (trigger.Bound is { } host && trigger.Ability.Trigger is ObjectEvent { Subject: Self, Events: ["BecomesAttached" or "BecomesUnattached"], Other: ObjectSelector { Binding: { } hostBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(hostBinding, [TargetRef.Of(host)]);
