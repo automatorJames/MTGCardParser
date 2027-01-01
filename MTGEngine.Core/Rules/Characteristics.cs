@@ -1201,7 +1201,8 @@ public sealed record Characteristics(
 
     /// <summary>
     /// The statics that state no condition and only say what something is — a type, a supertype, a color, or a keyword
-    /// with nothing counted: the ones still read inside a condition or a count (<see cref="Compute"/>).
+    /// with nothing counted: the ones still read inside a condition or a count (<see cref="Compute"/>). One that makes something a
+    /// creature or a land (Ashaya, Soul of the Wild; Living Lands) is read for its types, not for the power and toughness it gives.
     /// </summary>
     static IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> PlainStatics(GameState state)
     {
@@ -1216,7 +1217,7 @@ public sealed record Characteristics(
             foreach (var ability in Game.PrintedAbilities(source).OfType<StaticAbility>())
                 if (ability.While is null)
                     foreach (var effect in Continuous(ability.Effect))
-                        if (effect is BecomesAspect { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } or LoseAllAbilities && ObjectsOf(effect) is { } objects)
+                        if (effect is BecomesAspect { Duration: null } or Animate { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } or LoseAllAbilities && ObjectsOf(effect) is { } objects)
                             (effect is LoseAllAbilities ? losses : found).Add((effect, objects, source));
         }
         // What a source that lost its abilities says no more (see LostWith), judged where nothing of any static is read.
