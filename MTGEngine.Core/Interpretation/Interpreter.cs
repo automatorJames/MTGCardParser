@@ -5774,12 +5774,22 @@ public static class Interpreter
                     // (Ashiok, Dream Render: the controller's own search, however it's put; Field of Ruin's "each player searches"
                     // still found its Swamp.)
                     && !(x == ctx.Controller && searchedBy is null && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
-                game.SearchedThisWay = searching.Count > 0;
-                foreach (var searcher in searching)
+                // "Search your library and/or graveyard": with such a card in the graveyard, whether the library is searched (and shuffled) too is the searcher's to say.
+                var graveyardOnly = search.Zones != "LibraryAndOrGraveyard" ? [] : searching.Where(x => InGraveyardToo(search, x, ctx)
+                    && !game.Decide(new YesNo(searchedBy ?? x, "Search your library too, and not only your graveyard?")).Yes).ToImmutableHashSet();
+                var throughLibrary = searching.Where(x => !graveyardOnly.Contains(x)).ToImmutableList();
+                if (graveyardOnly.Count > 0)
+                {
+                    searchers = searchers.Where(x => !graveyardOnly.Contains(x)).ToImmutableList();
+                    if (search.Ending is Shuffle)
+                        search = search with { Ending = new Shuffle(null) };
+                }
+                game.SearchedThisWay = throughLibrary.Count > 0;
+                foreach (var searcher in throughLibrary)
                     game.Emit(new LibrarySearched(searchedBy ?? searcher));
-                game.SearchersThisWay = game.SearchersThisWay.Union(searching.Select(x => searchedBy ?? x));
+                game.SearchersThisWay = game.SearchersThisWay.Union(throughLibrary.Select(x => searchedBy ?? x));
                 // "While you're searching your library, you may cast this card from your library."
-                foreach (var searcher in searching.Where(x => searchedBy is null || searchedBy == x))
+                foreach (var searcher in throughLibrary.Where(x => searchedBy is null || searchedBy == x))
                     game.CastWhileSearching(searcher);
                 List<TargetRef> found = [];
                 Dictionary<PlayerId, List<TargetRef>> foundBy = [];
@@ -5800,6 +5810,7 @@ public static class Interpreter
                         // The zones are the searcher's; "search target player's library", "search its controller's graveyard, hand, and library" are searched by you.
                         var searched = search.Zones switch
                         {
+                            "LibraryAndOrGraveyard" when graveyardOnly.Contains(searcher) => state.InZone(Zone.Graveyard, searcher),
                             "LibraryAndOrGraveyard" or "LibraryAndGraveyard" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
                             "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)).Concat(state.OutsideOf(searcher)),
                             "LibraryAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.OutsideOf(searcher)),
@@ -6370,6 +6381,12 @@ public static class Interpreter
     /// </summary>
     static bool SourceLeftSince(Game game, GameState state, ObjectId id) =>
         SourceIsAnother(game, state, id) && state.Stack.First(x => x.Id == game.ResolvingItem).Subject?.Object != id;
+
+    /// <summary>Whether a card such as a search of "your library and/or graveyard" looks for lies in the graveyard.</summary>
+    static bool InGraveyardToo(SearchLibrary search, PlayerId searcher, EffectContext ctx) =>
+        (search.Wanted ?? []).SelectMany(x => x is Union either ? either.Members : [x]).OfType<ObjectSelector>()
+            .Any(wanted => ctx.State.InZone(Zone.Graveyard, searcher).Any(x =>
+                Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, (wanted.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
