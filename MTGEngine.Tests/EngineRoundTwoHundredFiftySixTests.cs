@@ -111,14 +111,15 @@ public sealed class EngineRoundTwoHundredFiftySixTests
     // --- Moving auras: Glamer Spinners, Aura Graft ---------------------------------------------------------------------
 
     [Fact]
-    public void GlamerSpinnersMovesTheAurasToAnotherPermanentOfTheirControllerThatEachCouldEnchant()
+    public void GlamerSpinnersMovesTheAurasToAnotherPermanentOfTheirControllerThatAllCouldEnchant()
     {
-        ObjectId bear = default, knight = default;
-        var you = new PickingAgent(t => t.Prompt.StartsWith("Choose what", StringComparison.Ordinal) ? Only(knight) : Only(bear));
+        ObjectId bear = default, third = default;
+        var you = new PickingAgent(t => t.Prompt.StartsWith("Choose what", StringComparison.Ordinal) ? Only(third) : Only(bear));
         var game = Started(you);
         bear = Put(game, Bear(), 1);
-        knight = Put(game, Cards.Named("White Knight"), 1);
+        var knight = Put(game, Cards.Named("White Knight"), 1);
         var other = Put(game, Bear("Other Bear"), 1);
+        third = Put(game, Bear("Third Bear"), 1);
         var mine = Put(game, Bear("My Bear"), 0);
         var pacifism = Enchant(game, "Pacifism", 0, bear);
         var unholy = Enchant(game, "Unholy Strength", 1, bear);
@@ -126,16 +127,16 @@ public sealed class EngineRoundTwoHundredFiftySixTests
         var spinners = Put(game, Cards.Named("Glamer Spinners"), 0);
         Settle(game);
 
-        // One host for all of them, chosen as it resolves: another permanent (not the bear) of the bear's controller.
+        // One host for all of them, chosen as it resolves: another permanent (not the bear) of the bear's controller that all of them
+        // could enchant, as its ruling says: not the knight, which has protection from black.
         var hosts = Assert.Single(you.Hosts);
-        Assert.Contains(TargetRef.Of(knight), hosts.Candidates);
+        Assert.DoesNotContain(TargetRef.Of(knight), hosts.Candidates);
         Assert.Contains(TargetRef.Of(other), hosts.Candidates);
         Assert.DoesNotContain(TargetRef.Of(bear), hosts.Candidates);
         Assert.DoesNotContain(TargetRef.Of(mine), hosts.Candidates);
         Assert.DoesNotContain(TargetRef.Of(spinners), hosts.Candidates);
-        // Pacifism moves; the black aura can't enchant a creature with protection from black, so it stays.
-        Assert.Equal(knight, On(game, pacifism));
-        Assert.Equal(bear, On(game, unholy));
+        Assert.Equal(third, On(game, pacifism));
+        Assert.Equal(third, On(game, unholy));
         Assert.Equal(Zone.Battlefield, Where(game, unholy));
     }
 

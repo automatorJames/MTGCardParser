@@ -77,7 +77,7 @@ public sealed partial class Game
             var controllers = current.Select(id => State.Object(id)?.Controller).ToHashSet();
             candidates = candidates.Where(x => controllers.Contains(x.Controller)).ToList();
         }
-        var legal = candidates.Where(host => attachments.Count == 0 || attachments.Any(a => CouldBeAttached(a, host, enteringUnder))).Select(x => x.Id).ToImmutableList();
+        var legal = candidates.Where(host => attachments.All(a => CouldBeAttached(a, host, enteringUnder))).Select(x => x.Id).ToImmutableList();
         ImmutableList<ObjectId> picked = [];
         if (legal.Count == 1 && !wanted.UpTo)
             picked = legal;
