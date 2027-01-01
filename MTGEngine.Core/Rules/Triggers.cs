@@ -865,7 +865,10 @@ public static partial class Triggers
                 // "A spell with mana value equal to the number of doom counters on this enchantment, … deals that much damage" (Imminent
                 // Doom): the number as of now, which is the spell's, whatever is on the enchantment when the ability resolves.
                 var equals = filters.Any(filter => filter?.With?.Any(x => x is CharacteristicBound { Characteristics: ["ManaValue"], Comparison: Comparison.Equal, Value: CountOf }) == true);
-                return new Matched(true, TargetRef.Of(spellId), Amount: equals ? spell.ManaValue : null, Group: AimedAt(filters, castItem, after, source));
+                var aimed = AimedAt(filters, castItem, after, source);
+                // "A spell that targets one or more creatures or Vehicles you control, put that many +1/+1 counters" (Arcee, Acrobatic Coupe): how many of them.
+                var several = filters.Any(filter => filter?.With?.Any(x => x is Targeting { Count: "OneOrMore" }) == true);
+                return new Matched(true, TargetRef.Of(spellId), Amount: equals ? spell.ManaValue : several ? aimed?.Count : null, Group: aimed);
             }
 
             // "Whenever you're dealt damage": "that many" is the damage.
