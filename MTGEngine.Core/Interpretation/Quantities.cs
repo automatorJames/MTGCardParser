@@ -1925,6 +1925,9 @@ public static class Conditions
                 return ctx.Game?.GuessedRight is { } right ? !right : null;
             case OutcomeCondition { Result: "GuessedRight" }:
                 return ctx.Game?.GuessedRight;
+            // "Whenever you clash, … if you won": that clash, and for the one whose trigger it is, whoever began it.
+            case OutcomeCondition { Result: "Won" } when Triggers.ClashWonBy(ctx) is { } wonIt:
+                return wonIt;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:
                 return ctx.Game is null ? null : ctx.Game is { WonLastFlip: true, NoFlip: false };
             case OutcomeCondition { Result: "LostFlip" or "Lost" }:

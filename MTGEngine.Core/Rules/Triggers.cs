@@ -1399,7 +1399,8 @@ public static partial class Triggers
             case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: var keyword }], Objects: var actedOn } } when evt is KeywordActionTaken taken && taken.Keyword == keyword
                 && (actedOn is not ObjectSelector { Filter: var actedFilter } || taken.Object is { } actedId && (after.Object(actedId) ?? before.Object(actedId)) is { } actedObject
                     && Filters.Matches(after, (actedFilter ?? new ObjectFilter()) with { Zone = null }, actedObject with { Zone = Zone.Battlefield }, source.Controller, source.Id)):
-                return taken.Player == source.Controller ? new Matched(true, taken.Object is { } acted ? TargetRef.Of(acted) : TargetRef.Of(taken.Player)) : null;
+                // (Of a clash, whether that player won it, which "if you won" asks as the trigger resolves.)
+                return taken.Player == source.Controller ? new Matched(true, taken.Object is { } acted ? TargetRef.Of(acted) : TargetRef.Of(taken.Player), Amount: keyword == "Clash" ? taken.Amount : null) : null;
 
             // "Whenever this creature phases in", "whenever this creature phases out".
             case EffectEvent { Effect: Phasing phasing } when evt is PhaseChanged changed && changed.Out == (phasing.Direction == "Out"):

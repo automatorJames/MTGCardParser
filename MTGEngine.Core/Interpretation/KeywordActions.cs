@@ -403,6 +403,11 @@ public static class KeywordActions
                     // "Whenever you clash and win."
                     if (game.WonLastFlip)
                         game.Emit(new KeywordActionTaken("ClashWon", ctx.Controller));
+                    // "Whenever you clash" is as true of the other player, who may have won it (Rebellion of the Flamekin). Who did goes with the event.
+                    if (theirs > mine)
+                        game.Emit(new KeywordActionTaken("ClashWon", opponent));
+                    game.Emit(new KeywordActionTaken("Clash", opponent, Amount: theirs > mine ? 1 : 0));
+                    amount = mine > theirs ? 1 : 0;
                     break;
                 }
                 // Discover N: exile from the top until a nonland card with mana value N or less; cast it free or put it into
