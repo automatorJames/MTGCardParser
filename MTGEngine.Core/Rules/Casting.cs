@@ -2485,6 +2485,12 @@ public sealed partial class Game
                 var taken = made.Choice == "GiftNotPromised" ? !options.Contains("GiftPromised") : options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
+            // "If this spell was bargained, target land you control becomes a 3/3 Elemental creature" (Brave the Wilds): no land is asked for unless it is.
+            case Conditional { If: var asked } conditional when WasBargained(asked) is { } so:
+            {
+                var taken = options.Contains("Bargained") == so;
+                return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
+            }
             case Conditional conditional:
                 return conditional with { Then = Specialize(conditional.Then, options) ?? new Sequence([]), Else = conditional.Else is null ? null : Specialize(conditional.Else, options) };
             case Sequence sequence:

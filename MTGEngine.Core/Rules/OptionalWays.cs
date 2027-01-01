@@ -21,8 +21,13 @@ public sealed partial class Game
         {
             WasCastWith cast => OptionOf(cast.How) == how,
             MTGRulesIR.Model.ChoiceMade made => made.Choice == how,
+            { } other => WasBargained(other) is not null && how == "Bargained",
             _ => false,
         } && TargetSlots.Of([x.Then]).Any());
+
+    /// <summary>"If this spell was bargained" (true) or "… wasn't bargained" (false) of the spell itself; null for any other condition.</summary>
+    static bool? WasBargained(Condition condition) =>
+        condition is ObjectIs { Object: Self or Reference { Text: "ThisSpell" }, Aspects: [{ Value: "Bargained" }] } bargained ? !bargained.Negated : null;
 
     /// <summary>The name a way of casting is recorded under ("if this spell was foretold", "if this spell's additional cost was paid").</summary>
     internal static string OptionOf(string how) => how switch { "Foretell" => "Foretold", "AdditionalCostPaid" => "AdditionalCost", _ => how };
