@@ -95,9 +95,9 @@ public sealed class EngineRoundFiveHundredFiftyTwoTests
     static (Game Game, ObjectId Worms) Upkeep(IDecisionMaker opponent)
     {
         var game = Started(new Pays(false, 0), opponent);
-        var worms = Put(game, Cards.Named("Worms of the Earth"), 0);
         for (var i = 0; i < 3; i++)
             Put(game, Cards.Basic("Mountain"), 1);
+        var worms = Put(game, Cards.Named("Worms of the Earth"), 0);
         Settle(game);
         game.Emit(new StepBegan(Step.Upkeep, P0));
         Settle(game);

@@ -394,9 +394,10 @@ public sealed partial class Game
             && (cant.Objects is null or Self ? x.Source.Id == permanent.Id : Characteristics.Covers(State, cant.Objects, x.Source, permanent)));
 
     /// <summary>Whether a standing rule keeps <paramref name="card"/>, where it is, from entering the battlefield ("creature cards in graveyards and libraries can't enter the battlefield").</summary>
+    /// <remarks>"Lands can't enter the battlefield" (Worms of the Earth) says nothing of where from: judged as the permanent the card would be.</remarks>
     bool CantEnter(GameObject card) =>
         Characteristics.ActiveStatics(State).Any(x => x.Effect is CantEnterBattlefield { Objects: ObjectSelector barred }
-            && Filters.Matches(State, barred.Filter, card, x.Source.Controller, x.Source.Id));
+            && Filters.Matches(State, barred.Filter, barred.Filter?.Zone is null ? card with { Zone = Zone.Battlefield } : card, x.Source.Controller, x.Source.Id));
 
     /// <summary>
     /// What a player keeps of their unspent mana as a step or phase ends: the colors a rule says they don't lose ("you
