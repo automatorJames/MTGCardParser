@@ -578,6 +578,9 @@ public static class SelfReferenceRepair
             // owner's hand", Razor Boomerang.)
             if (words.Count != selves && !words.All(x => x) && System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b|\\bits\\b") is var withIts && withIts.Count == selves)
                 words = withIts.Select(x => x.Value == "{this}").ToList();
+            // "Whenever this creature attacks, you may have it fight {this}" (Grothama, All-Devouring): and so "it".
+            if (words.Count != selves && !words.All(x => x) && System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b|\\bits?\\b") is var withIt && withIt.Count == selves)
+                words = withIt.Select(x => x.Value == "{this}").ToList();
             if (selves == 0)
                 continue;
             List<bool> granter;
