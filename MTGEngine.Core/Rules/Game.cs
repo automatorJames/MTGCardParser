@@ -5209,8 +5209,10 @@ public sealed partial class Game
                 // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.) One that became an aura
                 // (a licid: "becomes an aura enchantment with enchant creature") likewise, once what it enchanted is gone.
                 // (And without its abilities it has no enchant ability: it can enchant nothing (Immovable Rod).)
+                // (One made a forest land and nothing else, Song of the Dryads, is no aura or equipment any more.)
+                var attaches = traits.Subtypes.Overlaps(["Aura", "Equipment", "Fortification"]) || (card.IsAura || card.IsEquipment || card.IsFortification) && (card.IsLand || !traits.Types.Contains("Land"));
                 if (traits.Subtypes.Contains("Aura") && traits.LostAbilities
-                    || (card.IsAura || traits.Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
+                    || attaches && (card.IsAura || traits.Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
                     || enchanted.Zone != Zone.Battlefield && !CouldEnchant(obj, enchanted)
                     || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
@@ -5219,12 +5221,12 @@ public sealed partial class Game
                 }
                 // 704.5p: a permanent that's attached and is no longer an aura, equipment or fortification (a rock once Bludgeon Brawl
                 // has gone, a treasure once Gemcutter Buccaneer has) becomes unattached.
-                if (obj.AttachedTo is not null && !card.IsAura && !card.IsEquipment && !card.IsFortification && !traits.Subtypes.Overlaps(["Aura", "Equipment", "Fortification"]))
+                if (obj.AttachedTo is not null && !attaches)
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
-                if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
+                else if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;

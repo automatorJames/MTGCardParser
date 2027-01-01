@@ -487,8 +487,9 @@ public sealed record Characteristics(
                     subtypes = subtypes.Union(change.Subtypes);
                 else if (change.Subtypes.All(IsLandType) && types.Contains("Land"))
                 {
-                    // A land given a land type loses its other land types and the abilities of its rules text (305.7).
-                    subtypes = subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet().Union(change.Subtypes);
+                    // A land given a land type loses its other land types and the abilities of its rules text (305.7). "Is a colorless forest
+                    // land" (Song of the Dryads), its card types set too, leaves it no other subtype either (205.1a): an equipment is one no longer.
+                    subtypes = change.Types is { Count: > 0 } ? change.Subtypes.ToImmutableHashSet() : subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet().Union(change.Subtypes);
                     loseLandAbilities = true;
                 }
                 else
@@ -571,8 +572,11 @@ public sealed record Characteristics(
                     statics.Add(late);
         }
         if (loseLandAbilities)
+        {
             foreach (var printed in card.Abilities)
                 abilities.Remove(printed);
+            keywords.ExceptWith(card.Keywords);
+        }
 
         // Layer 7a then 7b (613.4a–b): an object's own characteristic-defining "its power is …" first, then what sets base power
         // and toughness, static or lasting, in timestamp order — "becomes a 1/1 frog" cast after Lignify makes a 1/1.
@@ -1296,6 +1300,8 @@ public sealed record Characteristics(
     /// </summary>
     static HashSet<ObjectId> Retyped(GameState state, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> found)
     {
+        // (Or that makes a land of anything: "enchanted permanent is a colorless forest land", on a Glorious Anthem.)
+        static bool MakesLand((Effect Effect, Selector Objects, GameObject Source) x) => TypeChangeOf(x.Effect, x.Source).Types?.Contains("Land") == true;
         static bool SetsLandType(TypeChange change) => change is { InAddition: false, Subtypes: { Count: > 0 } subtypes } && subtypes.All(IsLandType);
         var setters = found.Where(x => SetsLandType(TypeChangeOf(x.Effect, x.Source))).ToList();
         var lasting = state.Temporary.Where(x => SetsLandType(x.TypeChange) && x.ActiveIn(state)).Select(x => x.Target).ToHashSet();
@@ -1303,8 +1309,8 @@ public sealed record Characteristics(
         if (setters.Count == 0 && lasting.Count == 0)
             return retyped;
         foreach (var land in state.Battlefield)
-            if (!land.FaceDown && land.Card.IsLand && land.Card.Abilities.Any(x => x is StaticAbility)
-                && (lasting.Contains(land.Id) || setters.Any(x => x.Source.Id != land.Id && Applies(state, x.Objects, x.Source, land))))
+            if (!land.FaceDown && land.Card.Abilities.Any(x => x is StaticAbility)
+                && (land.Card.IsLand && lasting.Contains(land.Id) || setters.Any(x => x.Source.Id != land.Id && (land.Card.IsLand || MakesLand(x)) && Applies(state, x.Objects, x.Source, land))))
                 retyped.Add(land.Id);
         return retyped;
     }
