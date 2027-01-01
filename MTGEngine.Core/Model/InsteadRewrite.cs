@@ -46,7 +46,7 @@ public static class InsteadRewrite
 
     public static IEnumerable<Ability> Rewrite(IEnumerable<Ability> abilities)
     {
-        var list = JoinDieRows(abilities.Select(RewriteAbility).ToList());
+        var list = JoinDieRows(abilities.Select(x => RewriteAbility(CountedInside(x))).ToList());
         for (var i = 1; i < list.Count; i++)
             if (list[i] is SpellAbility { Effect: StillOfKind { Kinds: [var kind, ..] } } && list[i - 1] is SpellAbility before)
             {
@@ -91,6 +91,15 @@ public static class InsteadRewrite
             }
         return list;
     }
+
+    /// <summary>
+    /// "If this spell was cast from a graveyard, instead create x of those tokens, where x is the number of creature cards in your
+    /// graveyard" (The Final Days): the x is the replacement's, and the condition stands before both.
+    /// </summary>
+    static Ability CountedInside(Ability ability) =>
+        ability is SpellAbility { Effect: LetVariable { Effect: Conditional { Then: Instead { Effect: { } counted } instead, Else: null } conditional } let } spell
+            ? spell with { Effect = conditional with { Then = instead with { Effect = let with { Effect = counted } } } }
+            : ability;
 
     /// <remarks>
     /// (And in an ability a permanent gives: "equipped creature has "{T}: this creature deals 1 damage …. If this creature is a Wizard,
@@ -226,6 +235,8 @@ public static class InsteadRewrite
         // permanent, this deals 3 damage instead" (Raka Sanctuary): the step replaced stands under a condition of its own.
         if (previous is Conditional { Then: { } under, Else: null } && replacement.GetType() == under.GetType())
             return Fill(replacement, under);
+        if (replacement is LetVariable { Effect: { } measured } let && previous is not LetVariable)
+            return let with { Effect = Fill(measured, previous) };
         if (replacement.GetType() != previous.GetType())
             return replacement;
 
