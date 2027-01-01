@@ -1773,7 +1773,8 @@ public static class Interpreter
             {
                 // "Sacrifice this creature" within a quoted ability names the creature as its own subject: its controller does.
                 var players = sacrifice.Player is Self ? [] : Resolver.Players(sacrifice.Player, ctx);
-                if (players.Count == 0)
+                // (Not for "any number of target players each … sacrifice a creature", Priest of Forgotten Gods, with no target chosen: no one does.)
+                if (players.Count == 0 && sacrifice.Player is not (ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }))
                     players = [ctx.Controller];
                 List<TargetRef> affected = [];
                 foreach (var player in players)
