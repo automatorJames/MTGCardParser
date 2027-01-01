@@ -1321,6 +1321,9 @@ public static class Conditions
                     // the sacrifice, not what the step since did; what the cost sacrificed, where no step sacrificed anything.
                     : affected.Action == "Sacrificed" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("SacrificedThisWay"), out var sacrificedEarlier) ? sacrificedEarlier
                     : affected.Action == "Sacrificed" && ctx.Binds.TryGetValue("#cost", out var sacrificedAsCost) && sacrificedAsCost.Count > 0 ? sacrificedAsCost
+                    // "Put one of them into your hand and the other into your graveyard. If you put an artifact card into your hand this way" (Chrome Courier):
+                    // the one in the hand, not the other, which was put away after it.
+                    : affected.Action == "PutIntoHand" && ctx.Game is { } putting ? putting.PutIntoHandWhileResolving()
                     : ctx.Affected ?? ctx.Last ?? [];
                 // What was sacrificed is asked about as it last was on the battlefield ("if a modified creature was sacrificed this way").
                 var pool = targets.Where(x => x.IsObject).Select(x => (affected.Action == "Sacrificed" ? state.LastKnownOf(x.Object.Value) : null) ?? state.Object(x.Object.Value)).Where(x => x is not null).ToList();

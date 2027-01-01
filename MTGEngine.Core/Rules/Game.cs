@@ -515,6 +515,18 @@ public sealed partial class Game
     /// step": a delayed trigger waiting for a time is about the object as it was then; once that object has changed zones it is a
     /// new object the trigger knows nothing of. Its subject is dropped (the whole trigger, where it was the only one).
     /// </summary>
+    /// <summary>The cards the item resolving now has put into a hand, and that are still there ("if you put an artifact card into your hand this way").</summary>
+    internal ImmutableList<TargetRef> PutIntoHandWhileResolving()
+    {
+        List<TargetRef> put = [];
+        for (var i = _log.Count - 1; i >= 0; i--)
+            if (_log[i] is ResolutionBegan began && began.StackId == _resolvingItem)
+                break;
+            else if (_log[i] is ZoneMoved { To: Zone.Hand } moved && State.Object(moved.Object) is { Zone: Zone.Hand } && !put.Contains(TargetRef.Of(moved.Object)))
+                put.Add(TargetRef.Of(moved.Object));
+        return [.. put];
+    }
+
     /// <summary>Whether the item resolving now has moved <paramref name="id"/> itself ("exile it, then return it"): the same object to it.</summary>
     internal bool MovedWhileResolving(ObjectId id)
     {
