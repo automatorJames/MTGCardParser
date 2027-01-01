@@ -1539,7 +1539,8 @@ public static class Conditions
                 if (objects.Count == 0 && past && aspect.Object is Self && ctx.Source is { } ceased && state.LastKnownOf(ceased) is { } asItWas)
                     objects = [asItWas];
                 // "When this creature dies, if it isn't a token, …" of a token that died: it is gone as only a token goes, so a token it was.
-                if (objects.Count == 0 && aspect is { Object: Self or Reference { Text: "it was" }, Aspects: [{ Value: "Token" }] })
+                // (Not where nothing was returned: "up to one other target permanent … if it was a token", Sunpearl Kirin.)
+                if (objects.Count == 0 && aspect is { Object: Self or Reference { Text: "it was" }, Aspects: [{ Value: "Token" }] } && (aspect.Object is Self || Resolver.Targets(aspect.Object, ctx).Count > 0))
                     return !aspect.Negated;
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
