@@ -4133,6 +4133,11 @@ public sealed partial class Game
             // "For each graveyard with an instant or sorcery card in it, exile target …": there is one, so it is chosen.
             if (slot.UpTo && candidates.Count > 0 && slot.Selector is ObjectSelector { Filter.With: { } asked } && asked.Any(p => p is WhereThereIsOne))
                 slot = slot with { UpTo = false };
+            // "Target permanent you control and target permanent an opponent controls with equal or lesser mana value" (Puca's Mischief): the first is one that leaves a second to choose (601.2c).
+            if (slot is { UpTo: false, Count: 1 } && candidates.Count > 1 && slots.Skip(slots.IndexOf(each) + 1).FirstOrDefault(s => !s.UpTo && ModeOf(s) == mode && ReadsEarlierTargets(s)) is { } judged
+                && candidates.Where(c => TargetSlots.Candidates(judged, this, judge, source, x, new(chosenSoFar, ReferenceEqualityComparer.Instance) { [slot.Selector] = [c] }, about, amount, bound)
+                    .Any(p => !TargetSlots.SaysOther(judged.Selector) || !p.Equals(c))).ToImmutableList() is { Count: > 0 } leaves)
+                candidates = leaves;
             var max = Math.Min(slot.Count, candidates.Count);
             // "Two target creatures" is two: with fewer there is no legal choice ("one or two" and "any number" say so themselves).
             var exactly = !slot.UpTo && slot.Selector is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Count: Fixed { Value: > 1 } } ? slot.Count : 0;
