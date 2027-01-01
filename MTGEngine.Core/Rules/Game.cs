@@ -588,8 +588,10 @@ public sealed partial class Game
 
     /// <summary>"Draw a card at the beginning of the next turn's upkeep" (Heal), "discard three cards at the beginning of the next end step" (Ideas Unbound): about no object, whatever the spell did to one before.</summary>
     static bool AboutPlayersAlone(Effect effect) =>
-        effect is MTGRulesIR.Model.Draw or MTGRulesIR.Model.Discard or GainLife or LoseLife
-        && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).All(x => x is not Selector || x is PlayerSelector { Kind: PlayerKind.You or PlayerKind.EachPlayer or PlayerKind.EachOpponent, Of: null });
+        effect is MTGRulesIR.Model.Draw or MTGRulesIR.Model.Discard or GainLife or LoseLife or CreateTokens
+        && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).All(x => x is not Selector || x is PlayerSelector { Kind: PlayerKind.You or PlayerKind.EachPlayer or PlayerKind.EachOpponent, Of: null }
+            // ("Where x is the number of lands you control at that time", Hazezon Tamar, gone by then.)
+            || x is ObjectSelector { Quantifier: Quantifier.All });
 
     void ForgetMovedSubjects(ObjectId moved)
     {
@@ -607,9 +609,14 @@ public sealed partial class Game
             // "Destroy it and all creatures it blocked this turn" (Defiant Vanguard): the others still, though it is gone.
             if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.All }] } })
                 continue;
+            var rest = named && !among ? WithoutTheMoved(delayed.Effect, moved == delayed.Source) : null;
+            if (ReferenceEquals(rest, delayed.Effect))
+                continue;
             Emit(new DelayedTriggerRemoved(delayed.Id));
             if (delayed.Subjects is { } several && several.Where(x => !(x.IsObject && x.Object == moved)).ToImmutableList() is { Count: > 0 } kept)
                 Emit(new DelayedTriggerCreated(delayed with { Subjects = kept, Subject = named ? kept[0] : delayed.Subject }));
+            else if (rest is not null)
+                Emit(new DelayedTriggerCreated(delayed with { Effect = rest }));
         }
     }
 
