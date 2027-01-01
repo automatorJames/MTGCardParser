@@ -179,6 +179,9 @@ public sealed partial class Game
         // "Counter target spell with mana value x": the X's there is a target for.
         if (maxX > 0 && alternative == -1 && !free && card.ManaCost.X > 0 && PlainSlots(card) is { Length: > 0 } aimedSlots && NamesX(aimedSlots) && !card.SpellEffects.Any(e => e is ModalEffect))
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => TargetsAvailable(SpellSlots(card), player, id, n)).ToList();
+        // "You may cast this spell as though it had flash if x is 3 or less" (Silver Scrutiny).
+        if (!free && maxX > 0 && _offered && FlashForX(obj, player) is { } quick)
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(quick).ToList();
         // "X can't be 0" (Mind Grind).
         if (!free && maxX > 0 && XCantBeZero(card))
             openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n > 0).ToList();

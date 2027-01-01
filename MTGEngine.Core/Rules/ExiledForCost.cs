@@ -1,6 +1,9 @@
 namespace MTGEngine.Core;
 
-/// <summary>Cards exiled as a cost, where the cost says what they come to: "with total mana value 30 or greater" of them all, "with mana value X" of the one.</summary>
+/// <summary>
+/// Cards exiled as a cost, where the cost says what they come to: "with total mana value 30 or greater" of them all, "with mana value X" of the one.
+/// And what else settles X as a spell is cast.
+/// </summary>
 public sealed partial class Game
 {
     /// <summary>"Any number of historic cards from your graveyard with total mana value 30 or greater" (The Capitoline Triad): the bound that all of them together must reach; null where a selector has none.</summary>
@@ -57,5 +60,17 @@ public sealed partial class Game
         var offered = cards.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         var response = Decide(new ChooseTargets(player, "Choose a card to exile: X is its mana value", offered, 1, 1, spell) { Paying = new CostPayment(exile, spell, []) });
         return State.Object(response.FirstOffered(offered, offered[0]).Object.Value);
+    }
+
+    /// <summary>"You may cast this spell as though it had flash if X is 3 or less" (Silver Scrutiny), where only that lets <paramref name="card"/> be cast now: the Xs it may be cast for.</summary>
+    Func<int, bool> FlashForX(GameObject card, PlayerId player)
+    {
+        if (SorceryTimingNow(player) || card.Card.IsInstant || card.Card.Keywords.Contains("Flash"))
+            return null;
+        static bool IfX(Ability ability) => ability is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self }, While: CompareCount { Count: Variable { Name: "X" or "x" } } };
+        if (card.Card.Abilities.FirstOrDefault(IfX) is not StaticAbility { While: { } condition }
+            || AsThoughFlash(player, card with { Card = card.Card with { Abilities = card.Card.Abilities.RemoveAll(x => IfX(x)) } }))
+            return null;
+        return x => Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: x)) == true;
     }
 }
