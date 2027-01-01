@@ -638,6 +638,10 @@ public sealed partial class Game
             // "Destroy it and all creatures it blocked this turn" (Defiant Vanguard): the others still, though it is gone.
             if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.All }] } })
                 continue;
+            // "Destroy all equipment attached to that creature at end of combat" (Corrosive Ooze), the creature dead by then: what was attached to it as it left.
+            if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: ObjectSelector { Quantifier: Quantifier.All, Filter.With: { } worn } }
+                && worn.Any(x => x is Related { Relation: Relation.AttachedTo, To: Reference }))
+                continue;
             var rest = named && !among ? WithoutTheMoved(delayed.Effect, moved == delayed.Source) : null;
             if (ReferenceEquals(rest, delayed.Effect))
                 continue;
