@@ -6161,6 +6161,8 @@ public static class Interpreter
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
                         };
+                        // (A token this resolution sacrificed is in the graveyard still, and no card: The Hunger Tide Rises.)
+                        searched = searched.Where(x => !x.IsToken);
                         // "Target player searches their library for a basic land card" (Fertilid): theirs to choose.
                         var chooser = searchedBy ?? searcher;
                         // "You control your opponents while they're searching their libraries" (Opposition Agent).
