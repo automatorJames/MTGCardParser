@@ -845,8 +845,10 @@ public static partial class Resolver
             return notThisWay.Where(o => !excluded.Contains(o.Id)).Select(o => o.Id).ToImmutableList();
         }
         // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
-        if (filter.With?.Any(p => p is Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } way } && History.Supported(way)) == true)
-            return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+        // ("Died": one that was exiled instead (Rest in Peace), or that regenerated, didn't.)
+        if (filter.With?.OfType<Satisfying>().Select(p => p.Condition).OfType<Happened>().FirstOrDefault(x => x is { Span: "ThisWay", Event: ObjectEvent { Subject: null } } && History.Supported(x)) is { Event: ObjectEvent { Events: var events } })
+            return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value)
+                .Where(id => events is not ["Died"] || ctx.State.ThisTurnEventList.OfType<ZoneMoved>().LastOrDefault(x => x.Object == id && x.From == Zone.Battlefield) is { To: Zone.Graveyard }).ToImmutableList();
         if (filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
             // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them"
