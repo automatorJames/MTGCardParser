@@ -3730,6 +3730,7 @@ public static class Interpreter
                         game.ExtraTurns.Push(player);
                         // The queue of turns isn't state: the log says one was added, for whoever reads it.
                         game.Emit(new Note($"{player} will take an extra turn"));
+                        game.AddedTurn = (state.Turn, ctx.Source, player);
                     }
                 return ctx;
             }
@@ -5700,6 +5701,11 @@ public static class Interpreter
             case Delayed delayed:
             {
                 delayed = delayed with { When = DamagedThisWay.Fixed(delayed.When, ctx) };
+                // "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game" (Final Fortune): that turn's, and not this one's.
+                var ofAddedTurn = delayed.When is PhaseEvent { At: { Phase: "EndStep", Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.You } } }
+                    && game.AddedTurn is { } addedTurn && addedTurn.Turn == state.Turn && addedTurn.Source == ctx.Source;
+                if (ofAddedTurn && delayed.When is PhaseEvent { At: { Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } } thatTurns)
+                    delayed = delayed with { When = thatTurns with { At = thatTurns.At with { Whose = new PinnedTargets([TargetRef.Of(game.AddedTurn.Value.Player)]) } } };
                 // "When that token leaves the battlefield": watch the tokens this ability just made. If a
                 // replacement made more than one, the first to leave uses up the trigger (Ugin, the Ineffable).
                 if (delayed.When is ObjectEvent { Subject: Reference { Text: "that token", Binding: null }
@@ -5858,7 +5864,7 @@ public static class Interpreter
                     if (ctx.Binds.TryGetValue(way, out var doneThisWay) && doneThisWay.Count > 0)
                         carried = (carried ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(way, doneThisWay);
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Repeats: delayed.When is CombatEncounterEvent, Subjects: all, AtCombat: atCombat,
-                    Bindings: carried is { Count: > 0 } ? carried : null) { NotInTurn = delayed.When is PhaseEvent { At.LaterTurn: true } ? state.Turn : null }));
+                    Bindings: carried is { Count: > 0 } ? carried : null) { NotInTurn = ofAddedTurn || delayed.When is PhaseEvent { At.LaterTurn: true } ? state.Turn : null }));
                 return ctx;
             }
 

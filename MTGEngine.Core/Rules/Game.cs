@@ -37,6 +37,9 @@ public sealed partial class Game
     public int Seed { get; }
     public Stack<PlayerId> ExtraTurns { get; } = new();
 
+    /// <summary>The extra turn added last: the turn it was added in, by what, and whose it is ("at the beginning of that turn's end step").</summary>
+    internal (int Turn, ObjectId? Source, PlayerId Player)? AddedTurn { get; set; }
+
     /// <summary>Whose turn comes once the extra turns are over: the one who was next when the first of them began (500.7).</summary>
     PlayerId? _afterExtraTurns;
 
