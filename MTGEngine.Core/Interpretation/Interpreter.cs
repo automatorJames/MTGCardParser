@@ -6436,6 +6436,8 @@ public static class Interpreter
                 else if (searchedBy is not null && search.Ending is null && game.ResolvingItem is { } castingId && state.Stack.FirstOrDefault(x => x.Id == castingId) is { } castingItem
                     && castingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PlayCard { Card: ObjectSelector { Quantifier: Quantifier.Those } }))
                     return ctx;
+                // "Search your library for a nonland card and reveal it. … Then shuffle" (Grim Reminder): it's put nowhere else.
+                else if (search is { Reveal: true, Ending: Shuffle }) { }
                 else if (search.Ending is not (Exile or ChangeZone))
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);
