@@ -1372,6 +1372,10 @@ public static partial class Resolver
         if ((ctx.Last is null or { Count: 0 } || reference.Text is "ThatSpell" && !ctx.Last.Any(x => x.IsObject)) && reference.Text is not ("they" or "their" or "them" or "that player")
             && ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList() is { Count: 1 } onlyTarget)
             return onlyTarget.ToImmutableList();
+        // "This deals 2 damage to each of two target creatures. Destroy those creatures instead if you have no cards in hand" (Twinstrike): with one "target" in the spell, all it took.
+        if (ctx.Last is null or { Count: 0 } && reference is { Binding: null, Text: { } severalNamed } && severalNamed.StartsWith("those ", StringComparison.Ordinal)
+            && ctx.TargetsBySelector.Values.Select(x => x.Where(t => t.IsObject).ToImmutableList()).Where(x => x.Count > 0).ToList() is [var targetedTogether])
+            return targetedTogether;
         // "Enchanted creature doesn't untap …" / "{u}: enchanted creature's owner shuffles it into their library": an
         // object word of an attached permanent's ability that nothing else answers is what it's attached to.
         if (ctx.Last is null or { Count: 0 } && reference.Text is "it" or "its" or "that creature" or "that permanent" or "that land" or "that artifact"
