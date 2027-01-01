@@ -1054,10 +1054,10 @@ public static class Interpreter
                     requiredPlayer = chosenDefender;
                 }
                 // "Creatures that player controls", "each creature": a rule on the players, so the creatures they control later are held to it too (611.2c).
-                if (requiredPlayer is null && must.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Kinds: [{ Value: "Creature" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null or { Relation: "Control", Negated: false, Player: not null } } } everyone)
+                if (requiredPlayer is null && PlayersWithEveryCreature(must.Objects, ctx) is { } everyone)
                 {
                     var rule = attacksThis ? $"{Game.MustAttackRule}:{named.Id.Value}:{named.ZoneChangeCount}" : Game.MustAttackRule;
-                    foreach (var player in everyone.Filter.Controller is { } whose ? Resolver.Players(whose.Player, ctx) : [.. state.PlayersInGame])
+                    foreach (var player in everyone)
                         game.Emit(new LifeGainBanned(new LifeGainBan([player], Until(player), rule)));
                     return ctx;
                 }
@@ -4595,6 +4595,11 @@ public static class Interpreter
             {
                 var objects = must.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(must.Objects, ctx);
                 var until = must.Period is "ThisTurn" or "ThisCombat" ? state.Turn : (int?)null;
+                // "Creatures target player controls attack this turn if able" (Incite War), "each creature attacks this turn if able"
+                // (Goblin Diplomats): those that come later in the turn do too (611.2c).
+                if (until is not null && PlayersWithEveryCreature(must.Objects, ctx) is { Count: > 0 } held)
+                    foreach (var action in must.Actions.Where(x => x is "Attack" or "Block"))
+                        game.Emit(new LifeGainBanned(new LifeGainBan(held, until, action == "Attack" ? Game.MustAttackRule : Game.MustBlockRule)));
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, Restrictions: must.Actions.Select(x => "Must" + x).ToImmutableList()), effect, ctx)));
                 // "Non-wall creatures the active player controls attack this turn if able. At the beginning of the next end step,
@@ -7389,6 +7394,11 @@ public static class Interpreter
         }
         return ctx;
     }
+
+    /// <summary>"Creatures target player controls", "each creature", with nothing more said of them: the players whose creatures they all are; null where it isn't that.</summary>
+    static ImmutableList<PlayerId> PlayersWithEveryCreature(Selector objects, EffectContext ctx) =>
+        objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { Kinds: [{ Value: "Creature" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null or { Relation: "Control", Negated: false, Player: not null } } filter }
+            ? filter.Controller is { } whose ? Resolver.Players(whose.Player, ctx) : [.. ctx.State.PlayersInGame] : null;
 
     /// <summary>
     /// Whether a rule made for a time about <paramref name="objects"/> is about whatever fits as it's applied: "creatures without

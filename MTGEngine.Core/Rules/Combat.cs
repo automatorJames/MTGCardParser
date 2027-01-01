@@ -387,7 +387,7 @@ public sealed partial class Game
 
         // Creatures that block each combat if able do.
         foreach (var blocker in blockers)
-            if (Characteristics.Of(State, blocker).Cant("MustBlock") && chosen.All(x => x.Blocker != blocker.Id) && legal.FirstOrDefault(x => x.Blocker == blocker.Id) is { Blocker.Value: > 0 } forced)
+            if ((Characteristics.Of(State, blocker).Cant("MustBlock") || State.LifeGainBanList.Any(x => x.Action == MustBlockRule && x.Players.Contains(blocker.Controller))) && chosen.All(x => x.Blocker != blocker.Id) && legal.FirstOrDefault(x => x.Blocker == blocker.Id) is { Blocker.Value: > 0 } forced)
                 chosen.Add(forced);
 
         // "No more than two creatures can block each combat."
@@ -612,6 +612,9 @@ public sealed partial class Game
 
     /// <summary>A player's rule for a time that every creature they control attacks if able: "MustAttack", or with a planeswalker's id and incarnation, "MustAttack:12:3", that it attacks that one.</summary>
     public const string MustAttackRule = "MustAttack";
+
+    /// <summary>A player's rule for a time that every creature they control blocks if able.</summary>
+    public const string MustBlockRule = "MustBlock";
 
     /// <summary>
     /// What a creature must attack if able (508.1d): null where nothing asks it to; an empty <see cref="TargetRef"/> where
