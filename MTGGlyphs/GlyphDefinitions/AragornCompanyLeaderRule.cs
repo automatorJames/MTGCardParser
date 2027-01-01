@@ -12,7 +12,7 @@ public class AragornCompanyLeaderRule : Glyph, ICardSpecific
         new Ir.NamedEvent("RingTemptsYou"),
         new Ir.ChoiceOf(
             [
-                new Ir.PutCounters(ThisCard, new("firststrike", 1)),
+                new Ir.PutCounters(ThisCard, new("first strike", 1)),
                 new Ir.PutCounters(ThisCard, new("vigilance", 1)),
                 new Ir.PutCounters(ThisCard, new("deathtouch", 1)),
                 new Ir.PutCounters(ThisCard, new("lifelink", 1))]),

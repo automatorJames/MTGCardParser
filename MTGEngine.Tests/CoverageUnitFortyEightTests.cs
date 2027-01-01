@@ -534,7 +534,7 @@ public sealed class CoverageUnitFortyEightTests
         game.TemptWithRing(P0);
         Settle(game);
         var bearer = game.P0().RingBearer;
-        Assert.Equal((bearer == bear ? 1 : 0, bearer == bear ? 1 : 0), (Counters(game, aragorn, "firststrike"), Counters(game, bear, "firststrike")));
+        Assert.Equal((bearer == bear ? 1 : 0, bearer == bear ? 1 : 0), (Counters(game, aragorn, "first strike"), Counters(game, bear, "first strike")));
         game.Emit(new CountersChanged(aragorn, "+1/+1", 2, P0));
         Settle(game);
         Assert.Equal((2, 1), (Counters(game, aragorn), Counters(game, bear)));

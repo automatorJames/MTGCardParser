@@ -16,8 +16,8 @@ public class CrystallineGiantLine : Glyph, ICardSpecific
                     new Ir.HasCountersCondition(ThisCard, new("flying", 1, Bound: "OrMore"), true, "Has"),
                     new Ir.PutCounters(ThisCard, new("flying", 1))),
                 new Ir.Conditional(
-                    new Ir.HasCountersCondition(ThisCard, new("firststrike", 1, Bound: "OrMore"), true, "Has"),
-                    new Ir.PutCounters(ThisCard, new("firststrike", 1))),
+                    new Ir.HasCountersCondition(ThisCard, new("first strike", 1, Bound: "OrMore"), true, "Has"),
+                    new Ir.PutCounters(ThisCard, new("first strike", 1))),
                 new Ir.Conditional(
                     new Ir.HasCountersCondition(ThisCard, new("deathtouch", 1, Bound: "OrMore"), true, "Has"),
                     new Ir.PutCounters(ThisCard, new("deathtouch", 1))),

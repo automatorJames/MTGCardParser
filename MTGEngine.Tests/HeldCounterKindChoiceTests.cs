@@ -48,6 +48,6 @@ public sealed class HeldCounterKindChoiceTests
 
         Assert.Equal(Zone.Battlefield, Where(game, legend));
         Assert.Equal(1, game.State.Object(legend).CountersOf("lifelink"));
-        Assert.Equal(0, game.State.Object(legend).CountersOf("firststrike") + game.State.Object(legend).CountersOf("vigilance"));
+        Assert.Equal(0, game.State.Object(legend).CountersOf("first strike") + game.State.Object(legend).CountersOf("vigilance"));
     }
 }

@@ -402,7 +402,7 @@ public sealed class EngineRoundTwoHundredSixtyNineTests
         // "At the beginning of combat on your turn, choose a kind of counter at random that this creature doesn't have on it
         // from among flying, first strike, deathtouch, hexproof, lifelink, menace, reach, trample, vigilance, and +1/+1. Put
         // a counter of that kind on this creature."
-        string[] had = ["flying", "firststrike", "deathtouch", "hexproof", "lifelink", "menace", "trample", "vigilance"];
+        string[] had = ["flying", "first strike", "deathtouch", "hexproof", "lifelink", "menace", "trample", "vigilance"];
         var put = new HashSet<string>();
         for (var seed = 0; seed < 12; seed++)
         {
@@ -430,7 +430,7 @@ public sealed class EngineRoundTwoHundredSixtyNineTests
         var game = Started();
         var giant = Put(game, Cards.Named("Crystalline Giant"), 0);
         if (allKinds)
-            foreach (var kind in new[] { "flying", "firststrike", "deathtouch", "hexproof", "lifelink", "menace", "reach", "trample", "vigilance", "+1/+1" })
+            foreach (var kind in new[] { "flying", "first strike", "deathtouch", "hexproof", "lifelink", "menace", "reach", "trample", "vigilance", "+1/+1" })
                 game.Emit(new CountersChanged(giant, kind, 1));
         var before = game.State.Object(giant).CounterMap.Values.Sum();
 
