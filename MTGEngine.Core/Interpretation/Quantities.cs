@@ -667,6 +667,10 @@ public static class Quantities
                 var voters = votes.By is null ? null : Resolver.Players(votes.By, ctx);
                 return ctx.State.Votes?.Count(x => x.Choice == votes.Option && (voters is null || voters.Contains(x.Voter))) ?? 0;
             }
+            // "Whenever you cast a kicked spell, … damage … equal to the number of times that spell was kicked" (Rumbling Aftershocks): the spell
+            // cast, as it was when this triggered (it may be countered meanwhile), not the permanent that says it.
+            case Special { Kind: "TimesKicked" } when ctx.Binds.TryGetValue(EffectContext.Kicks, out var kicks):
+                return kicks.Count;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:

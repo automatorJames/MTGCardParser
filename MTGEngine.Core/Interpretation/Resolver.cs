@@ -141,6 +141,9 @@ public sealed record EffectContext(
     /// </summary>
     public const string EventObjects = "#event-objects";
 
+    /// <summary>The spell a trigger is about, once for each time it was kicked.</summary>
+    public const string Kicks = "#kicks";
+
     /// <summary>
     /// Who controlled what a trigger is about as it left the battlefield, where the trigger names that player: "whenever a creature an opponent
     /// controls dies, that player loses 2 life" (Massacre Wurm) isn't about the owner of the card in the graveyard.
