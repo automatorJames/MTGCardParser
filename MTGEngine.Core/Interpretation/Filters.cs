@@ -1079,6 +1079,10 @@ public static class Filters
             case ChosenBy:
                 return true;
             // "If it targets one or more other permanents you control, … one of those permanents" (Orvar): the targets it was cast with.
+            // "That isn't the target of an ability from another creature named Goblin Artisans": the abilities on the stack, and whose they are.
+            case TargetedBy { By: "Ability", Spell: ObjectSelector { Filter: { } whose } from } aimedAt:
+                return aimedAt.Negated != true == state.Stack.Any(x => x.Spell is null && !(from.Other && x.Source == source) && x.Targets.Any(t => t.Object == obj.Id)
+                    && x.Source is { } aiming && (state.Object(aiming) is { Zone: Zone.Battlefield } there ? there : state.LastKnownOf(aiming)) is { } owner && Matches(state, whose with { Zone = null }, owner, you, source, ctx: ctx));
             case TargetedBy by:
                 return ctx is not null && Resolver.Objects(by.Spell, ctx).Any(id =>
                     (state.Stack.LastOrDefault(x => x.Spell == id) ?? state.ThisTurnEventList.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == id)?.Item)?.Targets.Any(t => t.Object == obj.Id) == true);

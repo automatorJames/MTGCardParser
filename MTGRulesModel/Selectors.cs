@@ -265,8 +265,11 @@ public sealed record TermSet(IReadOnlyList<Term> Members) : IrNode;
 /// <summary>What a spell targets, as a qualifier on the spell: "that targets this creature".</summary>
 public sealed record Targeting(Selector Target, string Count = null) : Predicate;
 
-/// <summary>An object by the spell that targets it: "one of those permanents", after "if it targets one or more other permanents you control".</summary>
-public sealed record TargetedBy(Selector Spell) : Predicate;
+/// <summary>
+/// An object by the spell that targets it: "one of those permanents", after "if it targets one or more other permanents you control"; or, with
+/// "Ability" as <paramref name="By"/>, by whose ability does: "that isn't the target of an ability from another creature named …".
+/// </summary>
+public sealed record TargetedBy(Selector Spell, string By = null, bool? Negated = null) : Predicate;
 
 /// <summary>Who casts (or controls) the spells meant, as a qualifier: "you cast", "your opponents cast during your turn".</summary>
 public sealed record CastBy(Selector Player, string Relation, string From = null, bool ThisTurn = false, PhaseRef During = null) : Predicate;
