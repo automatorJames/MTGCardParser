@@ -58,7 +58,7 @@ public static class Choices
     public static string Category(string kind) =>
         kind switch
         {
-            "NonlandCardName" or "CreatureCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" or RevealedNonlandCardName => "CardName",
+            "NonlandCardName" or "CreatureCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" or NonbasicLandsName or RevealedNonlandCardName => "CardName",
             // "Choose a permanent type": a card type a permanent can have.
             "PermanentType" or SharedByCrafted => "CardType",
             // "Choose a color word": a color, recorded as the chosen "Color".
@@ -68,6 +68,9 @@ public static class Choices
         };
 
     public const string SharedByCrafted = "CardTypeSharedByCrafted";
+
+    /// <summary>"A nonbasic land card name" (Alpine Moon); "NonbasicLandCardName" is "a card name other than a basic land card name".</summary>
+    public const string NonbasicLandsName = "NonbasicLandsName";
 
     /// <summary>"You choose the name of a nonland card revealed this way" (Interpreter.Choose).</summary>
     public const string RevealedNonlandCardName = "RevealedNonlandCardName";
@@ -109,7 +112,7 @@ public static class Choices
             // "A card name other than a basic land card name", "a noncreature, nonland card name".
             // The names offered are those of cards the chooser can see or knows (their own, and others' in public zones or
             // revealed to them): an opponent's hand and library don't show through the list.
-            "CardName" or "CreatureCardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.All
+            "CardName" or "CreatureCardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" or NonbasicLandsName => state.All
                 .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library or Zone.Outside) && !x.FaceDown))
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.
@@ -128,7 +131,8 @@ public static class Choices
     {
         "CardName" => "card",
         "CreatureCardName" => "creature card",
-        "NonbasicLandCardName" => "nonbasic land card",
+        "NonbasicLandCardName" => "card other than a basic land",
+        NonbasicLandsName => "nonbasic land card",
         "NoncreatureNonlandCardName" => "noncreature, nonland card",
         "NonartifactNonlandCardName" => "nonartifact, nonland card",
         "NonlandCardName" => "nonland card",
@@ -141,6 +145,7 @@ public static class Choices
         "CardName" => true,
         "CreatureCardName" => face.IsCreature,
         "NonbasicLandCardName" => !face.IsBasicLand,
+        NonbasicLandsName => face.IsLand && !face.IsBasicLand,
         "NoncreatureNonlandCardName" => !face.IsLand && !face.IsCreature,
         "NonartifactNonlandCardName" => !face.IsLand && !face.IsArtifact,
         _ => !face.IsLand,

@@ -4237,12 +4237,12 @@ public static class Interpreter
                         expires = (expires ?? ImmutableDictionary<string, string>.Empty).SetItems(chosen);
                     if (emblemText is not null)
                         expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(EmblemTextKey, emblemText);
+                    if (abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) && ctx.Source is { } madeIt && state.Object(madeIt) is { } madeBy)
+                        expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(ExileLinks.EmblemOf, $"{madeIt.Value}:{madeBy.ZoneChangeCount}");
                     game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command, Choices: expires)));
                 }
                 return ctx;
             }
-                    if (abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) && ctx.Source is { } madeIt && state.Object(madeIt) is { } madeBy)
-                        expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(ExileLinks.EmblemOf, $"{madeIt.Value}:{madeBy.ZoneChangeCount}");
 
             // Casualty's copy of a spell that says what the copy is: not legendary, its starting loyalty x (SpellKeywords.CastKeywordTriggers).
             case CasualtyCopy casualtyCopy when ctx.Source is { } copiedSpell:
@@ -8531,11 +8531,9 @@ public static class Interpreter
         {
             var isNonbasic = nameFilter.Qualifiers?.Any(q => q is { Quality: "Basic", Negated: true }) == true;
             var isLand = nameFilter.Qualifiers?.Any(q => q is { Quality: "Land", Negated: false }) == true;
-            var nameKind = isNonbasic && isLand ? "NonbasicLandCardName" : "CardName";
-            var options = Choices.Options(nameKind, chooser, ctx, choose.Except);
-            if (options is not { Count: > 0 })
+            var nameKind = isNonbasic && isLand ? Choices.NonbasicLandsName : "CardName";
+            if (NameChosen(game, chooser, nameKind, Choices.Options(nameKind, chooser, ctx, choose.Except) ?? [], ctx.Source) is not { } value)
                 return Skipped(game, choose, $"choice of {nameKind}", ctx);
-            var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, Choices.Prompt(nameKind), options)).Index, 0, options.Count - 1)];
             game.Emit(new ChoiceMade(chooser, nameKind, value));
             if (ctx.Source is { } source)
                 game.Emit(new ChoiceRecorded(source, "CardName", value));
