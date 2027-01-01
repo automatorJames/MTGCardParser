@@ -1427,6 +1427,16 @@ public static class Interpreter
                 // "Each creature deals damage equal to its power to …": several sources' damage dealt at once, so a "prevent the
                 // next N damage" shield meeting more than one of them prevents what its player chooses (615.7, Game.DealDamageAtOnce).
                 List<(ObjectId Source, TargetRef Target, int Amount)> together = each && sources.Count > 1 ? [] : null;
+                // (And one source's damage in several parts: what two of them name is dealt it once.)
+                var inParts = damage.Portions.Count > 1 && together is null && !redirecting ? new DamageInParts() : null;
+                void Deal(ObjectId? source, TargetRef target, int amount)
+                {
+                    // What is dealt beyond what's lethal, as it was dealt (rule 120.4a): after prevention, with deathtouch, to a planeswalker beyond its loyalty.
+                    var mark = game.Log.Count;
+                    game.DealDamage(source, target, amount, combat: false);
+                    if (target.IsObject)
+                        excess += ExcessSince(game, mark, target);
+                }
                 foreach (var source in each ? sources.Select(x => (ObjectId?)x) : [sources.Count > 0 ? sources[0] : ctx.Source])
                 foreach (var portion in damage.Portions)
                 {
@@ -1488,6 +1498,8 @@ public static class Interpreter
                             {
                                 if (together is not null)
                                     together.Add((source.Value, player, share));
+                                else if (inParts is not null)
+                                    inParts.Add(source, player, share);
                                 else
                                     game.DealDamage(source, player, share, combat: false);
                                 total += share;
@@ -1544,19 +1556,17 @@ public static class Interpreter
                                 excess += Math.Max(0, shares[n] - Math.Max(0, victimTraits.Toughness - victim2.Damage - already));
                             together.Add((source.Value, targets[n], shares[n]));
                         }
+                        else if (inParts is not null)
+                            inParts.Add(source, targets[n], shares[n]);
                         else
-                        {
-                            // What is dealt beyond what's lethal, as it was dealt (rule 120.4a): after prevention, with deathtouch, to a planeswalker beyond its loyalty.
-                            var mark = game.Log.Count;
-                            game.DealDamage(source, targets[n], shares[n], combat: false);
-                            excess += ExcessSince(game, mark, targets[n]);
-                        }
+                            Deal(source, targets[n], shares[n]);
                         total += shares[n];
                         hit.Add(targets[n]);
                     }
                 }
                 if (together is { Count: > 0 })
                     game.DealDamageAtOnce(together, combat: false);
+                inParts?.Deal(Deal);
                 // ("Each player dealt damage this way", "the damage dealt this way": what was dealt, not what was prevented, and doubled where it was.)
                 return ctx with { LastAmount = total == 0 ? 0 : game.Log.Skip(beforeDamage).OfType<DamageDealt>().Sum(x => x.Amount), Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
