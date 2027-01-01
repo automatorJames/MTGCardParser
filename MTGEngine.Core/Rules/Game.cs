@@ -2480,6 +2480,13 @@ public sealed partial class Game
                 && predicates.Any(p => p is ShareAspect { Aspect: "Owner" })
                 && !candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Any(g => g.Count() >= slot.Count))
                 return false;
+            // "Two target creatures controlled by the same player", "… the same opponent", "… different players".
+            if (!slot.UpTo && slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } held } && held.OfType<SharedController>().FirstOrDefault()?.Which is ("SamePlayer" or "SameOpponent" or "DifferentPlayers") and var which)
+            {
+                var theirs = candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Controller).ToList();
+                if (which == "DifferentPlayers" ? theirs.Count < slot.Count : !theirs.Any(g => g.Count() >= slot.Count && (which == "SamePlayer" || g.Key != player)))
+                    return false;
+            }
             // "Two target creatures that share no creature types": one that has enough others to go with it.
             if (!slot.UpTo && slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } sharing } && sharing.OfType<ShareAspect>().FirstOrDefault(p => p.Aspect != "Owner")?.Aspect is { } aspect)
             {
