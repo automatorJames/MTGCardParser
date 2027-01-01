@@ -164,8 +164,14 @@ public static class InsteadRewrite
         return steps.Count - 1;
     }
 
+    /// <remarks>
+    /// (And where all of it stands under one condition: "at the beginning of your end step, if you have the initiative, create a Treasure token.
+    /// Create three of those tokens instead if you've completed a dungeon", Safana, Calimport Cutthroat.)
+    /// </remarks>
     static Effect RewriteEffect(Effect effect)
     {
+        if (effect is Conditional { Then: Sequence under } conditioned && under.Steps.Any(x => x is StillOfKind || IsInstead(x)))
+            return conditioned with { Then = RewriteEffect(under) };
         if (effect is not Sequence sequence)
             return effect;
         var steps = JoinStills(sequence with { Steps = sequence.Steps.Select(RewriteEffect).ToList() }).Steps.ToList();
