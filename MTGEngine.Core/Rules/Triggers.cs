@@ -19,6 +19,9 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
 
     /// <summary>"Whenever you activate an ability, … copy that ability": the ability on the stack that set this off.</summary>
     public TargetRef? Activated { get; init; }
+
+    /// <summary>Of a reflexive trigger ("when you do, …"), what it knows of what was done (Reflexive.cs); null for any other.</summary>
+    public WhatWasDone Done { get; init; }
 }
 
 /// <summary>Matches the IR's trigger events against the game's events.</summary>

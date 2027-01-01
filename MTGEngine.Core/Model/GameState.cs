@@ -148,6 +148,9 @@ public sealed record StackItem(
     /// </summary>
     public int SourceOncePaid { get; init; } = -1;
 
+    /// <summary>Of a reflexive trigger ("when you do, …"), what it knows of what was done; null for any other.</summary>
+    public WhatWasDone Done { get; init; }
+
     // FinalChapter: a saga's final chapter ability ("whenever the final chapter ability of a saga you control triggers").
     // SpentColors: of an activated ability, the colors of the mana spent on its cost ("a source of your choice that shares a color with
     // the mana spent on this activation cost").

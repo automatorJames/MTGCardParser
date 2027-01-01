@@ -522,12 +522,15 @@ public sealed partial class Game
             switch (_log[i])
             {
                 case ResolutionBegan began when began.StackId == _resolvingItem:
-                    return false;
+                    return ResolvingDone?.MovedAndThere(State.Object(id)) == true;
                 case ZoneMoved moved when moved.Object == id:
                     return true;
             }
         return false;
     }
+
+    /// <summary>What the "when you do" trigger now resolving knows of what was done; null where that isn't what resolves.</summary>
+    WhatWasDone ResolvingDone => State.Stack.FirstOrDefault(x => x.Id == _resolvingItem)?.Done;
 
     /// <summary>How many events of a kind have come since the trigger now resolving, of <paramref name="source"/>, went on the stack; none where that isn't what resolves.</summary>
     internal int SinceItTriggered(ObjectId? source, Func<GameEvent, bool> counts)
@@ -548,7 +551,7 @@ public sealed partial class Game
             if (_log[i] is DamageDealt { Amount: > 0 } dealt && dealt.Target == target)
                 return true;
             else if (_log[i] is ResolutionBegan began && began.StackId == _resolvingItem)
-                return false;
+                return ResolvingDone?.Damaged.Contains(target) == true;
         return null;
     }
 
@@ -564,6 +567,7 @@ public sealed partial class Game
             switch (_log[i])
             {
                 case ResolutionBegan began when began.StackId == _resolvingItem:
+                    there.AddRange((ResolvingDone?.Moved ?? []).Where(x => x.To == zone).Select(x => x.Object).Reverse());
                     there.Reverse();
                     return there;
                 case ZoneMoved moved when moved.To == zone:
@@ -1963,7 +1967,8 @@ public sealed partial class Game
                         || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly or EnchantedControllerOnly or OwnerOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
                         // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}",
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
-                        if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
+                        // (One with a "when you do" is activated for that too, by whoever can't tap it by hand: Shaun & Rebecca, Agents.)
+                        if ((activated.Effect is AddMana || activated.Effect is Sequence { Steps: [AddMana, WhenDone] } && TapsForManaByHand.Contains(player)) && ManaPayment.PaysAutomatically(activated))
                             continue;
                         if (traits.Cant("ActivateTapCost") && Flatten(activated.Costs).Any(c => c is TapSelf))
                             continue;
@@ -3392,8 +3397,7 @@ public sealed partial class Game
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
                 Emit(new ManaAbilityResolved(source.Id, source.Own(tap.Color).Count()));
                 if (source.RiderFor(tap.Color) is { } rider)
-                    foreach (var step in rider)
-                        Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                    WithTheMana(rider, player, source.Id);
                 return;
             case UndoManaTap undo:
                 Undo(undo, player);
@@ -3880,7 +3884,7 @@ public sealed partial class Game
                 RestrictRecentMana(player, restriction, source);
             Emit(new ManaAbilityResolved(source, _log.Skip(manaStart).OfType<ManaAdded>().Where(x => x.Player == player).Sum(x => x.Amount)));
             foreach (var then in reflexive)
-                _forced.Add(new PendingTrigger(obj, new TriggeredAbility(new PlayerAction(new PlayerSelector(PlayerKind.You), "Activate"), then.Effect), TargetRef.Of(player), player));
+                TriggerReflexively(then.Effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, bindings.ToDictionary()));
             return;
         }
 
@@ -4185,67 +4189,11 @@ public sealed partial class Game
     ImmutableList<int> _lastTargetCounts = [];
 
     /// <summary>
-    /// A reflexive trigger ("when you do, …", rule 603.12) chooses its targets as it's put on the stack, after what set it
-    /// off was done: "when you pay this cost one or more times, … up to that many target lands" counts the payments. The
-    /// targets its effect names (none of them chosen with the ability that holds it, TargetSlots.Of), chosen now; null
-    /// where one it needs has no legal choice, so it does nothing.
-    /// </summary>
-    /// <summary>
-    /// A reflexive trigger's modes, chosen as it's put on the stack, after what was done ("you may pay {g} up to three times.
-    /// When you pay this cost one or more times, choose up to that many —", Tranquil Frillback: paid three times, no mode asked).
-    /// </summary>
-    public (Effect Effect, EffectContext Ctx) ChooseReflexiveModes(ModalEffect modal, EffectContext ctx)
-    {
-        var (chosen, bindings) = ResolveModes(modal, ctx.Controller, source: ctx.Source, subject: ctx.TriggerSubject, x: ctx.X, thatMany: Math.Max(0, ctx.LastAmount));
-        if (bindings is not { Count: > 0 })
-            return (chosen, ctx);
-        var merged = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
-        foreach (var (name, refs) in bindings)
-            merged[name] = refs;
-        return (chosen, ctx with { Bindings = merged });
-    }
-
-    /// <summary>
     /// An activated ability as the stack and log name it: crew and saddle by their keyword ("Esika's Chariot: Crew 4", logged
     /// as "Animate"), any other by what it does.
     /// </summary>
     static string AbilityWords(ActivatedAbility ability, Effect effect) =>
         ability.Costs.OfType<TapCreaturesWithPower>().FirstOrDefault() is { } crew ? $"{(crew.Saddle ? "Saddle" : "Crew")} {crew.Power}" : Interpreter.Describe(effect);
-
-    public EffectContext ChooseReflexiveTargets(Effect effect, EffectContext ctx)
-    {
-        // (A target named again by a binding chosen before is that one, not another to choose.)
-        var slots = TargetSlots.Of([effect]).Where(slot => !ctx.TargetsBySelector.ContainsKey(slot.Selector) && !(slot.Binding is { } named && ctx.Bindings?.ContainsKey(named) == true))
-            .Select(slot => slot.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } ? slot with { Sized = new Fixed(Math.Max(0, ctx.LastAmount)) }
-                // "When you do, distribute x +1/+1 counters among any number of target creatures, where x is the exiled creature's power" (Yannik,
-                // Scavenging Sentinel): counted here, where what was done is known.
-                : slot.Sized is not (null or Variable) && Quantities.Evaluate(slot.Sized, ctx) is { } many ? slot with { Sized = new Fixed(Math.Max(0, many)) } : slot)
-            .ToList();
-        if (slots.Count == 0)
-            return ctx;
-        // "When you do, shuffle target … with mana value x or less …, where x is the number of creatures tapped this way" (Teferi Akosa of
-        // Zhalfir): x counted here, where what was done is known.
-        var x = ctx.X;
-        var xKnown = x > 0;
-        if (slots.Select(slot => slot.XDefined).FirstOrDefault(defined => defined is not null) is { } defines && Quantities.Evaluate(defines, ctx) is { } counted)
-        {
-            x = counted;
-            slots = slots.Select(slot => slot with { XDefined = null }).ToList();
-        }
-        // ("Choose up to one target creature card exiled this way": among what the step before named.)
-        // ("Choose a player at random. When you do, … another target creature that player controls": the player just chosen.)
-        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, x, about: ctx.TriggerSubject ?? (ctx.Last is [{ IsPlayer: true } player] ? player : null), amount: ctx.LastAmount, xChosen: xKnown, bound: ctx.Bindings?.ToImmutableDictionary());
-        if (targets is null)
-            return null;
-        var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance);
-        var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
-        foreach (var (node, picked) in TargetSlots.BySlot(slots, targets, _lastTargetCounts))
-            chosen[node] = picked;
-        foreach (var slot in slots)
-            if (slot.Binding is { } binding)
-                bindings[binding] = chosen.GetValueOrDefault(slot.Selector) ?? [];
-        return ctx with { TargetsBySelector = chosen, Bindings = bindings };
-    }
 
     /// <summary>The life the last payment took for Phyrexian symbols ("if life was paid, this planeswalker enters with two fewer loyalty counters").</summary>
     public int LastLifeForMana { get; private set; }
@@ -4393,8 +4341,7 @@ public sealed partial class Game
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
             if (source.RiderFor(color) is { } rider)
-                foreach (var step in rider)
-                    Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                WithTheMana(rider, player, source.Id);
         }
 
         var usable = ManaPayment.Usable(State, player, purpose);
@@ -5381,10 +5328,10 @@ public sealed partial class Game
     public string DescribeTrigger(PendingTrigger trigger, IReadOnlyList<PendingTrigger> among)
     {
         var name = trigger.Source.FaceDown ? "Face-down creature" : trigger.Source.Card.Name;
-        var what = trigger.Delayed is not null ? " (delayed trigger)" : "";
+        var what = trigger.Delayed is not null ? " (delayed trigger)" : trigger.Done?.Text is { } whenYouDo ? $" ({whenYouDo})" : "";
         // One of the card's triggers among its others: by its trigger as printed ("Aethersnipe: When this creature enters"),
         // else by its keyword or what it does.
-        if (among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
+        if (trigger.Done?.Text is null && among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
             what += trigger.Ability.Effect is { } effect && Interpreter.TriggerText.TryGetValue(effect, out var printed) ? $" ({printed})" : $" ({TriggerNames.Does(trigger.Ability) ?? "another of its abilities"})";
         // (A delayed trigger's object is named only on the battlefield: Portent's "draw a card at the beginning of the next
         // turn's upkeep" remembers a card it moved, by then in a hand, which isn't what the trigger is for.)
@@ -5424,7 +5371,8 @@ public sealed partial class Game
         var manaTriggered = _manaTriggered.ToHashSet(ReferenceEqualityComparer.Instance);
         _manaTriggered.Clear();
 
-        List<PendingTrigger> triggered = [.. StateTriggers(), .. _forced];
+        // ("If a triggered ability of another creature you control … triggers, it triggers an additional time" (Roaming Throne): a "when you do" too.)
+        List<PendingTrigger> triggered = [.. StateTriggers(), .. _forced, .. _forced.Where(x => x.Done is not null).ToList() is { Count: > 0 } done ? AdditionalTriggersFor(null, done, State, []) : []];
         _forced.Clear();
         if (pending.Count == 0 && triggered.Count == 0)
             return false;
@@ -5631,6 +5579,15 @@ public sealed partial class Game
         foreach (var controller in State.TurnOrderFrom(State.ActivePlayer))
             foreach (var trigger in triggered.Where(x => x.Controller == controller))
             {
+                if (trigger.Done is not null)
+                {
+                    if (ReflexiveItem(trigger) is { } reflexive)
+                    {
+                        Emit(new Triggered(reflexive));
+                        any = true;
+                    }
+                    continue;
+                }
                 if (trigger.Ability.If is { } condition)
                 {
                     var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), Bindings: BoundIn(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0);
@@ -6010,7 +5967,15 @@ public sealed partial class Game
         if (redirect is { Zone: Zone.Exile, Holder: { Zone: Zone.Battlefield } exiler } && State.Object(id) is { Zone: Zone.Exile } sentAway)
             Emit(new ExiledWith(new ExileLink(exiler.Id, exiler.ZoneChangeCount, id, sentAway.ZoneChangeCount)));
         if (redirect.Then is { } then && redirect.Holder is { } holder)
+        {
+            // ("Exile it instead. When you do, create a 2/2 green Wolf creature token" (Head of the Hunt): a trigger of its own, and it was done.)
+            var wasTaken = _lastOptionalTaken;
+            var takers = LastOptionalTakers;
+            if (MTGRulesIR.Lowering.NodeWalker.Nodes(then).Any(x => x is WhenDone))
+                LastOptionalTaken = true;
             Interpreter.Execute(then, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]));
+            (_lastOptionalTaken, LastOptionalTakers) = (wasTaken, takers);
+        }
 
         // "If this enchantment leaves the battlefield, this effect continues until end of turn": its standing rules, held in the
         // command zone by a stand-in that goes when the turn's effects end (TemporaryEffectsExpired).

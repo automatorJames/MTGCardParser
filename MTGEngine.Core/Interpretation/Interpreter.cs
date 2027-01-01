@@ -199,6 +199,7 @@ public static class Interpreter
             return ctx;
         if (game is null || index + 1 >= steps.Count || !AsksWhetherDone(steps[index + 1]))
             return Execute(step, ctx);
+        game.TimesDone = 1;
         var inner = step;
         // ("Instead return a creature card from your graveyard to the battlefield. If you can't, you lose the game", Out of the Tombs: what is done instead.)
         while (inner is LetVariable or Lasting or Instead)
@@ -258,6 +259,15 @@ public static class Interpreter
         if (exileWanted is > 0 && (ctx.Affected?.Count ?? 0) < exileWanted)
             did = false;
         game.LastOptionalTaken = did;
+        // "Create a 2/1 token. When you do, …", "put a +1/+1 counter on it. When you do, …" with Doubling Season: once for each (Ajani,
+        // Nacatl Pariah and Etched Slith by their rulings).
+        if (did && steps[index + 1] is WhenDone)
+            game.TimesDone = inner switch
+            {
+                CreateTokens { Count: null or Fixed } made => game.Log.Skip(before).OfType<ObjectCreated>().Count(x => x.Object.IsToken) / Math.Max(1, (made.Count as Fixed)?.Value ?? 1),
+                PutCounters { Counters: { Kind: { } kind, Count: null or Fixed } put } => game.Log.Skip(before).OfType<CountersChanged>().Where(x => x.Kind == kind && x.Delta > 0).Sum(x => x.Delta) / Math.Max(1, (put.Count as Fixed)?.Value ?? 1),
+                _ => 1,
+            };
         return ctx;
     }
 
@@ -283,6 +293,9 @@ public static class Interpreter
         game.ProcessDepth = 1;
         // (Who took up a choice is about this spell or ability's own steps, not an earlier one's.)
         game.LastOptionalTaker = null;
+        // (Nor is a "when you do" that stands first, a cost's: Plumb the Forbidden's is a trigger of its being cast.)
+        if (steps is [WhenDone, ..])
+            game.LastOptionalTaken = false;
         try
         {
             game.RepeatsRemaining = 0;
@@ -1222,6 +1235,7 @@ public static class Interpreter
             {
                 if (done.If is { } happened ? Conditions.Evaluate(happened, ctx) != true : !game.LastOptionalTaken)
                     return ctx;
+                var before = ctx;
                 // "When you exile a card this way, … that card's mana value": "that card" is the one the condition found.
                 if (done.If is WasAffectedThisWay { Object: ObjectSelector { Filter: var wanted } } thisWay)
                 {
@@ -1232,11 +1246,8 @@ public static class Interpreter
                     if (matched.Count > 0)
                         ctx = ctx with { Last = matched, Affected = matched };
                 }
-                var reflex = done.Effect;
-                if (reflex is ModalEffect modes)
-                    (reflex, ctx) = game.ChooseReflexiveModes(modes, ctx);
-                // Its targets are chosen now, after what was done ("up to that many target …"), not with the ability that holds it.
-                return game.ChooseReflexiveTargets(reflex, ctx) is { } reflexive ? Execute(reflex, reflexive) : ctx;
+                // A trigger of its own (603.12), which goes on the stack once this is over (Reflexive.cs).
+                return game.TriggerReflexively(done.Effect, ctx) ? before : Execute(done.Effect, ctx);
             }
 
             case DealDamage damage:
@@ -4798,11 +4809,6 @@ public static class Interpreter
                 return ctx with { X = chosen, LastAmount = chosen };
             }
 
-            // "When you reveal a creature card this way, put x +1/+1 counters on target creature you control, where x is the mana
-            // value of that card": x is read inside the reflexive, where "that card" is the card revealed.
-            case LetVariable { Effect: WhenDone { If: WasAffectedThisWay } reflexive } letOutside:
-                return Execute(reflexive with { Effect = letOutside with { Effect = reflexive.Effect } }, ctx);
-
             // "Tap all untapped islands that player controls and this enchantment deals x damage to the player, where x is the number of
             // islands tapped this way" (Monsoon): there is nothing to count before the tapping is done.
             case LetVariable { Effect: Sequence { Steps: { Count: > 1 } acts } } counted
@@ -7821,8 +7827,8 @@ public static class Interpreter
             && barred.Objects is not ObjectSelector { Filter.Qualifiers: [{ Quality: "DealtDamageThisWay" }, ..] };
     }
 
-    static Ability ResolvingAbility(Game game) =>
-        game.State.Stack.LastOrDefault() is { AbilityIndex: >= 0 } item && item.Source is { } holder && game.State.Object(holder) is { } source
+    internal static Ability ResolvingAbility(Game game) =>
+        game.State.Stack.LastOrDefault() is { Done.Of: { } setOff } ? setOff : game.State.Stack.LastOrDefault() is { AbilityIndex: >= 0 } item && item.Source is { } holder && game.State.Object(holder) is { } source
             ? Characteristics.AbilitiesOf(game.State, source).ElementAtOrDefault(item.AbilityIndex)
             : null;
 

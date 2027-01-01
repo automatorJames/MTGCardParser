@@ -36,10 +36,16 @@ public sealed class ReflexiveThisWayTests
 
     static void Run(string card, Game game)
     {
-        var ctx = Context(game);
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, Cards.Named(card), P0, P0, Zone.Hand)));
+        game.MoveToZone(id, Zone.Graveyard);
+        var ctx = Context(game, id);
         foreach (var effect in Cards.Named(card).Abilities.Select(a => a is LabeledAbility { Ability: var inner } ? inner : a)
             .Select(a => a switch { SpellAbility spell => spell.Effect, TriggeredAbility trigger => trigger.Effect, _ => null }).Where(x => x is not null))
             ctx = Interpreter.Execute(effect, ctx);
+        // (What was done sets off a trigger of its own, which goes on the stack and resolves: 603.12.)
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
     }
 
     [Fact]

@@ -613,14 +613,16 @@ public sealed partial class Game
                     then.Add(new PutCounters(new Reference(null, "it"), withCounters));
                 continue;
             }
-            then.Add(step is WhenDone done ? done.Effect : step);
+            then.Add(step);
         }
         // ("Return it to its owner's hand instead. Until that player's next turn, … can't play it": a play restriction after.)
         if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional or CantPlay
             // "Exile that spell instead … if you do, it becomes plotted."
             or BecomesAspect { Aspects: [{ Value: "Plotted" }], Negated: false }
             // "Exile that card instead … if you do, return it to your hand at the beginning of the next end step" (Feather, the Redeemed).
-            or Delayed)))
+            or Delayed
+            // "Exile it instead. When you do, create a 2/2 green Wolf creature token" (Head of the Hunt).
+            or WhenDone)))
             return null;
         return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }

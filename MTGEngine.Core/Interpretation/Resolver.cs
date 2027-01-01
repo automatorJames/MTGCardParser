@@ -170,8 +170,17 @@ public sealed record EffectContext(
         var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
         var since = item.SourceZoneChanges >= 0 ? item.SourceZoneChanges : item.SourceOncePaid;
         var sourceLeft = item.Source is { } srcId && since >= 0 && game.State.Object(srcId)?.ZoneChangeCount != since;
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
+        var ctx = new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
             Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { DamageOfTrigger = DamageSaid(item), Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft, BlinkedSource = sourceLeft && game.State.Object(item.Source.Value) is { Zone: Zone.Battlefield } ? item.Source : null } with { SpentColors = item.SpentColors };
+        // "When you do, …": what the ability that set it off knew, with the trigger's own targets besides.
+        if (item.Done is { } done)
+        {
+            var known = done.In(game);
+            foreach (var (node, chosen) in bySelector)
+                known.TargetsBySelector[node] = chosen;
+            return known with { Controller = item.Controller, X = item.X, Bindings = bindings, SourceLeftBeforeResolution = ctx.SourceLeftBeforeResolution, BlinkedSource = ctx.BlinkedSource };
+        }
+        return ctx;
     }
 }
 
@@ -1441,7 +1450,7 @@ public static class TargetSlots
                 if (delayed is { When: PlayerAction or ObjectEvent, Effect: { } fires })
                     later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability).Where(n => n is ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector));
         // "You may pay {1}{g} any number of times. When you pay this cost one or more times, … up to that many target lands":
-        // a reflexive trigger chooses its targets when it triggers, after the payment (603.12, Game.ChooseReflexiveTargets).
+        // a reflexive trigger chooses its targets when it triggers, after the payment (603.12, Game.ReflexiveItem).
         foreach (var root in roots)
             foreach (var done in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<WhenDone>())
                 later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(done.Effect, x => x is not Ability));

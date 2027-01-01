@@ -363,7 +363,7 @@ public static class ManaPayment
             _ => 0,
         }));
 
-    /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>
+    /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped, or a trigger it sets off.</summary>
     static bool IsPain(Effect effect) =>
         effect switch
         {
@@ -373,6 +373,8 @@ public static class ManaPayment
             DoesntUntap { Objects: null or Self, Step.Next: true, If: null } => true,
             // "During your next untap step, … return this land to its owner's hand" (Undiscovered Paradise).
             Delayed { Effect: ChangeZone { Objects: Self, To.Zone: "Hand" } } => true,
+            // "{t}: add {c}. When you do, mill two cards" (Shaun & Rebecca, Agents): a trigger of its own (Game.WithTheMana).
+            WhenDone { If: null } => true,
             _ => false,
         };
 

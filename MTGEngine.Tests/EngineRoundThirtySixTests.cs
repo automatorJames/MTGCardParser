@@ -62,6 +62,9 @@ public sealed class EngineRoundThirtySixTests
         game.Destroy(bear);
 
         Assert.Equal(Zone.Exile, game.State.Object(bear).Zone);
+        // "When you do, create a 2/2 green Wolf creature token": a trigger of its own (603.12).
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
         Assert.Contains("Wolf", Assert.Single(game.BattlefieldOf(0), x => x.Card.IsToken).Card.Subtypes);
     }
 

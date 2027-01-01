@@ -66,8 +66,10 @@ public sealed record CardDefinition(
         abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());
         if (rules.Lines.Any(x => x.Abilities.OfType<EnchantAbility>().Any()))
             abilities = abilities.Select(OthersThanTheEnchanted.Read).ToImmutableList();
+        abilities = abilities.Select(Reflexives.Whole).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
+        Reflexives.NoteTexts(rules.Lines, abilities, text => Cased(rules.Name?.Split(" // ")[0], text));
         TriggerNames.NameTheRest(rules.Lines, abilities, rules.Name);
         NoteEmblemTexts(rules.Lines, rules.Name);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
@@ -443,19 +445,20 @@ public sealed record CardDefinition(
         }
     }
 
+    /// <summary>A line with the card's name as printed, not as the lowered text has it ("whenever kroxa enters").</summary>
+    static string Cased(string face, string text)
+    {
+        if (string.IsNullOrEmpty(face) || text is null)
+            return text;
+        text = text.Replace(face, face, StringComparison.OrdinalIgnoreCase);
+        var shortName = face.Split(',')[0];
+        text = text.Replace("{this}", shortName, StringComparison.OrdinalIgnoreCase);
+        return shortName.Length < face.Length ? System.Text.RegularExpressions.Regex.Replace(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(shortName)}\b", shortName, System.Text.RegularExpressions.RegexOptions.IgnoreCase) : text;
+    }
+
     static void NoteTriggerTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities, string name = null)
     {
-        // The card's name as printed, not as the lowered text has it ("whenever kroxa enters").
         var face = name?.Split(" // ")[0];
-        string Cased(string text)
-        {
-            if (string.IsNullOrEmpty(face) || text is null)
-                return text;
-            text = text.Replace(face, face, StringComparison.OrdinalIgnoreCase);
-            var shortName = face.Split(',')[0];
-            text = text.Replace("{this}", shortName, StringComparison.OrdinalIgnoreCase);
-            return shortName.Length < face.Length ? System.Text.RegularExpressions.Regex.Replace(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(shortName)}\b", shortName, System.Text.RegularExpressions.RegexOptions.IgnoreCase) : text;
-        }
         List<string> printed = [];
         List<(List<TriggeredAbility> Triggered, List<string> Clauses, List<string> Sentences)> read = [];
         foreach (var line in lines)
@@ -465,7 +468,7 @@ public sealed record CardDefinition(
             var triggered = line.Abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>().Where(x => x.Effect is not null).ToList();
             if (triggered.Count == 0)
                 continue;
-            var text = Cased(Interpreter.Recased(line.Text));
+            var text = Cased(face, Interpreter.Recased(line.Text));
             // (After an ability word's dash: "Delirium — Whenever …".)
             var dash = text.IndexOf(" — ", StringComparison.Ordinal);
             if (dash >= 0 && dash < 30)
