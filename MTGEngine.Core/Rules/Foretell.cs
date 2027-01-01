@@ -79,7 +79,7 @@ public sealed partial class Game
     bool CanCastForetold(GameObject obj, PlayerId player, bool sorcerySpeed) =>
         obj is { Zone: Zone.Exile, FaceDown: true } && obj.Owner == player && int.TryParse(obj.Chosen("ForetoldTurn"), out var turn) && turn < State.Turn
         && ForetoldCost(obj) is { } cost && (sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
-        && AdditionalPayable(cost, player, obj.Id, 0) && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id);
+        && KeywordCastPayable(cost, obj with { FaceDown = false }, player) && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id);
 
     /// <summary>The foretell actions <paramref name="player"/> has now: foretelling cards in hand, and casting cards foretold earlier.</summary>
     IEnumerable<LegalAction> ForetellActions(PlayerId player, bool sorcerySpeed)

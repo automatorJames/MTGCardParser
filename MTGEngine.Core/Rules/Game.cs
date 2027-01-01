@@ -1855,7 +1855,7 @@ public sealed partial class Game
             if (obj.Zone == Zone.Graveyard && KeywordCost(obj.Card, "Disturb") is { } disturb && obj.Card.Back is { } disturbed && !Forbidden(player, obj)
                 && !Characteristics.Of(state, obj).LostAbilities
                 && (disturbed.Keywords.Contains("Flash") || sorcerySpeed)
-                && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id)
+                && BesidesManaPayable(disturb, player, obj.Id) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id)
                 // As the back face costs to cast: Katilda's Rising Dawn is an aura, so Thalia's tax on noncreature spells applies.
                 && (KeywordAbilities.CostOf(disturb) is not PayMana disturbMana
                     || ManaPayment.CanPay(state, player, CostToCast(Reducer.Apply(state, new Transformed(obj.Id)).Object(obj.Id) ?? obj, player, ManaCost.Parse(string.Concat(disturbMana.Symbols)), null), HasConvoke(obj, disturbed, player), new ManaPayment.Purpose(Spell: obj))))
@@ -1864,7 +1864,7 @@ public sealed partial class Game
             if (obj.Zone == Zone.Hand && KeywordCost(obj.Card, "MoreThanMeetsTheEye") is { } eye && obj.Card.Back is { } converted && !Forbidden(player, obj)
                 && !Characteristics.Of(state, obj).LostAbilities
                 && (converted.Keywords.Contains("Flash") || sorcerySpeed)
-                && AdditionalPayable(eye, player, obj.Id, 0) && TargetsAvailable(SpellSlots(converted), player, obj.Id)
+                && BesidesManaPayable(eye, player, obj.Id) && TargetsAvailable(SpellSlots(converted), player, obj.Id)
                 && (KeywordAbilities.CostOf(eye) is not PayMana eyeMana
                     || ManaPayment.CanPay(state, player, CostToCast(Reducer.Apply(state, new Transformed(obj.Id)).Object(obj.Id) ?? obj, player, ManaCost.Parse(string.Concat(eyeMana.Symbols)), null), HasConvoke(obj, converted, player), new ManaPayment.Purpose(Spell: obj))))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: ConvertedCast));
@@ -4854,7 +4854,7 @@ public sealed partial class Game
         if (State.Object(id) is not { Zone: Zone.Exile } exiled || exiled.ZoneChangeCount != changes)
             return;
         // The madness cost it had as it was discarded (one given in the hand stays its cost in exile).
-        if (AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
+        if (KeywordCastPayable(madness, exiled, player) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
             && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
             Cast(id, player, 0, alternative: MadnessCast);
         if (State.Object(id) is { Zone: Zone.Exile } stayed && stayed.ZoneChangeCount == changes)
