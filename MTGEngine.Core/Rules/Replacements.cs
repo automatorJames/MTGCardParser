@@ -800,6 +800,8 @@ public sealed partial class Game
                         {
                             Self => [TargetRef.Of(source.Id)],
                             ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedTo is { } host => [TargetRef.Of(host)],
+                            // An equipment attached to nothing (Shield of the Realm): no creature, rather than any.
+                            ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedToPlayer is null => [],
                             PlayerSelector { Kind: PlayerKind.You } => [TargetRef.Of(source.Controller)],
                             _ => null,
                         };
@@ -812,7 +814,7 @@ public sealed partial class Game
                         PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference } => (null, "SourceController"),
                         var fixedTo => (FixedOf(fixedTo), null),
                     };
-                    if (damage.RedirectTo is not null && redirectTo is null && rule is null)
+                    if (damage.RedirectTo is not null && redirectTo is not { Count: > 0 } && rule is null)
                         continue;
                     yield return new PreventionShield(0, source.Controller, source.Id, damage.Amount, damage.CombatOnly, to, to is null ? damage.To : null,
                         from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then,

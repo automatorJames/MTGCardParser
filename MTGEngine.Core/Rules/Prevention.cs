@@ -587,6 +587,8 @@ public sealed partial class Game
                     {
                         Self => [TargetRef.Of(source.Id)],
                         ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedTo is { } host => [TargetRef.Of(host)],
+                        // (Attached to nothing: no creature, rather than any.)
+                        ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedToPlayer is null => [],
                         PlayerSelector { Kind: PlayerKind.You } => [TargetRef.Of(source.Controller)],
                         _ => null,
                     };
@@ -605,12 +607,14 @@ public sealed partial class Game
                     {
                         Self => [TargetRef.Of(source.Id)],
                         ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedTo is { } host => [TargetRef.Of(host)],
+                        // (Attached to nothing: no creature, rather than any.)
+                        ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedToPlayer is null => [],
                         PlayerSelector { Kind: PlayerKind.You } => [TargetRef.Of(source.Controller)],
                         // "… dealt to enchanted creature is dealt to its controller instead": whoever controls what it's on.
                         PlayerSelector { Kind: PlayerKind.ControllerOf } when source.AttachedTo is { } held && State.Object(held) is { } holder => [TargetRef.Of(holder.Controller)],
                         _ => null,
                     };
-                if (FixedOf(redirect.To) is not { } destination)
+                if (FixedOf(redirect.To) is not { Count: > 0 } destination)
                     continue;
                 var amount = redirect.Amount is Fixed fixedAmount ? fixedAmount.Value : (int?)null;
                 var from = FixedOf(redirect.From);
