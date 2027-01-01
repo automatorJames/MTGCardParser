@@ -6866,7 +6866,9 @@ public static class Interpreter
     static bool InGraveyardToo(SearchLibrary search, PlayerId searcher, EffectContext ctx) =>
         (search.Wanted ?? []).SelectMany(x => x is Union either ? either.Members : [x]).OfType<ObjectSelector>()
             .Any(wanted => ctx.State.InZone(Zone.Graveyard, searcher).Concat(search.Zones == "GraveyardHandAndOrLibrary" ? ctx.State.InZone(Zone.Hand, searcher) : []).Any(x =>
-                Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, (wanted.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
+                Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, (wanted.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))
+                // ("A card named Altanak, the Thrice-Called", Say Its Name: no permanent is a card.)
+                || Filters.Matches(ctx.State, (wanted.Filter ?? new ObjectFilter()) with { Zone = null }, x, searcher, ctx.Source, ctx: ctx)));
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
