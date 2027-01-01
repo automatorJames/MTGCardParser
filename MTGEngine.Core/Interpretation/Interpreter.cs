@@ -1027,7 +1027,10 @@ public static class Interpreter
             }
 
             case Otherwise otherwise:
-                return game.LastConditionHeld ? ctx : Execute(otherwise.Effect, ctx);
+                return game.LastConditionHeld ? ctx
+                    // "If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able"
+                    // (Omen Machine): a cast they make whenever they can (PlayerDoes, below), not one they may.
+                    : Execute(otherwise.Effect is PlayCard { Free: true, Duration: null, Player: Reference theCaster } theirCast ? new PlayerDoes(theCaster, theirCast) : otherwise.Effect, ctx);
 
             // "It's still a land" is folded into the animation before it (see CardDefinition); alone it changes nothing.
             case StillOfKind:
