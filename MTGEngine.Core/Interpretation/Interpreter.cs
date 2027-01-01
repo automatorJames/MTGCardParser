@@ -5355,7 +5355,7 @@ public static class Interpreter
                 {
                     // "Creatures it was blocking that hadn't become blocked by another creature this combat become unblocked."
                     var alone = !remove.Unblock || game.State.Object(id) is not { Blocking: { } first } blocking ? []
-                        : (blocking.AlsoBlocking ?? []).Prepend(first).Where(attacker => !game.State.Battlefield.Any(x => x.Id != id && (x.Blocking == attacker || x.AlsoBlocking?.Contains(attacker) == true))).ToList();
+                        : (blocking.AlsoBlocking ?? []).Prepend(first).Where(attacker => !History.BlockedByAnother(game.State, attacker, id)).ToList();
                     game.Emit(new RemovedFromCombat(id));
                     foreach (var attacker in alone)
                         game.Emit(new BecameUnblocked(attacker));

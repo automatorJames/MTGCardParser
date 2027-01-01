@@ -10,7 +10,7 @@ public static class History
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
         // (A permission given, "the next sorcery spell you cast this turn …", for the spells cast after it: Game.NextSpellsSpent.)
-        evt is SpellCast or Triggered { Item.Targets.Count: > 0 } or PlayRestricted or ChoiceMade { Prompt: Game.GuessedOrPiled } or ChoiceMade { Prompt: ['C', 'a', 's', 't', 'P', 'e', 'r', 'T', 'y', 'p', 'e', ':', ..] } or BlockersDeclared or BecameBlocked or BecameUnblocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" or "Exploit" or "Fight" or "Waterbend" or "Earthbend" or "Firebend" or "Airbend" or "Foretell" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Tapped or Regenerated or ControlChanged or CumulativeUpkeepPaid or TappedForMana or Ventured or ChoiceMade { Prompt: "flip" } or TurnedFace { FaceDown: false } or ManaAdded { Source: not null } or EnergyChanged { Delta: < 0 };
+        evt is SpellCast or Triggered { Item.Targets.Count: > 0 } or PlayRestricted or ChoiceMade { Prompt: Game.GuessedOrPiled } or ChoiceMade { Prompt: ['C', 'a', 's', 't', 'P', 'e', 'r', 'T', 'y', 'p', 'e', ':', ..] } or BlockersDeclared or EnteredBlocking or BecameBlocked or BecameUnblocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" or "Exploit" or "Fight" or "Waterbend" or "Earthbend" or "Firebend" or "Airbend" or "Foretell" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Tapped or Regenerated or ControlChanged or CumulativeUpkeepPaid or TappedForMana or Ventured or ChoiceMade { Prompt: "flip" } or TurnedFace { FaceDown: false } or ManaAdded { Source: not null } or EnergyChanged { Delta: < 0 };
 
     /// <summary>What <paramref name="id"/> is on the battlefield, or was as it last left it: a token that has since ceased to exist too.</summary>
     static GameObject AsItWas(GameState state, ObjectId id) =>
@@ -25,6 +25,11 @@ public static class History
     /// <summary>What happened since the last combat phase of the turn began ("this combat").</summary>
     static ImmutableList<GameEvent> SinceCombatBegan(ImmutableList<GameEvent> events) =>
         events.FindLastIndex(x => x is StepBegan { Step: Step.BeginCombat }) is >= 0 and var began ? events.GetRange(began, events.Count - began) : events;
+
+    /// <summary>Whether another creature than this one blocked an attacker this combat, even if it has left since (Balduvian Warlord).</summary>
+    public static bool BlockedByAnother(GameState state, ObjectId attacker, ObjectId blocker) =>
+        SinceCombatBegan(state.ThisTurnEventList).Any(x => x is BlockersDeclared declared && declared.Blocks.Any(b => b.Attacker == attacker && b.Blocker != blocker)
+            || x is EnteredBlocking entered && entered.Attacker == attacker && entered.Object != blocker);
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
