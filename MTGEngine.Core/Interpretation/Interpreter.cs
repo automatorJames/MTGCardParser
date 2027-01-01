@@ -1632,7 +1632,7 @@ public static class Interpreter
                 var exiling = exile is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } chance }
                     ? chance with { Filter = (chance.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chance.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", false, "Manner")] } } : exile.Objects;
                 var objects = (exiling is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
-                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id)).ToImmutableList();
+                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id) && !(exiling is Self && GivenForItself.Is(game, state, id))).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
@@ -5672,6 +5672,10 @@ public static class Interpreter
                 // end step" (Planebound Accomplice) with nothing put: there is no "it", least of all the one whose ability this is.
                 if (named.Count == 0 && acted is { Count: 0 } && ctx.Affected is not null && ctx.TriggerSubject is null && !game.LastOptionalTaken
                     && delayed is { When: PhaseEvent, Effect: Sacrifice { Objects: Reference { Binding: null, Text: "it" } } })
+                    return ctx;
+                // "Exile {this}. Return it … at the beginning of the next end step" (Ghost Council of Orzhova) of one that died in response: not exiled, it stays there.
+                if (acted is { Count: 0 } && ctx.Affected is not null && delayed is { When: PhaseEvent, Effect: ChangeZone { Objects: Self, To.Zone: nameof(Zone.Battlefield) } }
+                    && ctx.Source is { } notExiled && state.Object(notExiled) is { Zone: not Zone.Exile })
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 // The return applies only to the same Undiscovered Paradise that made mana.
