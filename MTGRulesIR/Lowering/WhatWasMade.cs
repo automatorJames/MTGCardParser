@@ -92,6 +92,13 @@ public static class WhatWasMade
             }
             case Optional { Effect: { } inner } optional:
                 return Told(inner, one, ref latest) is var may && ReferenceEquals(may, inner) ? effect : optional with { Effect = may };
+            // "For each creature exiled this way, its controller reveals cards … until they reveal a creature card, puts that card onto the
+            // battlefield" (Chaos Mutation): within each turn of it; what was brought before, or in the turn before, isn't meant.
+            case ForEachOf { Effect: { } inner } forEach when NodeWalker.Nodes(inner).Any(x => x is RevealUntil):
+            {
+                latest = null;
+                return Alone(inner, one) is var each && ReferenceEquals(each, inner) ? effect : forEach with { Effect = each };
+            }
             case PlayerDoes { Effect: { } inner } does:
                 return Told(inner, one, ref latest) is var done && ReferenceEquals(done, inner) ? effect : does with { Effect = done };
             case Lasting { Effect: { } inner } lasting:
