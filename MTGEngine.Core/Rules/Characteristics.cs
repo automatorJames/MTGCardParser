@@ -74,7 +74,7 @@ public sealed record Characteristics(
     public bool IsOfNamedType(string type) => Subtypes.Contains(type) || HasKeyword("Changeling") && IsCreatureType(type);
 
     /// <summary>Whether a subtype named beside creature types is one of them, and not an artifact's, an enchantment's, a land's or a spell's.</summary>
-    static bool IsCreatureType(string type) =>
+    internal static bool IsCreatureType(string type) =>
         !IsLandType(type) && !TypeChange.OtherSubtypes.Contains(type) && !_neverCreatures.Contains(type);
 
     /// <summary>"Is every land type": all of them, the basic ones among them.</summary>

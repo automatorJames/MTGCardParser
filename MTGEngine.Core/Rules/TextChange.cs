@@ -28,6 +28,9 @@ public sealed partial class Game
             switch (node)
             {
                 case JsonObject obj:
+                    // "Create two 1/1 red goblin creature tokens", "becomes a 3/3 elemental creature": what a token or an animated permanent is.
+                    if (kind == CreatureTypeWord && obj["Subtypes"] is JsonArray made && obj["Types"] is JsonArray types && types.Any(x => x?.ToString() == "Creature"))
+                        found.UnionWith(made.Select(x => x.ToString()).Where(Characteristics.IsCreatureType));
                     var vocab = obj["Vocabulary"]?.GetValueKind() == JsonValueKind.String ? obj["Vocabulary"].GetValue<string>() : null;
                     // (Not the IR's own labels: "CreatureType", naming what kind of word the value is, isn't one.)
                     foreach (var (key, child) in obj)
