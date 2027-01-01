@@ -96,6 +96,8 @@ public static class UnderTheSameIf
         (CopySpell, _) when Permits(next) => true,
         (Destroy, CantBeRegenerated lasting) => Named(lasting.Objects),
         (Tap, DoesntUntap held) => Named(held.Objects),
+        // "If you lose the flip, choose one of your opponents. That player gains control of this enchantment" (Goblin Festival).
+        (ChooseEffect, GainControl { Player: Reference }) => true,
         _ => false,
     };
 
