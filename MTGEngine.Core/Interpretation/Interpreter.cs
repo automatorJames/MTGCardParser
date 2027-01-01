@@ -105,6 +105,10 @@ public static class Interpreter
         finally { game.ExcessToController = outer; }
     }
 
+    /// <summary>"Attach an equipment that was attached to {this} to that creature", "attach any number of equipment you control to …" (Ardenn): those chosen; else all that are named.</summary>
+    static ImmutableList<ObjectId> ToAttach(Selector what, EffectContext ctx) =>
+        what is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } ? Resolver.ForEffect(what, ctx) : Resolver.Objects(what, ctx);
+
     /// <summary>
     /// One step of a sequence. "Sacrifice it. If you do, …", "discard a card. If you do, draw a card": where the next
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
@@ -3566,11 +3570,12 @@ public static class Interpreter
             }
 
             // "For each aura attached to you, attach it to an opponent of your choice": those that could enchant that player.
-            case Attach { To: PlayerSelector } onto:
+            // "… to target permanent or player" (Ardenn) with a player the target: likewise.
+            case Attach onto when onto.To is PlayerSelector || onto.To is ObjectSelector { Quantifier: Quantifier.Target } && Resolver.Players(onto.To, ctx).Count > 0:
             {
                 if (Resolver.Players(onto.To, ctx) is not [var cursed, ..])
                     return ctx;
-                foreach (var id in Resolver.Objects(onto.Attachment, ctx))
+                foreach (var id in ToAttach(onto.Attachment, ctx))
                     if (game.State.Object(id) is { Zone: Zone.Battlefield } aura && aura.AttachedToPlayer != cursed
                         && aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault()?.Target is { } enchants && Resolver.Players(game.State, enchants, aura.Controller, id).Contains(cursed))
                         game.Emit(new Attached(id, null, cursed));
@@ -3579,8 +3584,7 @@ public static class Interpreter
 
             case Attach attach:
             {
-                // "Attach an equipment that was attached to {this} to that creature": one of them, chosen.
-                var attachments = attach.Attachment is ObjectSelector { Quantifier: Quantifier.Any } one ? Resolver.ForEffect(one, ctx) : Resolver.Objects(attach.Attachment, ctx);
+                var attachments = ToAttach(attach.Attachment, ctx);
                 // "Unattach all equipment from target creature": no host.
                 if (attach.To is null)
                 {
