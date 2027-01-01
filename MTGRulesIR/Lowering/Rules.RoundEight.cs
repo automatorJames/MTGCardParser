@@ -131,10 +131,10 @@ public sealed partial class Lowerer
                 LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.DamageWouldBeDealt>((g, ctx) =>
             new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Kind?.ToString()), g.While is null ? null : LowerAs<Condition>(g.While, ctx)));
-        // "Whenever two or more creatures you control attack a player": you attack with them; "whenever two or more creatures
-        // attack": anyone does.
+        // "Whenever two or more creatures you control attack a player": you attack with them, and those that attack a planeswalker
+        // or battle don't count; "whenever two or more creatures attack": anyone does.
         Rule<G.CreaturesAttackTogether>((g, ctx) =>
-            LowerAs<Selector>(g.Attackers, ctx) is var attackers && attackers is ObjectSelector { Filter.Controller: { Relation: "Control", Negated: false, Player: PlayerSelector { Kind: PlayerKind.You } } }
+            (ctx.TextOf(g)?.EndsWith("attack a player", StringComparison.OrdinalIgnoreCase) == true ? Attacking(LowerAs<Selector>(g.Attackers, ctx), new PlayerSelector(PlayerKind.AnyPlayer)) : LowerAs<Selector>(g.Attackers, ctx)) is var attackers && attackers is ObjectSelector { Filter.Controller: { Relation: "Control", Negated: false, Player: PlayerSelector { Kind: PlayerKind.You } } }
                 ? new PlayerAction(new PlayerSelector(PlayerKind.You), nameof(G.PastPlayerAction.AttackedWith), attackers)
                 : new PlayerAction(new PlayerSelector(PlayerKind.AnyPlayer), nameof(G.PastPlayerAction.AttackedWith), attackers));
         Rule<G.PlayerAttacksWith>((g, ctx) =>
