@@ -651,12 +651,14 @@ public static class Interpreter
                     // spell": with what was sacrificed named since, "they" is the one who took up the choice before.
                     : optional.Chooser is Reference { Binding: null, Text: "they" } && game.LastOptionalTaken && game.LastOptionalTaker is { } previous ? [previous]
                     : [ctx.Controller];
+                // "Any player may …": each is asked in turn order until one does.
+                var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 // "You may exile this spell and four cards named {this} from your graveyard. If you do, …": with fewer than
                 // four there, it can't be done, nor done in part. (Nor "exile a black creature card other than this card" with
                 // none there, Ichorid: not asked.)
                 // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance) with a land exiled: a land is never cast, so
                 // it isn't offered, and "if you don't" holds (Search answered yes to casting a Mountain and dealt no damage).
-                if (!ExiledInFull(optional.Effect, ctx)
+                if (!several && !ExiledInFull(optional.Effect, ctx)
                     || optional.Effect is PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Those } or Reference } castOnly && LineText.TryGetValue(optional, out var castLine)
                         && castLine.Contains("may cast", StringComparison.OrdinalIgnoreCase)
                         && Resolver.Objects(castOnly.Card, ctx) is { Count: > 0 } toCast && toCast.All(id => state.Object(id)?.Card.IsLand == true))
@@ -665,11 +667,15 @@ public static class Interpreter
                     game.LastOptionalTaker = null;
                     return ctx;
                 }
-                // "Any player may …": each is asked in turn order until one does.
-                var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 PlayerId? taker = null;
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
+                    // "Any player may sacrifice two creatures of their choice" (Prowling Pangolin), "exile three cards from their graveyard"
+                    // (Carrion Wurm), "discard three cards" (Phantasmagorian): one who has fewer can't.
+                    if (several && DoneBy(optional.Effect, new PlayerSelector(PlayerKind.You)) is var own
+                        && ctx with { Controller = chooser, Last = [TargetRef.Of(chooser)], Acting = chooser } is var theirs
+                        && (!ExiledInFull(own, theirs) || NothingToChoose(own, theirs, chooser)))
+                        continue;
                     // "That player may pay {r}{r}" (Chain Lightning) to a player with no way to make {r}{r}: nothing to ask.
                     if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } symbols } } && !symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase))
                         && ManaPayment.Plan(state, chooser, ManaCost.Parse(string.Concat(symbols))) is null)
@@ -775,7 +781,8 @@ public static class Interpreter
                     try
                     {
                         // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
-                        ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
+                        // ("Any player may sacrifice a land" (Argothian Wurm): that player alone does, and not each of them.)
+                        ctx = Execute(several ? DoneBy(optional.Effect, new PinnedTargets([TargetRef.Of(taker.Value)])) : optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
                         // "Put it onto the battlefield tapped, then shuffle. You may behold an elf. If you do, untap that land" (Elven Passage):
                         // nothing was done to what was beheld, and "that land" is still the land.
                         if (optional.Effect is KeywordAction { Actions: [{ Keyword: "Behold" }] } && acted.Last is { Count: > 0 })
@@ -7769,6 +7776,14 @@ public static class Interpreter
     }
 
     static bool FlipsCoin(Effect effect) => effect is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(x => x is FlipCoin);
+
+    /// <summary>What "any player may" do, done by the one player who does.</summary>
+    static Effect DoneBy(Effect effect, Selector player) => (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(effect, node => node switch
+    {
+        Sacrifice { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent } } sacrifice => sacrifice with { Player = player },
+        Discard { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent } } discard => discard with { Player = player },
+        _ => node,
+    });
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
