@@ -15,7 +15,7 @@ public class MeddleRule : Glyph, ICardSpecific
                 new Ir.IsKind(
                     new Ir.Reference("#1", "that spell"),
                     [Ir.ObjectKind.Spell],
-                    Qualified: new(With: [new Ir.Targeting(new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])), "OnlyASingle")])),
+                    Qualified: new(With: [new Ir.Targeting(new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])), "OneTarget")])),
                 new Ir.ChangeTargets(
                     new Ir.Reference("#1", "that spell"),
                     new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]))))));

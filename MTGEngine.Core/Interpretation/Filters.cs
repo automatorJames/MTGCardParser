@@ -1067,8 +1067,8 @@ public static class Filters
                 var chosenTargets = item?.Targets ?? (ctx?.TargetsBySelector.Values.SelectMany(x => x).ToImmutableList() ?? ImmutableList<TargetRef>.Empty);
                 if (item is null && chosenTargets.Count == 0)
                     return false;
-                // "With a single target".
-                if (targeting.Count == "OnlyASingle" && chosenTargets.Count != 1)
+                // "With a single target", "that targets only a single creature".
+                if (!Game.AsFewAsAsked(targeting, chosenTargets))
                     return false;
                 if (targeting.Target is null)
                     return chosenTargets.Count > 0;

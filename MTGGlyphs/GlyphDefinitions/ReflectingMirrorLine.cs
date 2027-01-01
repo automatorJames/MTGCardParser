@@ -14,7 +14,7 @@ public class ReflectingMirrorLine : Glyph, ICardSpecific
             new Ir.ChangeTargets(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Target,
-                    new([Ir.ObjectKind.Spell], With: [new Ir.Targeting(You, "OnlyASingle")]),
+                    new([Ir.ObjectKind.Spell], With: [new Ir.Targeting(You, "OneTarget")]),
                     Binding: "#1"),
                 Player(Ir.PlayerKind.EachPlayer)),
             "X",

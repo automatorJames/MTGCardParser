@@ -1650,7 +1650,7 @@ public sealed partial class Game
     /// </summary>
     bool SpellTargets(Targeting targeting, IReadOnlyList<TargetRef> aimed, GameObject holder, EffectContext ctx)
     {
-        if (targeting.Count == "OnlyASingle" && aimed.Count != 1)
+        if (!AsFewAsAsked(targeting, aimed))
             return false;
         if (targeting.Target is null)
             return aimed.Count > 0;

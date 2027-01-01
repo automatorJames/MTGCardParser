@@ -4265,7 +4265,9 @@ public static class Interpreter
                 // "Change the target of target spell with a single target", "… that targets only this creature", "change the
                 // target to enchanted creature if able", "the new target must be a player": the one target, to another legal
                 // one (rule 115.7a), and one of what the effect names where it names something ("a player": any player).
-                var another = change.To is not (null or Self) || change.Spell is ObjectSelector { Filter.With: { } aimed } && aimed.Any(p => p is Targeting { Count: "OnlyASingle" or "Only" });
+                var another = change.To is not (null or Self) || change.Spell is ObjectSelector { Filter.With: { } aimed } && aimed.Any(p => p is Targeting { Count: "OnlyASingle" or "OneTarget" or "Only" })
+                    // "The copy targets Ivy": with each target it has.
+                    || change is { To: Self, Spell: ObjectSelector { Filter.Kinds: [{ Value: "TheCopy" }] } };
                 var named = change.To is null or Self ? null : Resolver.Targets(change.To, ctx).ToHashSet();
                 Func<TargetRef, bool> among = named is null ? null : named.Contains;
                 var spells = Resolver.Objects(change.Spell, ctx);

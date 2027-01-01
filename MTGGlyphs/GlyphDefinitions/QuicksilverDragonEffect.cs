@@ -11,7 +11,7 @@ public class QuicksilverDragonEffect : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.ChangeTargets(
         new Ir.ObjectSelector(
             Ir.Quantifier.Target,
-            new([Ir.ObjectKind.Spell], With: [new Ir.Targeting(ThisCard, "OnlyASingle")]),
+            new([Ir.ObjectKind.Spell], With: [new Ir.Targeting(ThisCard, "OneTarget")]),
             Binding: "#1"),
         new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])));
 }

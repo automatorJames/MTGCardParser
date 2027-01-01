@@ -46,7 +46,7 @@ public sealed partial class Game
     /// <summary>Whether an ability on the stack targets as a predicate asks: "with a single target", "that targets you or a creature you control".</summary>
     bool AbilityTargets(StackItem item, Targeting targeting, EffectContext ctx)
     {
-        if (targeting.Count == "OnlyASingle" && item.Targets.Count != 1)
+        if (!AsFewAsAsked(targeting, item.Targets))
             return false;
         if (targeting.Target is null)
             return item.Targets.Count > 0;

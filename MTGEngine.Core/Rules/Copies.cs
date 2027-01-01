@@ -141,9 +141,15 @@ public sealed partial class Game
     /// <summary>The same of an ability on the stack, too ("copy that ability for each other creature you control that ability could target").</summary>
     public ImmutableList<TargetRef> CopyForEachTarget(StackItem item, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false, PayMana perCopy = null)
     {
-        if (item is null || TargetSlots.Of(item.Effects).ToList() is not [var slot])
+        if (item is null || TargetSlots.Of(item.Effects).ToList() is not { Count: > 0 } slots)
             return [];
-        var others = TargetSlots.Candidates(slot, this, controller, item.Source).Where(x => !item.Targets.Contains(x) && among(x)).ToList();
+        // (A spell aimed at one thing with each of several targets: what each of them could be, and every target of a copy is that one.)
+        var aimed = slots.Count == 1 ? slots : SlotOfEach(item);
+        if (aimed.Count == 0)
+            return [];
+        var (size, sizes) = slots.Count == 1 ? (1, [1]) : (aimed.Count, item.TargetCounts);
+        var others = TargetSlots.Candidates(aimed[0], this, controller, item.Source).Where(x => !item.Targets.Contains(x) && among(x)
+            && aimed.Skip(1).All(slot => TargetSlots.Candidates(slot, this, controller, item.Source).Contains(x))).ToList();
         // "Choose one of those creatures. Copy that spell. The copy targets the chosen creature": one copy, for the one chosen.
         if (chooseOne && others.Count > 1)
         {
@@ -170,13 +176,13 @@ public sealed partial class Game
                 foreach (var copy in CopySpell(item.Spell.Value, controller, 1, false, counted: false))
                 {
                     if (State.Stack.LastOrDefault(x => x.Spell == copy) is { } copied)
-                        Emit(new TargetsChanged(copied.Id, [target], [1]));
+                        Emit(new TargetsChanged(copied.Id, [.. Enumerable.Repeat(target, size)], sizes));
                     copies.Add(TargetRef.Of(copy));
                 }
             else
                 foreach (var copy in CopyAbility(item.Id, controller, 1, false))
                 {
-                    Emit(new TargetsChanged(copy, [target], [1]));
+                    Emit(new TargetsChanged(copy, [.. Enumerable.Repeat(target, size)], sizes));
                     copies.Add(TargetRef.OfAbility(copy));
                 }
         // (An additional time, once for the lot of them.)
@@ -236,8 +242,20 @@ public sealed partial class Game
     /// </summary>
     public void ReselectTargetAtRandom(int stackId, PlayerId? sparing = null)
     {
-        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { Targets: [var current] } item)
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { Targets.Count: > 0 } item)
             return;
+        // "A spell that targets only a single permanent or player" (Chef's Kiss) with several targets: each is chosen again.
+        if (item.Targets.Count > 1)
+        {
+            if (SlotOfEach(item) is not { Count: > 0 } aims)
+                return;
+            TakesAChance(item.Controller, "targets");
+            Emit(new TargetsChanged(item.Id, [.. item.Targets.Select((x, i) => TargetSlots.Candidates(aims[i], this, item.Controller, item.Source, item.X, about: item.Subject, amount: item.Amount ?? 0)
+                .Where(y => !Itself(item, y)).Append(x).Where(y => sparing is not { } spares || y.Player != spares && !(y.Object is { } held && State.Object(held) is { Zone: Zone.Battlefield } there && there.Controller == spares))
+                .Distinct().ToList() is { Count: > 0 } any ? any[Rng.Next(any.Count)] : x)], item.TargetCounts));
+            return;
+        }
+        var current = item.Targets[0];
         var slots = SlotsOf(item);
         var at = item.TargetCounts is { } counts && counts.Count == slots.Count ? counts.FindIndex(n => n > 0) : 0;
         if (at < 0 || at >= slots.Count)
@@ -305,7 +323,13 @@ public sealed partial class Game
         }
         ImmutableList<TargetRef> targets;
         ImmutableList<int> counts = null;
-        if (to is Self && source is { } self)
+        if (to is Self && source is { } only && another && item.Targets.Count > 1)
+        {
+            // "Change the target of target spell that targets only a single creature to this creature" (Muck Drubb): every target of it.
+            targets = AllChangedTo(item, TargetRef.Of(only));
+            counts = item.TargetCounts;
+        }
+        else if (to is Self && source is { } self)
         {
             var slots = SlotsOf(item);
             var legal = slots.Count > 0 && TargetSlots.Candidates(slots[0], this, item.Controller, item.Source).Contains(TargetRef.Of(self));
