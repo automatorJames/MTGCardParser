@@ -88,7 +88,7 @@ public static class InsteadRewrite
                 Effect Offer(Effect step) => step is SearchLibrary { Placement: ChangeZone put } search && replacement is ChangeZone { Objects: Reference { Binding: null } } otherwise
                     ? search with { Placement = OfferOf(otherwise with { Objects = put.Objects }, put) } : OfferOf(replacement, step);
                 Effect OfferOf(Effect replacement, Effect step) => new Conditional(offered.If,
-                    new Sequence([may with { Effect = Fill(replacement, step) }, new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "DidNot"), step)]), step);
+                    new Sequence([Interpreter.SaidAs(may, may with { Effect = Fill(replacement, step) }), new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "DidNot"), step)]), step);
                 // "Clash with an opponent, then return target creature to its owner's hand. If you win, you may put that creature on top
                 // of its owner's library instead.": the last step is the one replaced.
                 list[i - 1] = new SpellAbility(before.Effect is Sequence { Steps: [.., var last] } steps

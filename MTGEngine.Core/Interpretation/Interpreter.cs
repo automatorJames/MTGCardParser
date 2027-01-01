@@ -7612,6 +7612,16 @@ public static class Interpreter
 
     public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);
 
+    /// <summary>An offer made of <paramref name="was"/> asks in the same printed words.</summary>
+    internal static Optional SaidAs(Optional was, Optional now)
+    {
+        if (LineText.TryGetValue(was, out var line))
+            LineText.AddOrUpdate(now, line);
+        if (MayText.TryGetValue(was, out var sentence))
+            MayText.AddOrUpdate(now, sentence);
+        return now;
+    }
+
     /// <summary>
     /// "You choose which creatures block this combat" ("... attack this turn"): the chooser declares the blocks (the attackers) in
     /// this turn's combats (Game.BlockChooser, Game.DeclareAttackers).
