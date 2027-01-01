@@ -1309,6 +1309,10 @@ public static class Interpreter
                     else if (ctx.TriggerSubject is { IsObject: true } struck && portion.To is ObjectSelector { Other: true, Filter.Kinds: [{ Value: "Creature" }] }
                         && ctx.Source is { } thing && (game.State.Object(thing) ?? game.State.LastKnownOf(thing)) is { } dealingThing && !Characteristics.Of(game.State, dealingThing).IsCreature)
                         targets = targets.Where(t => t != struck).ToImmutableList();
+                    // "Whenever an opponent sacrifices an artifact, this creature deals 2 damage to them" (Vengeful Tracker): what is gone can't be dealt damage, so the player who had it.
+                    if (portion.To is Reference { Binding: null, Text: "them" } && targets is [{ IsObject: true, Object: { } gone }] && game.State.Object(gone) is not { Zone: Zone.Battlefield }
+                        && game.State.LastKnownOf(gone) is { } had)
+                        targets = [TargetRef.Of(had.Controller)];
                     // "Deals damage to each player equal to the number of lands they control": each player's own amount.
                     if (damage.Divided is null && targets.Count >= 1 && targets.All(x => x.IsPlayer) && MentionsThatPlayer(portion.Amount))
                     {
