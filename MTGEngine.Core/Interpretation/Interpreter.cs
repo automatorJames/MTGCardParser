@@ -210,6 +210,15 @@ public static class Interpreter
             // "If you do, …. If you don't, …": the second asks about what the first did.
             case Conditional when AsksWhetherDone(inner):
                 return Execute(step, ctx);
+            // "You may sacrifice a Forest. If you sacrifice a snow Forest this way, …. If you don't sacrifice a Forest, …" (Gargantuan
+            // Gorilla): the last asks about the Forest, and not whether what came of its being snow was done.
+            case Conditional { If: Happened { Span: "ThisWay" }, Else: null } when index > 0 && steps[index - 1] is Optional && steps[index + 1] is Conditional { If: OutcomeCondition { Result: "DidNot" } }:
+            {
+                var (answered, by) = (game.LastOptionalTaken, game.LastOptionalTaker);
+                ctx = Execute(step, ctx);
+                (game.LastOptionalTaken, game.LastOptionalTaker) = (answered, by);
+                return ctx;
+            }
             // "If you have no cards in hand, you may sacrifice it. If you do, …": not done unless something within is.
             case Conditional or Sequence:
             {
