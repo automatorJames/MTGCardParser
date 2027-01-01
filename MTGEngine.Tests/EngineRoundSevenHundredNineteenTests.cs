@@ -123,11 +123,8 @@ public sealed class EngineRoundSevenHundredNineteenTests
     {
         var (game, _, reflect) = Setup(atYou: true, islands: 1);
 
-        if (reflect is not null)
-        {
-            game.Take(reflect, P0);
-            Settle(game);
-        }
+        Assert.Null(reflect);
+        Settle(game);
 
         Assert.Equal(17, game.State.Player(P0).Life);
     }
