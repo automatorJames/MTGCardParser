@@ -1170,6 +1170,12 @@ public static class Filters
                         Resolver.Objects(shares.With, EffectContext.Snapshot(state, you, source)).Select(state.Object).Where(x => x is not null).ToList(),
                     _ => [],
                 };
+                // "The number of cards in all graveyards with the same name as that spell" (the Shrines of Odyssey), the spell countered by now:
+                // the name it had, and its own card in a graveyard is one of them.
+                var spellGone = others.Count == 0 && shares is { Characteristic: "Name", With: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: nameof(ObjectKind.Spell) }] } }
+                    && ctx?.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is not { Zone: Zone.Stack };
+                if (spellGone && (state.LastKnownOf(ctx.TriggerSubject.Value.Object.Value) ?? state.Object(ctx.TriggerSubject.Value.Object.Value)) is { } gone)
+                    others = [gone];
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
                 // "Shares a creature type with each creature tapped this way" (Cryptic Gateway): requires sharing with ALL others.
                 var requireAll = shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } qs } && qs.Any(q => q.Vocabulary == "ThisWayAction");
@@ -1180,6 +1186,7 @@ public static class Filters
                     || shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
                 // "Put target permanent you own on the bottom of your library. Reveal cards … until you reveal a card that shares a card
                 // type with that permanent" (Reality Scramble): that card itself, when it comes to it.
+                withItself |= spellGone;
                 withItself |= shares is { With: Reference, Characteristic: "CardType" or "PermanentType" } && state.Object(obj.Id) is { Zone: Zone.Library };
                 // "… if it doesn't have the same name as … a creature card in your graveyard" (Guardian Project): dead by now, its own card is one there.
                 withItself |= shares is { With: Reference, Characteristic: "Name" } && state.Object(obj.Id) is { Zone: Zone.Graveyard } && AsItLeft(state, shares.With, obj.Id) is not null;
