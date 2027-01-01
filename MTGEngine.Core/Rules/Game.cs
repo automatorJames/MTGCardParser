@@ -1677,6 +1677,9 @@ public sealed partial class Game
         {
             if (restriction.Verb is not ("Cast" or "Play") || restriction.Verb == "Cast" && card.Card.IsLand)
                 continue;
+            // "That player plays with that card revealed in their hand and can't play it" (Firestorm Phoenix): that card alone.
+            if (restriction.What is Self && restriction.Source != card.Id)
+                continue;
             // Lavinia's "lands that player controls" refers to the particular opponent trying to cast the spell.
             var bindings = restriction.PlayerBinding is { } binding
                 ? new Dictionary<string, ImmutableList<TargetRef>> { [binding] = [TargetRef.Of(player)] }
