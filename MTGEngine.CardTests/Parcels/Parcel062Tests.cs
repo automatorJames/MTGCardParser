@@ -457,6 +457,7 @@ public sealed class Parcel062Tests : CardPlay
         if (tapped) game.Tap(it);
         Settle(game);
         Assert.Equal(alive, Alive(game, mine, foe, fresh, relic, it));
+        if (!tapped) Assert.True(Has(game, it, "Flying"));
     }
 
     [Theory]
