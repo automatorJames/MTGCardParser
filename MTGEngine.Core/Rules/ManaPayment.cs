@@ -234,13 +234,17 @@ public static class ManaPayment
         choice switch
         {
             { Choice: AnyColorAmong, Producer: ObjectSelector among } => ColorsAmong(state, source, among),
-            { Choice: CouldProduce or ColorCouldProduce, Producer: ObjectSelector producers } => CouldProduceColors(state, source, producers),
+            { Choice: CouldProduce or ColorCouldProduce, Producer: ObjectSelector producers } => CouldProduceKinds(state, source, producers).OfType<Color>(),
             { Choice: ItsColors } => Characteristics.Of(state, source).Colors.OrderBy(x => x),
             { Choice: ExiledCardsColors } => ExileLinks.Of(state, source.Id)
                 .Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile })
                 .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x),
             _ => [],
         };
+
+    /// <summary>The kinds of mana such an ability may choose among: its <see cref="ColorsOf"/>, and colorless (null) where it's any type a land could produce and one makes that (106.7).</summary>
+    public static IEnumerable<Color?> KindsOf(GameState state, GameObject source, ManaChoice choice) =>
+        choice is { Choice: CouldProduce, Producer: ObjectSelector producers } ? CouldProduceKinds(state, source, producers) : ColorsOf(state, source, choice).Select(x => (Color?)x);
 
     /// <summary>
     /// A triggered mana ability (605.1b): "whenever a land is tapped for mana, …adds an additional {g}", "… one mana of any type that land
@@ -307,10 +311,10 @@ public static class ManaPayment
     public const string CouldProduce = "AnyTypeCouldProduce", ColorCouldProduce = "AnyColorCouldProduce";
 
     /// <summary>
-    /// The colors the permanents a could-produce choice names could make, other than the source (and not through another
+    /// The kinds of mana (null for colorless, last) the permanents a could-produce choice names could make, other than the source (and not through another
     /// could-produce source, two Reflecting Pools being nothing alone).
     /// </summary>
-    static IEnumerable<Color> CouldProduceColors(GameState state, GameObject source, ObjectSelector producers)
+    static IEnumerable<Color?> CouldProduceKinds(GameState state, GameObject source, ObjectSelector producers)
     {
         if (_producing)
             return [];
@@ -318,7 +322,7 @@ public static class ManaPayment
         try
         {
             return state.Battlefield.Where(x => x.Id != source.Id && (producers.Filter is null || Filters.Matches(state, producers.Filter with { Zone = null }, x, source.Controller, source.Id)))
-                .SelectMany(x => Produces(state, x)).OfType<Color>().Distinct().OrderBy(x => x).ToList();
+                .SelectMany(x => Produces(state, x)).Distinct().OrderBy(x => x is null).ThenBy(x => x).ToList();
         }
         finally
         {
@@ -693,7 +697,7 @@ public static class ManaPayment
                             }
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
-                            made.AddRange(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
+                            made.AddRange(KindsOf(state, obj, fromTheGame));
                             // "Add three mana of that type instead" (Incubation Druid).
                             if (fromTheGame.Count is Fixed { Value: > 1 } ofThatType)
                                 amount = Math.Max(amount, ofThatType.Value);
@@ -1114,7 +1118,7 @@ public static class ManaPayment
                             kinds.UnionWith(AmongColors(any).Select(x => (Color?)x));
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
-                            kinds.UnionWith(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
+                            kinds.UnionWith(KindsOf(state, obj, fromTheGame));
                             break;
                     }
         return kinds.ToImmutable();
