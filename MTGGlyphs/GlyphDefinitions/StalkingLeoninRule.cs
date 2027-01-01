@@ -7,12 +7,12 @@ public class StalkingLeoninRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["reveal the player you chose: exile target creature that's attacking you if it's controlled by the chosen player"];
 
-    // With two players a creature attacking you is the chosen opponent's: revealing the choice is a free once-only exile of a creature attacking you (Blessed Reversal's attacking-you)
+    // Revealing the choice is a free once-only exile of a creature attacking you; whoever has the Leonin without having chosen has nobody to reveal, and so no target.
     public Ir.IrNode Means => new Ir.ActivatedAbility(
         [],
         new Ir.Exile(
             new Ir.ObjectSelector(
                 Ir.Quantifier.Target,
-                new([CardType.Creature], With: [new Ir.InCombatWith(You, "Attacking")]),
+                new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.Chosen)), With: [new Ir.InCombatWith(You, "Attacking")]),
                 Binding: "#1")));
 }
