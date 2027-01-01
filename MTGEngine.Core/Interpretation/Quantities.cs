@@ -1768,7 +1768,8 @@ public static class Conditions
             {
                 var whose = Resolver.Players(phase.Phase.Whose, ctx);
                 var holds = (whose.Count == 0 || whose.Contains(state.ActivePlayer))
-                    && (phase.Phase.Phase is null or "Turn" || (phase.Phase.Phase is "CombatPhase" ? Game.IsCombatStep(state.Step) : StepOf(phase.Phase.Phase) == state.Step));
+                    // ("If it's your main phase" (Overpowering Attack): either of them, and one added.)
+                    && (phase.Phase.Phase is null or "Turn" || phase.Phase.Phase is "MainPhase" && state.IsMainPhase || (phase.Phase.Phase is "CombatPhase" ? Game.IsCombatStep(state.Step) : StepOf(phase.Phase.Phase) == state.Step));
                 return holds != phase.Negated;
             }
             case Happened history when History.Supported(history):
