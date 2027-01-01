@@ -28,6 +28,9 @@ public enum Zone { Battlefield, Hand, Library, Graveyard, Exile, Stack, Command,
 /// <remarks><see cref="Odd"/> and <see cref="Even"/>: "if it has an odd number of counters on it", "if the number of permanents is even" (the threshold isn't read); <see cref="Prime"/>: "a prime number of lands" (likewise).</remarks>
 public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd, Even, Prime }
 
+/// <summary>What a companion asks of a starting deck beyond its single cards: each a different name, one card type they all share, no mana symbol twice in one cost, twenty cards more than the minimum.</summary>
+public enum DeckCondition { DifferentNames, SharedCardType, NoManaSymbolTwice, TwentyMoreThanTheMinimum }
+
 /// <summary>Kinds of object the lowering names itself, beside the grammar's card types: "card", "spell", "counter", "any target".</summary>
 /// <remarks><see cref="Effect"/>: "if an effect would put one or more counters …", the subject of an event done by an effect (not as a cost).</remarks>
 public enum ObjectKind { Card, Spell, Any, Counter, Token, Permanent, Player, CardName, ManaSpent, Source, Ability, Cost, Door, Pile, Target, Copy, Damage, Effect }

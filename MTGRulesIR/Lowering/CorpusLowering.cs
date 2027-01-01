@@ -586,6 +586,11 @@ public sealed class CorpusLowering
             abilities = [];
             fromReminders = [];
         }
+        if (CompanionLine.Read(line.SourceText.FormattedText) is { } companion)
+        {
+            abilities = [new StaticAbility(companion)];
+            fromReminders = [];
+        }
         // Reminder text restates rules the engine has: what of it stayed opaque or open is nothing the line lacks.
         var ownAbilities = abilities.Where((_, at) => !fromReminders.Contains(at)).ToList();
         var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();

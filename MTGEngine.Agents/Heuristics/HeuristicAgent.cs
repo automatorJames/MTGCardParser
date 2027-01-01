@@ -45,7 +45,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // untapped Elves" offered for Summoner's Pact's {2}{G}{G}, and lost the game). The window closes once the cost can be paid.
             ChooseAction { Paying: not null } paying => DecisionResponse.Choose(PayingWith(state, paying)),
             ChooseAction toll when PaysBeforehand.Due(state, toll) is { } due => DecisionResponse.Choose(due),
-            ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
+            ChooseAction action => Companions.RatherThanPass(state, action, restrain ? Restrained(state, action) : Act(state, action)),
+            ChooseTargets { Prompt: Game.CompanionPrompt } companion => DecisionResponse.Of(Companions.Reveal(state, companion)),
             ChooseTargets { Suggested: { } suggested } => DecisionResponse.Of(suggested),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets piles when piles.Prompt.StartsWith(Interpreter.FirstPilePrompt, StringComparison.Ordinal) => DecisionResponse.Of(FirstPile(state, piles)),

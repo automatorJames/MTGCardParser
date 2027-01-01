@@ -63,7 +63,7 @@ public sealed class GameReplay
     {
         var decks = Header.Players.OrderBy(x => x.Player)
             .Select(p => new Deck(p.Name, p.Cards.Select(name => catalog.Definition(name) ?? throw new InvalidDataException($"{name} can't be played by this engine")).ToImmutableList(),
-                p.Sideboard?.Select(catalog.Definition).Where(x => x is not null).ToImmutableList()))
+                p.Sideboard?.Select(catalog.Definition).Where(x => x is not null).ToImmutableList(), Header.Fewest?[p.Player] ?? 60))
             .ToList();
         var feed = new Feed(this, onDecision);
         var agents = decks.Select(_ => (IDecisionMaker)feed).ToList();
@@ -97,7 +97,10 @@ public sealed class GameReplay
             Game = game;
             if (_next >= replay.Answers.Count)
                 throw new LogExhausted();
-            var (player, _, _, _, response) = replay.Answers[_next];
+            var (player, _, _, kind, response) = replay.Answers[_next];
+            // (Logged before companions could be revealed: none was.)
+            if (decision is ChooseTargets { Prompt: Game.CompanionPrompt } && kind != "targets")
+                return new DecisionResponse(Targets: []);
             if (player != decision.Player.Value)
                 throw new Diverged($"Decision {_next}: the log has player {player} answering, the engine asks player {decision.Player.Value} ({decision.Prompt})");
             onDecision?.Invoke(game, _next, decision);

@@ -192,7 +192,7 @@ export function ChoiceTray() {
         {shownOffTable.map((o) => (
           <div key={o.id} className="choice-tray-card">
             <CardSlot object={o} width={width} />
-            <div className="choice-tray-zone">{o.zone === 'Library' ? (searching ? `${whose(o)} library` : `top of ${whose(o)} library`) : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
+            <div className="choice-tray-zone">{o.zone === 'Library' ? (searching ? `${whose(o)} library` : `top of ${whose(o)} library`) : o.zone === 'Outside' ? 'outside the game' : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
             {sorting ? <div className={`choice-tray-fate ${selected.some((x) => x.object === o.id) ? 'away' : ''}`}>{selected.some((x) => x.object === o.id) ? sorting.away : sorting.kept}</div> : null}
           </div>
         ))}

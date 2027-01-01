@@ -116,6 +116,8 @@ public static class Prompts
         EndEffect end => new ActionOption(index, "activate", end.Permanent.Value, $"Pay to end the effect on {Name(state, end.Permanent)}"),
         // (A button rather than the card, which may be the opponent's, or a spell long gone.)
         PayBeforehand pay => new ActionOption(index, "other", null, BeforehandWording.Text(state, pay)),
+        // (A button: the card lies nowhere on the table to be clicked.)
+        TakeCompanion take => new ActionOption(index, "other", null, $"Put your companion, {Name(state, take.Card)}, into your hand ({Game.CompanionFee})"),
         // Anything else: its own words, never an object's number.
         _ => new ActionOption(index, "other", null, System.Text.RegularExpressions.Regex.Replace(action.ToString(), @"#\d+", m => Name(state, new ObjectId(int.Parse(m.Value[1..]))))),
     };

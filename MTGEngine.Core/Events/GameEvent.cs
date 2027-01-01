@@ -237,6 +237,12 @@ public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
 public sealed record DamagePrevented(ObjectId? Source, TargetRef Target, int Amount) : GameEvent;
 public sealed record ChoiceRecorded(ObjectId Object, string Kind, string Value) : GameEvent;
 
+/// <summary>A player's companion, revealed before the game (702.139a): every player sees it from then on, outside the game.</summary>
+public sealed record CompanionRevealed(PlayerId Player, ObjectId Card) : GameEvent;
+
+/// <summary>{3} was paid for a player's companion; it moves to their hand next.</summary>
+public sealed record CompanionTaken(PlayerId Player, ObjectId Card) : GameEvent;
+
 /// <summary>"You control target player during that player's next turn": from that turn's beginning (or its combat's) the controller decides for the player.</summary>
 public sealed record PlayerControlGained(PlayerId Player, PlayerId Controller, string Period) : GameEvent;
 /// <summary>A control of a player for a time that's over: "until {this} finishes resolving", "while that spell is resolving".</summary>
@@ -478,6 +484,12 @@ public static class Reducer
                 }
                 return next;
             }
+
+            case CompanionRevealed companion when state.Outside?.GetValueOrDefault(companion.Card) is { } shown:
+                return state with
+                {
+                    Outside = state.Outside.SetItem(shown.Id, shown with { KnownTo = [.. state.PlayerIds], Choices = (shown.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(nameof(CompanionRevealed), "true") }),
+                };
 
             case ZoneMoved moved:
             {

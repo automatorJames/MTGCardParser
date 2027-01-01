@@ -501,6 +501,9 @@ public sealed record GameState(
     /// <summary>The cards <paramref name="player"/> owns outside the game (their sideboard).</summary>
     public IEnumerable<GameObject> OutsideOf(PlayerId player) => (Outside?.Values ?? []).Where(x => x.Owner == player).OrderBy(x => x.Id.Value);
 
+    /// <summary>The companion <paramref name="player"/> revealed before the game, while it is still outside it (702.139).</summary>
+    public GameObject CompanionOf(PlayerId player) => Outside is null ? null : OutsideOf(player).FirstOrDefault(x => x.Chosen(nameof(CompanionRevealed)) is not null);
+
     /// <summary>What spells on the stack will do as they enter (<see cref="EntryRider"/>).</summary>
     public ImmutableList<EntryRider> EntryRiderList => EntryRiders ?? ImmutableList<EntryRider>.Empty;
 

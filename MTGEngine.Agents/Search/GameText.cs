@@ -26,6 +26,7 @@ public sealed class GameText(TextWriter writer, bool alone = false)
         CastSpell x => $"cast {Name(state, x.Card)}{(x.Alternative >= 0 ? $" (alternative {x.Alternative})" : "")}{(x.Free ? " free" : "")}{(x.MaxX > 0 ? $" X≤{x.MaxX}" : "")}",
         ActivateAbility x => $"activate {Name(state, x.Source)}[{x.Index}] {x.Text}",
         TurnFaceUp x => $"turn up {Name(state, x.Permanent)}",
+        TakeCompanion x => $"fetch the companion {Name(state, x.Card)}",
         UnlockDoor x => $"unlock {(x.Back ? "second" : "first")} door of {Name(state, x.Room)}",
         _ => action.ToString(),
     };

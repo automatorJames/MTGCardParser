@@ -167,6 +167,8 @@ public static class LogFormatter
             VotesCast { Votes.Count: > 0 } votes => ("choice", "Votes: " + string.Join(", ", votes.Votes.Select(v => $"{P(v.Voter)} for {(v.Object is { } voted ? Obj(voted) : v.Choice)}")), votes.Votes.Where(v => v.Object is not null).Select(v => v.Object.Value.Value).Distinct().ToList()),
             PlayerCountersChanged { Delta: not 0 } counted => ("counter", $"{P(counted.Player)} {(counted.Delta > 0 ? "got" : "lost")} {Math.Abs(counted.Delta)} {counted.Kind.ToLowerInvariant()} counter{(Math.Abs(counted.Delta) == 1 ? "" : "s")}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
+            CompanionRevealed c => ("setup", $"{P(c.Player)} revealed {(c.Player == viewer ? "your" : "their")} companion: {Obj(c.Card)}", Ids(c.Card)),
+            CompanionTaken c => ("zone", $"{P(c.Player)} paid {Game.CompanionFee} and put {(c.Player == viewer ? "your" : "their")} companion, {Obj(c.Card)}, into {(c.Player == viewer ? "your" : "their")} hand", Ids(c.Card)),
             BeganAhead b => ("setup", $"{P(b.Player)} {(b.Player == viewer ? "begin" : "begins")} with {HeadStartWording.Of(Naming(b.InPlay), b.Cards)}", b.Objects.Select(x => x.Value).ToList()),
             HouseRuled { Wearer: { } wearer } h => ("setup", $"{P(wearer)} {(wearer == viewer ? "wear" : "wears")} {Naming([h.Name])[0]}{(h.Text is { Length: > 0 } does ? $" ({does})" : "")}", h.Objects.Select(x => x.Value).ToList()),
             HouseRuled h => ("setup", $"The rule of the house: {Naming([h.Name])[0]}{(h.Text is { Length: > 0 } text ? $" ({text})" : "")}", h.Objects.Select(x => x.Value).ToList()),

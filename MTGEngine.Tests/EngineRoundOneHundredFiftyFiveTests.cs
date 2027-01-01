@@ -6,7 +6,7 @@ namespace MTGEngine.Tests;
 /// Engine round one hundred and fifty-five: creatures that crewed or saddled a permanent this turn as targets; pack
 /// tactics; a die more with the lowest ignored; a player's two zones exchanged; and single lines — the cards in hand
 /// plus one, counters kept off four kinds of permanent, spells with {X} that can't be cast, creature cards with flash.
-/// Companion conditions and "a deck can have up to seven" are deck construction and do nothing in play.
+/// "A deck can have up to seven" is deck construction and does nothing in play, and a companion is played by its other lines in a deck.
 /// </summary>
 public sealed class EngineRoundOneHundredFiftyFiveTests
 {

@@ -61,7 +61,9 @@ public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, 
     // Among: the format whose decks a bot takes its opponent to be playing one of, if neither deck says.
     // PartOf: the larger game this duel is part of, by a word its bug reports are marked with ("overworld"). Its player may take one
     // step back, have a bot play on for them, and report bugs, all without a debug match's sight of hidden cards.
-    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null, string Among = null, string PartOf = null);
+    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null, string Among = null, string PartOf = null,
+    // Fewest: the fewest cards a deck may have where this is played (Yorion asks); null: as the decks' formats have it.
+    int? Fewest = null);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -379,6 +381,9 @@ public sealed class Match
         _sink.Status(this, Status());
     }
 
+    /// <summary>The fewest cards a deck may have here: as the setup says, else forty of one drafted and sixty of any other.</summary>
+    int Fewest(int seat) => _setup.Fewest ?? (_decks[seat].Format?.ToLowerInvariant() is "dsk" or "blb" or "limited" or "draft" or "sealed" ? 40 : 60);
+
     /// <param name="resumeLog">The log of this game from before a restart: its answers are given again first, and it's written over.</param>
     GameResult PlayGame(int firstSeat, int seed, string resumeLog = null)
     {
@@ -395,7 +400,7 @@ public sealed class Match
         ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
         // The sideboard is outside the game, where a wish finds it (the cards of it the engine can run).
-        var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]), _catalog.Cards(Runnable(_side[s.Index] ?? [])))).ToList();
+        var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]), _catalog.Cards(Runnable(_side[s.Index] ?? [])), Fewest(s.Index))).ToList();
         foreach (var seat in _seats)
         {
             (seat as BotSeat)?.NewGame();
@@ -431,7 +436,8 @@ public sealed class Match
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList(), decks[p].Sideboard?.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList(),
             _setup.Seats.Any(x => x.Life is not null) ? order.Select(s => _setup.Seats[s.Index].Life ?? _setup.StartingLife).ToList() : null,
-            _setup.Seats.Any(x => x.Ahead is not null) ? order.Select(s => _setup.Seats[s.Index].Ahead).ToList() : null, _setup.House is { Count: > 0 } ? _setup.House : null);
+            _setup.Seats.Any(x => x.Ahead is not null) ? order.Select(s => _setup.Seats[s.Index].Ahead).ToList() : null, _setup.House is { Count: > 0 } ? _setup.House : null,
+            decks.Any(x => x.MinimumCards != 60) ? decks.Select(x => x.MinimumCards).ToList() : null);
         lock (_writerLock)
         {
             _writer = new GameLogWriter(_settings.LogsFolder, header);
@@ -711,6 +717,12 @@ public sealed class Match
                     return _resumed.Dequeue().Response.Number;
                 });
                 _resumedAll = _resumed.Count == 0;
+                return true;
+            }
+            // (Saved before companions could be revealed: none was.)
+            if (decision is ChooseTargets { Prompt: Game.CompanionPrompt } && saved.Prompt?.Text != Game.CompanionPrompt)
+            {
+                (response, automatic) = (new DecisionResponse(Targets: []), true);
                 return true;
             }
             var fit = saved.Seat == seat.Index ? Refit(game.State, decision, saved) : null;

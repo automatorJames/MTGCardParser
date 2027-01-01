@@ -1,8 +1,9 @@
 namespace MTGEngine.Core;
 
 /// <summary>A player's starting deck.</summary>
-/// <param name="Sideboard">The cards the player owns outside the game, which "a card you own from outside the game" fetches (a wish).</param>
-public sealed record Deck(string PlayerName, ImmutableList<CardDefinition> Cards, ImmutableList<CardDefinition> Sideboard = null);
+/// <param name="Sideboard">The cards the player owns outside the game, which "a card you own from outside the game" fetches (a wish), and their companion among them.</param>
+/// <param name="MinimumCards">The fewest cards a deck may have where this is played: sixty, or forty of a limited deck. Only Yorion, Sky Nomad asks.</param>
+public sealed record Deck(string PlayerName, ImmutableList<CardDefinition> Cards, ImmutableList<CardDefinition> Sideboard = null, int MinimumCards = 60);
 
 /// <summary>
 /// The rules kernel: turns, steps, priority, playing lands, casting spells, activating abilities, resolving the
@@ -238,6 +239,8 @@ public sealed partial class Game
         for (var p = 0; p < decks.Count; p++)
             foreach (var card in decks[p].Sideboard ?? [])
                 game.Emit(new ObjectCreated(new GameObject(new ObjectId(outside++), game.Circled(card, new PlayerId(p), decks[p]), new PlayerId(p), new PlayerId(p), Zone.Outside)));
+        if (outside > GameState.OutsideIds)
+            game.RevealCompanions(decks);
 
         if (shuffle)
             foreach (var player in game.State.PlayerIds)
@@ -1840,6 +1843,7 @@ public sealed partial class Game
         actions.AddRange(UnlockActions(player, sorcerySpeed));
         actions.AddRange(EndEffectActions(player));
         actions.AddRange(BeforehandActions(player));
+        actions.AddRange(CompanionActions(player, sorcerySpeed));
         actions.AddRange(ForetellActions(player, sorcerySpeed));
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
@@ -3574,6 +3578,9 @@ public sealed partial class Game
                 return;
             case PayBeforehand beforehand:
                 Pay(beforehand, player);
+                return;
+            case TakeCompanion companion:
+                Take(companion, player);
                 return;
             case ActivateAbility activate:
                 Activate(activate.Source, activate.Index, player);

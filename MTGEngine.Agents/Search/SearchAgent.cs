@@ -466,13 +466,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     public DecisionResponse Decide(Game game, Decision decision)
     {
         if (_options.Seconds <= 0)
-            return Decided(game, decision);
+            return Heuristics.Companions.RatherThanPass(game.State, decision, Decided(game, decision));
         if (game.State.Turn != _thoughtIn)
             (_thoughtIn, _thought) = (game.State.Turn, 0);
         _thinking = Stopwatch.StartNew();
         try
         {
-            return Decided(game, decision);
+            return Heuristics.Companions.RatherThanPass(game.State, decision, Decided(game, decision));
         }
         finally
         {
@@ -2443,7 +2443,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 continue;
             // A person's seat may tap lands by hand (Game.TapsForManaByHand); a bot playing it on, in an audit, would tap and untap them for ever.
             // And what can be paid any time before a step is paid when it's due (PaysBeforehand).
-            if (options[i] is TapForMana or UndoManaTap or PayBeforehand)
+            // And a companion is fetched when there's nothing better to do (Companions).
+            if (options[i] is TapForMana or UndoManaTap or PayBeforehand or TakeCompanion)
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;

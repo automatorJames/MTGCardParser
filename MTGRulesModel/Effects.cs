@@ -265,6 +265,12 @@ public sealed record ExchangeTextBoxes(Selector First, Selector Second = null, D
 /// <summary>"Choose a card name that hasn't been chosen from among …. Create a copy of the card with the chosen name. You may cast the copy", for its costs.</summary>
 public sealed record CastCopyOfNamedCard(IReadOnlyList<string> Names) : Effect;
 
+/// <summary>
+/// "Companion — …" (702.139): what a starting deck must be like for its owner to reveal this card from outside the game as their companion: each card of it that
+/// <paramref name="Of"/> names (null: every card) is as <paramref name="Is"/> says (null: nothing is asked), and the deck as a whole as <paramref name="Deck"/> says of those.
+/// </summary>
+public sealed record Companion(ObjectFilter Of = null, ObjectFilter Is = null, DeckCondition? Deck = null) : Effect;
+
 /// <summary>"As you create your deck, circle two of the colors below" (Cryptic Spires): chosen as the game starts, before any card is drawn.</summary>
 public sealed record CirclesColors(int Count) : Effect;
 

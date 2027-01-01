@@ -42,7 +42,9 @@ public sealed record PlayerView(
     IReadOnlyList<MayPlayView> MayPlay = null,
     bool Monarch = false,
     bool Initiative = false,
-    IReadOnlyDictionary<string, int> Counters = null);
+    IReadOnlyDictionary<string, int> Counters = null,
+    // Their companion, revealed before the game, while it is still outside it.
+    int? Companion = null);
 
 /// <summary>
 /// A card in exile its player may play now (Clockwork Percussionist's, Painter's Studio's): the permanent whose permission

@@ -40,6 +40,7 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
   // A rule of the house holds for both players: shown with each, once, whoever has it.
   const emblems = (view?.objects ?? []).filter((o) => o.zone === 'Command' && (o.house || o.controller === player.id))
     .filter((o, i, all) => !o.house || all.findIndex((x) => x.house && x.name === o.name) === i)
+  const companion = player.companion == null ? undefined : view?.objects.find((o) => o.id === player.companion)
   return (
     <div className={`player-panel ${me ? 'me' : 'opponent'} ${candidate ? 'hl-candidate' : ''} ${picked ? 'hl-selected' : ''}`} data-pid={player.id} onClick={() => actions.clickPlayer(player)}>
       <div className="player-top">
@@ -59,6 +60,12 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
       {player.citysBlessing ? <div className="player-emblems"><span className="emblem">City's blessing</span></div> : null}
       {player.monarch ? <div className="player-emblems"><span className="emblem" title="Draws a card at the beginning of their end step; combat damage to them takes it">The monarch</span></div> : null}
       {player.initiative ? <div className="player-emblems"><span className="emblem" title="Ventures into Undercity at the beginning of their upkeep; combat damage to them takes it">The initiative</span></div> : null}
+      {companion ? (
+        <div className="player-emblems">
+          <span className="emblem" onMouseEnter={() => actions.hover({ object: companion.id })} onMouseLeave={() => actions.hover(null)}
+            title={`${me ? 'Your' : 'Their'} companion, outside the game: once, in a main phase of ${me ? 'yours' : 'theirs'}, ${me ? 'you' : 'they'} may pay {3} to put it into ${me ? 'your' : 'their'} hand`}>Companion: {companion.name}</span>
+        </div>
+      ) : null}
       {player.counters && Object.keys(player.counters).length > 0 ? (
         <div className="player-emblems">
           {Object.entries(player.counters).map(([kind, count]) => (

@@ -19,7 +19,9 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
     // What each player started at, in the order of Players, where they didn't all start at StartingLife.
     IReadOnlyList<int> Lives = null,
     // What each player began with beyond the usual, in the same order (null for one who had nothing), and the rules of the house.
-    IReadOnlyList<SeatAhead> Ahead = null, IReadOnlyList<string> House = null)
+    IReadOnlyList<SeatAhead> Ahead = null, IReadOnlyList<string> House = null,
+    // The fewest cards each deck could have (Deck.MinimumCards), in the same order, where that isn't sixty of both.
+    IReadOnlyList<int> Fewest = null)
 {
     public IReadOnlyList<HeadStart> HeadStarts(DeckCatalog catalog) => Ahead?.Select(x => x?.Start(catalog)).ToList();
 }

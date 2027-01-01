@@ -84,6 +84,7 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
                 UnlockDoor x => ("unlock", x.Room, x.Back ? 1 : 0),
                 TurnFaceUp x => ("other", x.Permanent, 0),
                 EndEffect x => ("other", x.Permanent, 1),
+                TakeCompanion x => ("other", x.Card, 3),
                 TapForMana x => ("other", x.Source, 2),
                 _ => ("other", null, -1),
             };

@@ -48,6 +48,8 @@ export interface PlayerView {
   clock: ClockView | null
   /** Cards in exile this player may play now. */
   mayPlay?: MayPlayView[] | null
+  /** The companion they revealed before the game, while it is still outside it. */
+  companion?: number | null
 }
 
 /** A card in exile its player may play now: the permanent whose permission it is (while on the battlefield), and until when ("This turn"; null: no end). */
@@ -55,7 +57,7 @@ export interface MayPlayView { card: number; source: number | null; until: strin
 
 export interface ObjectView {
   id: number
-  zone: 'Library' | 'Hand' | 'Battlefield' | 'Graveyard' | 'Stack' | 'Exile' | 'Command'
+  zone: 'Library' | 'Hand' | 'Battlefield' | 'Graveyard' | 'Stack' | 'Exile' | 'Command' | 'Outside'
   owner: number
   controller: number
   hidden: boolean

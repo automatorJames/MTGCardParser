@@ -79,7 +79,9 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
 
     public DecisionResponse Decide(GameState state, Decision decision) => fallback.Decide(state, decision);
 
-    public DecisionResponse Decide(Game game, Decision decision)
+    public DecisionResponse Decide(Game game, Decision decision) => Companions.RatherThanPass(game.State, decision, Decided(game, decision));
+
+    DecisionResponse Decided(Game game, Decision decision)
     {
         var state = game.State;
         if (decision is not ChooseAction choose || !game.CanCopy)
@@ -272,7 +274,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
                 for (var i = 0; i < action.Options.Count; i++)
                 {
                     var option = action.Options[i];
-                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority || option is PayBeforehand)
+                    if (option is ActivateAbility ability && SearchAgent.PaidAutomatically(state, ability) || landToPlay && option is PassPriority || option is PayBeforehand or TakeCompanion)
                         continue;
                     var key = SearchAgent.Key(state, option);
                     if (seen.Add(key))
