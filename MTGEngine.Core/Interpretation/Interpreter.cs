@@ -2737,9 +2737,9 @@ public static class Interpreter
                 foreach (var obj in objects.Select(state.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList())
                 {
                     var traits = Characteristics.Of(state, obj);
-                    // "Triple target creature's power and toughness": twice over what it has.
+                    // "Triple target creature's power and toughness": twice over what it has. (Of a power below 0, -X/-0: 701.10c.)
                     var (power, toughness) = effect is DoubleStats { Which: var which, Factor: var times }
-                        ? (which is "Power" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Toughness) : 0)
+                        ? (which is "Power" or "PowerAndToughness" ? (times - 1) * traits.Power : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * traits.Toughness : 0)
                         : (0, 0);
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until) { From = ctx.Source, Switches = effect is SwitchStats }, effect, ctx)));
                 }
