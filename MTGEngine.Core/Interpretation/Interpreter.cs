@@ -8302,8 +8302,9 @@ public static class Interpreter
                 && Resolver.Objects(sacrificed with { Quantifier = Quantifier.All, Count = null }, ctx).Count(id => ctx.Game.State.Object(id) is { Zone: Zone.Battlefield } it && givers.Contains(it.Controller)) >= many.Value)
         // "You may remove two +1/+1 counters from {this}. If you do, …" (Verazol) with one there, "tap two untapped creatures you control"
         // (Raff) with one, "discard two cards" (Thrilling Discovery) with one in hand: the same.
-        && (effect is not RemoveCounters { Objects: Self, Counters: { Kind: { } counter, Count: Fixed { Value: > 1 } counters } }
-            || ctx.Source is { } holding && ctx.Game.State.Object(holding) is { } holder && holder.CountersOf(counter) >= counters.Value)
+        // (So "remove that many reprieve counters" (Magnanimous Magistrate): with three left, a creature of mana value 4 stays dead.)
+        && (effect is not RemoveCounters { Objects: Self, Counters: { Kind: { } counter, Count: Fixed { Value: > 1 } or Special { Kind: "ThatMany" } } counters }
+            || Quantities.Evaluate(counters.Count, ctx) is var asMany && ctx.Source is { } holding && ctx.Game.State.Object(holding) is { } holder && holder.CountersOf(counter) >= (asMany ?? 1))
         && (effect is not Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } tapped, UpTo: false } tapping }
             || Resolver.Objects(tapping with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= tapped.Value)
         && (effect is not Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: > 1 } discarded, Filter: null, UpTo: false }
