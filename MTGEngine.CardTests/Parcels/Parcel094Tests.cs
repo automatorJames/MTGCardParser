@@ -523,7 +523,7 @@ public sealed class Parcel094Tests : CardPlay
         Put(game, "Midnight Scavengers // Chittering Host");
         Go(game, Step.BeginCombat);
         var host = Assert.Single(game.State.Battlefield, x => Now(game, x.Id).Subtypes.Contains("Eldrazi")).Id;
-        Assert.Equal(("5/6 Black Creature Eldrazi Horror", "5/6 Haste,Menace; 3/2 Menace; 2/2"), (Looks(game, host), Is(game, host, mine, foe)));
+        Assert.Equal(("5/6 Colorless Creature Eldrazi Horror", "5/6 Haste,Menace; 3/2 Menace; 2/2"), (Looks(game, host), Is(game, host, mine, foe)));
         Assert.Equal((0, 0), (On(game, "Graf Rats"), On(game, "Midnight Scavengers")));
         Combat(game, Step.DeclareAttackers, [host]);
         Assert.Equal("", Blocks(game, (foe, host)));
