@@ -5761,6 +5761,18 @@ public static class Interpreter
                 // lost this way": the amount as it is now.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is AmountThisWay { Kind: "ManaLost" }))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is AmountThisWay { Kind: "ManaLost" } ? new Fixed(ctx.LastAmount) : node);
+                // "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value" (Mana Drain):
+                // as it is on the stack, its x as chosen, whether it was countered or can't be and will have resolved by then.
+                if (delayed.When is PhaseEvent && subject is { IsObject: true } && subject.Value.Object.Value is var drained
+                    && (state.Object(drained) is { Zone: Zone.Stack } uncountered ? uncountered : game.State.LastOnStackOf(drained)) is { } spellItIs
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfThatSpell))
+                {
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfThatSpell(node) ? new Fixed(spellItIs.ManaValue) : node);
+                    // (Fixed as a number, it's about the spell no more, and doesn't go as that resolves.)
+                    if (!MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<Reference>().Any())
+                        subject = null;
+                }
+                static bool OfThatSpell(IrNode node) => node is CharacteristicOf { Characteristic: "ManaValue", Of: Reference { Binding: null, Text: "ThatSpell" or "that spell" } };
                 // "Return that card and the sacrificed card to the battlefield … at the beginning of your next upkeep" (Rescue from the Underworld): the one sacrificed for this spell.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
                 {
