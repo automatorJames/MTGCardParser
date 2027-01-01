@@ -3042,7 +3042,7 @@ public static class Interpreter
                     // "Return this artifact to its owner's hand at the beginning of the next end step" (Rakalite), "return this creature to its
                     // owner's hand", of one that has died since: another object (400.7). An aura is found in the graveyard it followed what it
                     // enchanted to ("when enchanted creature dies, return this card to its owner's hand": 400.7f), also once the same ability has brought that back (Journey to Eternity).
-                    if (change.Objects is Self && SourceLeftSince(game, state, id)
+                    if ((change.Objects is Self || ObjectsOnceMore.ThisCard(change.Objects)) && SourceLeftSince(game, state, id)
                         && !(obj is { Zone: Zone.Graveyard, Card.IsAura: true } && ctx.TriggerSubject is { IsObject: true } dead
                             && (state.Object(dead.Object.Value) is not { Zone: Zone.Battlefield } || game.MovedWhileResolving(dead.Object.Value))))
                         continue;
