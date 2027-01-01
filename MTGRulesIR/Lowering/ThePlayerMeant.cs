@@ -14,7 +14,8 @@ namespace MTGRulesIR.Lowering;
 /// "Cast this spell only during an opponent's turn. Tap target creature that player controls" (Delirium): the player whose turn it is.
 /// So too "whenever you cast your first spell during each opponent's turn, look at the top card of that player's library" (Blightwing Bandit).
 /// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
-/// (Biomantic Mastery): not the same one twice.
+/// (Biomantic Mastery): not the same one twice. "Each opponent discards a card, loses 2 life, and exiles the top three cards of their library"
+/// (Malboro): each opponent's library.
 /// </summary>
 public static class ThePlayerMeant
 {
@@ -46,6 +47,7 @@ public static class ThePlayerMeant
                 UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You } } given } cost } payment } unless when defending =>
                     unless with { Payment = payment with { Cost = cost with { Action = given with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) } } } },
                 Sequence { Steps: { } steps } sequence when Poisoned(steps) is { } mended => sequence with { Steps = mended },
+                Sequence { Steps: { } steps } sequence when OfEachLibrary(steps) is { } mended => sequence with { Steps = mended },
                 _ => node,
             });
         }).ToList();
@@ -64,6 +66,16 @@ public static class ThePlayerMeant
 
     static PlayerSelector Enchanted(Ability ability) =>
         (ability as TriggeredAbility)?.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EnchantedPlayer } whose } ? whose with { Binding = null } : null;
+
+    static List<Effect> OfEachLibrary(IReadOnlyList<Effect> steps)
+    {
+        List<Effect> mended = null;
+        for (var i = 1; i < steps.Count; i++)
+            if (steps[i] is Exile { Objects: ObjectSelector { Filter: { Zone: { Zone: "Library", Owner: PlayerSelector { Kind: PlayerKind.ThatPlayer } } library } filter } top } exile
+                && steps[i - 1] is LoseLife { Player: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.EachPlayer } each })
+                (mended ??= [.. steps])[i] = exile with { Objects = top with { Filter = filter with { Zone = library with { Owner = each } } } };
+        return mended;
+    }
 
     static List<Effect> Poisoned(IReadOnlyList<Effect> steps)
     {
