@@ -599,11 +599,16 @@ public sealed record GameState(
     /// <summary>Emblems: objects in the command zone, whose abilities work from there.</summary>
     public IEnumerable<GameObject> Emblems => Lists.Emblems;
 
+    /// <summary>Whether a permanent's card has one be a copy for as long as it says so (Metamorphic Alteration).</summary>
+    public bool CopiesStand => Lists.CopiesStand;
+
     /// <summary>The permanents and emblems in order, worked out once for the same objects: they're asked for at every turn.</summary>
     sealed class ObjectLists(ObjectMap objects)
     {
         public readonly ObjectMap Of = objects;
         IReadOnlyList<GameObject> _battlefield, _emblems;
+        bool? _copiesStand;
+        public bool CopiesStand => _copiesStand ??= Battlefield.Any(x => CardFacts.Of(x.Card).MakesCopies);
         public IReadOnlyList<GameObject> Battlefield => _battlefield ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
         public IReadOnlyList<GameObject> Emblems => _emblems ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
     }

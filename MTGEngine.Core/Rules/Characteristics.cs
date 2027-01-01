@@ -1114,7 +1114,7 @@ public sealed record Characteristics(
     /// </summary>
     public static GameObject AsCopied(GameState state, GameObject obj)
     {
-        if (_copying || obj is not { Zone: Zone.Battlefield, FaceDown: false } || !state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: BecomeCopy { Verb: "Becomes", Duration: null } })))
+        if (_copying || obj is not { Zone: Zone.Battlefield, FaceDown: false } || !state.CopiesStand)
             return obj;
         _copying = true;
         try

@@ -25,6 +25,9 @@ sealed class CardFacts
     /// <summary>It changes color words in the text of others.</summary>
     public readonly bool ChangesWords;
 
+    /// <summary>It has a permanent be a copy of something for as long as it says so (Characteristics.AsCopied).</summary>
+    public readonly bool MakesCopies;
+
     /// <summary>It lets life be paid for mana in others' costs (Game.OfferOf).</summary>
     public readonly bool TakesLifeForMana;
 
@@ -65,6 +68,7 @@ sealed class CardFacts
         Leveled = card.Abilities.Any(x => x is ReplacementAbility replacement && Levels.GateOf(replacement) is not null);
         GivesNames = Game.NamesGiven(card.Abilities).Any();
         ChangesWords = statics.Any(x => x.Effect is ColorWordsBecomeChosen);
+        MakesCopies = statics.Any(x => x.Effect is BecomeCopy { Verb: "Becomes", Duration: null });
         TakesLifeForMana = Game.OffersLifeForMana(card);
         TakesNoMana = statics.Any(x => x.Effect is NoManaToCast);
         OnlyFrom = statics.Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector;
