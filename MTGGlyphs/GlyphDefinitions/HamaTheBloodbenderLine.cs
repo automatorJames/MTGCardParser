@@ -26,7 +26,7 @@ public class HamaTheBloodbenderLine : Glyph, ICardSpecific
                 new Ir.PlayCard(
                     You,
                     new Ir.Reference("#5", "the exiled card"),
-                    ByPaying: new Ir.PayMana(["{x}"]),
+                    ByPaying: new Ir.KeywordCost(new("Waterbend", Cost: new Ir.PayMana(["{x}"]))),
                     Duration: new Ir.While(new Ir.Controls(You, ThisCard)),
                     If: new Ir.ItsPhase(new("Turn", Whose: You))),
                 "X",

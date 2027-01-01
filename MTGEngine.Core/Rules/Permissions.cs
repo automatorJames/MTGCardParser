@@ -35,6 +35,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
 
     /// <summary>Which of the grants in force a "one of those cards" is of: a card played under it ends that grant alone.</summary>
     public int Grant { get; init; }
+
+    /// <summary>"By waterbending {x} rather than paying its mana cost" (Hama, the Bloodbender): the cost is one that artifacts and creatures tapped help pay.</summary>
+    public bool Waterbent { get; init; }
 }
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
@@ -77,7 +80,7 @@ public sealed partial class Game
     void CastNowForCosts(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, SpellRider rider, bool oneOf)
     {
         PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, AnyMana: CastingNowAnyMana, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-            ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider);
+            ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider) { Waterbent = Waterbends(play.ByPaying) };
         bool CastableAs(GameObject face) => face is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } && !Forbidden(player, face)
             && TargetsAvailable(SpellSlots(face.Card), player, face.Id) && ModesAvailable(face.Card, player, face.Id) && CanAffordToCast(face, player, For(face));
         // A modal card's back, an adventure, a split card's other half or a room's second door is cast as well as the front (712.11b, 715.3, 709.3).
@@ -225,7 +228,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self, Grant = grant }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self, Grant = grant, Waterbent = Waterbends(play.ByPaying) }));
     }
 
     /// <summary>
@@ -330,6 +333,7 @@ public sealed partial class Game
         cost switch
         {
             PayMana { Symbols: var symbols } => ManaCost.Parse(string.Concat(symbols)),
+            KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana bent } } => InsteadOfManaCost(bent),
             ActionCost => ManaCost.Free,
             _ => null,
         };
@@ -340,7 +344,7 @@ public sealed partial class Game
     static ManaCost SuspendCostInstead(Cost cost, GameObject obj) => PaysSuspend(cost) && SuspendKeyword(obj.Card) is { } keyword ? SuspendCost(keyword) : null;
 
     /// <summary>The "rather than paying its mana cost" costs <see cref="GrantPlay"/> carries out.</summary>
-    public static bool PaidInstead(Cost cost) => LifeForMana(cost) || PaysSuspend(cost) || cost is PayMana || cost is ActionCost { Action: Discard { Count: Fixed, AtRandom: false, UpTo: false } };
+    public static bool PaidInstead(Cost cost) => LifeForMana(cost) || PaysSuspend(cost) || Waterbends(cost) || cost is PayMana || cost is ActionCost { Action: Discard { Count: Fixed, AtRandom: false, UpTo: false } };
 
     /// <summary>
     /// "You may cast spells from your hand without paying their mana costs" (Omniscience), "you may cast dragon spells without paying

@@ -45,6 +45,9 @@ public sealed partial class Game
     /// <summary>A spell cast paying its optional waterbend cost.</summary>
     internal const string WaterbentOption = "Waterbent";
 
+    /// <summary>A spell cast "by waterbending {x} rather than paying its mana cost" (Hama, the Bloodbender), with how much that is: what tapped artifacts and creatures may pay of it.</summary>
+    internal const string WaterbentInstead = "WaterbentInstead:";
+
     HashSet<string> FloatingManaFrom(PlayerId player) =>
         State.Player(player).Pool.IsEmpty ? [] : _floatingManaKinds.Where(x => x.Player == player).Select(x => x.Kind).ToHashSet();
 
@@ -89,7 +92,7 @@ public sealed partial class Game
     /// with its optional waterbend cost, which artifacts and creatures tapped help pay (ManaPayment.WaterbendIn).
     /// </summary>
     static GameObject PaidAs(GameObject spell, IEnumerable<string> options) =>
-        options.Where(x => x is "Kicked" or WaterbentOption).ToList() is { Count: > 0 } paid ? spell with { CastWith = (spell.CastWith ?? ImmutableHashSet<string>.Empty).Union(paid) } : spell;
+        options.Where(x => x is "Kicked" or WaterbentOption || x.StartsWith(WaterbentInstead, StringComparison.Ordinal)).ToList() is { Count: > 0 } paid ? spell with { CastWith = (spell.CastWith ?? ImmutableHashSet<string>.Empty).Union(paid) } : spell;
 
     static bool Waterbends(Cost cost) => cost is KeywordCost { Keyword.Keyword: "Waterbend" } or ActionCost { Action: KeywordAction { Actions: [{ Keyword: "Waterbend" }] } };
 
@@ -247,6 +250,8 @@ public sealed partial class Game
             {
                 mana = instead;
                 options.Add("Alternative");
+                if (permission.Waterbent)
+                    options.Add($"{WaterbentInstead}{instead.ManaValue}");
             }
             if (permission.AnyMana)
                 mana = AsGeneric(mana);
@@ -787,7 +792,7 @@ public sealed partial class Game
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
         KeepGivenAsCast(id, given, player, options.ToImmutable());
         // "Whenever you waterbend": the waterbend cost paid as it was cast.
-        if (options.Contains(WaterbentOption))
+        if (options.Any(x => x == WaterbentOption || x.StartsWith(WaterbentInstead, StringComparison.Ordinal)))
             Emit(new KeywordActionTaken("Waterbend", player, id));
         if (paidForCounters > 0 && State.Object(id) is { Zone: Zone.Stack } counted)
             Emit(new EntryRiderAdded(new EntryRider(id, counted.ZoneChangeCount, [new PutCounters(null, new CounterSpec("+1/+1", new Fixed(paidForCounters), Additional: true))])));
@@ -835,6 +840,8 @@ public sealed partial class Game
     bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission, ManaCost mode)
     {
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
+        if (permission is { Waterbent: true, Cost: { } bent })
+            obj = PaidAs(obj, [$"{WaterbentInstead}{bent.ManaValue}"]);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
         // "A spell cast this way costs {2} more to cast": paid with the rest of its mana.

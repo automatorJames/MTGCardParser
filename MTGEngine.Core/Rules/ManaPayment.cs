@@ -899,7 +899,7 @@ public static class ManaPayment
     /// <summary>
     /// How much of what is paid for is a waterbend cost, which tapped artifacts and creatures help pay: all of an ability's mana,
     /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says ("you may waterbend {6}", where it does), or the X
-    /// it is cast for.
+    /// it is cast for; and all of what it is cast for "by waterbending {x} rather than paying its mana cost".
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
@@ -908,7 +908,8 @@ public static class ManaPayment
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
         return purpose?.Spell is { } spell && CardFacts.Of(spell.Card) is var facts
-            ? facts.Waterbent + facts.WaterbentX * purpose.X + (spell.CastWith?.Contains(Game.WaterbentOption) == true ? facts.MayWaterbend : 0) : 0;
+            ? facts.Waterbent + facts.WaterbentX * purpose.X + (spell.CastWith?.Contains(Game.WaterbentOption) == true ? facts.MayWaterbend : 0)
+                + (spell.CastWith?.FirstOrDefault(x => x.StartsWith(Game.WaterbentInstead, StringComparison.Ordinal)) is { } instead ? int.Parse(instead.AsSpan(Game.WaterbentInstead.Length)) : 0) : 0;
     }
 
     static IEnumerable<PayMana> Bent(Cost cost) => cost switch
