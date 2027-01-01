@@ -271,6 +271,13 @@ public static partial class Triggers
                     continue;
                 if (ability.Trigger is CombatEncounterEvent encounter)
                 {
+                    // "… blocks or becomes blocked by one or more creatures" (Godsend): once, however many; "those creatures" are all of them.
+                    if (encounter.Other is ObjectSelector { Count: Special { Kind: "OneOrMore" } })
+                    {
+                        foreach (var met in Encounters(encounter, evt, source, after).GroupBy(x => x.Subject))
+                            yield return new PendingTrigger(source, ability, met.First().Other, source.Controller, AbilityIndex: index, Bound: met.Key) { Group = [.. met.Select(x => x.Other)] };
+                        continue;
+                    }
                     foreach (var (other, subject) in Encounters(encounter, evt, source, after))
                         yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index, Bound: subject);
                 }

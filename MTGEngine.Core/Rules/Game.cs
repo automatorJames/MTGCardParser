@@ -5609,7 +5609,10 @@ public sealed partial class Game
                     if (met.Subject is ObjectSelector { Binding: { } metSubject })
                         bindings = bindings.SetItem(metSubject, [TargetRef.Of(encountering)]);
                     if (met.Other is ObjectSelector { Binding: { } metOther } && trigger.Subject is { } theOther)
-                        bindings = bindings.SetItem(metOther, [theOther]);
+                        bindings = bindings.SetItem(metOther, trigger.Group is { Count: > 0 } allMet ? allMet : [theOther]);
+                    // "… by one or more creatures, you may exile one of those creatures" (Godsend): of all of them.
+                    if (trigger.Group is { Count: > 0 } those)
+                        bindings = bindings.SetItem(EffectContext.EventObjects, those);
                 }
                 // "At the beginning of each player's upkeep, that player chooses target player …. The first player may …": the
                 // player whose step it is stays who the step's binding names, whatever the steps between act on.
