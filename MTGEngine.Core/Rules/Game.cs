@@ -4995,8 +4995,6 @@ public sealed partial class Game
                 changed = true;
             if (PairSoulbond())
                 changed = true;
-            if (AnnihilateCounters())
-                changed = true;
 
             // The game ended as an effect had a player win or lose it (104.1): what would have the other lose too comes too late
             // ("draw seven cards. Then if your library has no cards in it, you win the game").
@@ -5135,6 +5133,10 @@ public sealed partial class Game
                 }
             }
             _diesTogether = null;
+
+            // At the same time as the deaths above (704.3): what died had its counters of both kinds (Vastwood Hydra, undying).
+            if (AnnihilateCounters())
+                changed = true;
 
             foreach (var token in State.All.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
             {
