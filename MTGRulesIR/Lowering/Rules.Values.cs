@@ -51,6 +51,9 @@ public sealed partial class Lowerer
             return g.Count?.GetResolvedValue() switch
             {
                 null => new CountCondition(cards, Comparison.GreaterOrEqual, new Fixed(1)),
+                // "In a single graveyard" (Swimmer in Nightmares): the fullest of them, not all together.
+                G.AtLeastCount atLeast when ctx.TextOf(g)?.Contains("in a single graveyard", StringComparison.OrdinalIgnoreCase) == true =>
+                    new CompareCount(new MostInCommon(cards, "Owner"), Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
                 G.AtLeastCount atLeast => new CountCondition(cards, Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
                 // "there are at least three zombie creature cards in your graveyard".
                 G.AtLeastQuantity atLeast => new CountCondition(cards, Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
