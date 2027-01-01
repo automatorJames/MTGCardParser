@@ -534,6 +534,9 @@ public sealed record CardDefinition(
         // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
         // (Under a flavor word too, "cold breath — {2}, {t}: …": the recursive Unlabeled below.)
         GrantedNames.Note(lines, abilities, Named);
+        // A spacecraft's or planet's "12+ | {g}, {t}: add {g} for each creature you control": the ability beside the number.
+        lines = [.. lines.Select(x => x.Abilities is [StationThresholdRow { Ability: ActivatedAbility beside }, ..] && x.Text?.IndexOf('|') is > 0 and var bar
+            ? x with { Abilities = [beside, .. x.Abilities.Skip(1)], Text = x.Text[(bar + 1)..].Trim() } : x)];
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
