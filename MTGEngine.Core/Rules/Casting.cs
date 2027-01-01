@@ -1886,6 +1886,10 @@ public sealed partial class Game
             cost = OnlyIn(cost, kept);
         if (SpendsAsAny(player, spell, activating) is { } anyType)
             return AsAnyColor(cost, anyType);
+        // "You may spend colorless mana as though it were mana of any color to cast that spell" (Abstruse Appropriation): each colored symbol
+        // takes its color or colorless mana, what is in the pool already as well as what is tapped for it.
+        if (spell is not null && State.PermissionList.Any(x => x.ColorlessAsAny && x.Card == spell.Id && x.Player == player))
+            cost = cost with { OrColorless = [.. cost.Colored.SelectMany(x => Enumerable.Repeat(x.Key, x.Value))] };
         var subs = ColorSubstitutions(player, spell, activating).ToList();
         if (subs.Count == 0)
             return cost;
