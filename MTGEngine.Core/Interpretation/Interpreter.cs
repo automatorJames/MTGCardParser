@@ -4713,6 +4713,18 @@ public static class Interpreter
             case MayPlayFrom { From.Zone: "OutsideTheGame" }:
                 return ctx;
 
+            case MayPlayFrom { AsThoughYours: true }:
+                if (ctx.Source is { } trance)
+                    game.PlayFromTheirGraveyardsAsYours(trance, ctx.Controller);
+                return ctx;
+
+            // "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): also what comes there, or counts as there
+            // (Game.TheirGraveyards), later in the turn, so a rule held for it.
+            case MayPlayFrom { Among: null, Free: false, Using: null, OnePerPermanentType: null, Player: PlayerSelector { Kind: PlayerKind.You }, From: { Zone: nameof(Zone.Graveyard), Position: null, Owner: PlayerSelector { Kind: PlayerKind.You } },
+                Duration: ThisTurn or UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } } } buried when ctx.Source is { } opening && buried.Plays.All(x => x.What is ObjectSelector { Quantifier: Quantifier.All }):
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(opening, 0, 0, [], state.Turn, Abilities: [new StaticAbility(buried with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             case MayPlayFrom from when PlaysFromHandled(from):
                 return PlayFrom(from, null, ctx);
 

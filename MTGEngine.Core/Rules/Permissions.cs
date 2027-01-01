@@ -538,7 +538,7 @@ public sealed partial class Game
     /// <summary>The ways <paramref name="obj"/>, in its owner's graveyard, could be cast for a keyword's cost its own ability lets it be cast for from there.</summary>
     IEnumerable<LegalAction> GraveyardKeywordActions(GameObject obj, PlayerId player, bool sorcerySpeed)
     {
-        if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || Characteristics.Of(State, obj).LostAbilities || !(sorcerySpeed || obj.Card.Keywords.Contains("Flash")) || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
+        if (!AsInGraveyardOf(player, obj) || Forbidden(player, obj) || Characteristics.Of(State, obj).LostAbilities || !(sorcerySpeed || obj.Card.Keywords.Contains("Flash")) || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
         foreach (var keyword in obj.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect is MayPlayFrom own ? GraveyardKeyword(own) : null).Where(x => x is not null).Distinct().ToList())
             foreach (var cast in KeywordCastActions(obj, player).OfType<CastSpell>())
@@ -570,8 +570,9 @@ public sealed partial class Game
     /// "for as long as it remains exiled").
     /// </summary>
     public static bool PlayFromGranted(MayPlayFrom from) =>
-        // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets), "… from other players' graveyards
-        // this turn" (Shaman's Trance): the cards there as the effect resolves.
+        // "… from other players' graveyards this turn as though those cards were in your graveyard" (Shaman's Trance, TheirGraveyards).
+        from is { AsThoughYours: true, Player: PlayerSelector { Kind: PlayerKind.You }, Duration: ThisTurn, From.Zone: nameof(Zone.Graveyard), Using: null, Free: false } ||
+        // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets): the cards there as the effect resolves.
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Using: null, Duration: ThisTurn, From.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard),
             Among: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone: { Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard), Owner: Reference or PlayerSelector { Kind: not PlayerKind.You } } amongZone }, Plays.Count: > 0 }
             && amongZone.Zone == from.From.Zone && from.Plays.All(x => x.What is ObjectSelector) ||
@@ -714,7 +715,7 @@ public sealed partial class Game
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
                 // "From the top of your graveyard": only the card on top.
                 var onTop = zone == Zone.Graveyard && elsewhere.From.Position == "Top" ? State.Player(player).Graveyard.LastOrDefault() : (ObjectId?)null;
-                foreach (var card in State.All.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
+                foreach (var card in State.All.Where(x => x.Zone == zone && !x.FaceDown && (!yours || AsInGraveyardOf(player, x)) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     // "A permanent spell of each permanent type": one spell cast as each type a turn (Muldrotha).
                     // ("From among cards you own in exile with croak counters on them": only those of the cards there, Grolnok.)
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id))
@@ -749,7 +750,7 @@ public sealed partial class Game
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, playExiled.Free, AnyMana: anyMana), card);
             }
 
-        foreach (var obj in State.All.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
+        foreach (var obj in State.All.Where(x => (x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile || AsInGraveyardOf(player, x)) && !x.FaceDown).ToList())
             // (Granted ones as their card would have them: Kethis, the Hidden Hand's "each legendary card in your graveyard gains
             // 'you may play this card from your graveyard'" is held as said, and Mox Amber in the graveyard wasn't offered.)
             foreach (var ability in obj.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).Select(CardDefinition.AsGranted)).OfType<StaticAbility>())

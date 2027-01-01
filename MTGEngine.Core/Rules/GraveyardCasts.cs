@@ -128,7 +128,7 @@ public sealed partial class Game
     /// <summary>The ways <paramref name="obj"/> in the graveyard could be cast by escape or retrace now.</summary>
     IEnumerable<LegalAction> GraveyardCastActions(GameObject obj, PlayerId player, bool sorcerySpeed)
     {
-        if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
+        if (!AsInGraveyardOf(player, obj) || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
             || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
         // "Mayhem (You may play this card from your graveyard if you discarded it this turn)" on a land (Oscorp Industries): played, not cast.

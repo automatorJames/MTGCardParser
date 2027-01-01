@@ -1809,10 +1809,11 @@ public sealed partial class Game
 
         // Abilities that work from the hand or graveyard (cycling, unearth), and flashback; and from exile, "activate only if this card is suspended".
         var fromExile = playerState.ZoneList(Zone.Exile).Where(id => state.Object(id)?.Card.Abilities.Any(x => x is ZoneAbility { Zone: Zone.Exile }) == true);
-        foreach (var obj in playerState.Hand.Concat(playerState.Graveyard).Concat(fromExile).Select(state.Object).Where(x => x is not null).ToList())
+        foreach (var obj in playerState.Hand.Concat(playerState.Graveyard).Concat(fromExile).Concat(TheirGraveyards(player)).Select(state.Object).Where(x => x is not null).ToList())
         {
             // The card's own, and after them those a permanent gives it there ("each creature card in your graveyard has unearth {2}{b}").
-            var abilities = Characteristics.AbilitiesOf(state, obj);
+            // (Of a card in another's graveyard only the casting is offered, TheirGraveyards.)
+            var abilities = obj.Zone == Zone.Graveyard && obj.Owner != player ? [] : Characteristics.AbilitiesOf(state, obj);
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not ZoneAbility zoned || zoned.Zone != obj.Zone)

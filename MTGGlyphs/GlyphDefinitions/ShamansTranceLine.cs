@@ -7,7 +7,7 @@ public class ShamansTranceLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["other players can't play lands or cast spells from their graveyards this turn. you may play lands and cast spells from other players' graveyards this turn as though those cards were in your graveyard"];
 
-    // Their graveyards closed to them and open to you this turn.
+    // Their graveyards closed to them this turn, and to you as your own is: for cards with flashback, or all of them under Yawgmoth's Will.
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.CantPlay(
@@ -26,8 +26,5 @@ public class ShamansTranceLine : Glyph, ICardSpecific
                     new("Play", new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Land]))),
                     new("Cast", new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Spell])))],
                 new("Graveyard", Player(Ir.PlayerKind.YourOpponents)),
-                Duration: new Ir.ThisTurn(),
-                Among: new Ir.ObjectSelector(
-                    Ir.Quantifier.All,
-                    new([Ir.ObjectKind.Card], Zone: new("Graveyard", Player(Ir.PlayerKind.YourOpponents)))))));
+                Duration: new Ir.ThisTurn()) { AsThoughYours = true }));
 }

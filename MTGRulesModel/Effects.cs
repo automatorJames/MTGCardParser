@@ -621,7 +621,11 @@ public sealed record CantBeRegenerated(Selector Objects, Duration Duration = nul
 public sealed record RevealUntil(Selector Player, string Verb, ZoneRef Library, Event Until, Quantity AtMost = null) : Effect;
 
 /// <summary>A standing permission to play cards from somewhere other than the hand, or from among particular cards ("from among those cards").</summary>
-public sealed record MayPlayFrom(Selector Player, IReadOnlyList<Playable> Plays, ZoneRef From, bool Free = false, Cost Using = null, Duration Duration = null, Selector Among = null, bool? OnePerPermanentType = null) : Effect;
+public sealed record MayPlayFrom(Selector Player, IReadOnlyList<Playable> Plays, ZoneRef From, bool Free = false, Cost Using = null, Duration Duration = null, Selector Among = null, bool? OnePerPermanentType = null) : Effect
+{
+    /// <summary>"… from other players' graveyards as though those cards were in your graveyard": only what could be played from your own, by a permission or ability that says so.</summary>
+    public bool? AsThoughYours { get; init; }
+}
 
 /// <summary>The alternative to a preceding condition or choice: "otherwise, …".</summary>
 public sealed record Otherwise(Effect Effect) : Effect;

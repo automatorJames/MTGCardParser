@@ -5,7 +5,7 @@ namespace MTGEngine.Tests;
 
 /// <summary>
 /// Engine round six hundred and twenty-four (override batch 512): Shaman's Trance - this turn, other players can't play lands or cast
-/// spells from their graveyards, and you may play lands and cast spells from their graveyards.
+/// spells from their graveyards, and you may play lands and cast spells from their graveyards as though those cards were in yours: with flashback, not for that alone.
 /// </summary>
 public sealed class EngineRoundSixHundredTwentyFourTests
 {
@@ -89,7 +89,10 @@ public sealed class EngineRoundSixHundredTwentyFourTests
         for (var i = 0; i < 2; i++)
             Put(game, Cards.Basic("Forest"), 0);
         for (var i = 0; i < 3; i++)
+        {
+            Put(game, Cards.Basic("Island"), 0);
             Put(game, Cards.Basic("Island"), 1);
+        }
         var grizzly = Put(game, Creature("Grizzly", "{1}{G}", 2, 2), 1, Zone.Graveyard);
         var forest = Put(game, Cards.Basic("Forest"), 1, Zone.Graveyard);
         var twice = Put(game, Cards.Named("Think Twice"), 1, Zone.Graveyard);
@@ -103,16 +106,16 @@ public sealed class EngineRoundSixHundredTwentyFourTests
     }
 
     [Fact]
-    public void TheirGraveyardIsYours()
+    public void TheirGraveyardIsAsYours()
     {
-        var (game, grizzly, forest, _) = Ready();
+        var (game, grizzly, forest, twice) = Ready();
+        var hand = game.State.Player(P0).Hand.Count;
 
-        game.Take(game.LegalActions(P0).OfType<PlayLand>().First(x => x.Card == forest), P0);
-        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == grizzly), P0);
-        Settle(game);
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<PlayLand>(), x => x.Card == forest);
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == grizzly);
+        Cast(game, twice);
 
-        Assert.Equal((Zone.Battlefield, P0), (game.State.Object(forest).Zone, game.State.Object(forest).Controller));
-        Assert.Equal((Zone.Battlefield, P0), (game.State.Object(grizzly).Zone, game.State.Object(grizzly).Controller));
+        Assert.Equal((Zone.Exile, hand + 1), (game.State.Object(twice).Zone, game.State.Player(P0).Hand.Count));
     }
 
     [Fact]

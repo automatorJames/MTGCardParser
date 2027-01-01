@@ -1013,11 +1013,11 @@ public sealed class HandWrittenLinesTests3
     {
         var game = Start();
         var mine = Put(game, "Think Twice", P0, Zone.Graveyard); var theirs = Put(game, "Think Twice", P1, Zone.Graveyard); var bolt = Put(game, "Lightning Bolt", P1, Zone.Graveyard);
-        Assert.Equal((true, true, false), (CanCast(game, mine), CanCast(game, theirs, P1), CanCast(game, bolt)));
+        Assert.Equal((true, true, false, false), (CanCast(game, mine), CanCast(game, theirs, P1), CanCast(game, theirs), CanCast(game, bolt)));
         Cast(game, "Shaman's Trance");
-        Assert.Equal((true, false, true), (CanCast(game, mine), CanCast(game, theirs, P1), CanCast(game, bolt)));
+        Assert.Equal((true, false, true, false), (CanCast(game, mine), CanCast(game, theirs, P1), CanCast(game, theirs), CanCast(game, bolt)));
         Next(game, P1);
-        Assert.Equal((true, false), (CanCast(game, theirs, P1), CanCast(game, bolt)));
+        Assert.Equal((true, false), (CanCast(game, theirs, P1), CanCast(game, theirs)));
     }
 
     [Fact]
