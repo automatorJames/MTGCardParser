@@ -291,8 +291,9 @@ public sealed partial class Game
                 return (null, union);
             case ObjectSelector { Quantifier: Quantifier.Any } any when choose:
             {
+                // (The source of an ability on the stack may have left since (609.7a): Mogg Fanatic, sacrificed for it.)
                 var candidates = State.All
-                    .Where(x => x.Zone is Zone.Battlefield or Zone.Stack && Filters.Matches(State, any.Filter with { Zone = null }, x with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
+                    .Where(x => (x.Zone is Zone.Battlefield or Zone.Stack || State.Stack.Any(item => item.Source == x.Id)) && Filters.Matches(State, any.Filter with { Zone = null }, x with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                 if (candidates.Count == 0)
                     return ([], null);
