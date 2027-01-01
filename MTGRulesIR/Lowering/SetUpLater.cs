@@ -24,7 +24,7 @@ public static class SetUpLater
         var result = new List<Ability>();
         foreach (var ability in abilities)
         {
-            if (ability is not TriggeredAbility { If: null, Trigger: { } trigger, Effect: { } effect } || !(SetsUp(trigger) || OfTheTurn(trigger, result.LastOrDefault())))
+            if (ability is not TriggeredAbility { If: null, Trigger: { } trigger, Effect: { } effect } || !(SetsUp(trigger) || OfTheTurn(trigger, result.LastOrDefault()) || OfWhatItTook(trigger, effect, result.LastOrDefault())))
                 result.Add(ability);
             else if (result.Count > 0 && Joined(result[^1], trigger, effect) is { } joined)
                 result[^1] = joined;
@@ -46,6 +46,12 @@ public static class SetUpLater
     static bool OfTheTurn(Event trigger, Ability before) =>
         trigger is ObjectEvent { Only: "ThisTurn", Subject: Self or ObjectSelector { Quantifier: Quantifier.Any } }
         && before is (ActivatedAbility or TriggeredAbility or LoyaltyAbility or ChapterAbility or LabeledAbility);
+
+    /// <summary>"Gain control of target creature for as long as …. When Merieke leaves the battlefield or becomes untapped, destroy that creature" (Merieke Ri Berit): the one that activation took, whatever a later one takes.</summary>
+    static bool OfWhatItTook(Event trigger, Effect effect, Ability before) =>
+        trigger is ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield", "BecomesUntapped"] }
+        && before is ActivatedAbility { Effect: GainControl { Objects: ObjectSelector { Quantifier: Quantifier.Target, Binding: { } taken } } }
+        && NodeWalker.Nodes(effect).Any(x => x is Reference { Binding: { } said } && said == taken);
 
     /// <summary>The ability before with the trigger set up as its last step; null where it has no effect to set it up.</summary>
     static Ability Joined(Ability before, Event trigger, Effect effect)
