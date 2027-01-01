@@ -7799,9 +7799,9 @@ public static class Interpreter
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             // "Only the chosen creatures can attack during that combat phase": the next to begin, or this one.
             // "It can't be blocked this combat": this one, or the next to begin, and no further combat of the turn.
-            UntilPhase { Phase.Phase: "EndOfNextCombat" } or ThisTurn { Period: "Combat" } => temporary with { While = new DuringCombatNumber(Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1)), WhileSource = ctx.Source, WhileController = ctx.Controller },
-            // "Until end of combat": in force while the turn is in its combat steps, and gone with the turn.
-            UntilPhase { Phase.Phase: "EndOfCombatStep" } => temporary with { While = new DuringCombat(), WhileSource = ctx.Source, WhileController = ctx.Controller },
+            UntilPhase { Phase.Phase: "EndOfNextCombat" } or ThisTurn { Period: "Combat" }
+                // "Until end of combat" (Murk Dwellers): the same, gone with that combat and not back in another of the turn.
+                or UntilPhase { Phase.Phase: "EndOfCombatStep" } => temporary with { While = new DuringCombatNumber(Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1)), WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
     }
