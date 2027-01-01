@@ -16,6 +16,7 @@ namespace MTGRulesIR.Lowering;
 /// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
 /// (Biomantic Mastery): not the same one twice. "Each opponent discards a card, loses 2 life, and exiles the top three cards of their library"
 /// (Malboro): each opponent's library.
+/// "At the beginning of your upkeep, enchanted permanent's controller sacrifices a nonland permanent …, then that player loses 1 life" (Strangling Grasp): who sacrificed.
 /// </summary>
 public static class ThePlayerMeant
 {
@@ -46,6 +47,8 @@ public static class ThePlayerMeant
                     does with { Effect = (Effect)SelfReferenceRepair.Rewrite(done, x => x is ChosenBy { Player: PlayerSelector { Kind: PlayerKind.ThatPlayer } } ? new ChosenBy(attacker) : x) },
                 UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You } } given } cost } payment } unless when defending =>
                     unless with { Payment = payment with { Cost = cost with { Action = given with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) } } } },
+                Sequence { Steps: [Sacrifice { Player: PlayerSelector { Kind: PlayerKind.ControllerOf } whose } given, LoseLife { Player: Reference { Binding: null, Text: "that player" } } lose] } =>
+                    new PlayerDoes(whose, new Sequence([given with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }, lose with { Player = new PlayerSelector(PlayerKind.ThatPlayer) }])),
                 Sequence { Steps: { } steps } sequence when Poisoned(steps) is { } mended => sequence with { Steps = mended },
                 Sequence { Steps: { } steps } sequence when OfEachLibrary(steps) is { } mended => sequence with { Steps = mended },
                 _ => node,
