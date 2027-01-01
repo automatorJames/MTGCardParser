@@ -160,6 +160,12 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>What an object is as it has become what its own "as this creature enters, it becomes your choice of …" gives; null where <paramref name="shape"/> isn't from there.</summary>
+    internal static CardDefinition ShapedAsItEnters(GameObject obj, Animate shape) =>
+        shape.Duration is null && obj.Zone == Zone.Battlefield
+            && obj.Card.Abilities.Any(x => x is ReplacementAbility { Effect: AsEventHappens } own && MTGRulesIR.Lowering.NodeWalker.Nodes(own).Any(node => ReferenceEquals(node, shape)))
+            && WithExceptions(CopiableCard(obj), obj, [shape]) is { Others.Count: 0, Copy: var copy } ? copy : null;
+
     /// <summary>The copy itself, as an exception names it: "it", "he", "those creatures", or unnamed.</summary>
     static bool It(Selector selector) => selector is null or Self or Reference { Binding: null };
 

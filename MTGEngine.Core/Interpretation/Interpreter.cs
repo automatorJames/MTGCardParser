@@ -2652,6 +2652,12 @@ public static class Interpreter
                 if (animate.Transforms)
                     return Skipped(game, animate, "transforms", ctx);
                 var objects = animate.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(animate.Objects, ctx);
+                // "As this creature enters, it becomes your choice of a 3/3 creature, a 2/2 creature with flying, …" (Primal Plasma): what a copy of it copies too (707.2).
+                if (objects is [var shaped] && shaped == ctx.Source && state.Object(shaped) is { } entered && Game.ShapedAsItEnters(entered, animate) is { } shape)
+                {
+                    game.Emit(new BecameCopy(shaped, shape, null));
+                    return ctx with { Last = [TargetRef.Of(shaped)] };
+                }
                 var stats = animate.BaseStats ?? (animate.Power is not null || animate.Toughness is not null ? new StatsMod(Evaluated(animate.Power, ctx), Evaluated(animate.Toughness, ctx)) : null);
                 var change = TypeChange.OfAnimate(animate);
                 // "Becomes a 3/4 Gargoyle creature with flying and protection from red", "a 7/7 Giant creature with ward {3}":
