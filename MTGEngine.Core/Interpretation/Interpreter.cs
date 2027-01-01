@@ -6043,7 +6043,8 @@ public static class Interpreter
                                 && (alt.Filter with { Zone = null, With = with.Where(p => p != same).ToList() }) is var others
                                 && (Filters.Matches(state, others, x, searcher, ctx.Source, ctx: ctx) || Characteristics.AsWhereItIs(() => Filters.Matches(state, others, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
                         // (Creature cards "with different powers", Threats Undetected: all of them, as which of two alike is the searcher's to say.)
-                        var library = Filters.DistinctBy(searched.Where(FitsAny), all ? selector.Filter : Filters.AlikeToo(selector.Filter), state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                        // "A black card, a green card, and a blue card" (Lotuslight Dancers): a card found as one of them isn't there to be found as another.
+                        var library = Filters.DistinctBy(searched.Where(x => !found.Contains(TargetRef.Of(x.Id)) && FitsAny(x)), all ? selector.Filter : Filters.AlikeToo(selector.Filter), state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                         var take = Math.Min(count, Filters.DistinctBy(library, selector.Filter, state, x => state.Object(x.Object.Value)).Count());
                         if (take == 0)
                             continue;
