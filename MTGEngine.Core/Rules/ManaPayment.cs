@@ -410,6 +410,7 @@ public static class ManaPayment
             DealDamage damage => damage.Portions.Sum(x => x.Amount is Fixed { Value: var v } ? v : 1),
             LoseLife { Amount: Fixed { Value: var lost } } => lost,
             LoseLife => 1,
+            PutCounters { Objects: PlayerSelector } => 1,
             _ => 0,
         }));
 
@@ -419,6 +420,8 @@ public static class ManaPayment
         {
             DealDamage damage => damage.Portions.All(x => x.To is PlayerSelector { Kind: PlayerKind.You }),
             LoseLife lose => lose.Player is PlayerSelector { Kind: PlayerKind.You },
+            // "{t}: add three mana of any one color. You get two rad counters" (Harold and Bob, First Numens).
+            PutCounters { Objects: PlayerSelector { Kind: PlayerKind.You }, Counters.Kind: "rad" or "poison" } => true,
             // "{t}: add {b} or {r}. This land doesn't untap during your next untap step."
             DoesntUntap { Objects: null or Self, Step.Next: true, If: null } => true,
             // "During your next untap step, … return this land to its owner's hand" (Undiscovered Paradise).
