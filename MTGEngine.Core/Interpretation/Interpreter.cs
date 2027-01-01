@@ -2533,6 +2533,13 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Defending player plays with their hand revealed for as long as this creature remains on the battlefield" (Stromgald Spy): while the
+            // creature, as it is now, stays (Game.RevealStandingCards).
+            case PlayWithHandRevealed { Duration: { } remaining } openHand when Game.WhileThisRemains(remaining):
+                if (ctx.Source is { } spying && state.Object(spying) is { Zone: Zone.Battlefield } there && Resolver.Players(openHand.Player, ctx) is { Count: > 0 } opened)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(opened, null, Game.HidingTheirHand, there.Id, there.ZoneChangeCount)));
+                return ctx;
+
             case PlayWithHandRevealed:
                 return ctx;
 

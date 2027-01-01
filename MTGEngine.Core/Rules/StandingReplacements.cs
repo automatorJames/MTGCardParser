@@ -894,10 +894,18 @@ public sealed partial class Game
                 var shown = effect is PlayWithTopCardRevealed
                     ? State.Player(player).Library.Take(1)
                     : State.Player(player).Hand;
-                var unseen = shown.Where(id => State.Object(id) is { } card && State.PlayerIds.Any(viewer => !card.IsKnownTo(viewer))).ToImmutableList();
-                if (unseen.Count > 0)
-                    Emit(new Revealed(unseen));
+                Show(shown);
             }
+        }
+        foreach (var held in State.LifeGainBanList.Where(x => x.Action == HidingTheirHand && State.Object(x.WhileOn.Value) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges).ToList())
+            foreach (var player in held.Players)
+                Show(State.Player(player).Hand);
+
+        void Show(IEnumerable<ObjectId> shown)
+        {
+            var unseen = shown.Where(id => State.Object(id) is { } card && State.PlayerIds.Any(viewer => !card.IsKnownTo(viewer))).ToImmutableList();
+            if (unseen.Count > 0)
+                Emit(new Revealed(unseen));
         }
     }
 

@@ -22,6 +22,9 @@ public sealed partial class Game
     /// <summary>Who picks how <paramref name="voter"/> votes.</summary>
     internal PlayerId VoteChooser(PlayerId voter) => Barred(voter, ChoosingTheirVotes) ? State.PlayersInGame.FirstOrDefault(p => p != voter, voter) : voter;
 
+    /// <summary>"Play with their hand revealed for as long as this creature remains on the battlefield": what such a player can't do.</summary>
+    public const string HidingTheirHand = "HideTheirHand";
+
     /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
     public const string LosingLife = "LoseLife";
 

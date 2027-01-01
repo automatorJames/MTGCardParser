@@ -938,8 +938,8 @@ public sealed record LifeTotalFloor(Selector Player, Quantity Floor, Quantity Re
 /// <summary>"End the turn."</summary>
 public sealed record EndTheTurn(bool CombatOnly = false) : Effect;
 
-/// <summary>Playing with a hand revealed; the engine keeps no secrets, so this changes nothing.</summary>
-public sealed record PlayWithHandRevealed(Selector Player) : Effect;
+/// <summary>Playing with a hand revealed: for as long as a permanent has the rule, or for the duration an effect gives it.</summary>
+public sealed record PlayWithHandRevealed(Selector Player, Duration Duration = null) : Effect;
 
 /// <summary>Events of some objects not causing abilities to trigger: "creatures entering don't cause abilities to trigger".</summary>
 /// <param name="Holders">"… of permanents your opponents control": whose abilities don't trigger; everyone's when null.</param>

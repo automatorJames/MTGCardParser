@@ -1054,7 +1054,7 @@ public static class InterpreterSupport
             AssignsDamageAsThoughUnblocked { Duration: null } => true,
             DividesCombatDamageAmongDefenders => true,
             AssignsDamageToADefendingCreature => true,
-            PlayWithHandRevealed => true,
+            PlayWithHandRevealed open => open.Duration is null || Game.WhileThisRemains(open.Duration),
             // "Effects from spells named flame burst count it as a card named flame burst": read where cards named {this} are counted (Filters.NamedThis).
             CountsAsNamed => true,
             MaximumHandSize { RestOfGame: false } => true,
