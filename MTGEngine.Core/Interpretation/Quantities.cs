@@ -432,6 +432,10 @@ public static class Quantities
                     .Where(x => x is not null).Select(x => (Was: x, Traits: ctx.State.LastKnownTraitsOf(x.Id) ?? Characteristics.Of(ctx.State, x)))
                     .Where(x => x.Traits.IsCreature && Filters.Matches(ctx.State, fallen with { With = null }, x.Was, ctx.Controller, ctx.Source, ctx: ctx))
                     .Sum(x => Filters.CharacteristicValue(died.Characteristic, x.Was, x.Traits));
+            // "Sacrifice any number of other creatures, then exile the top x cards of your library, where x is their total power" (Kylox, Visionary
+            // Inventor) with none sacrificed: none, and not the power of the creature the trigger is about.
+            case TotalOf { Of: Reference { Binding: null, Text: "those creatures" } } when ctx is { Affected: { Count: 0 }, Last: { Count: 0 } }:
+                return 0;
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
