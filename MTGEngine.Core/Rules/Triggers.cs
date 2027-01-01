@@ -323,6 +323,7 @@ public static partial class Triggers
                         // is the spell's, not the permanent's.
                         // "When this creature becomes monstrous, …": the monstrosity's.
                         X = evt is CountersChanged { Kind: "monstrous", X: { } monstrosity } ? monstrosity
+                            : KeywordAbilities.CountedAsItLeft.TryGetValue(ability, out var counted) ? Quantities.Evaluate(counted, EffectContext.Snapshot(judged, source.Controller, source.Id))
                             : ability.Trigger is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && castX != source.Id
                             && after.Object(castX) is { Card.ManaCost.X: > 0 } withX ? withX.XPaid : null,
                     };

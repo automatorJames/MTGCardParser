@@ -97,6 +97,9 @@ public static class KeywordAbilities
     /// <summary>The triggered abilities expanded from a keyword, with its name ("ward abilities of those creatures don't trigger").</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, string> ExpandedFrom = new();
 
+    /// <summary>What X of a "soulshift x, where x is …" trigger is, counted as it was just before the creature died (Triggers): Kodama of the Center Tree is one of its own spirits.</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, Quantity> CountedAsItLeft = new();
+
     static readonly PlayerSelector You = new(PlayerKind.You);
 
     const string ModularOffer = "you may put its +1/+1 counters on target artifact creature";
@@ -619,12 +622,15 @@ public static class KeywordAbilities
                 break;
             }
             // Soulshift N: when it dies, you may return a spirit card with mana value N or less from your graveyard to your hand.
-            // "Soulshift x, where x is the number of spirits you control": x counted as the target is chosen and as it resolves.
+            // "Soulshift x, where x is the number of spirits you control": x counted just before it died.
             case "Soulshift" when keyword.Amount is { } most:
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), Offer(new ChangeZone(
+                var soulshift = new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), Offer(new ChangeZone(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Spirit", Vocabulary: "CreatureType")],
-                        With: [new CharacteristicBound(["ManaValue"], most is Fixed ? new Fixed(amount) : most, Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
+                        With: [new CharacteristicBound(["ManaValue"], most is Fixed ? new Fixed(amount) : new Variable("X"), Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
                     new ZoneRef(nameof(Zone.Hand), You)), $"you may return target spirit card with mana value {(most is Fixed ? amount : "X")} or less from your graveyard to your hand"));
+                if (most is not Fixed)
+                    CountedAsItLeft.AddOrUpdate(soulshift, most);
+                yield return soulshift;
                 break;
             // (Riot's choice: RiotChoice below.)
             // Fabricate N: when it enters, N +1/+1 counters on it or N 1/1 colorless servo artifact creature tokens.

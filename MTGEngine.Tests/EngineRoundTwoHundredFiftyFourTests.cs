@@ -330,11 +330,11 @@ public sealed class EngineRoundTwoHundredFiftyFourTests
 
     [Theory]
     [InlineData(true, Zone.Hand)]
-    [InlineData(false, Zone.Graveyard)]
+    [InlineData(false, Zone.Hand)]
     public void KodamaOfTheCenterTreeSoulshiftsUpToTheSpiritsYouControl(bool another, Zone ends)
     {
-        // "{this} has soulshift x, where x is the number of spirits you control." When it dies with one other spirit
-        // around, a one-mana spirit card comes back; with none, x is 0.
+        // "{this} has soulshift x, where x is the number of spirits you control." When it dies, a one-mana spirit card
+        // comes back, with another spirit around or not: x is counted as it was just before, with Kodama itself (ruling).
         var game = Started();
         var kodama = Put(game, Cards.Named("Kodama of the Center Tree"), 0);
         if (another)
