@@ -3168,6 +3168,7 @@ public static class Interpreter
                 if (change.Objects is ObjectSelector { Other: true, Quantifier: not Quantifier.Target, Filter: { Zone.Zone: nameof(Zone.Graveyard) } cards } another && ctx.Source is { } spell && state.Object(spell) is { Zone: Zone.Stack }
                     && ctx.Binds.TryGetValue(ThisWayKey("SacrificedThisWay"), out var sacrificed))
                     change = change with { Objects = another with { Other = false, Filter = cards with { With = [.. cards.With ?? [], new Related(Relation.OtherThan, new PinnedTargets(sacrificed))] } } };
+                change = FitsOn.Offered(change, ctx);
                 var described = DescribedIn(change.Objects);
                 var objects = Resolver.ForEffect(change.Objects, ctx).Where(id => described || state.Object(id) is not { } obj || !SourceHidden(game, state, obj)).ToImmutableList();
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
@@ -3901,6 +3902,7 @@ public static class Interpreter
 
             case Attach attach:
             {
+                attach = FitsOn.Offered(attach, ctx);
                 var attachments = ToAttach(attach.Attachment, ctx);
                 // "Unattach all equipment from target creature": no host.
                 if (attach.To is null)

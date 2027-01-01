@@ -1032,6 +1032,8 @@ public static class Filters
             // (How the target is asked for, not what it is: Game.ChooseTargets.)
             case WhereThereIsOne:
                 return true;
+            case FitsOn fits when ctx?.Game is { } attaching:
+                return fits.Holds(obj, you, attaching);
             case NotAmong others when ctx is not null:
                 return !Resolver.Objects(others.Of, ctx).Contains(obj.Id);
             // "Whenever you play a land or cast a spell this way": one of those fixed as the effect was set up.
