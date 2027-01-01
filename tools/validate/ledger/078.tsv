@@ -1,0 +1,122 @@
+Weapons Vendor	ok	Weapons_Vendor_hands_out_a_weapon_for_one_mana	
+Fathom Fleet Captain	ok	Fathom_Fleet_Captain_hires_a_pirate_beside_another_that_is_no_token	
+Boundary Lands Ranger	ok	Boundary_Lands_Ranger_trades_a_card_beside_a_creature_of_power_four	
+Fight Rigging	ok	Fight_Rigging_plays_its_hidden_card_once_a_creature_has_power_seven	
+Oil-Gorger Troll	ok	Oil_Gorger_Troll_draws_beside_something_oiled	
+Kellan, Inquisitive Prodigy // Tail the Suspect	ok	Kellan_draws_for_an_artifact_of_yours Tail_the_Suspect_investigates_and_lets_a_second_land_be_played	
+Grave Researcher // Reanimate	ok	Grave_Researcher_is_prepared_to_Reanimate_by_three_dead_creatures	
+Cemetery Tampering	ok	Cemetery_Tampering_plays_its_hidden_card_from_twenty_dead	
+Eye of Jace	ok	Eye_of_Jace_bursts_over_seven_dead	
+Cecily, Haunted Mage	ok	Cecily_casts_a_spell_from_a_hand_of_eleven	
+Akuta, Born of Ash	ok	Akuta_returns_for_a_swamp_to_the_fuller_hand	
+Iymrith, Desert Doom	ok	Iymrith_is_warded_while_untapped Iymrith_fills_the_hand_to_three	
+Servant of the Stinger	ok	Servant_of_the_Stinger_is_given_up_for_any_card_after_a_crime	
+Corpses of the Lost	ok	Corpses_of_the_Lost_returns_if_you_descended	
+Ocelot Pride	ok	Ocelot_Pride_makes_a_cat_and_then_doubles_the_tokens_of_the_turn	
+Markov Purifier	ok	Markov_Purifier_sells_a_card_once_life_was_gained	
+Desperate Futurescribe	ok	Desperate_Futurescribe_strengthens_another_for_good_after_a_scry	
+Daredevil Dragster	ok	Daredevil_Dragster_is_worn_out_by_two_combats	
+Akal Pakal, First Among Equals	ok	Akal_Pakal_looks_for_a_card_after_an_artifact_came	
+Motivated Pony	ok	Motivated_Pony_spurs_the_attackers_more_for_food	
+Tomb of Horrors Adventurer	ok	Tomb_of_Horrors_Adventurer_copies_the_second_spell_of_a_turn	
+Safana, Calimport Cutthroat	ok	Safana_finds_treasure_with_the_initiative	
+White Plume Adventurer	ok	White_Plume_Adventurer_untaps_in_the_opponents_upkeep	
+Caves of Chaos Adventurer	fixed	Caves_of_Chaos_Adventurer_plays_what_it_exiles_for_nothing_after_a_dungeon	lowering: with a dungeon completed it was played at once as the trigger resolved, and not any time this turn; mended by 015
+Rilsa Rael, Kingpin	ok	Rilsa_Rael_arms_an_attacker	
+Cragganwick Cremator	ok	Cragganwick_Cremator_hurls_the_creature_it_discards	
+Bonehoard Dracosaur	fixed	Bonehoard_Dracosaur_digs_up_two_cards	engine: "if you exiled a nonland card this way" was asked of the Dinosaur token made in between
+Vesuvan Drifter	ok	Vesuvan_Drifter_becomes_the_creature_on_top_and_still_flies	
+Serendib Djinn	ok	Serendib_Djinn_eats_a_land_each_upkeep	
+Gargantuan Gorilla	fixed	Gargantuan_Gorilla_wants_a_forest_each_upkeep Gargantuan_Gorilla_trades_blows_with_another_creature	engine: "if you don't sacrifice a Forest" was answered by whether the Forest was snow
+Mishra, Artificer Prodigy	fixed	Mishra_finds_another_artifact_of_the_same_name	engine: a card found in the graveyard or hand still had the library searched and shuffled
+Lightning Phoenix	ok	Lightning_Phoenix_rises_after_three_damage Lightning_Phoenix_cannot_block	
+Consuming Ferocity	ok	Consuming_Ferocity_burns_its_creature_up_in_three_upkeeps	
+Ingenious Prodigy	ok	Ingenious_Prodigy_turns_its_counters_into_cards Ingenious_Prodigy_skulks	
+The Emperor of Palamecia // The Lord Master of Hell	ok	The_Emperor_of_Palamecia_becomes_The_Lord_Master_of_Hell_after_three_dear_spells The_Emperor_of_Palamecia_taps_for_noncreature_spells_only	
+Edgar, Charmed Groom // Edgar Markov's Coffin	ok	Edgar_Charmed_Groom_returns_as_his_coffin_and_out_of_it_again	
+Grasping Shadows // Shadows' Lair	ok	Grasping_Shadows_becomes_a_lair_after_three_lone_attacks	
+Smoldering Egg // Ashmouth Dragon	fixed	Smoldering_Egg_hatches_at_seven_mana Smoldering_Egg_hatches_bit_by_bit	lowering: "remove them" removed no ember counters, "it" being the spell and no kind said
+Azor's Elocutors	ok	Azors_Elocutors_win_with_five_counters Azors_Elocutors_are_interrupted_once_for_each_source_of_damage	
+Strixhaven Stadium	ok	Strixhaven_Stadium_counts_points_to_ten Strixhaven_Stadium_scores_as_it_makes_mana	
+Waterbender Ascension	ok	Waterbender_Ascension_draws_from_the_fourth_hit Waterbender_Ascension_opens_the_way_with_help	
+Support Mission	ok	Support_Mission_gives_two_counters_from_the_fifth_creature_on	
+Bloodchief Ascension	ok	Bloodchief_Ascension_counts_the_turns_an_opponent_bled Bloodchief_Ascension_drains_for_each_card_of_theirs_that_is_buried	
+Prize Pig	ok	Prize_Pig_is_untapped_by_three_ribbons	
+Dawn of a New Age	ok	Dawn_of_a_New_Age_hopes_as_long_as_there_were_creatures	
+Thing in the Ice // Awoken Horror	ok	Thing_in_the_Ice_thaws_after_four_spells_and_washes_all_but_horrors_away	
+Archfiend of the Dross	ok	Archfiend_of_the_Dross_runs_out_of_oil	
+Tourach's Gate	ok	Tourachs_Gate_stands_as_long_as_thralls_are_fed_to_it Tourachs_Gate_strengthens_attackers_for_its_untapped_land	
+Ventifact Bottle	ok	Ventifact_Bottle_keeps_mana_for_the_next_main_phase	
+Chief Magistrate of Mercadia	ok	Chief_Magistrate_doubles_the_tokens_of_a_monarch	
+Court of Grace	ok	Court_of_Grace_sends_a_monarch_an_angel	
+Court of Ire	ok	Court_of_Ire_burns_more_for_a_monarch	
+Kumena's Awakening	ok	Kumenas_Awakening_draws_for_you_alone_with_ten_permanents	
+Court of Bounty	ok	Court_of_Bounty_lets_a_monarch_put_down_creatures	
+Court of Embereth	ok	Court_of_Embereth_strikes_for_each_creature_of_a_monarch	
+Champions of Minas Tirith	fixed	Champions_of_Minas_Tirith_tax_the_attack_on_a_monarch	lowering: "they can't attack you" named nobody, so nothing was kept from attacking
+Kang Prime	ok	Kang_Prime_suspends_what_he_digs_up	
+Porcelain Zealot	ok	Porcelain_Zealot_strengthens_what_is_toxic_more	
+Gigapede	ok	Gigapede_returns_for_a_card	
+Master of Death	ok	Master_of_Death_surveils_and_returns_for_a_life	
+Genesis	ok	Genesis_returns_the_dead_from_its_grave Hidetsugu_and_Kairi_sort_three_cards_and_leave_one_behind	
+Pyrewild Shaman	ok	Pyrewild_Shaman_rushes_and_returns_once_for_a_combat Pyrewild_Shaman_stays_otherwise	
+Ghastly Remains	ok	Ghastly_Remains_are_amplified_and_bought_back	
+Thunderblade Charge	fixed	Thunderblade_Charge_strikes_again_after_a_hit	lowering: paid for, it was not cast: "it" was nothing
+Explorer's Scope	ok	Explorers_Scope_finds_land_as_its_bearer_attacks	
+Into the Wilds	ok	Into_the_Wilds_finds_land_each_upkeep	
+Hidetsugu and Kairi	ok	Hidetsugu_and_Kairi_sort_three_cards_and_leave_one_behind	
+Galvanoth	ok	Galvanoth_casts_a_spell_off_the_top	
+Cabaretti Ascendancy	ok	Cabaretti_Ascendancy_takes_creatures_and_buries_the_rest	
+Sarinth Steelseeker	ok	Sarinth_Steelseeker_looks_for_land_as_artifacts_come	
+Quest for Ula's Temple	ok	Quest_for_Ulas_Temple_counts_the_creatures_on_top Quest_for_Ulas_Temple_brings_up_a_monster	
+Killer Instinct	ok	Killer_Instinct_calls_a_creature_for_a_turn	
+Gathering Stone	ok	Gathering_Stone_gathers_the_chosen_type	
+Herald's Horn	ok	Heralds_Horn_calls_the_chosen_type	
+Wolf-Skull Shaman	ok	Kinship_rewards_a_relative_on_top	
+Pyroclast Consul	ok	Kinship_rewards_a_relative_on_top	
+Squeaking Pie Grubfellows	ok	Kinship_rewards_a_relative_on_top	
+Wandering Graybeard	ok	Kinship_rewards_a_relative_on_top	
+Nightshade Schemers	ok	Kinship_rewards_a_relative_on_top	
+Ink Dissolver	ok	Kinship_rewards_a_relative_on_top	
+Waterspout Weavers	ok	Kinship_rewards_a_relative_on_top	
+Mudbutton Clanger	ok	Kinship_rewards_a_relative_on_top	
+Sensation Gorger	ok	Kinship_rewards_a_relative_on_top	
+Kithkin Zephyrnaut	ok	Kinship_rewards_a_relative_on_top	
+Daredevil, Man Without Fear	ok	Daredevil_plays_the_card_he_senses_and_is_spurred_by_a_hero	
+Tamiyo's Compleation	ok	Tamiyos_Compleation_locks_up_a_creature_in_the_opponents_turn Tamiyos_Compleation_takes_an_equipment_off_its_bearer	
+Tony Stark // The Invincible Iron Man	ok	Tony_Stark_looks_for_an_artifact_and_suits_up	
+Purifying Dragon	ok	Purifying_Dragon_burns_zombies_harder	
+Wakandan Royal Guard	fixed	Wakandan_Royal_Guard_trains_another_hero_twice	lowering: "another Hero" was true of itself
+Ajani's Chosen	ok	Ajanis_Chosen_hands_an_aura_to_a_new_cat	
+Hazardroot Herbalist	ok	Hazardroot_Herbalist_arms_a_token_further	
+Aunt May	ok	Aunt_May_greets_every_creature_and_feeds_the_spiders	
+Little Bear	ok	Little_Bear_wakes_another_and_strengthens_a_bear	
+Mind's Dilation	ok	Minds_Dilation_steals_what_the_opponents_first_spell_uncovers	
+Vance's Blasting Cannons // Spitfire Bastion	ok	Vances_Blasting_Cannons_offer_a_spell_each_turn Vances_Blasting_Cannons_become_a_bastion_with_the_third_spell	
+All-Out Assault	fixed	All_Out_Assault_adds_a_combat_and_wakes_the_army All_Out_Assault_untaps_at_the_next_attack_of_this_turn	engine: no additional combat when cast in the second main phase; "when you next attack this turn" lasted into later turns
+Grim Reaper's Sprint	fixed	Grim_Reapers_Sprint_adds_a_combat Grim_Reapers_Sprint_is_cheap_after_a_death_and_untaps	engine: no additional combat when cast in the second main phase
+Loki, God of Lies	ok	Loki_takes_the_lone_creature_a_spell_is_aimed_at	
+Tellah, Great Sage	fixed	Tellah_gives_himself_for_a_spell_of_eight_mana	lowering: "that much damage" was the two cards drawn, and not the mana spent
+Vibrance	ok	Vibrance_remembers_the_colors_that_paid_for_it Vibrance_evoked_leaves_after_its_deed	
+Chakra Meditation	ok	Chakra_Meditation_lets_a_student_of_three_lessons_keep_every_card	
+Courier of Comestibles	ok	Courier_of_Comestibles_brings_food_one_way_or_another	
+Does Machines	ok	Does_Machines_goes_through_its_levels	
+Answered Prayers	ok	Answered_Prayers_becomes_an_angel_for_the_turn	
+Hazel of the Rootbloom	fixed	Hazel_copies_a_token_and_a_squirrel_twice Hazel_makes_mana_of_tokens_in_any_colors	lowering: "if that token is a Squirrel" was asked of a token not made yet
+Éowyn, Lady of Rohan	ok	Eowyn_arms_an_equipped_creature_with_both	
+Venom, Eddie Brock	ok	Venom_feeds_on_the_dead_and_learns_from_villains	
+Taborax, Hope's Demise	ok	Taborax_grows_as_followers_die	
+Overgrowth Elemental	ok	Overgrowth_Elemental_mourns_its_kin	
+Uglúk of the White Hand	fixed	Ugluk_rises_over_dead_orcs	glyph: "uglúk instead" was read as a name, so three counters were put
+Barbflare Gremlin	ok	Barbflare_Gremlin_makes_lands_give_more_and_burn	
+Reservoir Kraken	ok	Reservoir_Kraken_is_held_by_a_creature_of_the_opponent Reservoir_Kraken_is_warded	
+Rayne, Academy Chancellor	ok	Rayne_draws_when_you_or_yours_are_aimed_at	
+Carrion Wurm	fixed	Carrion_eaters_are_fed_by_any_player	engine: "any player may exile three cards from their graveyard" was offered to nobody in combat
+Carrion Rats	ok	Carrion_eaters_are_fed_by_any_player	
+Argothian Wurm	fixed	Argothian_Wurm_is_sent_back_by_a_land_of_anyones	engine: "any player may …": both paid when one said yes, and one who hadn't enough could
+Phantasmagorian	fixed	Phantasmagorian_is_countered_for_three_cards Phantasmagorian_is_dug_up_for_three_cards	engine: "any player may …": both paid when one said yes, and one who hadn't enough could
+Dash Hopes	ok	Dash_Hopes_is_countered_for_five_life	
+Brain Gorgers	fixed	Brain_Gorgers_are_countered_for_a_creature Brain_Gorgers_come_cheaply_by_madness	engine: "any player may …": both paid when one said yes, and one who hadn't enough could
+Longhorn Firebeast	ok	Longhorn_Firebeast_goes_for_five_damage	
+Prowling Pangolin	fixed	Prowling_Pangolin_goes_for_two_creatures Prowling_Pangolin_may_be_bought_off_with_creatures_of_your_own	engine: "any player may …": both paid when one said yes, and one who hadn't enough could
+Clackbridge Troll	ok	Clackbridge_Troll_is_held_by_a_goat	
