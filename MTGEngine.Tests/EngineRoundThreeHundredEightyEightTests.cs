@@ -5,7 +5,7 @@ namespace MTGEngine.Tests;
 
 /// <summary>
 /// Engine round three hundred and eighty-eight (override batch 277): Magma Pummeler - damage to it while it has +1/+1 counters is
-/// prevented and that many counters come off, and then it deals as much damage as counters came off to any target.
+/// prevented and that many counters come off, and then it deals as much damage as was prevented to any target.
 /// </summary>
 public sealed class EngineRoundThreeHundredEightyEightTests
 {
@@ -116,7 +116,7 @@ public sealed class EngineRoundThreeHundredEightyEightTests
     }
 
     [Fact]
-    public void MoreDamageThanCountersIsAllPreventedAndOnlyTheRemovedAreDealt()
+    public void MoreDamageThanCountersIsAllPreventedAndAllOfItDealt()
     {
         var (game, pummeler, hitter) = Setup(counters: 2);
 
@@ -126,7 +126,8 @@ public sealed class EngineRoundThreeHundredEightyEightTests
         // (A 0/0 with its last counters gone dies, but none of the 5 was dealt to it.)
         Assert.Equal(Zone.Graveyard, game.State.Object(pummeler).Zone);
         Assert.DoesNotContain(game.Log, e => e is DamageDealt { Target: var t } && t == TargetRef.Of(pummeler));
-        Assert.Equal(18, game.State.Player(P1).Life);
+        // ("It will still deal that much damage": its ruling has it deal all that was prevented.)
+        Assert.Equal(15, game.State.Player(P1).Life);
     }
 
     [Fact]

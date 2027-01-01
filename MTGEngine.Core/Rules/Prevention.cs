@@ -564,7 +564,12 @@ public sealed partial class Game
             LastOptionalTaken = true;
             then = new WhenDone(null, (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(only, node => node is Special { Kind: "ThatMuch" or "ThatMany" } ? new Fixed(prevented) : node));
         }
-        Interpreter.Execute(then, ctx);
+        // "When one or more counters are removed from this creature this way, it deals that much damage to any target" (Magma Pummeler): as much as
+        // was prevented, however many counters there were, as its ruling has it.
+        if (then is Sequence { Steps: [_, .., WhenDone whenDone] steps })
+            Interpreter.Execute(whenDone, Interpreter.Execute(new Sequence([.. steps.Take(steps.Count - 1)]), ctx) with { LastAmount = prevented });
+        else
+            Interpreter.Execute(then, ctx);
     }
 
     /// <summary>What a creature that has lost its own "prevent all damage that would be dealt to this creature" is marked with (LoseAbility).</summary>

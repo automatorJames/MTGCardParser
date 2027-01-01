@@ -333,7 +333,8 @@ public sealed class WhenYouDoTests : CardPlay
         Assert.Equal((Zone.Graveyard, 20), (In(game, pummeler), Life(game, P1)));
         Assert.Contains("one or more counters are removed", Top(game));
         ResolveTop(game);
-        Assert.Equal(17, Life(game, P1));
+        // (All 5 that were prevented, by its ruling, though there were three counters to remove.)
+        Assert.Equal(15, Life(game, P1));
     }
 
     [Fact]
