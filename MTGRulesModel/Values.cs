@@ -250,8 +250,8 @@ public sealed record WasAffectedThisWay(Selector Object, string Action) : Condit
 /// <summary>Of a card on its way to a graveyard: "it wasn't cycled", that is, isn't being discarded to pay for its own cycling.</summary>
 public sealed record WasCycled(bool Negated = false) : Condition;
 
-/// <summary>How a spell was cast: "{this} was kicked", "it wasn't kicked".</summary>
-public sealed record WasCastWith(Selector Spell, string How, bool Negated = false, bool Twice = false) : Condition;
+/// <summary>How a spell was cast: "{this} was kicked", "it wasn't kicked"; with the span "ThisTurn", in this turn ("if her sneak cost was paid this turn").</summary>
+public sealed record WasCastWith(Selector Spell, string How, bool Negated = false, bool Twice = false, string Span = null) : Condition;
 
 /// <summary>An object having (or not) counters on it: "it has a depletion counter on it", "there are no charge counters on {this}".</summary>
 public sealed record HasCountersCondition(Selector Holder, CounterSpec Counters, bool Negated = false, string Tense = null, IrNode Other = null) : Condition;

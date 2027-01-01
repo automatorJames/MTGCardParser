@@ -127,7 +127,7 @@ public sealed partial class Lowerer
                     return Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.LifeTotalCondition));
             }
         });
-        Rule<G.KeywordCostWasPaid>((g, ctx) => new WasCastWith(LowerAs<Selector>(g.Whose, ctx), g.Keyword?.ToString() ?? "AdditionalCost"));
+        Rule<G.KeywordCostWasPaid>((g, ctx) => new WasCastWith(LowerAs<Selector>(g.Whose, ctx), g.Keyword?.ToString() ?? "AdditionalCost", Span: g.ThisTurn ? "ThisTurn" : null));
         Rule<G.AttackedOrBlocked>((g, ctx) =>
             new Happened(new ObjectEvent(LowerAs<Selector>(g.Combatant, ctx), [nameof(ObjectEventKind.AttackedOrBlocked)]), "This" + g.Period.Period));
         Rule<G.OthersAlsoInCombat>((g, ctx) =>

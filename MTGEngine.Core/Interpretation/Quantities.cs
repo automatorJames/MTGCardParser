@@ -1262,7 +1262,8 @@ public static class Conditions
                         : x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
                 // "If this spell's additional cost was paid": the optional one, recorded as it was (Casting.PlanAdditional).
                 var how = Game.OptionOf(cast.How);
-                return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
+                // "If her sneak cost was paid this turn" (Karai): in this turn's casting of it.
+                return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how) && (cast.Span != "ThisTurn" || state.ThisTurnEventList.OfType<SpellCast>().Any(c => c.Item.Spell == x.Id))) != cast.Negated;
             }
             // "If you search your library this way" (Unlucky Cabbage Merchant), of the player and not of a permanent.
             case WasAffectedThisWay { Object: PlayerSelector searcher, Action: "SearchesLibrary" }:

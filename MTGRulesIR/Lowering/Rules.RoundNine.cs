@@ -211,7 +211,7 @@ public sealed partial class Lowerer
         });
         Rule<G.KeywordCostWasPaid>((g, ctx) =>
             g.Keyword is { } keyword
-                ? new WasCastWith(LowerAs<Selector>(g.Whose, ctx), keyword.ToString())
+                ? new WasCastWith(LowerAs<Selector>(g.Whose, ctx), keyword.ToString(), Span: g.ThisTurn ? "ThisTurn" : null)
                 : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.KeywordCostWasPaid)));
         Rule<G.WasCastFrom>((g, ctx) =>
             new WasCast(LowerAs<Selector>(g.Spell, ctx), null, ZoneOf(g.Zone, ctx), (g.Polarity == G.PastPolarity.Wasnt) ^ g.OtherThan));
