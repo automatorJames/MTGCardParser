@@ -923,9 +923,10 @@ public sealed class HandWrittenLinesTests4
         var game = Start();
         var it = Put(game, "Triumph of Saint Katherine", zone: Zone.Hand); Dies(game, it);
         Assert.Equal(Zone.Graveyard, In(game, it));
-        Bare(game, P0); Top(game, Bear); Top(game, Bear);
+        // (With fewer than six cards in the library nothing is exiled, by its ruling.)
+        Bare(game, P0); for (var i = 0; i < 6; i++) Top(game, Bear);
         var other = Put(game, "Triumph of Saint Katherine"); Dies(game, other);
-        Assert.Equal((Zone.Library, 3), (In(game, other), Library(game)));
+        Assert.Equal((Zone.Library, 7), (In(game, other), Library(game)));
     }
 
     [Fact]
