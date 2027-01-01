@@ -1707,7 +1707,7 @@ public static class Interpreter
                 var exiling = exile is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } chance }
                     ? chance with { Filter = (chance.Filter ?? new ObjectFilter()) with { Qualifiers = [.. chance.Filter?.Qualifiers ?? [], new Qualifier("AtRandom", false, "Manner")] } } : exile.Objects;
                 var objects = (exiling is ObjectSelector totaled && Game.AtLeastInAll(totaled) is not null ? game.ChooseWorth(totaled, ctx)
-                    : Resolver.ForEffect(exiling, ctx)).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id) && !(exiling is Self && GivenForItself.Is(game, state, id))).ToImmutableList();
+                    : Resolver.ForEffect(exiling, ctx)).Where(id => DescribedIn(exiling) || state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj) && !SourceLeftSince(game, state, id) && !(exiling is Self && GivenForItself.Is(game, state, id))).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
@@ -3008,7 +3008,8 @@ public static class Interpreter
             {
                 if (!Enum.TryParse<Zone>(change.To?.Zone, out var zone))
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
-                var objects = Resolver.ForEffect(change.Objects, ctx).Where(id => state.Object(id) is not { } obj || !SourceHidden(game, state, obj)).ToImmutableList();
+                var described = DescribedIn(change.Objects);
+                var objects = Resolver.ForEffect(change.Objects, ctx).Where(id => described || state.Object(id) is not { } obj || !SourceHidden(game, state, obj)).ToImmutableList();
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
                 // them all with fewer).
@@ -3037,7 +3038,7 @@ public static class Interpreter
                     var obj = state.Object(id);
                     // "Exile this creature, then return it to the battlefield" (Ojutai Exemplars, Flickering Spirit) with it dead since: the card in the
                     // graveyard is another object (400.7). (An aura whose creature has left is found where it went with it, 400.7f.)
-                    if (obj is null || MovedSinceTriggered(game, state, obj) || change.Objects is null or Self or Reference && !obj.Card.IsAura && SourceLeftSince(game, state, id))
+                    if (obj is null || !described && MovedSinceTriggered(game, state, obj) || change.Objects is null or Self or Reference && !obj.Card.IsAura && SourceLeftSince(game, state, id))
                         continue;
                     // "Return this artifact to its owner's hand at the beginning of the next end step" (Rakalite), "return this creature to its
                     // owner's hand", of one that has died since: another object (400.7). An aura is found in the graveyard it followed what it
@@ -6573,6 +6574,14 @@ public static class Interpreter
         game.GainControl(right.Take(pairs).Select(o => o.Id).ToList(), leftPlayer, null, ctx);
         return ctx with { Affected = left.Take(pairs).Concat(right.Take(pairs)).Select(o => TargetRef.Of(o.Id)).ToImmutableList() };
     }
+
+    /// <summary>
+    /// Whether these are what lies in a zone and answers a description, as it resolves ("a creature card at random from your graveyard", "all
+    /// graveyards"): the trigger's own source too, should it lie there by then (Woodland Sleuth dead in response), which isn't so of "this card from your graveyard".
+    /// </summary>
+    static bool DescribedIn(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count or Quantifier.All, Filter: { Zone.Zone: "Graveyard" or "Hand" or "Library" } filter }
+        && filter.With?.Any(x => x is Related { Relation: Relation.Is }) != true;
 
     /// <summary>
     /// 400.7: "when this aura is put into a graveyard from the battlefield, return it to its owner's hand" finds the card in the
