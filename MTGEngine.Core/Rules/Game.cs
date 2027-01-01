@@ -5879,7 +5879,8 @@ public sealed partial class Game
                 // graveyard, and the other's "if this card is in your graveyard" still returned it from exile).
                 if (trigger.Ability.If is IsInZone { Object: Self } inZone)
                     effect = new Conditional(inZone, effect);
-                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null && trigger.Source.Chosen(OfTheHouse) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
+                // (What stands in for the source of a trigger set up by something the game doesn't know is none; an emblem is one, 113.7.)
+                var item = new StackItem(State.NextStackId, controller, trigger.Source.Id.Value < 0 ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount,
                     // (As it was on the battlefield when the event happened, if it has left since: Kaldra Compleat's victim, dead by now.)
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
