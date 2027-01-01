@@ -8461,6 +8461,7 @@ public static class Interpreter
                 var picked = opponents.Count == 1 ? opponents[0] : opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
+                // ("… return a creature card from your graveyard …, then that player returns …", Infernal Offering: them, whatever was done since.)
                 ctx.Binds[Resolver.ChosenPlayer] = [TargetRef.Of(picked)];
                 return ctx with { Last = [TargetRef.Of(picked)] };
             }

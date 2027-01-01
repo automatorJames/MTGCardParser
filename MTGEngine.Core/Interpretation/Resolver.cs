@@ -984,6 +984,8 @@ public static partial class Resolver
                 // (A linked "that player" with nothing noted names no one.)
                 if (named.Count > 0 || reference.Text is not ("that player" or "the player" or "that opponent") || reference.Binding is not null && !ctx.Binds.ContainsKey(reference.Binding) && Game.Linked(reference, ctx) is not null)
                     return named;
+                if (named.Count == 0 && reference.Binding is null && ctx.Binds.GetValueOrDefault(ChosenPlayer) is [{ IsPlayer: true } chosenBefore])
+                    return [chosenBefore.Player.Value];
                 // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
                 // those creatures": no player was named, so it is the one who controls what was.
                 // (Boseiju, Who Endures: and is that player though what was to be destroyed is indestructible.)
