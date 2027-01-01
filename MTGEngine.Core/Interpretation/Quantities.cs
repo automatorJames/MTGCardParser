@@ -229,6 +229,10 @@ public static class Quantities
             {
                 var players = Resolver.Players(actedOn.By, ctx).ToHashSet();
                 var rest = acted.Filter with { Kinds = null, Zone = null, With = with.Where(x => x is not ActedOn).ToList() };
+                // "Each spell a player casts costs {1} more for each other spell that player has cast this turn" (Damping Sphere): other than the
+                // one being priced, which isn't cast yet; the Sphere itself is one.
+                if (ctx.Pricing && actedOn.Action == "Cast")
+                    (acted, rest) = (acted with { Other = false }, rest with { Qualifiers = rest.Qualifiers?.Where(x => x is not { Quality: nameof(Distinction.Other), Negated: false }).ToList() });
                 // (A permanent sacrificed is judged as it last was: a token has ceased to exist.)
                 bool Fits(ObjectId? id) =>
                     id is { } some && ((actedOn.Action == "Sacrificed" ? ctx.State.LastKnownOf(some) : null) ?? ctx.State.Object(some)) is { } obj && !(acted.Other && some == ctx.Source)
