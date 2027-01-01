@@ -254,14 +254,14 @@ public sealed partial class Game
     /// </summary>
     bool ByPermission(CastSpell cast) =>
         State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } obj
-        && (cast.Alternative is -1 or >= 0 || cast.Alternative == BackFaceCast && obj.Card.Back?.Keywords.Contains("Aftermath") != true);
+        && (cast.Alternative is -1 or >= 0 or FaceDownCast || cast.Alternative == BackFaceCast && obj.Card.Back?.Keywords.Contains("Aftermath") != true);
 
     /// <summary>The permissions <paramref name="cast"/> could be made under: for that card as the face it's cast as, free when the cast is.</summary>
     IEnumerable<PlayPermission> PermissionsOf(CastSpell cast, PlayerId player) =>
-        (CastsBack(cast.Alternative) ? PermittedBacks(player) : Permitted(player).Concat(StaticPermitted(player))).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission);
+        (CastsBack(cast.Alternative) ? PermittedBacks(player) : cast.Alternative == FaceDownCast ? PermittedFaceDown(player) : Permitted(player).Concat(StaticPermitted(player))).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission);
 
     /// <summary>The permission a cast is made under, as the face it's cast as; null for none.</summary>
-    PlayPermission PermissionOf(CastSpell cast, PlayerId player) => CastsBack(cast.Alternative) ? PermissionsOf(cast, player).FirstOrDefault() : PermissionFor(cast.Card, player);
+    PlayPermission PermissionOf(CastSpell cast, PlayerId player) => CastsBack(cast.Alternative) || cast.Alternative == FaceDownCast ? PermissionsOf(cast, player).FirstOrDefault() : PermissionFor(cast.Card, player);
 
     /// <summary>Set while the static permissions are asked about the back faces of cards: "creature spells from your graveyard" judged by the face that would be cast.</summary>
     bool _permittingBacks;
@@ -630,6 +630,13 @@ public sealed partial class Game
             if (play.What is Self || !HasBackToPlay(card))
                 return false;
             card = AsBackFace(card);
+        }
+        // Cast face down, where that is asked: the nameless 2/2 it is as a spell.
+        if (_permittingFaceDown)
+        {
+            if (!CanBeFaceDown(card.Card))
+                return false;
+            card = card with { Card = FaceDownCard(card.Card) };
         }
         if (play.Verb == "Cast" && card.Card.IsLand)
             return false;

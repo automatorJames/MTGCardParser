@@ -1918,6 +1918,7 @@ public sealed partial class Game
                 actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
         actions.AddRange(PermittedBackActions(player, sorcerySpeed).Where(x => !actions.Contains(x)).ToList());
+        actions.AddRange(PermittedFaceDownActions(player, sorcerySpeed));
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
         // "Any player may activate this ability" lets others activate it too, "only the controller of the enchanted creature may" that player.

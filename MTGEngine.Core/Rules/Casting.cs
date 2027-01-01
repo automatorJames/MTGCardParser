@@ -232,7 +232,7 @@ public sealed partial class Game
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         // (A copy of a card made in a hand is cast under the play that made it: "copy that card … that copy costs {2} less".)
         var anyManaPays = false;
-        if (!free && (alternative is -1 or >= 0 || alternative == BackFaceCast && !card.Keywords.Contains("Aftermath")) && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : PermissionFor(id, player)) is { } permission)
+        if (!free && (alternative is -1 or >= 0 or FaceDownCast || alternative == BackFaceCast && !card.Keywords.Contains("Aftermath")) && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : alternative == FaceDownCast ? PermissionOf(new CastSpell(id, 0, Alternative: FaceDownCast), player) : PermissionFor(id, player)) is { } permission)
         {
             // (An alternative cost taken instead is paid in place of the mana cost; what the permission adds, and mana of any type, stay.)
             var ordinary = alternative < 0;

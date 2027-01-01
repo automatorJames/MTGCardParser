@@ -21,6 +21,33 @@ public sealed partial class Game
     bool FaceDownPayable(GameObject obj, PlayerId player) =>
         CanBeFaceDown(obj.Card) && ManaPayment.CanPay(State, player, FaceDownCost(obj, player, free: false), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true }));
 
+    /// <summary>Set while the permissions are asked about cards cast face down: "a creature spell with power 2 or less" judged by the 2/2 it would be.</summary>
+    bool _permittingFaceDown;
+
+    /// <summary>
+    /// The cards with morph or disguise that <paramref name="player"/> may cast face down from elsewhere than their hand, for {3}: by a permission that allows
+    /// the face-down spell (Assemble the Players whatever the card's power, Mystic Forge whatever its color, by their rulings), and not one that
+    /// names another cost, one alternative cost being all.
+    /// </summary>
+    List<(PlayPermission Permission, GameObject Card)> PermittedFaceDown(PlayerId player)
+    {
+        _permittingFaceDown = true;
+        try
+        {
+            return Permitted(player).Concat(StaticPermitted(player)).Where(x => x.Permission is { Free: false, Cost: null, ForLife: false, AsAdventure: false, Extra: not MTGRulesIR.Model.PayMana } && CanBeFaceDown(x.Card.Card)).ToList();
+        }
+        finally { _permittingFaceDown = false; }
+    }
+
+    IEnumerable<LegalAction> PermittedFaceDownActions(PlayerId player, bool sorcerySpeed)
+    {
+        if (!sorcerySpeed)
+            yield break;
+        foreach (var (permission, obj) in PermittedFaceDown(player).DistinctBy(x => x.Card.Id))
+            if (obj with { FaceDown = true, Card = FaceDownCard(obj.Card) } is var masked && !Forbidden(player, masked) && CanAffordToCast(masked, player, permission with { Cost = ManaCost.Parse("{3}") }))
+                yield return new CastSpell(obj.Id, 0, Alternative: FaceDownCast);
+    }
+
     /// <summary>
     /// What a copy of <paramref name="original"/> copies (707.2): a face-down permanent's face-down values — a nameless 2/2 with
     /// no abilities — not the card hidden under them.
