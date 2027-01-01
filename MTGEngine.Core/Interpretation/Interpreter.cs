@@ -1259,6 +1259,7 @@ public static class Interpreter
                     sources = [itself];
                 var total = 0;
                 var excess = 0;
+                int? said = null;
                 List<TargetRef> hit = [];
                 // "Each creature deals damage to itself equal to its power", "up to two target creatures each deal damage
                 // equal to their power": each source deals its own, with "its" and "itself" meaning that source.
@@ -1337,12 +1338,15 @@ public static class Interpreter
                     // "An amount of damage of your choice": chosen now, up to the chooser's life total.
                     var amount = portion.Amount is Special { Kind: "AnyNumber" }
                         ? game.Decide(new ChooseNumber(ctx.Controller, "Choose an amount of damage", 0, Math.Max(0, game.State.Player(ctx.Controller).Life))).Number
+                        // "Damage equal to the number of charge counters on it to target player and that much damage to up to one target creature" (Dragonspark Reactor).
+                        : said is not null && portion.Amount is Special { Kind: "ThatMuch" } ? said
                         : Quantities.Evaluate(portion.Amount, own);
                     if (amount is null)
                     {
                         game.Skip(portion.Amount, "amount not evaluable");
                         continue;
                     }
+                    said = amount;
                     // "Divided as you choose among one, two, or three targets": as was said as it was put on the stack.
                     // ("Divided as its controller chooses among any number of those wolves": any of them may get none.)
                     // ("Divided evenly, rounded down" (Fireball): as much to each, and nothing of the remainder.)
