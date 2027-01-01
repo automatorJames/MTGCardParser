@@ -61,6 +61,9 @@ public static partial class DieRows
         SpellAbility spell => spell.Effect,
         EffectLine line => line.Effect,
         StaticAbility { While: null, Effect: DoesntUntap untapped } => untapped,
+        // "Put a creature card … onto the battlefield under your control. When that creature dies, its owner loses the game" (The Deck of
+        // Many Things): a trigger the roll sets up, about what the row put there.
+        TriggeredAbility { If: null, Trigger: ObjectEvent { Subject: Reference { Text: "that creature" } } when } later => new Delayed(when, later.Effect),
         _ => null,
     };
 
