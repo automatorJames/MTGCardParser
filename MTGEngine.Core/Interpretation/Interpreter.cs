@@ -2247,6 +2247,9 @@ public static class Interpreter
                             // "Except it's a 1/1", "except it has haste": what the token copy differs in is part of its copiable values (707.9b).
                             var (copied, rest) = Game.WithExceptions(Game.CopiableCard(original), null, copy.Stats is { Power: null or Fixed, Toughness: null or Fixed } fixedStats ? [new Animate(null, BaseStats: fixedStats), .. copy.Exceptions ?? []] : copy.Exceptions);
                             var token = game.CreateCopyToken(copied, creator);
+                            // (A copy of an aura with nothing to enchant wasn't created.)
+                            if (game.State.Object(token) is not { Zone: Zone.Battlefield })
+                                continue;
                             CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
                             if (copy.Tapped)
                                 game.Tap(token);

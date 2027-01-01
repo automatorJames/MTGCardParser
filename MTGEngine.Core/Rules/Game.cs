@@ -7145,6 +7145,13 @@ public sealed partial class Game
             var tapped = EntryReplacements(preview, controller, onEntry);
             // A copy of an aura enters attached to something its creator chooses (303.4f), as an aura card put onto the battlefield does.
             var (host, cursed) = preview.Card.IsAura ? ChooseEnteringHost(preview, controller) : (null, null);
+            // With nothing it could enchant it isn't created (303.4g): it never enters, and nothing was made. (Its number is used up, and it is gone
+            // from exile as any token elsewhere is.)
+            if (preview.Card.IsAura && host is null && cursed is null)
+            {
+                Emit(new ObjectCreated(preview with { Zone = Zone.Exile }));
+                return id;
+            }
             Emit(new ObjectCreated(preview with { Zone = Zone.Battlefield, Tapped = tapped, EnteredThisTurn = true }));
             Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped, Attached: host is not null || cursed is not null, AttachTo: host, AttachToPlayer: cursed));
             // A token that's a copy of a planeswalker enters with its loyalty, as the card does (306.5b).
