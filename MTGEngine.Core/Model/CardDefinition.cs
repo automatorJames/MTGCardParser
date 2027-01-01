@@ -27,7 +27,8 @@ public sealed record CardDefinition(
     bool NoManaCost = false,
     int? Defense = null)
 {
-    static readonly char[] _separators = [',', ' '];
+    // (Not at a space: "Time Lord" is one type.)
+    static readonly char[] _separators = [','];
 
     public static CardDefinition From(CardRules rules)
     {
