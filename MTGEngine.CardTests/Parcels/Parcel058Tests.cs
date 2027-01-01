@@ -340,7 +340,7 @@ public sealed class Parcel058Tests : CardPlay
         Assert.Equal((3, "3 1/1 White Creature Soldier"), (Counters(game, it), Made(game)));
         Count(game, it, "+1/+1", 1);
         Pay(game, it, "", "crew");
-        Assert.Equal(("5/5", true, 2), (PT(game, it), Has(game, it, "Flying"), Tokens(game).Count(x => x.Tapped)));
+        Assert.Equal(("5/5", true, 3), (PT(game, it), Has(game, it, "Flying"), Tokens(game).Count(x => x.Tapped)));
         Declare(game, it);
         Assert.Equal(7, Tokens(game).Count);
     }

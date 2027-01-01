@@ -1763,13 +1763,13 @@ public sealed class Parcel022Tests : CardPlay
         var (friend, home, driver) = (Put(game, Creature("Friend"), P0), Put(game, Creature("Home"), P0), Put(game, Creature("Driver"), P0));
         var it = Play(game, "Goliath Truck", "{4}");
         Use(game, it, "crew");
-        var crew = Assert.Single(game.Log.OfType<Crewed>()).Creature;
+        Assert.Equal([friend, home], game.Log.OfType<Crewed>().Select(x => x.Creature).OrderBy(x => x.Value));
         game.Emit(new Untapped(friend));
         offers.Clear();
         Fight(game, [it, friend]);
         Assert.Equal((2, 0, 0, 12), (Counters(game, friend), Counters(game, home), Counters(game, it), Life(game, P1)));
         Assert.Equal("Friend", Assert.Single(offers));
-        Assert.Contains(crew, new[] { friend, home, driver });
+        Assert.False(Tapped(game, driver));
     }
 
     [Fact]

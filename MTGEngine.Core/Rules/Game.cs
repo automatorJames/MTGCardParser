@@ -3817,17 +3817,15 @@ public sealed partial class Game
                     if (crewing.Count > 1)
                     {
                         var options = crewing.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                        var named = Decide(new ChooseTargets(player, $"Tap creatures to {(crew.Saddle ? "saddle" : "crew")} (total power {crew.Power})", options, 1, options.Count, source)).Targets ?? [];
+                        var named = Decide(new ChooseTargets(player, $"{CrewPrompt}{(crew.Saddle ? "saddle" : "crew")} (total power {crew.Power})", options, 1, options.Count, source)).Targets ?? [];
                         picked.AddRange(crewing.Where(x => named.Contains(TargetRef.Of(x.Id))));
                     }
-                    if (picked.Sum(x => CrewPower(x, crew)) < crew.Power)
-                        picked.AddRange(crewing.Except(picked));
-                    var total = 0;
+                    // "Any number of creatures": all those named, though fewer would do.
+                    foreach (var other in crewing.Except(picked).Where(x => CrewPower(x, crew) > 0).ToList())
+                        if (picked.Sum(x => CrewPower(x, crew)) < crew.Power)
+                            picked.Add(other);
                     foreach (var creature in picked)
                     {
-                        if (total >= crew.Power)
-                            break;
-                        total += CrewPower(creature, crew);
                         var assassin = Characteristics.Of(State, State.Object(creature.Id) ?? creature).IsOfNamedType("Assassin");
                         Emit(new Tapped(creature.Id));
                         Emit(new Crewed(creature.Id, obj.Id, crew.Saddle, assassin));
@@ -4228,6 +4226,9 @@ public sealed partial class Game
 
     /// <summary>The option for choosing no mode, where "up to" allows none.</summary>
     public const string NoMode = "Choose no mode";
+
+    /// <summary>How the question which creatures to tap for crew or saddle begins; where none are named, as few as do are tapped.</summary>
+    public const string CrewPrompt = "Tap creatures to ";
 
     /// <summary>The delve prompt: which cards in the graveyard are exiled, the payment's own picks offered first.</summary>
     public const string DelvePrompt = "Delve: exile cards from your graveyard";

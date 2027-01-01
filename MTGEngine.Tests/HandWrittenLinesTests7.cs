@@ -871,7 +871,7 @@ public sealed class HandWrittenLinesTests7
     [InlineData(0, 3, 0)]
     public void Mighty_Servant_looks_at_its_own_crew(int elsewhere, int crew, int drawn)
     {
-        var agent = new Do(); var game = Start(agent); var it = Put(game, "Mighty Servant of Leuk-o");
+        var agent = new Do("Pilot|Hand0|Hand1|Hand2"); var game = Start(agent); var it = Put(game, "Mighty Servant of Leuk-o");
         if (elsewhere > 0) { var copter = Put(game, "Smuggler's Copter"); Put(game, Creature("Pilot"), P0); Use(game, copter, "crew"); }
         for (var i = 0; i < crew; i++) Put(game, Creature("Hand" + i, crew == 3 ? 1 + i % 2 : 2), P0);
         Use(game, it, "crew"); var hand = Hand(game); Hit(game, it, P1, 6);

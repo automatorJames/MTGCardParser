@@ -739,6 +739,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Evidence: no more cards than it takes (the most costly first, and the next ones added until it's enough).
         if (targets.Prompt.StartsWith(Game.EvidencePrompt, StringComparison.Ordinal))
             return targets.Candidates.Take(1).ToList();
+        // Crew and saddle: none named, so that the payment taps no more than it takes.
+        if (targets.Prompt.StartsWith(Game.CrewPrompt, StringComparison.Ordinal))
+            return [];
         var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers, cardWards, wiseLands, wiseCosts);
         if (spared && (targets.Paying is { Action: Sacrifice or ChangeZone { To.Zone: "Hand" } } || targets is { Paying: null, Prompt: "Sacrifice" })
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } own && own.Controller == targets.Player))
