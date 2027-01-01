@@ -607,16 +607,11 @@ public sealed partial class Game
             : options.Contains("Cleaved") ? card.Cleaved.SpellEffects
             : card.SpellEffects;
         if (!card.IsPermanentCard)
-            foreach (var spellEffect in spellEffects)
+            // "You may cast this spell as though it had flash …" is read as the spell is cast, not as it resolves ("the next sorcery
+            // spell you cast this turn can be cast as though it had flash", Quicken, is what the spell does).
+            foreach (var said in Specialized(spellEffects.Where(x => x is not (Optional { Effect: CastAsThoughFlash { Spells: null or Self } } or CastAsThoughFlash { Spells: null or Self })), options))
             {
-                // "You may cast this spell as though it had flash …" is read as the spell is cast, not as it resolves ("the next sorcery
-                // spell you cast this turn can be cast as though it had flash", Quicken, is what the spell does).
-                if (spellEffect is Optional { Effect: CastAsThoughFlash { Spells: null or Self } } or CastAsThoughFlash { Spells: null or Self })
-                    continue;
-                if (Specialize(spellEffect, options) is not { } specialized)
-                    continue;
-                if (options.Contains("Overloaded"))
-                    specialized = Overloaded(specialized);
+                var specialized = options.Contains("Overloaded") ? Overloaded(said) : said;
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
                 var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(obj, card, player), SpellPurpose(obj)) ? entwine : null;
@@ -646,9 +641,8 @@ public sealed partial class Game
                     mana = mana.Plus(splice);
                     if (spliceCost is ActionCost { Action: var spliceAction })
                         actions.Add(spliceAction);
-                    foreach (var added in spliced.Card.SpellEffects)
-                        if (Specialize(added, options) is { } specializedAdded)
-                            effects.Add(Rebound(ResolveModes(specializedAdded, player, source: id).Effect, $"splice{spliced.Id.Value}"));
+                    foreach (var added in Specialized(spliced.Card.SpellEffects, options))
+                        effects.Add(Rebound(ResolveModes(added, player, source: id).Effect, $"splice{spliced.Id.Value}"));
                     options.Add("Spliced");
                     // Which card, for "each card with the same name as a card spliced onto that spell".
                     options.Add($"SplicedName:{spliced.Card.Name}");
@@ -2550,10 +2544,6 @@ public sealed partial class Game
         };
 
     /// <summary>
-    /// An effect narrowed to how its spell was cast: "if this spell was kicked, …" becomes what it says or nothing.
-    /// Null when nothing is left.
-    /// </summary>
-    /// <summary>
     /// "Target creature gets +2/+2. If this spell was kicked, that creature gets +5/+5 instead": the branch kept names
     /// as "that creature" a target only the branch dropped asks for, so it takes that target selector in its place.
     /// </summary>
@@ -2580,35 +2570,51 @@ public sealed partial class Game
             _ => node,
         });
 
+    /// <summary>Whether a condition on how its spell was cast holds with these options; null of any other, which is asked as the spell resolves.</summary>
+    static bool? CastSo(Condition condition, ICollection<string> options) => condition switch
+    {
+        // What mana paid for the spell ("if mana from a treasure was spent to cast this spell") isn't known until it's paid for.
+        // ("If this spell's additional cost was paid": the optional one, recorded as "AdditionalCost".)
+        WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast when !cast.How.StartsWith("ManaFrom") => options.Contains(OptionOf(cast.How)) != cast.Negated,
+        // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
+        MTGRulesIR.Model.ChoiceMade { Choice: "GiftNotPromised" } => !options.Contains("GiftPromised"),
+        MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" or "RevealedCard" } made => options.Contains(made.Choice),
+        // "If this spell was bargained, target land you control becomes a 3/3 Elemental creature" (Brave the Wilds): no land is asked for unless it is.
+        _ => WasBargained(condition) is { } so ? options.Contains("Bargained") == so : null,
+    };
+
+    /// <summary>
+    /// An effect narrowed to how its spell was cast: "if this spell was kicked, …" becomes what it says or nothing.
+    /// Null when nothing is left.
+    /// </summary>
     public static Effect Specialize(Effect effect, ICollection<string> options)
     {
         switch (effect)
         {
-            // What mana paid for the spell ("if mana from a treasure was spent to cast this spell") isn't known until it's paid for: asked as the spell resolves.
-            case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional when !cast.How.StartsWith("ManaFrom"):
-            {
-                // "If this spell's additional cost was paid": the optional one, recorded as "AdditionalCost".
-                var taken = options.Contains(OptionOf(cast.How)) != cast.Negated;
+            case Conditional conditional when CastSo(conditional.If, options) is { } taken:
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
-            }
-            // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
-            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
-            {
-                var taken = made.Choice == "GiftNotPromised" ? !options.Contains("GiftPromised") : options.Contains(made.Choice);
-                return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
-            }
-            // "If this spell was bargained, target land you control becomes a 3/3 Elemental creature" (Brave the Wilds): no land is asked for unless it is.
-            case Conditional { If: var asked } conditional when WasBargained(asked) is { } so:
-            {
-                var taken = options.Contains("Bargained") == so;
-                return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
-            }
             case Conditional conditional:
                 return conditional with { Then = Specialize(conditional.Then, options) ?? new Sequence([]), Else = conditional.Else is null ? null : Specialize(conditional.Else, options) };
             case Sequence sequence:
-                return new Sequence(sequence.Steps.Select(step => Specialize(step, options)).Where(x => x is not null).ToList());
+                return new Sequence([.. Specialized(sequence.Steps, options)]);
             default:
                 return effect;
+        }
+    }
+
+    /// <summary>A spell's effects, or the steps of one, each narrowed so: of "if this spell was kicked, …. Otherwise, …" (Sheoldred's Restoration) the one or the other.</summary>
+    static IEnumerable<Effect> Specialized(IEnumerable<Effect> effects, ICollection<string> options)
+    {
+        bool? taken = null;
+        foreach (var effect in effects)
+        {
+            if (effect is Otherwise && taken == true)
+                continue;
+            var said = effect is Otherwise { Effect: var other } && taken == false ? other : effect;
+            if (said is Conditional { If: var asked })
+                taken = CastSo(asked, options);
+            if (Specialize(said, options) is { } narrowed)
+                yield return narrowed;
         }
     }
 }

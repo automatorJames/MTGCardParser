@@ -13,7 +13,7 @@ public sealed partial class Game
 
     /// <summary>The targets a spell asks for when it's cast with <paramref name="options"/>. (A modal spell's are checked as its modes are chosen.)</summary>
     static List<TargetSlot> SlotsWith(CardDefinition card, ICollection<string> options) =>
-        [.. TargetSlots.Of(card.SpellEffects.Where(e => e is not ModalEffect).Select(e => Specialize(e, options)).Where(e => e is not null))];
+        [.. TargetSlots.Of(Specialized(card.SpellEffects.Where(e => e is not ModalEffect), options))];
 
     /// <summary>Whether paying the optional cost recorded as <paramref name="how"/> changes the targets <paramref name="card"/> asks for.</summary>
     static bool TargetsHangOn(CardDefinition card, string how) =>
