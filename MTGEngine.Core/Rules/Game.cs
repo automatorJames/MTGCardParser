@@ -463,7 +463,7 @@ public sealed partial class Game
             return;
         }
         // "If one or more +1/+1 counters would be put on a creature you control, that many plus one are put on it instead."
-        if (evt is CountersChanged { Delta: > 0 } or PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 })
+        if (evt is CountersChanged { Delta: > 0 } or PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 } or PlayerCountersChanged { Delta: > 0 })
         {
             evt = CountersInstead(evt);
             if (evt is null)
@@ -6675,6 +6675,14 @@ public sealed partial class Game
         var infect = traits?.HasKeyword("Infect") == true || DealtAsThough("Infect", target);
         var wither = infect || traits?.HasKeyword("Wither") == true || DealtAsThough("Wither", target);
         var toxic = traits?.Keywords.Where(x => x.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(x => int.TryParse(x[6..], out var n) ? n : 0) ?? 0;
+        // (120.3b, 120.3d, 702.164c: the source's controller is who gives those counters, "if you would put one or more counters on a permanent or player".)
+        void Put(GameEvent counters)
+        {
+            var placing = CounterPlacer;
+            CounterPlacer = dealtBy ?? placing;
+            Emit(counters);
+            CounterPlacer = placing;
+        }
 
         if (target.IsPlayer)
         {
@@ -6682,13 +6690,13 @@ public sealed partial class Game
                 return;
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, Together: together));
             if (infect)
-                Emit(new PoisonChanged(target.Player.Value, amount));
+                Put(new PoisonChanged(target.Player.Value, amount));
             // "Damage that would reduce your life total to less than 1 reduces it to 1 instead": the damage is dealt all the same.
             else if (LifeLossInstead(target.Player.Value, LifeLostToDamage(target.Player.Value, amount)) is > 0 and var lost
                 && SavedByTransforming(target.Player.Value, -lost) is var change && change != 0)
                 Emit(new LifeChanged(target.Player.Value, change, change == -lost ? "damage" : "set"));
             if (combat && toxic > 0)
-                Emit(new PoisonChanged(target.Player.Value, toxic));
+                Put(new PoisonChanged(target.Player.Value, toxic));
         }
         else
         {
@@ -6718,7 +6726,7 @@ public sealed partial class Game
             if (victim.CountersOf("defense") > 0 && Characteristics.Of(State, victim).Types.Contains("Battle"))
                 Emit(new CountersChanged(victim.Id, "defense", -Math.Min(amount, victim.CountersOf("defense"))));
             if (asCounters)
-                Emit(new CountersChanged(victim.Id, "-1/-1", amount));
+                Put(new CountersChanged(victim.Id, "-1/-1", amount));
         }
 
         if (lifelink && dealtBy is { } gaining)

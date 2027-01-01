@@ -452,12 +452,14 @@ public sealed partial class Game
             CountersChanged put => (put.Kind, put.Delta),
             PoisonChanged poison => ("poison", poison.Delta),
             EnergyChanged energy => ("energy", energy.Delta),
+            PlayerCountersChanged other => (other.Kind, other.Delta),
             _ => (null, 0),
         };
+        var onPlayer = evt switch { PoisonChanged poison => poison.Player, EnergyChanged energy => energy.Player, PlayerCountersChanged other => other.Player, _ => (PlayerId?)null };
         if (kind is null || IsMarkerCounter(kind))
             return evt;
         // "You can't get poison counters", "players can't get counters".
-        if (evt is PoisonChanged { Player: var poisoning } && (Barred(poisoning, "GetPoisonCounters") || Barred(poisoning, "GetCounters")) || evt is EnergyChanged { Player: var charging } && Barred(charging, "GetCounters"))
+        if (onPlayer is { } getter && (Barred(getter, "GetCounters") || evt is PoisonChanged && Barred(getter, "GetPoisonCounters")))
             return null;
         var onObject = evt is CountersChanged { Object: var id } ? State.Object(id) : null;
         if (evt is CountersChanged && onObject is not { Zone: Zone.Battlefield })
@@ -481,22 +483,16 @@ public sealed partial class Game
                 continue;
             var on = CountersGoOn(would, what);
             // "On a permanent or player": either.
-            bool OnPlayer(PlayerId getting) =>
-                (on is Union both ? both.Members.OfType<PlayerSelector>() : on is PlayerSelector one ? [one] : []).Any(x => Resolver.Players(State, x, holder.Controller, holder.Id).Contains(getting));
-            var covered = evt switch
-            {
-                CountersChanged => on is Union either ? either.Members.Any(x => x is not PlayerSelector && Characteristics.Covers(State, x, holder, onObject)) : on is not PlayerSelector && Characteristics.Covers(State, on, holder, onObject),
-                PoisonChanged { Player: var poisoned } => OnPlayer(poisoned),
-                EnergyChanged { Player: var charged } => OnPlayer(charged),
-                _ => false,
-            };
+            var covered = onPlayer is { } getting
+                ? (on is Union both ? both.Members.OfType<PlayerSelector>() : on is PlayerSelector one ? [one] : []).Any(x => Resolver.Players(State, x, holder.Controller, holder.Id).Contains(getting))
+                : on is Union either ? either.Members.Any(x => x is not PlayerSelector && Characteristics.Covers(State, x, holder, onObject)) : on is not PlayerSelector && Characteristics.Covers(State, on, holder, onObject);
             if (!covered)
                 continue;
             // "If you would put one or more counters on a permanent", "if an opponent would put …": by whom. Whoever carries
             // out the effect puts them; with no effect under way, the controller of what they go on.
             if (would.Subject is PlayerSelector by && what.Objects is ObjectSelector or Union)
             {
-                var placer = CounterPlacer ?? onObject?.Controller ?? evt switch { PoisonChanged poison => poison.Player, EnergyChanged energy => energy.Player, _ => holder.Controller };
+                var placer = CounterPlacer ?? onObject?.Controller ?? onPlayer ?? holder.Controller;
                 if (!Resolver.Players(State, by, holder.Controller, holder.Id).Contains(placer))
                     continue;
             }
@@ -504,7 +500,7 @@ public sealed partial class Game
         }
         // 616.1: whoever is affected (the controller of the permanent, the player getting them) chooses the order the
         // replacements apply in, one at a time; offered with those that add before those that multiply, which gives the most.
-        var affected = onObject?.Controller ?? evt switch { PoisonChanged poison => poison.Player, EnergyChanged energy => energy.Player, _ => (PlayerId?)null };
+        var affected = onObject?.Controller ?? onPlayer;
         while (applicable.Count > 0)
         {
             var next = 0;
@@ -528,6 +524,7 @@ public sealed partial class Game
             CountersChanged put => put with { Delta = amount },
             PoisonChanged poison => poison with { Delta = amount },
             EnergyChanged energy => energy with { Delta = amount },
+            PlayerCountersChanged other => other with { Delta = amount },
             _ => evt,
         };
     }
