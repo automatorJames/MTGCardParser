@@ -649,9 +649,16 @@ public static class Interpreter
                     if (picked.Object is { } card)
                         chosen.Add((player, card));
                 }
-                foreach (var (player, card) in chosen)
-                    if (game.State.Object(card) is { Zone: Zone.Hand })
-                        game.MoveToZone(card, Zone.Battlefield, player);
+                // (An aura goes onto something already there that it can enchant, chosen before any of the cards moves; with nothing to enchant it stays in the hand, 303.4f.)
+                var hosts = chosen.Select(x => game.State.Object(x.Card) is { Card.IsAura: true } aura ? game.ChooseEnteringHost(aura, x.Player) : ((ObjectId?)null, (PlayerId?)null)).ToList();
+                chosen = [.. chosen.Zip(hosts).Select(x =>
+                {
+                    var ((player, card), (host, cursed)) = x;
+                    if (game.State.Object(card) is not { Zone: Zone.Hand } held || held.Card.IsAura && host is null && cursed is null)
+                        return (x.First, Put: false);
+                    game.MoveToZone(card, Zone.Battlefield, player, attachTo: host, attachToPlayer: cursed);
+                    return (x.First, Put: true);
+                }).Where(x => x.Put).Select(x => x.First)];
                 // "… then each opponent who didn't draws a card" (Kynaios and Tiro of Meletis): each judged on their own answer.
                 game.LastOptionalTaken = chosen.Count > 0;
                 game.LastOptionalTaker = chosen is [var theOne] ? theOne.Player : null;
