@@ -556,6 +556,8 @@ public sealed partial class Game
         // is the recipient, and any source counts.
         var to = dealt.Portions.FirstOrDefault()?.To;
         var recipientIsSubject = to is Self && would.Subject is Self || to is PlayerSelector && Equals(to, would.Subject) || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named
+            // "If equipped creature would be dealt damage, prevent that damage" (Panther Habit): it was taken for the source.
+            || to is ObjectSelector { Binding: { } dealtTo } && would.Subject is ObjectSelector { Binding: var saidToBe } && dealtTo == saidToBe
             // "The next time damage would be dealt to this creature and/or you this turn."
             || to is Union recipients && would.Subject is Union subjects && recipients.Members.SequenceEqual(subjects.Members);
         // "If an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead" (Harsh Judgment): that spell.
@@ -818,7 +820,11 @@ public sealed partial class Game
                         // "If noncombat damage would be dealt to this creature."
                         NoncombatOnly: replacement.Would is WouldHappen { What: MTGRulesIR.Model.DealDamage { Kind: "Noncombat" } },
                         // "If damage would be dealt to this creature while it has a +1/+1 counter on it."
-                        Holds: (replacement.Would as WouldHappen)?.While, Origin: ability);
+                        Holds: (replacement.Would as WouldHappen)?.While, Origin: ability)
+                    {
+                        // "If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it" (Panther Habit).
+                        Held = to is { Count: > 0 } && damage.To is ObjectSelector { Binding: { } itsName } ? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty.Add(itsName, to) : null,
+                    };
                 }
             }
     }
