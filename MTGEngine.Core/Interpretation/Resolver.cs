@@ -1250,6 +1250,8 @@ public static partial class Resolver
         if (reference.Text is "that token" or "that token's" or "those tokens" or "the token" or "the tokens"
             && ctx.Last?.Where(x => x.IsObject && ctx.State.Object(x.Object.Value) is { IsToken: true }).ToImmutableList() is { Count: > 0 } made)
             return made;
+        if (PutOntoTheBattlefieldBefore(reference, ctx) is { Count: > 0 } put)
+            return put;
         // "If this spell's additional cost was paid": the spell itself.
         if (reference.Text is "ThisSpell")
             return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];
