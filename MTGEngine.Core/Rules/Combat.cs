@@ -850,6 +850,8 @@ public sealed partial class Game
         bool HasFirstStrike(GameObject obj) => Characteristics.Of(State, obj).HasKeyword("FirstStrike") || Characteristics.Of(State, obj).HasKeyword("DoubleStrike");
         var anyFirstStrike = State.Battlefield.Any(x => (x.Attacking || x.Blocking is not null) && HasFirstStrike(x));
 
+        if (!regular)
+            _struckFirst.Clear();
         if (anyFirstStrike && !regular)
         {
             DealCombatDamage(first: true);
@@ -876,6 +878,12 @@ public sealed partial class Game
 
     /// <summary>"Trample over planeswalkers" (702.19e), as a keyword's name.</summary>
     public const string TrampleOverPlaneswalkers = "TrampleOverPlaneswalkers";
+
+    /// <summary>
+    /// What had first strike or double strike as the first of two combat damage steps began. In the second the others deal damage (510.4), one
+    /// with first strike that joined the combat since among them (ninjutsu, Shark Shredder), and those with double strike now.
+    /// </summary>
+    readonly HashSet<(ObjectId, int)> _struckFirst = [];
 
     /// <summary>The creatures dealt combat damage so far in this combat damage step's one simultaneous event (Game.HealedByNewDamage).</summary>
     readonly HashSet<ObjectId> _combatDamaged = [];
@@ -973,12 +981,12 @@ public sealed partial class Game
         bool Deals(GameObject obj)
         {
             var traits = Characteristics.Of(state, obj);
-            // "This creature assigns no combat damage this turn."
-            if (traits.Cant("AssignCombatDamage"))
-                return false;
-            var firstStrike = traits.HasKeyword("FirstStrike");
             var doubleStrike = traits.HasKeyword("DoubleStrike");
-            return first ? firstStrike || doubleStrike : doubleStrike || !firstStrike;
+            var strikes = first ? doubleStrike || traits.HasKeyword("FirstStrike") : doubleStrike || !_struckFirst.Contains((obj.Id, obj.ZoneChangeCount));
+            if (first && strikes)
+                _struckFirst.Add((obj.Id, obj.ZoneChangeCount));
+            // "This creature assigns no combat damage this turn."
+            return strikes && !traits.Cant("AssignCombatDamage");
         }
 
         foreach (var attacker in state.Battlefield.Where(x => x.Attacking).ToList())
