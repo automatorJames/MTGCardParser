@@ -3012,7 +3012,11 @@ public static class Interpreter
 
             case ShuffleInto shuffle:
             {
-                var objects = Resolver.ForEffect(shuffle.Cards, ctx);
+                // "When this creature dies, shuffle it into its owner's library" once it was exiled in response: that is another object (400.7).
+                // (In the graveyard it is one zone on from where the trigger saw it.)
+                var objects = shuffle.Cards is Self && ctx.Source is { } itself && SourceIsAnother(game, state, itself)
+                    && !(state.Object(itself) is { Zone: Zone.Graveyard } fallen && fallen.ZoneChangeCount == state.Stack.First(x => x.Id == game.ResolvingItem).SourceZoneChanges + 1)
+                    ? [] : Resolver.ForEffect(shuffle.Cards, ctx);
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Library);
                 foreach (var owner in objects.Select(id => state.Object(id)?.Owner).Where(x => x is not null).Distinct())
