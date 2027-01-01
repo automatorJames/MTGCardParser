@@ -2858,8 +2858,9 @@ public sealed partial class Game
         if (effect is not null && AbilityIs(_powerUp, source, effect) && State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == source.Id && x.To == Zone.Battlefield))
         {
             var printed = source.Card.ManaCost;
-            var generic = printed.Generic + printed.Colorless + printed.Hybrid.Count + printed.Snow;
+            var generic = printed.Generic + printed.Colorless + printed.Snow;
             var colored = cost.Colored.ToBuilder();
+            var hybrid = cost.Hybrid;
             foreach (var (color, amount) in printed.Colored)
             {
                 var taken = Math.Min(amount, colored.GetValueOrDefault(color));
@@ -2867,7 +2868,15 @@ public sealed partial class Game
                     colored[color] -= taken;
                 generic += amount - taken;
             }
-            cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary() }).AdjustGeneric(-generic);
+            // ({1}{G/U} off {4}{G/U}, Brawn: the hybrid symbol as one of its colors, the one the cost has.)
+            foreach (var either in printed.Hybrid)
+                if (hybrid.FindIndex(x => x.Intersect(either).Any()) is var same and >= 0)
+                    hybrid = hybrid.RemoveAt(same);
+                else if (either.FirstOrDefault(x => colored.GetValueOrDefault(x) > 0, (Color)(-1)) is >= 0 and var had)
+                    colored[had]--;
+                else
+                    generic++;
+            cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary(), Hybrid = hybrid }).AdjustGeneric(-generic);
         }
         // "You may spend mana as though it were mana of any color" / "white mana as though it were red mana".
         cost = ApplySpendRules(cost, activator ?? source.Controller, null, source);
