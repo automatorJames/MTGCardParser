@@ -397,7 +397,15 @@ public sealed partial class Game
         {
             options.Add("Alternative");
             thisWay = chosen;
-            foreach (var part in new[] { chosen.Cost, chosen.Additional }.Where(c => c is not null))
+            // "You may exile a blue card with mana value x from your hand rather than pay this spell's mana cost" (Disrupting Shoal): x is the card's.
+            if (NamingX(chosen) is { } named)
+            {
+                if (ChooseForX(named, player, id) is not { } fuel)
+                    return;
+                x = fuel.ManaValue;
+                actions.Add(new Exile(new PinnedTargets([TargetRef.Of(fuel.Id)])));
+            }
+            foreach (var part in new[] { NamingX(chosen) is null ? chosen.Cost : null, chosen.Additional }.Where(c => c is not null))
                 if (!PlanAdditional(part, player, id, 0, ref mana, actions, options))
                     return;
             if (anyManaPays)
@@ -1058,7 +1066,8 @@ public sealed partial class Game
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
         return HoldingTapped(obj, player, () => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative)))
-            && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
+            && (NamingX(alternative) is not { } named || ExiledForX(named, player, obj.Id).Any(x => x.Id != obj.Id))
+            && new[] { NamingX(alternative) is null ? alternative.Cost : null, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
 

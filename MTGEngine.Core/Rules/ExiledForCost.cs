@@ -44,4 +44,18 @@ public sealed partial class Game
         var filter = XUnbound(objects.Filter);
         return Resolver.Candidates(filter, ctx).Where(x => Filters.Matches(State, filter, x, player, source, objects.Other ? source : null, ctx: ctx));
     }
+
+    /// <summary>"Exile a blue card with mana value X from your hand rather than pay this spell's mana cost" (the Shoals): that exile; null for any other cost.</summary>
+    static Exile NamingX(AlternativeCost alternative) => alternative.Cost is ActionCost { Action: Exile exile } && XInFilter(exile) ? exile : null;
+
+    /// <summary>The card the caster of <paramref name="spell"/> exiles so, which says what X is.</summary>
+    GameObject ChooseForX(Exile exile, PlayerId player, ObjectId spell)
+    {
+        var cards = ExiledForX(exile, player, spell).Where(x => x.Id != spell).ToList();
+        if (cards.Count == 0)
+            return null;
+        var offered = cards.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        var response = Decide(new ChooseTargets(player, "Choose a card to exile: X is its mana value", offered, 1, 1, spell) { Paying = new CostPayment(exile, spell, []) });
+        return State.Object(response.FirstOffered(offered, offered[0]).Object.Value);
+    }
 }
