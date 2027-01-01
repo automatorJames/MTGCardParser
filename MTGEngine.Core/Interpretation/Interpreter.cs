@@ -5465,9 +5465,11 @@ public static class Interpreter
                 var until = UntilTurn(restriction.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, restriction, $"duration {restriction.Duration?.GetType().Name}", ctx);
-                if (restriction.Recipient is not null && restriction.Objects is ObjectSelector && restriction.Duration is UntilPhase { Phase.Phase: "Turn" } && ctx.Source is { } holder)
+                // "Creatures they control can't attack you this turn" (Web of Inertia): a rule about any of them (611.2c).
+                if (restriction is { Recipient: not null, Objects: ObjectSelector creatures } && until != -1 && ctx.Source is { } holder
+                    && (RuleAboutAny(creatures, ctx) ?? (restriction.Duration is UntilPhase { Phase.Phase: "Turn" } ? creatures : null)) is { } whichever)
                 {
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(holder, 0, 0, [], until == -1 ? null : until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(holder, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Objects = whichever, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
                     return ctx;
                 }
                 // "Black creatures you control can't be blocked this turn except by black creatures" (Dread Charge): a rule about any of them, those
