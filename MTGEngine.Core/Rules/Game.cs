@@ -5557,6 +5557,7 @@ public sealed partial class Game
                 triggered[i] = triggered[i] with { Amount = 1, Group = about is { } one ? [one] : [] };
             }
         }
+        CountersTogether.Join(triggered);
         // "Whenever this creature deals combat damage", "whenever this creature is dealt damage": damage dealt at one time is one event.
         if (ofDamage.Count > 1)
             PutDamageTogether(triggered, ofDamage);

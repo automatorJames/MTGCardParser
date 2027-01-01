@@ -17,6 +17,9 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
     /// <summary>"When you cycle this card, create an x/x … shark" (Shark Typhoon): the X paid for the cycling that set this off.</summary>
     public int? X { get; init; }
 
+    /// <summary>"Whenever you put one or more counters on …": the kind that was put (<see cref="CountersTogether"/>).</summary>
+    public string CounterKind { get; init; }
+
     /// <summary>"Whenever you activate an ability, … copy that ability": the ability on the stack that set this off.</summary>
     public TargetRef? Activated { get; init; }
 
@@ -315,6 +318,7 @@ public static partial class Triggers
                             : matched is { Subject.IsPlayer: true, Bound: { } dealer } ? [TargetRef.Of(dealer)]
                             : matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                         Activated = matched.Activated,
+                        CounterKind = evt is CountersChanged { Delta: > 0, Kind: var put } ? put : null,
                         // "Whenever you cast your first spell with {x} in its mana cost each turn, put x +1/+1 counters on nev": the X
                         // is the spell's, not the permanent's.
                         // "When this creature becomes monstrous, …": the monstrosity's.
