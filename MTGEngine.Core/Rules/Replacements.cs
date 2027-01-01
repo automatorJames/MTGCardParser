@@ -671,7 +671,8 @@ public sealed partial class Game
         // "If a card would be put into a graveyard from anywhere": a permanent or a spell on its way there is also judged as the card it would be.
         bool Named(ObjectFilter filter, string name, PlayerId you, ObjectId? source, ObjectId? other) =>
             Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, Judged(name), you, source, other)
-            || name is "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" && obj.Zone is Zone.Battlefield or Zone.Stack
+            // (But not as "a creature card not on the battlefield", Anafenza, the Foremost: a creature token that dies.)
+            || name is "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" && (obj.Zone == Zone.Stack || obj.Zone == Zone.Battlefield && filter?.Qualifiers?.Any(x => x is { Quality: nameof(Distinction.NotOnTheBattlefield), Negated: false }) != true)
                 && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Graveyard }, you, source, other);
 
         // "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile it instead" (Primeval Spawn):
