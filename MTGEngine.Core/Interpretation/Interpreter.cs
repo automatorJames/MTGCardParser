@@ -3847,7 +3847,8 @@ public static class Interpreter
                 // "You may reveal up to two instant and/or sorcery cards from among them and put the revealed cards into your hand"
                 // with none among them: none were revealed, not every card looked at, and "the rest" are all of those.
                 if (shown.Count == 0 && reveal.What is ObjectSelector { Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.Among }))
-                    return ctx with { Last = [], Affected = [], LastAmount = 0, Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last };
+                    // (And "all land cards revealed this way", after the rest have been put away, are none: Zimone's Experiment.)
+                    return ctx with { Last = [], Affected = [], LastAmount = 0, Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last, Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [ThisWayKey("RevealedThisWay")] = [] } };
                 // Remember what was revealed under "#revealed" so a later "put the cards you revealed this way on the bottom"
                 // (Sanity Grinding, after a Mill step) still finds them without disturbing Rest for "the rest" cards.
                 if (shown.Count > 0)
