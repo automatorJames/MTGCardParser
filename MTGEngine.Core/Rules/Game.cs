@@ -6332,7 +6332,8 @@ public sealed partial class Game
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
 
         // "If x is 5 or more, it enters with …": the x paid for the spell that is becoming this permanent.
-        EffectContext AsItEnters() => EffectContext.Snapshot(State, controller, obj.Id) with { X = obj.Zone == Zone.Stack ? obj.XPaid : 0 };
+        // (A token is no object yet: "if its mana value is 4 or less. Otherwise, …" (Thunderous Velocipede) is asked of what it will be.)
+        EffectContext AsItEnters() => EffectContext.Snapshot(State.Object(obj.Id) is null ? State.WithObject(obj) : State, controller, obj.Id) with { X = obj.Zone == Zone.Stack ? obj.XPaid : 0 };
         void Consider(ReplacementAbility replacement, GameObject source)
         {
             switch (replacement.Effect)
