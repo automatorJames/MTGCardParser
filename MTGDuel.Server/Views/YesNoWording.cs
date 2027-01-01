@@ -30,6 +30,10 @@ public static partial class YesNoWording
         var sentence = line.TrimEnd('?').Split(". ").FirstOrDefault(x => x.Contains(" unless ", StringComparison.OrdinalIgnoreCase));
         if (sentence is null)
             return null;
+        sentence = Costs().Replace(sentence, "");
+        // "Unless an opponent pays {2}, gain control of target artifact …" (Scarwood Bandits): what is done comes after.
+        if (Regex.Match(sentence, "^unless [^,]*, (.+)$", RegexOptions.IgnoreCase) is { Success: true } after)
+            return after.Groups[1].Value;
         var before = sentence[..sentence.IndexOf(" unless ", StringComparison.OrdinalIgnoreCase)];
         var said = (Trigger().Match(before) is { Success: true } trigger ? before[trigger.Length..] : before).Trim();
         said = said.StartsWith("then ", StringComparison.OrdinalIgnoreCase) ? said[5..] : said;
@@ -45,4 +49,7 @@ public static partial class YesNoWording
     private static partial Regex Prevent();
     [GeneratedRegex(@"^(?:[\w'’ ]+ — )?(?:when|whenever|at)\b[^,]*, (?:if [^,]*, )?", RegexOptions.IgnoreCase)]
     private static partial Regex Trigger();
+    // "{3}, {t}:", "[+3]:", "sacrifice this creature:", "I, ii —": what the ability cost, or the chapter it is, is past.
+    [GeneratedRegex(@"^(?:[^:"".]*:\s+|[ivx, ]+ — )", RegexOptions.IgnoreCase)]
+    private static partial Regex Costs();
 }

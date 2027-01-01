@@ -27,6 +27,10 @@ public sealed class YesNoWordingTests(Corpus corpus) : IClassFixture<Corpus>
     [InlineData("Pay {3}? If you don't, Bear is countered.", null, "Pay {3}? If you don't, Bear is countered.")]
     [InlineData("Pay {1} to prevent: whenever a player casts a creature spell, that player sacrifices a permanent of their choice unless they pay {1}?", null, "Pay {1}? If you don't: that player sacrifices a permanent of their choice.")]
     [InlineData("Pay {2} to prevent: {this} deals 3 damage to target creature unless its controller pays {2}?", null, "Pay {2}? If you don't: this deals 3 damage to target creature.")]
+    // An activated ability's cost has been paid (Carrionette, Scarwood Bandits, Nicol Bolas, the Deceiver).
+    [InlineData("Pay {2} to prevent: {2}{b}{b}: exile this card and target creature unless that creature's controller pays {2}. activate only if this card is in your graveyard?", null, "Pay {2}? If you don't: exile this card and target creature.")]
+    [InlineData("Pay {2} to prevent: {2}{g}, {t}: unless an opponent pays {2}, gain control of target artifact for as long as this creature remains on the battlefield?", "Scarwood Bandits", "Pay {2}? If you don't: gain control of target artifact for as long as this creature remains on the battlefield (Scarwood Bandits).")]
+    [InlineData("Discard a card to prevent: I, ii — each opponent sacrifices a creature of their choice unless they discard a card?", null, "Discard a card? If you don't: each opponent sacrifices a creature of their choice.")]
     [InlineData("Discard a card to prevent: draw three cards?", null, "Discard a card to prevent: draw three cards?")]
     public void A_question_is_the_choice_alone(string prompt, string name, string shown) => Assert.Equal(shown, YesNoWording.Short(prompt, name));
 
