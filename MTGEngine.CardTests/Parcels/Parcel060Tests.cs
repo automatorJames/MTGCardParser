@@ -519,6 +519,18 @@ public sealed class Parcel060Tests : CardPlay
     }
 
     [Fact]
+    public void Pain_for_All_has_a_creature_killed_in_response_strike_with_the_power_it_had()
+    {
+        var game = Open("Mine;Foe");
+        var (mine, foe) = (Mine(game, power: 3, keywords: "Lifelink"), Foe(game));
+        Play(game, "Pain for All", "{2}{R}", settle: false);
+        ResolveTop(game);
+        game.MoveToZone(mine, Zone.Graveyard);
+        Settle(game);
+        Assert.Equal(("3", "23:20"), (Hurt(game, foe), Lives(game)));
+    }
+
+    [Fact]
     public void Stalking_Vengeance_has_your_dying_creatures_strike_a_player()
     {
         var game = Open("Foe|P1");
@@ -536,6 +548,21 @@ public sealed class Parcel060Tests : CardPlay
         Dies(game, Foe(game, "Other"));
         Dies(game, it);
         Assert.Equal(("26:14", "0"), (Lives(game), Hurt(game, foe)));
+    }
+
+    [Theory]
+    [InlineData(Zone.Graveyard)]
+    [InlineData(Zone.Exile)]
+    public void Stalking_Vengeance_has_the_dead_creature_strike_as_it_last_was_wherever_its_card_goes(Zone after)
+    {
+        var game = Open("P1");
+        Put(game, "Stalking Vengeance");
+        var mine = Mine(game, power: 3, keywords: "Lifelink");
+        game.MoveToZone(mine, Zone.Graveyard);
+        game.CheckStateAndTriggers();
+        if (after != Zone.Graveyard) game.MoveToZone(mine, after);
+        Settle(game);
+        Assert.Equal("23:17", Lives(game));
     }
 
     [Fact]
@@ -2231,5 +2258,33 @@ public sealed class Parcel060Tests : CardPlay
         var (mine, foe, oko) = (Mine(game), Foe(game), Oko(game));
         Begin(game, Step.Upkeep);
         Assert.Equal((Zone.Graveyard, hurt, lives), (In(game, it), Hurt(game, mine, foe, oko), Lives(game)));
+    }
+
+    [Theory]
+    [InlineData(Zone.Battlefield)]
+    [InlineData(Zone.Graveyard)]
+    public void Archangel_of_Wrath_strikes_with_lifelink_even_if_dead_but_its_card_has_none(Zone after)
+    {
+        var game = Open("P1");
+        var it = Spend(game, "Archangel of Wrath", "{2}{W}{W}{B}{R}", settle: false);
+        ResolveTop(game);
+        Assert.Equal(2, game.State.Stack.Count);
+        if (after != Zone.Battlefield) game.MoveToZone(it, Zone.Graveyard);
+        Settle(game);
+        Assert.Equal("24:16", Lives(game));
+        // With no ability of the permanent resolving, a card in a graveyard is another object (400.7).
+        Hit(game, it, P1, 2, combat: false);
+        Assert.Equal(after == Zone.Battlefield ? "26:14" : "24:14", Lives(game));
+    }
+
+    [Fact]
+    public void Selfless_Exorcist_is_struck_by_a_card_which_has_no_lifelink_of_its_past()
+    {
+        var game = Open("Dead");
+        var it = Put(game, "Selfless Exorcist");
+        var dead = Foe(game, "Dead", 2, keywords: "Lifelink");
+        Dies(game, dead);
+        Use(game, it);
+        Assert.Equal((Zone.Exile, "2", "20:20"), (In(game, dead), Hurt(game, it), Lives(game)));
     }
 }
