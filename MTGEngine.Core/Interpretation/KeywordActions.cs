@@ -476,7 +476,7 @@ public static class KeywordActions
                         ctx = ctx with { Last = [TargetRef.Of(dread)], Affected = [TargetRef.Of(dread)] };
                     break;
                 }
-                // Learn: there's no sideboard to get a lesson from, so it's "you may discard a card. if you do, draw a card".
+                // Learn: "you may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card" (701.48a).
                 case "Learn":
                 {
                     // "As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield."
@@ -486,6 +486,14 @@ public static class KeywordActions
                     {
                         game.MoveToZone(returner, Zone.Battlefield);
                         ctx = ctx with { Last = [TargetRef.Of(returner)] };
+                        break;
+                    }
+                    var lessons = ctx.State.OutsideOf(ctx.Controller).Where(x => x.Card.Subtypes.Contains("Lesson")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (lessons.Count > 0 && game.Decide(new YesNo(ctx.Controller, "Learn: put a Lesson card from outside the game into your hand?")).Yes)
+                    {
+                        var lesson = game.Decide(new ChooseTargets(ctx.Controller, "Learn: the Lesson card", lessons, 1, 1)).FirstOffered(lessons, lessons[0]);
+                        game.Emit(new Revealed([lesson.Object.Value]));
+                        game.MoveToZone(lesson.Object.Value, Zone.Hand);
                         break;
                     }
                     var hand = ctx.State.Player(ctx.Controller).Hand;
