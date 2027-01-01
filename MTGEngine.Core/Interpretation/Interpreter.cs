@@ -4038,7 +4038,11 @@ public static class Interpreter
                     return Skipped(game, cantPlay, "duration", ctx);
                 var what = BoundsRead(NameRead(cantPlay.What, ctx), ctx);
                 foreach (var player in Resolver.Players(cantPlay.Player, ctx))
-                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, inNextTurn ? UntilEndOfNextTurnOf(player) : until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate) { InTheirTurnAfter = inNextTurn ? state.Turn : null }));
+                {
+                    // "You can cast only one more spell this turn" (Irencrag Feat): those cast before it, itself among them, don't count.
+                    var most = cantPlay.MoreThan is Fixed more ? new Fixed(more.Value + state.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == player)) : cantPlay.MoreThan;
+                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, inNextTurn ? UntilEndOfNextTurnOf(player) : until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, most, cantPlay.OrActivate) { InTheirTurnAfter = inNextTurn ? state.Turn : null }));
+                }
                 return ctx;
             }
 
