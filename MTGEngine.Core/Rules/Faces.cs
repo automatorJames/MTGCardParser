@@ -105,10 +105,10 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0, Alternative: FusedCast);
     }
 
-    /// <summary>Aftermath: a split card's second half, cast from the graveyard for its own cost at its own speed; it's exiled as it leaves the stack.</summary>
+    /// <summary>Aftermath: a split card's second half, cast from the graveyard for its own cost at its own speed; it's exiled as it leaves the stack. (Of a creature too: Hela's Dark Tutor.)</summary>
     IEnumerable<LegalAction> AftermathActions(GameObject obj, PlayerId player, bool sorcerySpeed)
     {
-        if (obj.Zone != Zone.Graveyard || obj.Owner != player || obj.Transformed || obj.Card.Layout != CardLayout.Split || obj.Card.Back is not { } back || !back.Keywords.Contains("Aftermath"))
+        if (obj.Zone != Zone.Graveyard || obj.Owner != player || obj.Transformed || obj.Card.Layout is not (CardLayout.Split or CardLayout.Modal) || obj.Card.Back is not { } back || !back.Keywords.Contains("Aftermath"))
             yield break;
         var asBack = AsBackFace(obj);
         if (Forbidden(player, asBack) || !(sorcerySpeed || back.IsInstant || back.Keywords.Contains("Flash")))
