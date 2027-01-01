@@ -1523,11 +1523,19 @@ public static class Interpreter
                 // for each card in their graveyard" (Guiltfeeder): theirs, and not that of the player whose creature attacks. "Target opponent
                 // loses life equal to the amount of life they lost this turn" (Astarion): the target's, and not that of the player whose end step it is.)
                 var theirs = (losers.Count > 1 || lose.Player is PlayerSelector { Kind: PlayerKind.DefendingPlayer or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }) && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
+                // "Each player reveals the top card of their library, loses life equal to that card's mana value" (Duskmantle Seer): of their own card.
+                var eachTheirCard = losers.Count > 1 && lose.Amount is CharacteristicOf { Of: ObjectSelector { Quantifier: Quantifier.Those } }
+                    && ctx.Affected?.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Owner).Distinct().Count() > 1;
                 foreach (var player in losers)
                 {
                     var before = game.State.Player(player).Life;
                     if (theirs && Quantities.Evaluate(lose.Amount, ctx with { Acting = player }) is { } own)
                         amount = Math.Max(0, own);
+                    if (eachTheirCard)
+                    {
+                        var shown = ctx.Affected.Where(x => x.IsObject && state.Object(x.Object.Value)?.Owner == player).ToImmutableList();
+                        amount = shown.IsEmpty ? 0 : Math.Max(0, Quantities.Evaluate(lose.Amount, ctx with { Affected = shown, Last = shown }) ?? 0);
+                    }
                     game.ChangeLife(player, -amount.Value, "lose", ctx.Source);
                     lost += Math.Max(0, before - game.State.Player(player).Life);
                 }
