@@ -4153,6 +4153,10 @@ public static class Interpreter
                     ObjectSelector { Quantifier: Quantifier.Any } any => Resolver.Objects(any with { Quantifier = Quantifier.All }, ctx).Where(id => !copiers.Contains(id)).ToImmutableList(),
                     var named => Resolver.Objects(named, ctx),
                 };
+                // "Reveals cards … until they reveal a creature card. This creature becomes a copy of that card" (Nascent Metamorph): the one it
+                // stopped at, not any that were revealed on the way; with none found, of nothing.
+                if (copy.Of is ObjectSelector { Quantifier: Quantifier.Those } && ctx.Bindings?.GetValueOrDefault(RevealedThisWay) is { } shownOnTheWay && originals.All(x => shownOnTheWay.Contains(TargetRef.Of(x))))
+                    originals = originals.Where(x => ctx.Last?.Contains(TargetRef.Of(x)) == true).ToImmutableList();
                 if (originals.Count == 0)
                     return ctx;
                 var options = originals.Select(TargetRef.Of).ToImmutableList();
