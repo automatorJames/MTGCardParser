@@ -8242,7 +8242,7 @@ public static class Interpreter
         // "You may remove two +1/+1 counters from {this}. If you do, …" (Verazol) with one there, "tap two untapped creatures you control"
         // (Raff) with one, "discard two cards" (Thrilling Discovery) with one in hand: the same.
         && (effect is not RemoveCounters { Objects: Self, Counters: { Kind: { } counter, Count: Fixed { Value: > 1 } counters } }
-            || ctx.Source is { } holding && ctx.Game.State.Object(holding) is { } holder && holder.Counters.GetValueOrDefault(counter) >= counters.Value)
+            || ctx.Source is { } holding && ctx.Game.State.Object(holding) is { } holder && holder.CountersOf(counter) >= counters.Value)
         && (effect is not Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } tapped, UpTo: false } tapping }
             || Resolver.Objects(tapping with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= tapped.Value)
         && (effect is not Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: > 1 } discarded, Filter: null, UpTo: false }

@@ -1092,7 +1092,7 @@ public static partial class Resolver
             case PlayerKind.Chosen:
                 return source is { } chooser && state.Object(chooser)?.Chosen("Player") is { } picked && int.TryParse(picked, out var number) ? [new PlayerId(number)]
                     // "Choose target opponent. …. Then the chosen player loses x life" (Haunt the Network): chosen as the spell resolves.
-                    : ctx.Bindings?.GetValueOrDefault(ChosenPlayer)?.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList() ?? [];
+                    : ctx?.Bindings?.GetValueOrDefault(ChosenPlayer)?.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList() ?? [];
             case PlayerKind.NoPlayer:
                 return [];
             default:
