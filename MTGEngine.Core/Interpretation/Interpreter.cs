@@ -3435,7 +3435,7 @@ public static class Interpreter
                             // "A land you control could produce" (Reflecting Pool): every one of them, not ones named before.
                             var producerSelector = produced.Choice != "AnyTypeProduced" && producer is ObjectSelector { Quantifier: Quantifier.Those } those ? those with { Quantifier = Quantifier.All, Binding = null } : producer;
                             var producers = Resolver.Objects(producerSelector, ctx).Select(x => state.Object(x)).Where(x => x is not null && (produced.Choice == "AnyTypeProduced" || x.Id != ctx.Source)).ToList();
-                            var kinds = producers.SelectMany(x => ManaPayment.Produces(state, x)).Distinct().Where(x => produced.Choice != "AnyColorCouldProduce" || x is not null).ToList();
+                            var kinds = (produced.Choice == "AnyTypeProduced" && producers is [var tappedIt] && ManaPayment.JustProduced(game, tappedIt.Id) is { } justMade ? justMade : producers.SelectMany(x => ManaPayment.Produces(state, x))).Distinct().Where(x => produced.Choice != "AnyColorCouldProduce" || x is not null).ToList();
                             if (kinds.Count == 0)
                                 break;
                             // The mana goes to whoever tapped the permanent for it ("that player adds …"), or to this ability's controller.

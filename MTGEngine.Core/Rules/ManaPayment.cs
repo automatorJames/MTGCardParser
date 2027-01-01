@@ -1109,7 +1109,7 @@ public static class ManaPayment
             if (Colors.OfBasicLandType(subtype) is { } basic)
                 kinds.Add(basic);
         foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())
-            if ((ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect) is AddMana add)
+            foreach (var add in ManaIn(ability.Effect))
                 foreach (var option in add.Options)
                     switch (option)
                     {
@@ -1126,6 +1126,29 @@ public static class ManaPayment
                             break;
                     }
         return kinds.ToImmutable();
+    }
+
+    /// <summary>What an ability adds, whatever else it does: "add {w} or {u}. This land deals 1 damage to you" (Adarkar Wastes), "if you control …, add {c}{c}{c} instead".</summary>
+    static IEnumerable<AddMana> ManaIn(Effect effect) => effect switch
+    {
+        AddMana add => [add],
+        LetVariable { Effect: var inner } => ManaIn(inner),
+        ForEachOf { Effect: var inner } => ManaIn(inner),
+        Sequence { Steps: { } steps } => steps.SelectMany(ManaIn),
+        Conditional { Then: var then, Else: var otherwise } => ManaIn(then).Concat(ManaIn(otherwise)),
+        _ => [],
+    };
+
+    /// <summary>The kinds of mana a permanent made as it was last tapped for mana: "any type that land produced" is one of those, and not all it could make. Null where it wasn't.</summary>
+    internal static List<Color?> JustProduced(Game game, ObjectId tapped)
+    {
+        List<Color?> made = [];
+        for (var at = game.Log.Count - 1; at >= 0; at--)
+            if (game.Log[at] is ManaAdded { Amount: > 0 } added && added.Source == tapped)
+                made.Insert(0, added.Color);
+            else if (game.Log[at] is TappedForMana tap && tap.Object == tapped)
+                return made.Distinct().ToList();
+        return null;
     }
 
     /// <summary>The colors a choice of mana is among: "any combination of {u}, {b}, and/or {r}" (Relic of Sauron, which made green too), else all of them.</summary>
