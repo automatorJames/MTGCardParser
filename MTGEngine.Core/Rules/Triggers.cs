@@ -1448,7 +1448,8 @@ public static partial class Triggers
                 if (phasing.Objects is null or Self)
                     return new Matched(changed.Object == source.Id, TargetRef.Of(changed.Object));
                 var phased = (changed.Out ? before : after).Object(changed.Object);
-                if (phased is null || phasing.Objects is not ObjectSelector { Filter: var kind } || kind is not null && !Filters.Matches(changed.Out ? before : after, kind with { Zone = null }, phased, source.Controller, source.Id))
+                // "One or more other permanents phase out" (The War Doctor): not its own going.
+                if (phased is null || phasing.Objects is not ObjectSelector { Filter: var kind, Other: var another } || another && changed.Object == source.Id || kind is not null && !Filters.Matches(changed.Out ? before : after, kind with { Zone = null }, phased, source.Controller, source.Id))
                     return null;
                 return new Matched(true, TargetRef.Of(changed.Object));
             }

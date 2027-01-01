@@ -5516,7 +5516,14 @@ public sealed partial class Game
         var once = new Dictionary<(ObjectId, TriggeredAbility), int>();
         for (var i = 0; i < triggered.Count; i++)
         {
-            if (!Triggers.OfOneOrMore(triggered[i].Ability.Trigger, triggered[i].Source.Id, triggered[i].Subject)
+            // "Whenever one or more other permanents phase out" (The War Doctor): not when it phases out with them.
+            var ofPhasing = triggered[i].Ability.Trigger is EffectEvent { Effect: Phasing { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } };
+            if (ofPhasing && State.Object(triggered[i].Source.Id) is { PhasedOut: true })
+            {
+                triggered.RemoveAt(i--);
+                continue;
+            }
+            if (!ofPhasing && !Triggers.OfOneOrMore(triggered[i].Ability.Trigger, triggered[i].Source.Id, triggered[i].Subject)
                 && triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsDamageToOneOrMoreCreatures" or "DealsCombatDamageToOneOrMoreBlockingCreatures"] })
                 continue;
             var key = (triggered[i].Source.Id, triggered[i].Ability);
