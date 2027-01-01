@@ -116,10 +116,10 @@ public sealed class EngineRoundTwoHundredFiftyTwoTests
     }
 
     [Fact]
-    public void BloodSunStopsALandsEntersTriggerButNotItsEnteringTapped()
+    public void BloodSunStopsALandsEntersTriggerAndItsEnteringTapped()
     {
-        // Under Blood Sun a bounce land still enters tapped (that applies before it's on the battlefield), but it has no
-        // "when this land enters" to trigger.
+        // Under Blood Sun a bounce land has neither its "enters tapped" (the ruling: "it will lose that ability before it applies")
+        // nor a "when this land enters" to trigger.
         var game = Started();
         var forest = Put(game, Cards.Basic("Forest"), 0);
         Put(game, Cards.Named("Blood Sun"), 0);
@@ -127,7 +127,7 @@ public sealed class EngineRoundTwoHundredFiftyTwoTests
         var chancery = Put(game, Cards.Named("Azorius Chancery"), 0);
         Settle(game);
 
-        Assert.True(game.State.Object(chancery).Tapped);
+        Assert.False(game.State.Object(chancery).Tapped);
         Assert.Equal(Zone.Battlefield, Where(game, chancery));
         Assert.Equal(Zone.Battlefield, Where(game, forest));
     }

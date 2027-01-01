@@ -6402,8 +6402,10 @@ public sealed partial class Game
             obj = obj with { Card = FaceDownCard(obj.Card) };
         // 614.12: what a permanent's own abilities say of its entering is asked of it as it would be on the battlefield. One that has none
         // there ("all creatures lose all abilities", Humility; "nonbasic lands are mountains", Blood Moon) says nothing.
-        if (obj.Card.Abilities.Count > 0 && Characteristics.Of(State, obj with { Zone = Zone.Battlefield, Controller = controller }).LostAbilities)
-            obj = obj with { Card = obj.Card with { Abilities = [] } };
+        // Nor does it say what it would have lost alone: "all lands lose all abilities except mana abilities" (Blood Sun).
+        if (obj.Card.Abilities.Count > 0 && Characteristics.Of(State, obj with { Zone = Zone.Battlefield, Controller = controller }) is var there
+            && (there.LostAbilities || LosesAsItEnters(obj.Card, there)))
+            obj = obj with { Card = obj.Card with { Abilities = there.LostAbilities ? [] : [.. obj.Card.Abilities.Where(there.Abilities.Contains)] } };
         // "If that mana is spent on a creature spell, it gains haste", "… that creature enters with an additional +1/+1 counter":
         // what the mana spent on it does, once for each ability that made some of it.
         if (!ownOnly)

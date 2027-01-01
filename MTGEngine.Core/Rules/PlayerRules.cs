@@ -284,6 +284,10 @@ public sealed partial class Game
         {
             ObjectSelector one => [one],
             Union { Members: var members } when members.All(x => x is ObjectSelector) => members.Cast<ObjectSelector>().ToList(),
+    /// <summary>Whether a permanent with this card would have lost some of what it says by what the battlefield holds ("nonbasic lands are mountains", "lands lose all abilities except mana abilities").</summary>
+    static bool LosesAsItEnters(CardDefinition card, Characteristics there) =>
+        card.Abilities.Any(x => x is ReplacementAbility or EffectLine && !there.Abilities.Contains(x));
+
             _ => [],
         };
 
