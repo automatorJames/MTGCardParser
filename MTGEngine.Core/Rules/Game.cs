@@ -2097,6 +2097,12 @@ public sealed partial class Game
             return (new Sequence([.. seq.Steps.Take(seq.Steps.Count - 1), tail]), tailBindings);
         }
         int? xLimit = null;
+        // "Choose one. X is the number of spells you've cast this turn" (Gnostro): the modes' own X, worked out as the chosen one is done.
+        if (effect is LetVariable { Name: "X", Effect: ModalEffect { Count: not "UpToX" } counted } measured)
+        {
+            var (picked, pickedBindings) = ResolveModes(counted, player, entwine, source, castOptions, subject, x, thatMany);
+            return (measured with { Effect = picked }, pickedBindings);
+        }
         if (effect is LetVariable { Name: "X", Definition: { } def, Effect: ModalEffect letModal })
         {
             // "Whenever you cast a modal spell, choose up to X, where X is the number of times you chose a mode for that spell": X is read
