@@ -327,6 +327,9 @@ public static class Interpreter
         _ => null,
     };
 
+    /// <summary>What one player chose where each of several chose, kept under the choice's binding with this after it.</summary>
+    static string ChoiceOf(PlayerId player) => $"@{player.Value}";
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -2074,7 +2077,15 @@ public static class Interpreter
                 var amount = ctx.LastAmount;
                 foreach (var player in Resolver.Players(does.Player, ctx))
                 {
-                    var done = Execute(does.Effect, ctx with { Controller = player, Acting = player });
+                    var theirs = ctx with { Controller = player, Acting = player };
+                    // "Each player chooses a nonland permanent and puts a doom counter on it" (Eye of Doom): on the one that player chose.
+                    if (ctx.Binds.Where(x => x.Key.EndsWith(ChoiceOf(player), StringComparison.Ordinal)).ToList() is { Count: > 0 } own)
+                    {
+                        theirs = theirs with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) };
+                        foreach (var (key, picked) in own)
+                            theirs.Binds[key[..^ChoiceOf(player).Length]] = picked;
+                    }
+                    var done = Execute(does.Effect, theirs);
                     last.AddRange(done.Last ?? []);
                     affected.AddRange(done.Affected ?? done.Last ?? []);
                     chosen.AddRange(done.Chosen ?? []);
@@ -8141,6 +8152,8 @@ public static class Interpreter
                 foreach (var one in state.TurnOrderFrom(choose.Chooser is Union ? ctx.Controller : state.ActivePlayer).Where(sharing.Contains).ToList())
                 {
                     var made = Choose(each, ctx with { Acting = one, Chosen = null });
+                    if (objects.Binding is { } ownBinding)
+                        ctx.Binds[ownBinding + ChoiceOf(one)] = made.Affected ?? [];
                     all = all.AddRange((made.Affected ?? []).Where(x => !all.Contains(x)));
                 }
                 if (objects.Binding is { } sharedBinding)
