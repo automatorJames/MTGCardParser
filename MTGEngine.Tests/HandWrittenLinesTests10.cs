@@ -1508,7 +1508,8 @@ public sealed class HandWrittenLinesTests10
         var made = Tokens(game);
         Assert.Equal((Zone.Exile, 2), (In(game, card), made.Count));
         var (spirit, zombie) = (made.Single(x => Now(game, x.Id).Subtypes.Contains("Spirit")).Id, made.Single(x => Now(game, x.Id).Subtypes.Contains("Zombie")).Id);
-        Assert.Equal((true, star ? "1/1" : "1/1", star ? "1/2" : "5/4"), (Has(game, spirit, "Flying"), PT(game, spirit), PT(game, zombie)));
+        // (The Tarmogoyf as it last was in the graveyard, a creature beside the sacrificed artifact: 2/3.)
+        Assert.Equal((true, "1/1", star ? "2/3" : "5/4"), (Has(game, spirit, "Flying"), PT(game, spirit), PT(game, zombie)));
     }
 
     [Theory]

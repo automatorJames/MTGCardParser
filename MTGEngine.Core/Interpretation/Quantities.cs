@@ -599,6 +599,15 @@ public static class Quantities
                     var colors = Characteristics.Of(ctx.State, obj).Colors;
                     return Choices.ChosenColors(chooserOf).Distinct().Count(colors.Contains);
                 }
+                // "Exile target creature card from your graveyard. … power equal to that card's power" (Soul Separator): as it last was in the
+                // graveyard, where a Tarmogoyf counted itself too (608.2h).
+                if (obj is { Zone: Zone.Exile } taken && characteristic.Characteristic is "Power" or "Toughness" && ctx.Game?.MovedWhileResolving(taken.Id) == true
+                    && ctx.State.ThisTurnEventList.OfType<ZoneMoved>().LastOrDefault(x => x.Object == taken.Id) is { From: Zone.Graveyard })
+                {
+                    var (buried, owner) = (taken with { Zone = Zone.Graveyard }, ctx.State.Player(taken.Owner));
+                    var then = ctx.State.WithPlayer(owner with { Exile = owner.Exile.Remove(taken.Id), Graveyard = owner.Graveyard.Add(taken.Id) }).WithObject(buried);
+                    return Filters.CharacteristicValue(characteristic.Characteristic, buried, Characteristics.Of(then, buried));
+                }
                 // A permanent that isn't a creature has no power or toughness, whatever is printed on it (208.3): a vehicle, a god without its devotion.
                 if (obj is { Zone: Zone.Battlefield } && characteristic.Characteristic is "Power" or "Toughness" && !Characteristics.Of(ctx.State, obj).IsCreature)
                     return 0;
