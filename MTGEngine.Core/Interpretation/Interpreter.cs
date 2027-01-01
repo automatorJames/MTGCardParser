@@ -7890,6 +7890,10 @@ public static class Interpreter
     internal static void NoteMayTexts(IEnumerable<Optional> offered, string line)
     {
         var choices = offered.ToList();
+        // "Counter target instant or sorcery spell that targets you. Spell mastery — …, you may copy the spell countered this way" (Psychic Rebuttal): the
+        // copy is made with the first line, which doesn't speak of it.
+        if (choices is [{ Effect: CopySpell { Spell: Reference { Text: { } spoken } } } copying] && line?.Contains("may", StringComparison.OrdinalIgnoreCase) == false)
+            MayText.AddOrUpdate(copying, $"you may copy {spoken}");
         if (choices.Count < 2 || line is null)
             return;
         line = System.Text.RegularExpressions.Regex.Replace(line, @"(?<=\.)\s+\([^()]*\)\s*$", "");
