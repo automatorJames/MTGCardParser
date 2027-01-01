@@ -1200,7 +1200,9 @@ public sealed record CardDefinition(
     /// glyph counter on it'" is a static under that condition, as it would be printed (LastingUntaps).
     /// </summary>
     public static Ability AsGranted(Ability ability) =>
-        ability is StaticAbility { Effect: DoesntUntap { If: { } condition } doesnt } statics && condition is not (Did or Controls { Objects: Self })
+        // "This saga gains 'landfall — whenever a land you control enters, …'" (Down in the Valley): the ability the word introduces.
+        ability is LabeledAbility or FlavorAbility ? AsGranted(Unwrap(ability))
+            : ability is StaticAbility { Effect: DoesntUntap { If: { } condition } doesnt } statics && condition is not (Did or Controls { Objects: Self })
             ? new StaticAbility(doesnt with { If = null }, statics.While is null ? condition : new And([statics.While, condition]))
             // "Creature cards exiled this way gain 'you may cast this card from exile as long as you control a Lukka planeswalker'"
             // (Lukka, Coppercoat Outcast): a permission the card has, standing while its condition holds (it was never castable).
