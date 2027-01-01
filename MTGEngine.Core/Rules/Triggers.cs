@@ -209,6 +209,11 @@ public static partial class Triggers
             var asItWas = source;
             if (ReferenceEquals(source, leaving) && lookBack is [var (_, whole), ..] && whole.Object(source.Id) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == source.ZoneChangeCount)
                 (judged, asItWas) = (whole, there);
+            // 603.10a: of a permanent leaving the battlefield, what stays hears with the abilities it had just before: the creature that is the
+            // seventh card of the graveyard isn't seen by what an enchantment has "as long as there are seven or more cards" there (Decaying Soil).
+            else if (leaving is not null && ReferenceEquals(judged, after) && source.Zone == Zone.Battlefield && (lookBack is [var (_, first), ..] ? first : before) is var earlierState
+                && earlierState.Object(source.Id) is { Zone: Zone.Battlefield } stayed && stayed.ZoneChangeCount == source.ZoneChangeCount)
+                (judged, asItWas) = (earlierState, stayed);
             var traits = inGraveyard ? null : Characteristics.Of(judged, asItWas);
             if (traits is { Facts.Triggers: false })
                 continue;
