@@ -584,8 +584,8 @@ public static partial class Triggers
         var bounds = targeted.Where(x => x.IsObject && (aboutSpells || after.Object(x.Object.Value)?.Zone != Zone.Stack))
             .Select(x => (Match: Subject(trigger, x.Object.Value, source, after, before), Id: x.Object.Value)).Where(x => x.Match is { Fires: true }).Select(x => x.Match.Bound ?? x.Id).ToList();
         var by = item.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(item.Id);
-        // "Whenever a player or permanent becomes the target", "you or a permanent you control": a player among the targets.
-        var players = trigger.Subject is Union { Members: var targetable } && targetable.OfType<PlayerSelector>().FirstOrDefault() is { } aimedAt
+        // "Whenever a player or permanent becomes the target", "you or a permanent you control": a player among the targets; "whenever you become the target" (Dormant Gomazoa): that alone.
+        var players = (trigger.Subject as PlayerSelector ?? (trigger.Subject as Union)?.Members.OfType<PlayerSelector>().FirstOrDefault()) is { } aimedAt
             ? targeted.Count(x => x.IsPlayer && PlayerIs(aimedAt, x.Player.Value, source)) : 0;
         if (bounds.Count + players == 0)
             return null;
