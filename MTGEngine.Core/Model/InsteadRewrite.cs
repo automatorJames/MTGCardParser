@@ -61,6 +61,16 @@ public static class InsteadRewrite
                 list.RemoveAt(i);
                 i--;
             }
+        // "Destroy all creatures. They can't be regenerated. Threshold — If …, instead destroy all creatures, then create …" (Kirtar's Wrath): instead of both sentences,
+        // which are of one destruction. (It was asked after the first, which had filled the graveyard by then.)
+        for (var i = 2; i < list.Count; i++)
+            if (list[i - 1] is SpellAbility { Effect: CantBeRegenerated barred } && list[i - 2] is SpellAbility { Effect: Destroy destroyed }
+                && (list[i] is LabeledAbility { Ability: SpellAbility under } ? under : list[i]) is SpellAbility { Effect: var then } && IsInstead(then))
+            {
+                list[i - 2] = new SpellAbility(new Sequence([destroyed, barred]));
+                list.RemoveAt(i - 1);
+                break;
+            }
         for (var i = 1; i < list.Count; i++)
             // ("Threshold — Return that card from your graveyard to the battlefield instead if …", Stitch Together: the ability word says nothing more.)
             if ((list[i] is LabeledAbility { Ability: SpellAbility named } ? named : list[i]) is SpellAbility { Effect: var effect } && IsInstead(effect) && list[i - 1] is SpellAbility previous)
