@@ -866,6 +866,9 @@ public static class ManaPayment
         // What is given up for the spell another way makes none of its mana.
         if (purpose?.Held is { Count: > 0 } held)
             sources.RemoveAll(x => held.Contains(x.Id));
+        // "Players can … activate abilities only during their own turns" (City of Solitude): mana abilities are abilities.
+        if (sources.Count > 0 && AbilitiesBarred.ForMana(state, player) is { } barred)
+            sources.RemoveAll(x => state.Object(x.Id) is { Zone: Zone.Battlefield } source && barred(source));
 
         // Prefer painless mana sources over those with an additional life cost.
         if (sources.Any(s => s.LifeCost > 0))

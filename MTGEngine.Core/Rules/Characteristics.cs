@@ -1363,7 +1363,7 @@ public sealed record Characteristics(
     }
 
     /// <summary>Whether the condition of a static given to <paramref name="holder"/> holds, judged without statics.</summary>
-    static bool Holds(GameState state, Condition condition, GameObject holder)
+    internal static bool Holds(GameState state, Condition condition, GameObject holder)
     {
         if (condition is null)
             return true;
