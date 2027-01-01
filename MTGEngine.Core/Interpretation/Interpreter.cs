@@ -7347,11 +7347,12 @@ public static class Interpreter
         var nodes = MTGRulesIR.Lowering.NodeWalker.Nodes(condition).ToList();
         if (nodes.Any(n => n is Self))
             return null;
-        var bound = nodes.OfType<Reference>().Where(r => r.Binding is not null).ToList();
+        // ("Return target creature card … with a mannequin counter on it. For as long as that creature has …": named without a binding.)
+        var bound = nodes.OfType<Reference>().ToList();
         // (Among several, each is judged for itself: "they're 2/2 Cyberman artifact creatures", each while it's face down.)
         if (bound.Count == 0 || !bound.All(r => Resolver.Objects(r, ctx).Contains(target)))
             return null;
-        return (Condition)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(condition, n => n is Reference { Binding: not null } ? new Self() : n);
+        return (Condition)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(condition, n => n is Reference ? new Self() : n);
     }
 
     /// <summary>A temporary effect with the lasting its effect states: "for as long as …" judged as it goes, "until this leaves the battlefield" ended when the source does.</summary>
