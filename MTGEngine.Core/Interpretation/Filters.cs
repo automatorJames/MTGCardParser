@@ -285,6 +285,10 @@ public static class Filters
             var mine = CharacteristicValue(extreme.Characteristic, obj, traits);
             if (values.Count == 0)
                 return true;
+            // "A creature with the greatest power among creatures target opponent controls" (Fall of the Impostor): one of those, not
+            // another that is as strong. (What has left the battlefield isn't there any more to be one.)
+            if (extreme.Among is ObjectSelector && obj.Zone == Zone.Battlefield && state.Object(obj.Id) is { Zone: Zone.Battlefield } && !Matches(state, among, obj, you, source, ctx: ctx))
+                return false;
             return extreme.Which is "Least" or "Lowest" or "Smallest" ? mine <= values.Min() : mine >= values.Max();
         }
         finally { _comparing -= deeper; }
