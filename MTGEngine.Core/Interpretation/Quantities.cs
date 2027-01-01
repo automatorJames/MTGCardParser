@@ -576,7 +576,9 @@ public static class Quantities
                 // Station: the tapped creature's power, or its toughness while it "stations permanents using its toughness".
                 if (obj is not null && characteristic.Characteristic == KeywordAbilities.StationPower)
                 {
-                    var traits = Characteristics.Of(ctx.State, obj);
+                    // (Gone since, as it last was: 702.184a, 608.2h.)
+                    var traits = obj.Zone != Zone.Battlefield && ctx.State.LastKnownOf(obj.Id) is { } crewed && crewed.ZoneChangeCount >= obj.ZoneChangeCount - 1
+                        && ctx.State.LastKnownTraitsOf(obj.Id) is { } asItLeft ? asItLeft : Characteristics.Of(ctx.State, obj);
                     return traits.Has("StationsByToughness") ? traits.Toughness : traits.Power;
                 }
                 if (obj is not null && characteristic.Characteristic == Choices.NumberOfTheChosenColors)
