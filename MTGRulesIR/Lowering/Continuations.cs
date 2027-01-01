@@ -106,6 +106,11 @@ public static class Continuations
         }
 
         // "… onto the battlefield. It gains haste": the card put there, where the lowering took "it" for this permanent.
+        // "Return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste" (Obzedat, Ghost Council),
+        // "return her to the battlefield …. She loses all abilities and gains haste" (Hellcat): from that return on, as part of it.
+        if (named is null or Self && Starts("it ", "he ", "she ") && !sentence.Contains('"') && LastStep(effect) is var last
+            && (last is Delayed { Effect: { } later } ? later : last) is ChangeZone { To.Zone: "Battlefield", Objects: Self } back)
+            return WithEffect(before, (Effect)SelfReferenceRepair.Rewrite(effect, node => ReferenceEquals(node, back) ? new Sequence([back, .. About(stated, _thoseMade) is var its && its is Sequence several ? several.Steps : [its]]) : node));
         var moved = NodeWalker.Nodes(effect).OfType<ChangeZone>().Any(x => x.To?.Zone == "Battlefield" && x.Objects is not (null or Self));
         var step = named switch
         {
