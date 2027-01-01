@@ -188,9 +188,10 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false, bool CountsObjects = false, bool ColorsOnly = false, ImmutableArray<Color?> Combines = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false, bool CountsObjects = false, bool ColorsOnly = false, ImmutableArray<Color?> Combines = default, int Again = 0)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
+        // Again: how much more of the kind it's tapped for a triggered mana ability adds ("add one mana of any type that artifact token produced", Roxanne, Starfall Savant, of a token that makes any color).
         // Combines: the colors its mana is a combination of, where they may differ ("add two mana in any combination of colors"): Combinations.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
         /// <summary>A filter ("{1}, {t}: add {w}{u}", Skycloud Expanse): mana spent to make its mana, paid from the other sources.</summary>
@@ -200,13 +201,13 @@ public static class ManaPayment
         public bool Costly => !Spends.IsDefaultOrEmpty || !Tapping.IsDefaultOrEmpty;
 
         /// <summary>The mana tapping this for <paramref name="color"/> makes, with what the triggered mana abilities it sets off add ("whenever enchanted land is tapped for mana, its controller adds an additional {g}").</summary>
-        public IEnumerable<Color?> Made(Color? color) => Extra.IsDefault ? Own(color) : Own(color).Concat(Extra);
+        public IEnumerable<Color?> Made(Color? color) => (Extra.IsDefault ? Own(color) : Own(color).Concat(Extra)).Concat(Enumerable.Repeat(color, Again));
 
         /// <summary>The mana its own ability makes, tapped for <paramref name="color"/>; the triggered mana abilities add theirs as they resolve.</summary>
         public IEnumerable<Color?> Own(Color? color) => Mixed.IsDefault ? Enumerable.Repeat(color, Amount) : Mixed;
 
         /// <summary>All the mana tapping this makes.</summary>
-        public int Total => Amount + (Extra.IsDefault ? 0 : Extra.Length);
+        public int Total => Amount + Again + (Extra.IsDefault ? 0 : Extra.Length);
 
 
         /// <summary>What else tapping this for <paramref name="color"/> does, or null when it only makes mana.</summary>
@@ -260,6 +261,11 @@ public static class ManaPayment
         ability is { Trigger: ObjectEvent { Events: var events }, Effect: var effect } && events.Any(x => x is "IsTappedForMana" or Triggers.AddsManaOfTheChosenColor or Triggers.IsTappedForColorlessMana)
         && Game.IsManaEffect(effect) && !TargetSlots.Of([effect]).Any();
 
+    /// <summary>Whether anything in play may trigger as a permanent is tapped for mana, and add more.</summary>
+    static bool TriggersOnMana(GameState state) =>
+        state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)) : CardFacts.Of(x.Card).AddsMana)
+        || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect)));
+
     /// <summary>The mana a triggered mana ability adds, as it says it: "adds one mana …, and this enchantment deals 1 damage to the player" its first part, "its controller adds" what that player adds.</summary>
     static AddMana ManaOf(Effect effect) => effect switch
     {
@@ -272,10 +278,11 @@ public static class ManaPayment
     /// <summary>
     /// The mana the triggered mana abilities add when <paramref name="player"/> taps <paramref name="tapped"/> for one of <paramref name="kinds"/>,
     /// where it's known before they resolve: mana of set kinds, of the color chosen for their source, of the kind the permanent made where
-    /// it makes only one. Mana of a color chosen as they resolve isn't counted on.
+    /// it makes only one, and how much is of whichever kind it is tapped for where it makes one of several. Mana of a color chosen as they resolve isn't counted on.
     /// </summary>
-    static ImmutableArray<Color?> TriggeredExtra(GameState state, GameObject tapped, PlayerId player, List<Color?> kinds)
+    static (ImmutableArray<Color?> Extra, int Again) TriggeredExtra(GameState state, GameObject tapped, PlayerId player, List<Color?> kinds, bool together = false)
     {
+        var again = 0;
         var after = Reducer.Apply(state, new Tapped(tapped.Id));
         List<Color?> extra = [];
         // The mana it makes, where it makes one kind ("whenever a basic land is tapped for mana of the chosen color").
@@ -298,9 +305,12 @@ public static class ManaPayment
                 case ManaChoice { Choice: "AnyTypeProduced", Count: Fixed { Value: var n } } when kinds.Count == 1:
                     extra.AddRange(Enumerable.Repeat(kinds[0], n));
                     break;
+                case ManaChoice { Choice: "AnyTypeProduced", Count: Fixed { Value: var n } } when !together:
+                    again += n;
+                    break;
             }
         }
-        return extra.Count > 0 ? [.. extra] : default;
+        return (extra.Count > 0 ? [.. extra] : default, again);
     }
 
     /// <summary>Whether the colors of a mana choice are read from the game as the mana is made (ColorsOf).</summary>
@@ -551,8 +561,7 @@ public static class ManaPayment
             sources.AddRange(known);
         var changing = known is null && AnyProductionChange(state);
         // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
-        var manaTriggers = known is null && (state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)) : CardFacts.Of(x.Card).AddsMana)
-            || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect))));
+        var manaTriggers = known is null && TriggersOnMana(state);
         foreach (var obj in known is not null ? [] : state.Battlefield.Where(x => (x.Controller == player || piracy && Characteristics.Of(state, x).Types.Contains("Land")) && !x.Tapped))
         {
             var traits = Characteristics.Of(state, obj);
@@ -776,19 +785,19 @@ public static class ManaPayment
             // "You may spend colorless mana as though it were mana of any color to cast that spell."
             if (colorlessAsAny && options.Contains(null))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
-            var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
+            var (extra, again) = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList(), mixed is not null) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits,
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits,
                     Combines: combines is null || changing ? default : [.. combines.Where(options.Contains)]));
             if (fewer is { Count: > 0 })
                 sources.Add(new Source(obj.Id, [.. fewer], fewerAmount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Where(r => fewer.Contains(r.Item1)).ToImmutableArray() is { Length: > 0 } fewerRiders ? fewerRiders : default,
-                    LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
+                    LifeCost: extraLife, Extra: extra, Again: again, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
             else if (mixed is not null)
                 sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits, ColorsOnly: colorsOnly));
         }
 
 #if VERIFY_QUIET
-        static string Told(IEnumerable<Source> all) => string.Join("; ", all.Select(x => $"{x.Id} {string.Join(",", x.Options)} {x.Amount} {x.Snow} {x.LifeCost} {x.TapPain} {x.Animated} {x.Restricted} {x.ColorsOnly} {(x.Mixed.IsDefault ? "" : string.Join(",", x.Mixed))} {(x.Extra.IsDefault ? "" : string.Join(",", x.Extra))} {(x.Riders.IsDefault ? 0 : x.Riders.Length)}"));
+        static string Told(IEnumerable<Source> all) => string.Join("; ", all.Select(x => $"{x.Id} {string.Join(",", x.Options)} {x.Amount} {x.Snow} {x.LifeCost} {x.TapPain} {x.Animated} {x.Restricted} {x.ColorsOnly} {(x.Mixed.IsDefault ? "" : string.Join(",", x.Mixed))} {(x.Extra.IsDefault ? "" : string.Join(",", x.Extra))} {x.Again} {(x.Riders.IsDefault ? 0 : x.Riders.Length)}"));
         if (kept is not null && (forPurpose || Told(kept) != Told(sources)))
             throw new InvalidOperationException($"The mana sources kept aren't those worked out: {Told(kept)} / {Told(sources)}");
 #endif
@@ -796,7 +805,10 @@ public static class ManaPayment
             state.Answers.KeepTapped(player, [.. sources]);
 
         if (spending)
-            sources.AddRange(CostlySources(state, player, sources, purpose));
+            sources.AddRange(CostlySources(state, player, sources, purpose).Select(source =>
+                // (A Treasure tapped and sacrificed for mana under Roxanne, Starfall Savant.)
+                source.Untapped || source.Filter || !source.Mixed.IsDefault || state.Object(source.Id) is not { Zone: Zone.Battlefield } tapped || !TriggersOnMana(state) ? source
+                : TriggeredExtra(state, tapped, player, [.. source.Options]) is var (extra, again) ? source with { Extra = extra, Again = again } : source));
         // What is given up for the spell another way makes none of its mana.
         if (purpose?.Held is { Count: > 0 } held)
             sources.RemoveAll(x => held.Contains(x.Id));
@@ -1377,7 +1389,7 @@ public static class ManaPayment
         List<Color?> asked = [.. source.Combines.Where(x => x is { } color && (cost.Colored.GetValueOrDefault(color) > 0 || cost.Hybrid.Any(h => h.Contains(color))))];
         IEnumerable<ImmutableList<Color?>> Of(int count, int from) =>
             count == 0 ? [[]] : Enumerable.Range(from, asked.Count - from).SelectMany(i => Of(count - 1, i).Select(rest => rest.Insert(0, asked[i])));
-        return Of(source.Amount, 0).Where(x => x.Distinct().Count() > 1).Select(x => source with { Mixed = [.. x], Options = [.. x.Distinct()], Combines = default });
+        return Of(source.Amount, 0).Where(x => x.Distinct().Count() > 1).Select(x => source with { Mixed = [.. x], Options = [.. x.Distinct()], Combines = default, Again = 0 });
     }
 
     /// <summary>The colored, hybrid, colorless and generic requirements of a cost, one each.</summary>
@@ -1574,7 +1586,7 @@ public static class ManaPayment
     static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyList<(Color? Key, (int Most, int Total) Value)> wanted, IReadOnlyList<ManaCost> hand = null, GameState state = null)
     {
         // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
-        bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
+        bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault && x.Again == 0
             && (x.Riders.IsDefault || x.Riders.Length == 0) && !x.Costly
             // (Nor a creature: a Forest animated by Wind Zendikon was swapped in to keep Thornwood Falls' two colors, and the 2/2
             // flier didn't attack.)
