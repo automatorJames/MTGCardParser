@@ -546,7 +546,10 @@ public static class KeywordActions
                         game.Draw(player, amount);
                         var hand = ctx.State.Player(player).Hand;
                         if (hand.Count == 0)
+                        {
+                            game.Emit(new KeywordActionTaken("Connive", player, conniver, null, amount));
                             continue;
+                        }
                         var take = Math.Min(amount, hand.Count);
                         var discarded = (take >= hand.Count ? hand : game.Decide(new ChooseTargets(player, "Connive: discard", hand.Select(TargetRef.Of).ToImmutableList(), take, take))
                             .Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? hand.Take(take)).ToList();
@@ -558,7 +561,10 @@ public static class KeywordActions
                             game.Discard(player, id, ctx.Controller);
                         if (nonland > 0 && ctx.State.Object(conniver) is { Zone: Zone.Battlefield })
                             game.Emit(new CountersChanged(conniver, "+1/+1", nonland));
+                        // "Whenever a creature you control connives": each creature that did, once all of that is done.
+                        game.Emit(new KeywordActionTaken("Connive", player, conniver, null, amount));
                     }
+                    handled = false;
                     break;
                 }
                 // Forage: exile three cards from your graveyard or sacrifice a Food. With neither to do, nothing is done
