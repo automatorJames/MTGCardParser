@@ -5018,15 +5018,20 @@ public static class Interpreter
             case ForEachOf forEach:
             {
                 var times = Quantities.Evaluate(forEach.Count, ctx) ?? 0;
+                int? drawn = forEach.Effect is Draw ? 0 : null;
                 var firstMade = state.NextObjectId;
                 // "Manifest dread X times, then put X +1/+1 counters on each of those creatures" (Valgavoth's Onslaught): on every one of them.
                 ImmutableList<TargetRef> acted = [];
                 for (var i = 0; i < times; i++)
                 {
                     ctx = Execute(forEach.Effect, ctx);
+                    drawn += ctx.LastAmount;
                     if (forEach.Effect is KeywordAction && ctx.Affected is { } now)
                         acted = acted.AddRange(now.Where(x => !acted.Contains(x)));
                 }
+                // "Draw a card for each Island you control, then discard that many cards" (Last Stand): all that were drawn, none for no Island.
+                if (drawn is { } allDrawn)
+                    ctx = ctx with { LastAmount = allDrawn };
                 if (acted.Count > 0)
                     ctx = ctx with { Affected = acted, Last = acted };
                 // "For each Aura and Equipment attached to {this}, create a … token. Exile those tokens at …" (Valduk): all of them.
