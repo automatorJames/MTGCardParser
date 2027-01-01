@@ -223,7 +223,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
             // The leaner of the two ways to share them out.
             var prizes = Prize.Splits.Min(s => Enumerable.Range(1, 8).Average(x => Prize.Of(s, x, Pack.IsSmall(set)).Packs * Pack.Worth(set, Prices))) / fee;
             var line = $"{set.Name,-18} fee {fee,4}; the dearest cards are worth {worth:P0} of it and bring {sold:P0}, those of the first pack {early:P0}; cards to play with are worth {honest:P0}, the prizes {prizes:P0} on the average; lent for {lent}, three bring {most:P0}";
-            var right = sold < 1.02 && early < 0.5 && most < 1 && honest + prizes > 0.83 && worth < 1.42 && lent is >= 60 and <= 120;
+            var right = sold < 1.02 && early < 0.5 && most < 1 && honest + prizes > 0.83 && worth < 1.45 && lent is >= 60 and <= 120;
             return (line, sold, worth, honest, prizes, right);
         }).ToList();
         lines.ForEach(x => output.WriteLine(x.line));

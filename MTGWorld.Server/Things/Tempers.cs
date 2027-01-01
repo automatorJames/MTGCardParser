@@ -25,6 +25,18 @@ public static class Tempers
         "Reality Smasher",
         "Bristling Hydra",
         "Glorybringer",
+        "Vona, Butcher of Magan",
+        "Judith, the Scourge Diva", "God-Eternal Bontu",
+        "Gingerbrute", "Heliod, Sun-Crowned", "Kaervek, the Spiteful",
+        "Moraug, Fury of Akoum", "The Tarrasque",
+        "Bloodthirsty Adversary",
+        "Ziatora, the Incinerator",
+        "Haughty Djinn", "Mishra, Tamer of Mak Fawa",
+        "Orcish Bowmasters", "The Goose Mother", "The Mycotyrant",
+        "Massacre Girl, Known Killer",
+        "Phlage, Titan of Fire's Fury", "Ygra, Eater of All", "Screaming Nemesis",
+        "The Speed Demon",
+        "Tonberry", "Cosmogoyf", "Taxi Driver", "Spinerock Tyrant", "Rock Soldiers", "Head of the Hunt",
     };
 
     public static readonly IReadOnlySet<string> Sharp = new HashSet<string>
@@ -49,6 +61,18 @@ public static class Tempers
         "Tireless Tracker", "Thraben Inspector", "Thalia, Heretic Cathar",
         "Rashmi, Eternities Crafter", "Padeem, Consul of Innovation", "Sram, Senior Edificer",
         "Hapatra, Vizier of Poisons", "Angel of Sanctions", "Ramunap Excavator",
+        "Kopala, Warden of Waves", "Elenda, the Dusk Rose", "Lyra Dawnbringer", "Sai, Master Thopterist", "Nicol Bolas, the Ravager",
+        "Aurelia, Exemplar of Justice", "Thief of Sanity", "Lavinia, Azorius Renegade", "Seraph of the Scales", "God-Eternal Kefnet", "Yawgmoth, Thran Physician", "Urza, Lord High Artificer", "Golos, Tireless Pilgrim",
+        "Emry, Lurker of the Loch", "Thassa's Oracle", "Lurrus of the Dream-Den", "Barrin, Tolarian Archmage",
+        "Goldspan Dragon", "Elite Spellbinder", "Quintorius, Field Historian", "Zimone, Quandrix Prodigy", "Ragavan, Nimble Pilferer", "Xanathar, Guild Kingpin",
+        "Triskaidekaphile", "Cemetery Gatekeeper", "Halana and Alena, Partners",
+        "Satoru Umezawa", "Falco Spara, Pactweaver", "Lord Xander, the Collector",
+        "Sheoldred, the Apocalypse", "Urza, Prince of Kroog", "Unctus, Grand Metatect", "Thalia and The Gitrog Monster", "Faerie Mastermind",
+        "Rangers of Ithilien", "Talion, the Kindly Lord", "Amalia Benavides Aguirre",
+        "Alquist Proft, Master Sleuth",
+        "Tinybones, the Pickpocket", "Nadu, Winged Wisdom", "Maha, Its Feathers Night", "The Wandering Rescuer", "Bloodthirsty Conqueror",
+        "Ketramose, the New Dawn", "Shiko, Paragon of the Way", "Teval, Arbiter of Virtue",
+        "Quantum Riddler", "Flying Octobot", "Raven Eagle", "Maralen, Fae Ascendant", "Triceraton Commander", "Utrom Scientists", "Lorehold, the Historian", "Quandrix, the Proof", "Silverquill, the Disputant", "Iron Hills Blacksmith", "Codie, Ravenous Codex",
     };
 
     /// <summary>How often a salty one takes it out on a card: when they have lost, and when they have won. It is to be rare; what wears a card is being played (<see cref="Condition"/>).</summary>

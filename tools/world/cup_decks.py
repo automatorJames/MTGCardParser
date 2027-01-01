@@ -56,7 +56,9 @@ def picked():
         swap = dict(x.split(' = ') for x in swaps[0].split('; ')) if swaps else {}
         deck = dict(name=name, kind=kind, word=word, first=0, main=collections.Counter(), side=collections.Counter())
         for card, count, section in db.execute('select coalesce(c.Name, d.Name), d.Count, d.Section from DeckCard d left join Card c on c.CardId = d.CardId where d.DeckId = ?', int(number)):
-            deck['side' if section else 'main'][swap.get(card, card)] += count
+            # A theme deck is the sixty cards of its box: some that were sold later had a sideboard, which the shops' ones do without.
+            if not (section and kind == 'theme'):
+                deck['side' if section else 'main'][swap.get(card, card)] += count
         # Some wrote down more than the fifteen that are allowed.
         while (over := sum(deck['side'].values()) - 15) > 0:
             name = list(deck['side'])[-1]

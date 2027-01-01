@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { again, type Album, filled, leaves, needed, pageOf, plain, slots, tabs, toward, waiting } from '../src/books/album.ts'
 import { carriers, distance, type DuelRow, entries, gait, type Guide, summary } from '../src/books/creatures.ts'
 import type { Copy } from '../src/cards/world.ts'
-import { ROSTER } from '../src/world/mobs.ts'
+import { ROSTER, SET_NAMES } from '../src/world/mobs.ts'
 import { Sim, type Snapshot } from '../src/world/sim.ts'
 import { travelsOf } from '../src/world/systems/travels.ts'
 import { worldSeven } from './field.ts'
@@ -78,10 +78,10 @@ test('the guide has every creature that is out, and only counts those met in per
   const e = all.find(x => x.creature.name === 'Craw Wurm')!
   assert.deepEqual([e.met, e.won, e.lost, [...e.took], [...e.gave], e.deck?.name], [4, 2, 1, [['Fog', 2]], [['Forest Thing', 1]], 'Long'])
   assert.ok(all.every(x => x === e || x.met === 0))
-  assert.equal(entries(guide([]), 99).length, ROSTER.length)
+  assert.equal(entries(guide([]), SET_NAMES.length).length, ROSTER.length)
   // Akroma, Angel of Wrath is called Akroma to her face.
   const long = ROSTER.find(k => k.name.includes(', '))!
-  assert.equal(entries(guide([duel(long.name, true, { foe: long.name.split(', ')[0] })]), 99).find(x => x.creature.name === long.name)!.met, 1)
+  assert.equal(entries(guide([duel(long.name, true, { foe: long.name.split(', ')[0] })]), SET_NAMES.length).find(x => x.creature.name === long.name)!.met, 1)
   assert.deepEqual(carriers(guide([])).get('Fog'), ['Craw Wurm'])
   assert.ok(ROSTER.every(k => /^[A-Z].*\.$/.test(gait(k)) && !gait(k).includes('undefined')))
 })

@@ -331,8 +331,9 @@ def main():
     sets, printed_in = sets_of(cards)
     # Full names first, so a card's own name always beats another card's face of the same name; then front faces
     # ("Fire" for "Fire // Ice") and the slash spelling ("Fire/Ice").
+    # And a playtest card last of all: one of them has the name of a real card that came later (Pick Your Poison).
     by_name = {}
-    for card in printings.values():
+    for card in sorted(printings.values(), key=lambda c: "playtest" in c.get("promo_types", [])):
         by_name.setdefault(normalize(card["name"]), card)
     for card in printings.values():
         for x in card.get("card_faces", [])[:1]:

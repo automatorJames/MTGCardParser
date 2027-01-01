@@ -610,4 +610,333 @@ export const NOTES: Record<string, string> = {
   'The Scorpion God': 'One small sting, and then he waits. Whenever somebody drops, he learns from it. I said I’d never felt better. He put down his pen, and sat with me.',
   'Ramunap Excavator': 'Finds old fields under the sand, as good as new. It blew the dust off one for me. There was a farmer in it, asking if it was still Tuesday.',
   'Earthshaker Khenra': 'Lands spear first, and the ground jumps, so that nobody his size or smaller can get in the way. I was being very brave. I was in the air at the time.',
+
+  // Ixalan
+  'Ripjaw Raptor': 'Every knock teaches it something. After the first acorn it could open a gate. After the third it had the tent undone. I’ve asked the boys to stop.',
+  'Kopala, Warden of Waves': 'He has a wave around him, and a price on his people: two coins more to lay a finger on one. I’d shaken hands with eleven before anybody told me.',
+  'Captain Lannery Storm': 'Laughs at the wheel, one hand on her hat. Each raid brings in a coin, and she’s bolder for spending it. I asked where we were bound. So did the crew.',
+  "Gishath, Sun's Avatar": 'When it gets its teeth into somebody, the whole family comes at a run. It’s lovely to see them all sit down together. I’m seeing it from up a palm.',
+  'Vona, Butcher of Magan': 'She points her sword, and it’s gone: the jetty, the harbormaster. It costs her seven pints a time. She has them back by supper, and not from a jug.',
+
+  // Rivals of Ixalan
+  'Rekindling Phoenix': 'When it dies, it leaves one small ember, and you’ve until morning to step on it. I had my boot up. It shivered. It’s had my tent since, and the boot.',
+  'Ghalta, Primal Hunger': 'Hardly ever seen, unless there are plenty of large beasts about to bring it on. Then it’s here in no time. I’ve asked Bursar to think small thoughts.',
+  'Tetzimoc, Primal Death': 'It marks its dinner long before it gets here. Dr. Thripp came down to breakfast with a small mark on his collar. I lent him my coat. That had one, too.',
+  'Elenda, the Dusk Rose': 'She’s taller after every funeral, and she goes to them all. At her own there turned out to be one small vampire for every inch. They sang very nicely.',
+  'Merfolk Mistbinder': 'Every merfolk that goes into her mist comes out a size larger. I went in, and came out the same size, but wet, and on the far side of the river.',
+
+  // Dominaria
+  'Lyra Dawnbringer': 'She’s dressed in church windows, and morning comes when she does. I asked her for ten more minutes in bed. It’s noon, and it’s still dark out.',
+  'Llanowar Envoy': 'Give her two coins, and she gives you back one, in any color you like. I have a red, a blue and a white. It’s a lovely set, and I can’t afford supper.',
+  'Muldrotha, the Gravetide': 'The bog stood up, and it’s her. Each day she brings back one of every sort of thing that’s sunk. Today it was a field, a cow and a piano. The cow plays.',
+  'Goblin Chainwhirler': 'Comes in with his chains going, and everybody across from him gets one knock, no more and no less. I moved to his side. It’s worse. He has to wind up.',
+  'Slimefoot, the Stowaway': 'Nobody sold him a ticket. He’s down in the hold with his little ones, and we all feel it when one goes. On Friday the cook made soup. I had to lie down.',
+
+  // Core Set 2019
+  'Resplendent Angel': 'When anybody near her feels much better by evening, another angel steps out of the light. I had a hot bath. Now there’s a line for the bath.',
+  'Sai, Master Thopterist': 'He mended my watch, and the bits left over flew off. He did the lamp, and so did those. I’ve nothing left to mend. I’m thinking of dropping the kettle.',
+  'Nicol Bolas, the Ravager': 'I met him later on, with a book. Here he’s young, and does his own burning. You drop something when he lands. It was my notes. He says it’s no loss.',
+  'Lathliss, Dragon Queen': 'For every dragon that calls on her, one more comes out to meet it. I counted them until it got dark, which was at noon. Then I drew the shade.',
+  'Goreclaw, Terror of Qal Sisma': 'A bear who only has time for the strong. The weak may go. I’ve never been so proud of my arms. I lifted nothing but a bun until Friday.',
+
+  // Guilds of Ravnica
+  'Arclight Phoenix': 'One spark won’t wake it, and nor will two. At the third it’s up out of its ashes, and cross. I had trouble with my lamp, and it took me three matches.',
+  'Doom Whisperer': 'All arms, and a very soft voice. For two years of your life, it tells you what comes next. I paid, and it was Wednesday. I paid again. Thursday.',
+  'Aurelia, Exemplar of Justice': 'She marches in front, and the smallest one behind her comes home a bit bigger. I went along for a week. I’ve had to let down my trousers.',
+  'Emmara, Soul of the Accord': 'Whatever she turns her hand to, a soldier comes along to help, and it does you good to see it. She carried my bag in. There are nine of us in the tent.',
+  'Thief of Sanity': 'No face, cold hands, and a mount that’s mostly skull. It looks through your next three thoughts and keeps the best. I had a very good ending for this.',
+
+  // Ravnica Allegiance
+  'Hydroid Krasis': 'Jelly on top, snakes below. It’s as big as you can pay for, and half of that comes back to you as health and ideas, rounded down. I had one idea: run.',
+  'Judith, the Scourge Diva': 'Her troupe carries her on, and hits harder while she’s looking. Whenever one of them dies, somebody in the audience feels it. I’d been given row A.',
+  'Lavinia, Azorius Renegade': 'Stands in the rain, and sees to it that nobody gets anything for nothing. The baker gave me a bun. A blue hood stepped out of an arch, and I had no bun.',
+  'Pteramander': 'A newt with wings, and very pleased about it. For eight coins it’s a monster, and for less with every trick you’ve used up. I juggle. It’s down to two.',
+  'Seraph of the Scales': 'She sheds a black feather for every white one, and her scales always come out even. When she fell, two small ghosts got up, to finish the sum.',
+
+  // War of the Spark
+  'God-Eternal Oketra': 'For every friend you bring to meet her, a tall dead soldier comes in and stands at the back. I’d only brought a kitten. It has a bodyguard now.',
+  'God-Eternal Kefnet': 'Shows you his first idea of the day, and if it’s a clever one, he has it again for less. I showed him mine. It was porridge. I did have it twice.',
+  'God-Eternal Bontu': 'Gives up all she owns as she comes in the door, and learns one thing from each. I said that I gave up, too. She said that it isn’t the same.',
+  'Feather, the Redeemed': 'Do one of her friends a kindness, and it’s back in your pocket by evening. I’ve given Bursar the same carrot nine times. He thinks that I’m rich.',
+  'Roalesk, Apex Hybrid': 'Tries everything on himself first: the wings, the claws, the bit that waves. Then a friend gets two doses. Bursar can see over the barn now.',
+
+  // Modern Horizons
+  'Hogaak, Arisen Necropolis': 'It won’t take money. The small ones push, the dead pull, and the whole graveyard gets up and walks. I was reading a headstone. I had to run to finish it.',
+  'Yawgmoth, Thran Physician': 'Learns something from every patient, and hardly ever sees one leave. No human can lay a hand on him. It was Bursar who got me out, by the sleeve.',
+  'Urza, Lord High Artificer': 'Borrowed my kettle and my lamp, and built a man of brass who’s larger for each of them. I’d like the kettle back. I’m told that it’s the left knee.',
+  'Morophon, the Boundless': 'Name a kind of creature, and while it’s near, that kind is larger and comes for next to nothing. I said the first that I thought of. We’re hiding from the hens.',
+  'Seasoned Pyromancer': 'Burns two old things, finds two new ones, and the old ones get up and run about. He helped me sort my letters. Two bills are chasing Dr. Thripp.',
+
+  // Core Set 2020
+  "Sephara, Sky's Blade": 'She comes for next to nothing if four things are flying. I had three larks and a windy day, so I let go of my umbrella. She’s being very nice about it.',
+  'Risen Reef': 'A reef that got up and waded ashore, gulls and all. Every friend that follows it brings more coast. I’ve a sea view now. I live forty miles inland.',
+  'Rotting Regisaur': 'Dead for ages, and it hasn’t gone off its food. It has one thing a day out of your hand. I hold out a turnip and look away. So, I’ve noticed, does it.',
+  'Cavalier of Flame': 'Hand him whatever you’re holding, and you get as much back, all new. I gave him my two mittens. I got two others. They’re on fire, but so is the horse.',
+  'Golos, Tireless Pilgrim': 'Will find you any place you name, and then walks on. I asked for somewhere to sit down. It’s lovely here. I can see the red cloak, three hills off.',
+
+  // Throne of Eldraine
+  'Gilded Goose': 'The eggs are real gold. I boiled one for three minutes, and then for three days. She’ll also make you a dinner, with one eye on the ax in the stump.',
+  'Questing Beast': 'Three heads, and there’s always one more thing about it. I was on page six when Dr. Thripp asked me if it was quick. That turned out to be page seven.',
+  'Emry, Lurker of the Loch': 'What’s lost in the loch, she hands out again. I’d dropped my spoon, and up came a sword. I said it wasn’t mine. She gave me a look, and then the spoon.',
+  'Syr Konrad, the Grim': 'He’s at every funeral, on a tall horse, with skulls for a lamp. Whoever it’s for, the rest of us feel a twinge. We buried a wasp, and I had to sit down.',
+  'Gingerbrute': 'Out of the oven, out of the window and up the lane, with icing on its teeth. Dr. Thripp ran after it with a plate. Now it’s running after Dr. Thripp.',
+
+  // Theros Beyond Death
+  'Heliod, Sun-Crowned': 'Stands behind the hills with the sun on a spear. When somebody feels better, something grows. My cold’s gone, and there’s a hen at the attic window.',
+  "Thassa's Oracle": 'Looks into her pearls, keeps one thing that will happen, and sinks the rest. With nothing left to look at, she’s won. I lent her a very short book.',
+  'Anax, Hardened in the Forge': 'When a friend of his falls, a satyr gets up there and asks where the music is. Big friends leave two. I went to a funeral on Monday. It’s still on.',
+  "Kroxa, Titan of Death's Hunger": 'All chains, and a mouth where others keep a stomach. He wants what’s in your hand, and it hurts if it’s only earth. I had a flowerpot. I have a rim.',
+  "Uro, Titan of Nature's Wrath": 'Got up with half the coast in his beard, did us all good, gave out a field, and went back to bed. It takes five dead things to get him up properly.',
+
+  // Ikoria: Lair of Behemoths
+  'Lurrus of the Dream-Den': 'Once a night she brings back some small dead thing, as good as new. I’ve had a moth, a wren and six mice. They’re all in the tent. So is the kitten.',
+  'Yorion, Sky Nomad': 'Mostly neck, with wings wherever there was room. At noon the tent and Dr. Thripp went up with it. By dusk both were back, and he introduced himself.',
+  'Zirda, the Dawnwaker': 'Steams at sunrise, like a kettle with ears. Near it, whatever you do costs two less, but never nothing. I wound my watch for one coin. Who has it?',
+  'Snapdax, Apex of the Hunt': 'There was a hedgehog here on Monday. Then Snapdax happened to it. Now it strikes twice, bites us when it changes, and still wants its saucer of milk.',
+  'Gemrazer': 'When it changes, something that somebody made is in pieces. It’s through the crystals already. I hid my vase in a cupboard. I’d made the cupboard.',
+
+  // Core Set 2021
+  'Seasoned Hallowblade': 'He throws down whatever he’s carrying, and after that nothing can hurt him. We were ambushed by the mill. He was splendid. He’d been carrying my eggs.',
+  'Barrin, Tolarian Archmage': 'Sends things back where they came from, and makes a note of each. I’d come in about a book. I was home in bed, with a receipt, and it was Tuesday.',
+  'Kaervek, the Spiteful': 'Stand near him, and there’s a little less of you. The midges fell out of the air. I only lost an inch, but it was the one I reach the jam with.',
+  'Terror of the Peaks': 'Whoever comes in after it comes in with a bang, and the larger they are, the louder. Bursar came in. We have a window there now. It’s a good window.',
+  'Elder Gargaroth': 'Each time it gets up, you may have a small beast, a good idea or a warm feeling. I took the idea. It was to get off. I’d thought that it was a hill.',
+
+  // Zendikar Rising
+  'Omnath, Locus of Creation': 'One new field, and my knees stopped hurting. Two, and it glowed in four colors. I ought to have left it there. I had one more packet of seeds.',
+  'Scute Swarm': 'Past six fields, each new one makes twice as many. I had one beetle at breakfast, and I was fond of it. I have 512 now, and less time for each.',
+  'Charix, the Raging Isle': 'It’s an island, by the chart. I landed, hung out my socks, and wrote that it was solid and quiet. Then the island turned around to see who it was.',
+  'Nighthawk Scavenger': 'Goes through the graveyard first, and comes out sharper for every sort of thing you’ve lost. I’d lost an umbrella, a glove and an argument. That’s three.',
+  'Moraug, Fury of Akoum': 'He charges once a day, like any other bull, unless somebody lays out a new field. Then it’s morning again, as far as he knows. We’ve hidden the plow.',
+
+  // Kaldheim
+  'Koma, Cosmos Serpent': 'I began at the tail on Monday. Each dawn there’s one more coil, and one more at dusk, and I’m losing. I’ve asked it to lie still. It thinks that it is.',
+  'Goldspan Dragon': 'It’s on a golden bridge, and can’t think why anyone would want to cross. For every spell you throw at it, it’s a coin richer. The toll has gone up.',
+  'Magda, Brazen Outlaw': 'Every dwarf she sends out comes back tired, with a coin. At five coins she buys something. I’d guessed a cart. It has wings, and she’s sitting on it.',
+  'Draugr Necromancer': 'Whoever falls against him goes on ice, to be used later. I saw a hen, two knights and a postman. It’s a very tidy cave. He’d kept me a shelf.',
+  'Sarulf, Realm Eater': 'Each time something falls, he’s larger. Then one dawn he isn’t, and everything up to the size of a mule is gone. Bursar’s been standing on a box.',
+
+  // Strixhaven: School of Mages
+  'Galazeth Prismari': 'He founded the art school, and paints on the sky, half in fire and half in ice. He won’t land until you’ve felt something. I said cold. Then I said hot.',
+  'Elite Spellbinder': 'He drops in by air, looks over all you’re holding, and ties a ribbon around the best of it. You may still use it. It’s two coins more, for the ribbon.',
+  'Dina, Soul Steeper': 'Whenever she feels better, whoever’s across from her feels worse. She has a cup of something green, and says it’s doing her good. I’ve moved my chair.',
+  'Quintorius, Field Historian': 'He digs up some old helmet, and whoever wore it comes along to explain. He has forty of them now, and no two agree. I’ve never seen him so happy.',
+  'Zimone, Quandrix Prodigy': 'She asked how many fields we had. I said eight. She drew it in blue light, and told me two things I hadn’t known. One was that there are nine.',
+
+  // Modern Horizons 2
+  'Ragavan, Nimble Pilferer': 'He was in and out before the kettle boiled, with my cup and the top page of this diary. He’s read it to the whole ship. They asked for more.',
+  'Grief': 'Black branches, with a moon where its heart would be. It looked over all I was holding, and took the one I’d have kept. I still set out two cups.',
+  'Solitude': 'A great light on a hill, with room for one. It sent Dr. Thripp away, and it did him a world of good. Now it’s only me and the light, and it keeps coughing.',
+  'Chatterfang, Squirrel General': 'Order one of anything, and there’s a squirrel along with it. I bought a hat, a ham and eleven buns. I’ve a hat, a ham and thirteen squirrels.',
+  'Murktide Regent': 'It lives on old spells that have sunk to the bottom. I dropped a book of them off the pier, all forty, and now it doesn’t fit the cave.',
+
+  // Adventures in the Forgotten Realms
+  'Tiamat': 'She came with five heads, and a list of five more dragons I simply had to meet. The gentlemen in robes were waving. I waved, too. I have a robe now.',
+  "Drizzt Do'Urden": 'Two swords, and a panther who’s never far off. When something bigger than him falls, he makes up the difference. I’ve let his cloak down twice.',
+  'Xanathar, Guild Kingpin': 'Until he’s done, nobody else may say a word, and he tells all your best stories for you. I did look at the fish. Eleven eyes looked at me.',
+  'The Tarrasque': 'It came into town at a run, and picked a fight with the clock tower. To get a word in costs ten. We passed a hat, and had nine. It ate the hat.',
+  'Bruenor Battlehammer': 'One horn on his helmet, and he won’t say who has the other. The first buckle of the day he does up for you himself. I can’t breathe, but I hit hard.',
+
+  // Innistrad: Midnight Hunt
+  'Adeline, Resplendent Cathar': 'She only said “forward.” Somebody new fell in, and then somebody else, and she’s the stronger for each. I’d come to ask the way. I’m in the fourth row.',
+  'Triskaidekaphile': 'Has thirteen of nearly everything, and is so close to happy. I brought a spoon, as a present. So did Dr. Thripp. There were tears over fourteen spoons.',
+  'Sigarda, Champion of Light': 'Every candle in the valley lit itself. She likes a crowd with one strong, one middling and one weak. I was the weak one. I’m told that it’s vital.',
+  'Bloodthirsty Adversary': 'She came down the stairs with two crossbows, and all that had been thrown at us was thrown again. I’d kept the first boot. Now I have the pair.',
+  'Old Stickfingers': 'Each poor beast that’s gone into the leaves is another twig on him. He’s as tall as the barn tonight. He tapped at my window. I sleep upstairs.',
+
+  // Innistrad: Crimson Vow
+  'Toxrill, the Corrosive': 'Each evening we’re all a little slimier, and whoever has had enough of it turns out to be a slug. I shook hands with the mayor at noon. I still am.',
+  'Hullbreaker Horror': 'It’s all claws, and won’t be argued with. One word, and something of yours is back on shore. I’ve put to sea five times today. I’m getting good at it.',
+  'Cemetery Gatekeeper': 'He took one thing out of a grave, and nobody’s to bring another of the kind. He won’t say what it was. I’ve been poked twice now. I think it’s boots.',
+  'Halana and Alena, Partners': 'One has the bow and one has the sword, and nobody’s ever crept up behind them. Each day they send somebody out stronger, and at a run. Today it was me.',
+  'Anje, Maid of Dishonor': 'Whenever she empties a glass, we’re all a bit paler, and she isn’t. She hasn’t left that couch since the party. There are more glasses than guests now.',
+
+  // Kamigawa: Neon Dynasty
+  'Ao, the Dawn Sky': 'Long enough to be the dawn at both ends of the street. I got up for the first end, had breakfast, went back to bed, and got up again for the other.',
+  'Jin-Gitaxias, Progress Tyrant': 'The first thing he says each day, he says twice. The first thing you say, you haven’t said. So I start with one I can spare, such as hello.',
+  'Satoru Umezawa': 'He can make a ninja of anybody, given four coins and a dark night. Last night it was a whale. I didn’t hear a thing, and I was in the boat.',
+  'Goro-Goro, Disciple of Ryusei': 'He’ll call down a dragon, but only if somebody’s charging with something strapped on. I was the somebody. It was a saucepan. They let me go first.',
+  'Kodama of the West Tree': 'Pin on one of its leaves, and you go straight through things, with a new field behind you. I wore mine to the bakery. The bakery’s in a meadow now.',
+
+  // Streets of New Capenna
+  'Raffine, Scheming Seer': 'Whenever her people go out, one of them learns three things, forgets three, and comes home larger. I asked what he’d forgotten. He asked who I was.',
+  'Ziatora, the Incinerator': 'Every evening she lets one of the staff go, and he goes a long way, on fire. Then there are three coins on the desk. I’m asked in at six, for a chat.',
+  'Jetmir, Nexus of Revels': 'Three guests, and nobody’s tired. Six, and they come in through the hedge. At nine they do everything twice. I was the ninth. I was the ninth twice.',
+  'Falco Spara, Pactweaver': 'He always knows what’s next, and has it early if one of us gives up a shield. I’d agreed to it, he says. The clause was on the back of a pigeon.',
+  'Lord Xander, the Collector': 'He takes half of whatever you have, and rounds down, being a gentleman. Today he had half of my diary. This page was all about his coat, which is…',
+
+  // Dominaria United
+  'Sheoldred, the Apocalypse': 'She’s opened a free library. Each thing I learn in it hurts me, and does her good. I’m at the first shelf, with my eyes shut, feeling for the door.',
+  'Jodah, the Unifier': 'He’s asked somebody famous from every corner of the world, and each makes the rest braver. The elves hung flowers on him. I was asked to hold the coats.',
+  'Shivan Devastator': 'It comes the moment it’s called, with a head for every bit of magic in the hat. I’d put in five. One cooks, three quarrel, and one had noticed me.',
+  'Haughty Djinn': 'He’s as strong as all that he’s said so far, so he never stops. Today it was about his hair. I got in one word, and it was “really.” He took it as a cheer.',
+  'Llanowar Loamspeaker': 'Had a quiet word with the hill, and it opened one green eye and got up. By evening it’s a hill again, only three fields over. My tent’s still on it.',
+
+  // The Brothers' War
+  'Urza, Prince of Kroog': 'Any machine does far better with him in the room. For six coins he’ll make you another of it, only that one’s a soldier. I’ve two kettles. One salutes.',
+  'Mishra, Tamer of Mak Fawa': 'Any machine he’s lost comes up out of the ground, has one more furious day, and is gone for good. I met my old stove on the road. It was charging.',
+  'Phyrexian Fleshgorger': 'It comes early and small, or late and whole, and feels better for every bite. Even aiming at it costs you blood. I threw a pebble, and needed a biscuit.',
+  'Cityscape Leveler': 'It takes down one house at a time, and leaves a glowing stone for each, to be fair. You could read in our street all night now, if you’d still got a book.',
+  'Gix, Yawgmoth Praetor': 'Stands in the fire with one hand up, and the faithful wave back. Any who slip past you bring him a secret, for a drop of blood. He knows my middle name.',
+
+  // Phyrexia: All Will Be One
+  'Atraxa, Grand Unifier': 'Looks over ten things, and keeps one of every kind. From me she had the lamp, a charm for warts, Bursar and a square of lawn. They sang as she left.',
+  'Mondrak, Glory Dominus': 'Stands in the mist, as big as a church, and whoever’s sent for comes twice. I sent for the plumber. Each of them says that it was the other who did the pipe.',
+  'Solphim, Mayhem Dominus': 'Burns all down the front, and doesn’t seem to mind. Near him, whatever stings you does it double. I’ve two lumps from one bee. It looked as startled as I was.',
+  'Unctus, Grand Metatect': 'Six spare eyes watch him work. You wake up blue, and partly tin, and with every rest you get one new idea and lose another. I feel splendid. Who’s Bursar?',
+  'Venerated Rotpriest': 'He’s all kindness and wet hands. Put a spell on any friend of his, even a nice one, and you’re the one who’s ill. He blessed a beetle. I was in bed till Friday.',
+
+  // March of the Machine
+  'Thalia and The Gitrog Monster': 'No saddle and no reins. She points her sword, and off it goes, once it’s eaten a field or a friend. Bursar and I have both said that we hardly know her.',
+  'Faerie Mastermind': 'Have one slice of pie, and there’s nobody there. Reach for a second, and there’s a flash of wings, and he’s having one, too. He has crumbs on his glasses.',
+  'Chrome Host Seedshark': 'It swims by over the barn, and drops a pod for every spell. The grander the spell, the larger what hatches. Dr. Thripp did his long one. We’ve moved.',
+  'Zimone and Dina': 'They’ve worked it out together. One hen, less the hen, comes to one idea and one field. I’ve a splendid farm now, and nothing whatever to keep on it.',
+  'Ghalta and Mavren': 'He steers from the nose, and the house rides behind. Each time out there’s a new dinosaur, as big as whoever came along. Bursar came. It adores him.',
+
+  // The Lord of the Rings: Tales of Middle-earth
+  'Orcish Bowmasters': 'You may draw once a day. Draw again, and you get an arrow, and there’s a bit more orc than before. I’d only wanted to sketch the other one’s ears.',
+  'Delighted Halfling': 'She finds the right mana for anybody famous, and nobody may say no to them. I’m not famous. I’d brought her a dishcloth. She’s still holding it up.',
+  'Oliphaunt': 'Two men live upstairs, with flags. For one mana you may have a mountain instead, which takes up less room. I took the mountain. It hasn’t stepped on me.',
+  'Eagles of the North': 'Everybody asks why they didn’t come sooner. It’s six mana, they say, and uphill. On the day they do come, we all strike first, even Bursar.',
+  'Rangers of Ithilien': 'Anybody weaker than they are just goes along with them, for as long as they’re about. I only asked the way. I’ve had my own green hood since Monday.',
+
+  // Wilds of Eldraine
+  'The Goose Mother': 'Seven heads, and they all honk. Whenever she sets out she has a bite first, and learns something from it. I’d brought one bun. I’ve learned something, too.',
+  'Agatha of the Vile Cauldron': 'She has a sip of the green, and every trick her creatures know comes cheaper. It wants one more thing, she says. She asked if Bursar was busy.',
+  'Lord Skitter, Sewer King': 'Holds court in the drains, in a robe with a hole in it. Each day there’s one more rat, with something from the churchyard. I brought cheese. I’m a duke.',
+  'Talion, the Kindly Lord': 'One number, up to ten, and whoever uses it is two years the worse. It’s four, I was told, very kindly. Bursar’s trying to walk on three.',
+  'Goddric, Cloaked Reveler': 'Charming, in a red cloak. Once two guests come in on one day, he’s a dragon until bedtime. I held the door for a couple, and there went the chandelier.',
+
+  // The Lost Caverns of Ixalan
+  "Tishana's Tidebinder": 'She waits until you’ve started, and then she raises one hand. I’d just rung for supper. The sea sat down again, and that bell hasn’t had a ring in it since.',
+  'The Mycotyrant': 'Keeps a palm on each of two towers, and is as large as there are mushrooms. For each thing you lose down there, one more comes up. I’ve sewn my pockets shut.',
+  'Bonehoard Dracosaur': 'Turns two things up out of its heap every morning. If one’s a bit of land, there’s a dinosaur on it; if not, there’s a coin. The opossum and I go halves.',
+  'Amalia Benavides Aguirre': 'Draws her maps in light, with a red feather. Whenever she feels better, she fills in some more. At exactly twenty it’s finished, and she’s the only one on it.',
+  'Trumpeting Carnosaur': 'It roars, and something comes loose from the mountain. Mostly it’s rocks, and once it was a pirate. I’d put wool in my ears. That came loose as well.',
+
+  // Murders at Karlov Manor
+  'Alquist Proft, Master Sleuth': 'Turns his clues in a ball of light till they fit. He knew where I’d been on Tuesday. I’d wondered. The more he explains, the better he feels.',
+  'Massacre Girl, Known Killer': 'The smile’s painted on. Whatever her friends scratch stays scratched, and she learns from each one that shrivels up. I’d only come for the confetti.',
+  'Krenko, Baron of Tin Street': 'He’s a baron now, and holds out his hand to be kissed. Break any old machine, and a goblin gets up from the bits. I dropped my watch. His name’s Tick.',
+  'Aurelia, the Law Above': 'Three of anybody march, and she learns something. At five she burns her foes, and it needn’t be her five. We were five ourselves, out for a picnic.',
+  'Vein Ripper': 'Comes in on a red mist, and his knives follow him about. Just to point at him costs you a friend. Our oldest hen died in her sleep, and it did him good.',
+
+  // Outlaws of Thunder Junction
+  'Slickshot Show-Off': 'Every trick makes the next blow harder, and it does them for applause. I clapped, to be polite. The barn has a hole in it now, with wings and a hat.',
+  'Tinybones, the Pickpocket': 'Came down the piano at a run, and every note was wrong. By the last, he had the sheriff’s star and watch. He left me my purse. It’s somebody else’s.',
+  'Bristly Bill, Spine Sower': 'For every new field, he gives somebody more spines. Then he waters them, and it’s twice as many. He has six arms, and he’s a hugger. I waved.',
+  'Kaervek, the Punisher': 'Each crime of his brings back an old one, for two years of his life. I’ve seen one mill burn down three times. His hat’s alight, too. Nobody likes to say.',
+  'Bonny Pall, Clearcutter': 'Every field she gets makes the ox bigger. He’s blue, and his name is Beau. I sold her half an acre, for cabbages, and a moment later I heard my chimney go.',
+
+  // Modern Horizons 3
+  'Nadu, Winged Wisdom': 'Skims the pond with both hands full of water. Poke a friend of Nadu’s, and up comes a card or a field, twice a turn. I poked Bursar. We own a marsh.',
+  "Phlage, Titan of Fire's Fury": 'The first time, it looks in, burns something, feels better and goes. The second time, five of the dead go instead, and it stays. This was the second.',
+  'Psychic Frog': 'Gets an idea out of you with one lick, throws it away, and is bigger for it. It’s had four of mine. It’s as large as a pony now, and I came here to… no.',
+  'Ocelot Pride': 'Whenever it’s had a good day, there’s one more cat by night. With the town’s blessing, it’s two. I put out cream on Monday. It’s Thursday. Send cream.',
+  'Emrakul, the World Anew': 'Before it had even arrived, everybody I know was on its side. It took up the whole moon. Bursar waved to me, quite kindly, with a leg I hadn’t seen before.',
+
+  // Bloomburrow
+  'Mabel, Heir to Cragflame': 'Two daisies, a red cape and a sword that’s on fire. Every other mouse stands taller beside her. I asked for my cheese back. I asked very politely.',
+  'Baylen, the Haymaker': 'The more of his crew lie down on the job, the harder he mows. With four of them resting, he’s enormous. I had a nap, to help bring in the harvest.',
+  'Ygra, Eater of All': 'When she’s near, everybody is food, and everybody knows it. I caught myself thinking that Dr. Thripp looked nourishing. He was holding the mustard.',
+  'Maha, Its Feathers Night': 'It came over the roofs at noon, with a moon on its chest and stars in its tail. Beneath it, one sneeze would finish any of us. It’s hay fever season.',
+  'Emberheart Challenger': 'Stands on bones with a lit twig, and dares the snake to come out. One pat on the back, and there’s a worse idea. I sat on my hands. The hill uncoiled.',
+
+  // Duskmourn: House of Horror
+  'The Wandering Rescuer': 'If four of us hold the door, she’s through it before anyone’s called, and hits everything twice. Nothing may touch whoever’s tired. I’m very tired.',
+  'Overlord of the Balemurk': 'For five days it was only a tick on the stairs. Then it came down, all elbows, and dug me up a friend. It was last Sunday’s goose. It knew me.',
+  'Valgavoth, Terror Eater': 'He’s the moth and the house, with a front door in him, and a light on. Whatever you throw out, he keeps, and uses on you. I do miss that umbrella.',
+  'Screaming Nemesis': 'It was only a snowball. It screamed, and the postman fell off his horse, and no amount of tea has done him any good since. I’ve apologized to all three.',
+  'Fear of Missing Out': 'Holds up a small lit slab, to see what’s going on without it. It left our picnic early for a better one, and that was us, from the other side of the hedge.',
+
+  // Foundations
+  'Bloodthirsty Conqueror': 'Every drop that anybody loses ends up with him. Only the face on his shield looks sorry. I cut myself shaving, and had a thank-you note by noon.',
+  'Kiora, the Rising Tide': 'Takes two things out of the sea and throws two back. After seven, an octopus the size of a church comes up to see who’s littering. She pointed at me.',
+  'Twinflame Tyrant': 'It has two heads, and whatever it does to you counts double. A spark landed on my hand. I said “ow,” waited a moment, and said it again.',
+  'Loot, Exuberant Explorer': 'Can’t see a hill without looking behind it. Behind the sixth there was a hydra, and he introduced us. He’s gone to see what’s behind the hydra.',
+  'Sire of Seven Deaths': 'Seven skulls, seven hands, and good at everything. It costs you years to lay a finger on it, so I only waved. It waved back. That took some time.',
+
+  // Aetherdrift
+  'Loot, the Pathfinder': 'He has three tricks, and does each of them once. I’ve had the big light, and I’ve had the three good ideas. He’s behind me now, and says it’s time for the last.',
+  'Ketramose, the New Dawn': 'Won’t lift a foot until seven things are gone from the world for good. We’d got to six. Then Dr. Thripp burned his poem, and the whole desert shook.',
+  'Hazoret, Godseeker': 'She’s looking for the other gods, with one hand up against the sun, and won’t fight until you’re going flat out. I ran by four times. She asked if I was lost.',
+  'The Speed Demon': 'He’s blue lightning, with teeth. Every night you learn one thing for each gear you’re in, and each costs blood. In fourth, I learned where the brake was.',
+  "Zahur, Glory's Past": 'He’s spent all nine lives, and drives as if he had nine more. Whoever falls off gets up gray, and climbs back on. I fell off. They’re still holding my seat.',
+
+  // Tarkir: Dragonstorm
+  'Ureni, the Song Unending': 'The song began before there was anybody to hear it, and the first note flattened our camp. I’ve waited nine days to clap. Somebody in a red hood says not yet.',
+  'Betor, Kin to All': 'On the wall with all the family, living and late, adding up what we can take. At ten, there’s advice. At twenty, we all get up again. It’s always twenty.',
+  'Shiko, Paragon of the Way': 'Mostly ribbons, with a dragon on the end. Any small thing you did last week is done again, and better. I’d dropped a cup. Now it’s been dropped beautifully.',
+  'Teval, Arbiter of Virtue': 'Pays for everything out of the graveyard, and makes up the rest in blood. One wing was in the river, and a heron stood by throughout. I think that was the bill.',
+  "Zurgo, Thunder's Decree": 'Each charge brings him two more warriors, and nobody’s let off at sundown now. He asked the sky if that was fair. It struck his sword. He took it for a yes.',
+
+  // Final Fantasy
+  'Traveling Chocobo': 'A yellow bird, tall enough to ride, that always knows which field is next. Whatever good a field does you, it does twice. I’ve fallen off in all of them, twice.',
+  'Tonberry': 'Comes through the wood very slowly, with a lamp and a kitchen knife. There’s all the time in the world to run. I’d stayed to ask what was for supper.',
+  'Delivery Moogle': 'Flies in with a parcel, and a trail of letters behind it. It’s always something small out of your own house. I signed for my teapot. I gave it a tip, too.',
+  'Ice Flan': 'A blue pudding with teeth, as big as a barn. One roar, and something of yours won’t budge for two days. It chose Bursar. It was Thursday before I noticed.',
+  'Sandworm': 'Teeth all the way around, and no face to reason with. It eats your field, and lets you pick a plain new one. I picked the farthest. It was there first.',
+
+  // Edge of Eternities
+  'Cosmogrand Zenith': 'Say one thing, and she nods. Say a second, and there are two more soldiers, or all of them are taller. I said “good” and “morning.” I can’t see over them.',
+  'Quantum Riddler': 'Come with your arms full, and you get one answer. Come with nothing, and you get two. A small fish has asked it something, and it hasn’t slept since.',
+  'Starfield Vocalist': 'While he sings, whatever happens when you come in happens twice. I tripped on the mat, to applause, and then I tripped on it again. They’d like a third.',
+  'Cosmogoyf': 'A cloud with claws, as big as all you’ve lost for good. I told it about my gloves, and it leaned in. I told it about my tent, and the stars went out.',
+  'Ouroboroid': 'It comes up out of the snow, and each day its friends grow by as much as there is of it. Bursar made friends on Monday. We’ve cut him out of the tent.',
+
+  // Marvel's Spider-Man
+  'Radioactive Spider': 'It glows. It bites once, and that’s the end of it. Dr. Thripp has been on the ceiling since. He says he’s a hero now, and could he have some soup.',
+  'City Pigeon': 'One was standing on my lunch, and one was wearing a bagel. I said “shoo.” It left, and the lunch didn’t. I ate around the footprints, and felt much better.',
+  'Taxi Driver': 'One coin, and anybody’s there at once. He leans out and shouts all the way. I was in the back, with my eyes shut. Somebody was on the roof, and liked it.',
+  'Flying Octobot': 'A green ball with eight arms, and an eye at the end of each. Whenever a crook moves in, it’s a size larger. It looks in at all my windows at once.',
+  'Inner Demons Gangsters': 'We all have inner demons. Theirs are on the outside, in silver, over a good suit. Whatever they throw away makes them meaner. I’d given each a leaflet.',
+
+  // Avatar: The Last Airbender
+  'Rabaroo Troop': 'Two in the pocket, one on foot, and both arms full of cabbage. Each new field makes her so happy that she flies. Do look up. She doesn’t put them down first.',
+  'Tiger-Seal': 'It’s had enough by breakfast, and lies down. Two letters in one day, and it’s up again and roaring. I’d only brought the one. I tore it in half.',
+  'Raven Eagle': 'It passes over the churchyard, and there’s one fewer in there, and a clue on the grass. I’ve followed up every clue so far. They all say that it was a bird.',
+  'Firebending Student': 'Every spell makes her stronger, and she gives just as much fire as she has strength. She asked me to hold the target. I’ve still got the edge of it.',
+  'Badgermole Cub': 'It pats the ground, and a piece of it gets up and trots after. So far it’s had the path, the rockery and half the road. Our post comes by rope now.',
+
+  // Lorwyn Eclipsed
+  'Bitterbloom Bearer': 'It came out of nowhere, with flowers for me. Every morning they cost me a drop of blood, and one more faerie climbs out. I’ve run out of vases.',
+  'Maralen, Fae Ascendant': 'For every elf or faerie who joins her, two pages go out of my diary. If she likes one, she uses it herself. She read us Tuesday. It was better.',
+  'Doran, Besieged by Time': 'Standing about, he couldn’t bruise a plum. When he does go for you, it’s with all he’s ever put up with, and at once. There’s lightning in his knees.',
+  'Spinerock Tyrant': 'Whatever it says to one of us, it says again to another. It had words with Dr. Thripp, and then with me. We’ve both been an inch shorter since.',
+  'Moonshadow': 'She comes up as thin as a new moon, and she’s fuller for each thing that’s thrown out. I tidied my bag all Monday. On Tuesday there wasn’t any sky.',
+
+  // Teenage Mutant Ninja Turtles
+  'Triceraton Commander': 'Three horns, two guns, and a jet on his back. He gave the sign, and the whole platoon took off. Bursar had got into line by mistake. He loved it.',
+  'Transdimensional Bovine': 'It’s the head of a cow, as big as a barn, and that’s all there is. It hangs in the sky, and gives milk in any color. I had blue. I haven’t asked how.',
+  'Dream Beavers': 'They come at night, and take one small bite of your life. I dreamed that I was a fine old oak. I woke up in a stream, and I was part of the dam.',
+  'Utrom Scientists': 'The tall ones are only furniture. The scientists are pink, and sit inside, where the belt goes. I was asked not to move for a moment. That was Monday.',
+  'Rock Soldiers': 'Solid stone, with guns. They’ll break any machine that isn’t alive, and never ask twice. I’ve put the clock to bed in a nightcap, and said it’s ill.',
+
+  // Secrets of Strixhaven
+  'Lorehold, the Historian': 'Very fast, for a historian. On everybody else’s morning it may throw out one page of the past and pick up another. I was page nine. I’m told I read well.',
+  'Prismari, the Inspiration': 'All fire and water. What’s done beside it is done again, once for each thing done before. I bowed, I waved, and I sat on my hat. I sat on it three times.',
+  'Quandrix, the Proof': 'Wears gold spirals for a mask, and proves things. From a dragon there follows something smaller, for nothing, and so on. I’m in the proof. I come after the newt.',
+  'Silverquill, the Disputant': 'Argues from a plinth, and the words light up as they come. Give up one small friend, and it’ll make a point twice. Dr. Thripp offered me after the first.',
+  'Witherbloom, the Balancer': 'As big as a hill, with small beasts all over its paws. It’s eight coins, less one for every friend you bring. I brought Bursar. He has fleas. It was two.',
+
+  // Marvel Super Heroes
+  'Crowd of True Believers': 'They’ve come to look up. Go out alone, and they all cheer, and you hit a bit harder for it. I only went out to shut the gate. It’s extremely shut.',
+  'Giant-Sized Flying Ant': 'As big as a hay cart, with a man up on its neck. It drops in unannounced, and something lies down, or else gets up. I lay down. I hadn’t slept so well all year.',
+  'Unliving Legionnaire': 'He’s dug himself out, all ears and teeth. Pay him enough, and he’s stronger, and fetches somebody up for you, too. I got a great-uncle. He wants his chair.',
+  'Guerrilla Gorilla': 'Two swords, and an axe in his foot. At one word he’ll take a machine with him, and neither comes back. I’d only said that the clock was slow. I miss them both.',
+  'Ravenous Tyrannosaurus': 'They’d hung a banner across it, for the opening. It grows by three for every guest it eats, and there were ninety. I was late. I’ve still got my ticket.',
+
+  // The Hobbit
+  'Iron Hills Blacksmith': 'Comes up to my elbow, strikes twice, and always brings an axe he’s just made. He let me hold it. It was still dripping. So, after that, was my glove.',
+  'Ravenhill Flock': 'Every time you draw a card, there’s more of it. It began as one bird with a twig. I drew seven, out of interest, and now the twig has an oak on it.',
+  'Head of the Hunt': 'Comes down our street by moonlight, all spikes. Whoever falls leaves no grave, only one more wolf. I counted us, and then them. Then us again.',
+  'Stone-Giant of High Pass': 'Sets down a new boulder at every step, and then throws them, for the fun of it. I shouted “over here,” to be friendly. I live in the next valley now.',
+  'Gigantic Big Bear': 'There’s a little one, an ordinary one, and this. No spell can find it, which is odd, at that size. Two goblins ran by. I asked what the hurry was.',
+
+  // Reality Fracture
+  'Liliana the Faultless': 'Each friend who comes by does her good, and she’ll shield one of them for a card. The rats can’t get in. They look at her as if they’d once been close.',
+  'Karn, Argent Defender': 'Stands on the claw of something huge. While he’s about, nobody makes an entrance: no gifts, no bangs. I came in, and that was all that happened.',
+  'Gideon the Oathless': 'Sworn to nobody. His whip is green light, with a row of spearmen on the wrong end. Each friend I call over costs me blood. Bursar’s waiting outside.',
+  'Emrakul, the Exigent Doom': 'It isn’t here yet, and already one field gives double. The cook’s delighted. Dr. Thripp looked at the lightning, and asked what it’s an advance on.',
+  'Codie, Ravenous Codex': 'One eye, and teeth by the clasp. Any spell you’d got ready, it says again. I left my diary near it. It’s all in there twice. It’s all in there twice.',
 }

@@ -75,7 +75,8 @@ public class FormatTests(Cards cards)
         for (var n = 0; n < Formats.Periods.Count; n++)
         {
             var (period, view) = (Formats.At(n), _formats.View(n));
-            Assert.InRange(view.Legal.Count, 250, 6000);
+            // (Most of all in Modern, which a few of the last sets are played in.)
+            Assert.InRange(view.Legal.Count, 250, 20000);
             Assert.InRange(period.Word.Length, 30, 150);
             Assert.All(view.Sets, x => Assert.NotEmpty(x.Name));
             Assert.Contains(view.Sets, x => x.Key == period.Set);

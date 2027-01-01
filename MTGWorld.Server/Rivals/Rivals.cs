@@ -62,6 +62,19 @@ public static class Rivals
         .. ShadowsRivals.All, .. EldritchMoonRivals.All,
         .. KaladeshRivals.All, .. AetherRevoltRivals.All,
         .. AmonkhetRivals.All, .. DevastationRivals.All,
+        .. IxalanRivals.All, .. RivalsOfIxalanRivals.All, .. DominariaRivals.All, .. Core2019Rivals.All,
+        .. GuildsRivals.All, .. AllegianceRivals.All, .. WarOfTheSparkRivals.All, .. HorizonsRivals.All, .. Core2020Rivals.All,
+        .. EldraineRivals.All, .. BeyondDeathRivals.All, .. IkoriaRivals.All, .. Core2021Rivals.All,
+        .. ZendikarRisingRivals.All, .. KaldheimRivals.All, .. StrixhavenRivals.All, .. HorizonsTwoRivals.All, .. ForgottenRealmsRivals.All,
+        .. MidnightHuntRivals.All, .. CrimsonVowRivals.All,
+        .. NeonDynastyRivals.All, .. NewCapennaRivals.All,
+        .. DominariaUnitedRivals.All, .. BrothersWarRivals.All, .. AllWillBeOneRivals.All, .. MarchRivals.All,
+        .. MiddleEarthRivals.All, .. WildsOfEldraineRivals.All, .. CavernsRivals.All,
+        .. KarlovManorRivals.All,
+        .. ThunderJunctionRivals.All, .. HorizonsThreeRivals.All, .. BloomburrowRivals.All, .. DuskmournRivals.All, .. FoundationsRivals.All,
+        .. AetherdriftRivals.All, .. DragonstormRivals.All,
+        .. FinalFantasyRivals.All, .. EternitiesRivals.All, .. SpiderManRivals.All, .. AvatarRivals.All, .. EclipsedRivals.All,
+        .. TurtlesRivals.All, .. SecretsRivals.All, .. SuperHeroesRivals.All, .. HobbitRivals.All, .. RealityFractureRivals.All,
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);

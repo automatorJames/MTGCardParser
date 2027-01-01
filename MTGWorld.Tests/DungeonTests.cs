@@ -177,10 +177,11 @@ public sealed class DungeonTests : IDisposable
     [Fact]
     public void Beating_a_turnkey_gives_back_some_life_and_never_more_than_one_came_with()
     {
-        var x = Begin();
-        // Whoever plays here plays at random, and may well lose eight in a row.
-        for (var n = 0; n < 40; n++)
+        // Whoever plays here plays at random, and may well lose eight in a row. Each loss costs them a card, so that a deck that has lost a few hardly ever wins again: others take their place.
+        for (var (n, x) = (0, 0); n < 40; n++)
         {
+            if (n % 4 == 0)
+                x = Begin();
             _dungeons.Enter(x, Crypt);
             _cards.Store.Together(w => w.Execute("update WorldDungeonRun set Life = @life where PlayerId = @x", new { x, life = n % 2 == 0 ? 12 : 26 }));
             var duel = _duels.Begin(x, _cards.Store.Met(x, new Challenge("Grizzly Bears", "Grizzly Bears", 1, 1, Place: "dungeon/3/turnkey0")));
