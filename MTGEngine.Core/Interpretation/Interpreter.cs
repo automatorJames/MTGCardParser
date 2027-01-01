@@ -5900,8 +5900,9 @@ public static class Interpreter
                     // still found its Swamp.)
                     && !(x == ctx.Controller && searchedBy is null && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
                 // "Search your library and/or graveyard": with such a card in the graveyard, whether the library is searched (and shuffled) too is the searcher's to say.
-                var graveyardOnly = search.Zones != "LibraryAndOrGraveyard" ? [] : searching.Where(x => InGraveyardToo(search, x, ctx)
-                    && !game.Decide(new YesNo(searchedBy ?? x, "Search your library too, and not only your graveyard?")).Yes).ToImmutableHashSet();
+                // ("Search your graveyard, hand, and/or library" (Mishra, Artificer Prodigy): the same, of one in hand too.)
+                var graveyardOnly = search.Zones is not ("LibraryAndOrGraveyard" or "GraveyardHandAndOrLibrary") ? [] : searching.Where(x => InGraveyardToo(search, x, ctx)
+                    && !game.Decide(new YesNo(searchedBy ?? x, search.Zones == "GraveyardHandAndOrLibrary" ? "Search your library too, and not only your graveyard and hand?" : "Search your library too, and not only your graveyard?")).Yes).ToImmutableHashSet();
                 var throughLibrary = searching.Where(x => !graveyardOnly.Contains(x)).ToImmutableList();
                 if (graveyardOnly.Count > 0)
                 {
@@ -5940,6 +5941,7 @@ public static class Interpreter
                             "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)).Concat(state.OutsideOf(searcher)),
                             "LibraryAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.OutsideOf(searcher)),
                             "HandAndOrLibrary" => state.InZone(Zone.Hand, searcher).Concat(state.InZone(Zone.Library, searcher)),
+                            "GraveyardHandAndOrLibrary" when graveyardOnly.Contains(searcher) => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)),
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
                         };
@@ -6515,7 +6517,7 @@ public static class Interpreter
     /// <summary>Whether a card such as a search of "your library and/or graveyard" looks for lies in the graveyard.</summary>
     static bool InGraveyardToo(SearchLibrary search, PlayerId searcher, EffectContext ctx) =>
         (search.Wanted ?? []).SelectMany(x => x is Union either ? either.Members : [x]).OfType<ObjectSelector>()
-            .Any(wanted => ctx.State.InZone(Zone.Graveyard, searcher).Any(x =>
+            .Any(wanted => ctx.State.InZone(Zone.Graveyard, searcher).Concat(search.Zones == "GraveyardHandAndOrLibrary" ? ctx.State.InZone(Zone.Hand, searcher) : []).Any(x =>
                 Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, (wanted.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
