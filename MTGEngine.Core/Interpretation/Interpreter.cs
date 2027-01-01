@@ -6579,7 +6579,7 @@ public static class Interpreter
     /// graveyards"): the trigger's own source too, should it lie there by then (Woodland Sleuth dead in response), which isn't so of "this card from your graveyard".
     /// </summary>
     static bool DescribedIn(Selector objects) =>
-        objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count or Quantifier.All, Filter: { Zone.Zone: "Graveyard" or "Hand" or "Library" } filter }
+        objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count or Quantifier.All or Quantifier.Each, Filter: { Zone.Zone: "Graveyard" or "Hand" or "Library" } filter }
         && filter.With?.Any(x => x is Related { Relation: Relation.Is }) != true;
 
     /// <summary>
