@@ -7175,6 +7175,9 @@ public static class Interpreter
             if (pump.Remove) (p, t) = (-p, -t);
             parts.Add($"{(p >= 0 ? "+" : "")}{p}/{(t >= 0 ? "+" : "")}{t}");
         }
+        // "Has base power 1 or base toughness 1" (Vhati il-Dal): which of them.
+        if (pump.BaseStats is { Power: null, Toughness: Fixed } or { Power: Fixed, Toughness: null })
+            parts.Add(pump.BaseStats.Power is Fixed { Value: var basePower } ? $"base power {basePower}" : $"base toughness {((Fixed)pump.BaseStats.Toughness).Value}");
         if (pump.Keywords is { Count: > 0 } kws)
             parts.Add((pump.Remove ? "loses " : "gains ") + string.Join(", ", kws.Select(k => k.Keyword.ToLowerInvariant())));
         if (parts.Count == 0)

@@ -339,8 +339,8 @@ public sealed partial class Lowerer
     /// <summary>A buff group as a pump - stats, keywords, base stats - followed by any buff that is an effect of its own (becoming a type, say), each given the group's duration where it has none.</summary>
     Effect PumpOf(BuffGroup group, Duration duration, Quantity perEach, LoweringContext ctx)
     {
-        // "Gets +1/-1 or -1/+1", "gets +x/+x or -x/-x": the one or the other, chosen as it's done.
-        if (group is { EitherOf: true, Buffs.Count: > 1 } && group.Buffs.All(x => x is StatsMod))
+        // "Gets +1/-1 or -1/+1", "gets +x/+x or -x/-x", "has base power 1 or base toughness 1": the one or the other, chosen as it's done.
+        if (group is { EitherOf: true, Buffs.Count: > 1 } && (group.Buffs.All(x => x is StatsMod) || group.Buffs.All(x => x is Term { Vocabulary: nameof(G.BasePowerToughness) })))
             return new ChoiceOf([.. group.Buffs.Select(x => PumpOf(group with { Buffs = [x], EitherOf = false }, duration, perEach, ctx))]);
 
         Quantity power = null, toughness = null;
