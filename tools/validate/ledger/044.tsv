@@ -1,0 +1,116 @@
+Thought Hemorrhage	ok	Thought_Hemorrhage_burns_for_each_named_card_in_hand_and_exiles_them_all	
+Assassin's Trophy	ok	Assassins_Trophy_destroys_any_permanent_of_theirs_and_gives_them_a_basic_land	
+70,000 Light-Years from Home	ok	Light_Years_from_Home_exiles_a_creature_or_Spacecraft_and_its_controller_may_find_a_land	
+Weird Harvest	ok	Weird_Harvest_lets_each_player_find_X_creatures	
+Reach the Horizon	ok	A_spell_takes_what_it_names_from_your_library	
+Circuitous Route	ok	A_spell_takes_what_it_names_from_your_library	
+March of Burgeoning Life	ok	March_of_Burgeoning_Life_finds_the_twin_of_a_creature_cheaper_than_X March_of_Burgeoning_Life_cannot_aim_at_a_creature_of_mana_value_X	
+Farseek	ok	A_spell_takes_what_it_names_from_your_library	
+Scapeshift	ok	Scapeshift_trades_lands_for_as_many_others	
+Deathbellow War Cry	ok	A_spell_takes_what_it_names_from_your_library	
+Bifurcate	ok	A_spell_puts_the_twin_of_a_nontoken_creature_onto_the_battlefield	
+Harrow	ok	Harrow_trades_a_land_for_two_untapped_basics	
+Mask of the Mimic	ok	A_spell_puts_the_twin_of_a_nontoken_creature_onto_the_battlefield Mask_of_the_Mimic_asks_for_a_creature_to_sacrifice	
+Begin the Invasion	ok	A_spell_takes_as_many_cards_as_its_X	
+Neoform	ok	Neoform_turns_a_creature_into_one_that_costs_one_more	
+Unmarked Grave	ok	A_spell_takes_what_it_names_from_your_library	
+Carnivorous Cultivator // Enroot	ok	Carnivorous_Cultivator_casts_Enroot_and_takes_lands_back	
+Buried Alive	ok	A_spell_takes_what_it_names_from_your_library	
+Entomb	ok	A_spell_takes_what_it_names_from_your_library	
+Shared Summons	ok	A_spell_takes_what_it_names_from_your_library	
+Flower // Flourish	ok	Flower_finds_a_basic_Forest_or_Plains Flourish_makes_your_creatures_larger_for_a_turn	
+Journey for the Elixir	ok	Journey_for_the_Elixir_finds_a_basic_land_and_Jiang_Yanggu_in_library_or_graveyard	
+Beseech the Queen	ok	Beseech_the_Queen_finds_a_card_no_dearer_than_your_lands_are_many Beseech_the_Queen_costs_two_mana_or_a_black_one_thrice	
+Verdant Crescendo	fixed	Verdant_Crescendo_fetches_a_basic_land_and_Nissa	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Sanar, Unfinished Genius // Wild Idea	ok	Sanar_casts_a_Wild_Idea_and_then_makes_Treasures	
+Ringsight	ok	Ringsight_finds_a_card_of_a_color_of_your_Ring_bearer	
+Pack Hunt	ok	Pack_Hunt_finds_three_twins_of_a_creature	
+Secret Salvage	ok	Secret_Salvage_exiles_a_card_and_finds_all_of_its_name	
+Rites of Spring	ok	Rites_of_Spring_trades_cards_of_the_hand_for_basic_lands	
+Diabolic Revelation	ok	A_spell_takes_as_many_cards_as_its_X	
+Dina's Guidance	ok	Dinas_Guidance_puts_a_creature_where_you_like	
+Hela, Mistress of Darkness // Dark Tutor	fixed	Dark_Tutor_is_cast_from_the_graveyard_alone_and_exiled Hela_makes_Zombies_once_in_each_of_your_turns	glyph: Dark Tutor could be cast from the hand
+Distant Memories	ok	Distant_Memories_gives_the_card_or_three_others	
+Selective Memory	ok	A_spell_takes_what_it_names_from_your_library	
+Mana Severance	ok	A_spell_takes_what_it_names_from_your_library	
+Loyal Tutor	ok	A_tutor_puts_its_cards_on_top_after_the_shuffle	
+Congregation at Dawn	ok	A_tutor_puts_its_cards_on_top_after_the_shuffle	
+Cruel Tutor	ok	A_tutor_puts_its_cards_on_top_after_the_shuffle	
+Insidious Dreams	ok	Insidious_Dreams_trades_X_cards_of_the_hand_for_the_next_draws	
+Nissa's Encouragement	fixed	Nissas_Encouragement_finds_each_of_three_cards_in_library_or_graveyard	glyph: the names of the first two cards were read as one, so only Nissa was found; engine: shuffled twice
+Final Parting	fixed	Final_Parting_finds_a_card_for_the_hand_and_one_for_the_graveyard	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Rite of Flame	ok	Rite_of_Flame_counts_its_like_in_every_graveyard	
+Blades of Velis Vel	ok	Blades_of_Velis_Vel_sharpen_two_creatures_of_every_type A_kindred_changeling_is_a_card_of_every_creature_type	
+Shields of Velis Vel	ok	Shields_of_Velis_Vel_guard_all_creatures_of_one_player A_kindred_changeling_is_a_card_of_every_creature_type	
+Incite	ok	Incite_makes_a_creature_red_and_attack	
+Aphotic Wisps	ok	Aphotic_Wisps_make_a_creature_black_and_feared	
+Fork	ok	Fork_copies_a_spell_in_red_at_a_new_target Fork_cannot_copy_a_creature_spell	
+They Went This Way	ok	They_Went_This_Way_finds_a_land_and_a_Clue	
+Crumb and Get It	ok	Crumb_and_Get_It_strengthens_and_with_a_gift_makes_indestructible	
+Bilbo's Gambit	ok	Bilbos_Gambit_returns_a_spell_and_with_a_gift_stops_all_spells	
+Give No Ground	ok	An_instant_lets_a_creature_block_several	
+Act of Heroism	ok	An_instant_lets_a_creature_block_several	
+Peregrination	fixed	Peregrination_puts_one_basic_land_into_play_and_another_into_the_hand	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Tracker's Instincts	ok	A_sorcery_reveals_cards_and_keeps_those_of_a_kind	
+Kruphix's Insight	ok	A_sorcery_reveals_cards_and_keeps_those_of_a_kind	
+Thranduil, Sindarin Liege // Silvan Rally	ok	Thranduil_leads_Elves_that_come_with_lands Silvan_Rally_mills_four_and_keeps_two_lands	
+Macabre Waltz	ok	Macabre_Waltz_returns_up_to_two_creatures_for_a_card	
+Most Decrepit Old Bird // Speak Secrets	ok	Most_Decrepit_Old_Bird_grows_with_seven_cards_in_your_graveyard Speak_Secrets_mills_four_and_keeps_an_instant_or_sorcery_of_them	
+Pieces of the Puzzle	ok	A_sorcery_reveals_cards_and_keeps_those_of_a_kind	
+Unfinished Business	ok	Unfinished_Business_returns_a_creature_with_its_gear Unfinished_Business_leaves_an_Aura_that_cannot_enchant_the_creature	
+Viewpoint Synchronization	ok	Viewpoint_Synchronization_puts_two_lands_into_play_before_one_into_the_hand Viewpoint_Synchronization_runs_freely_behind_an_Assassin	
+Cruel Fate	ok	A_fate_takes_one_of_the_top_cards_of_their_library	
+Witness the Future	ok	Witness_the_Future_shuffles_a_graveyard_back_and_finds_a_card	
+Reviving Vapors	fixed	Reviving_Vapors_keeps_one_card_and_gains_its_mana_value	engine: "all other cards revealed this way" took the card put into the hand too
+Enshrined Memories	ok	A_sorcery_takes_every_creature_of_the_top_cards	
+Treasure Hunt	ok	Treasure_Hunt_digs_for_a_nonland_card	
+Vigean Intuition	ok	Vigean_Intuition_keeps_the_cards_of_a_chosen_type	
+Lair Delve	ok	A_sorcery_takes_every_creature_of_the_top_cards Lair_Delve_takes_creatures_and_lands_alike	
+Animist's Awakening	fixed	Animists_Awakening_finds_lands_and_with_spell_mastery_untaps_them	engine: with spell mastery "untap those lands" meant the rest put on the bottom, so the lands stayed tapped
+Through the Forest Gate	ok	Through_the_Forest_Gate_puts_lands_among_twenty_cards_into_play	
+Genesis Ultimatum	ok	Genesis_Ultimatum_puts_permanents_into_play_and_the_rest_into_the_hand	
+Time Wipe	ok	Time_Wipe_saves_a_creature_of_yours_and_destroys_the_others	
+Elemental Teachings	ok	Elemental_Teachings_let_an_opponent_bury_two_of_the_lands	
+Explosive Revelation	ok	Explosive_Revelation_burns_for_the_first_nonland_card	
+Animal Magnetism	ok	Animal_Magnetism_gives_you_the_creature_an_opponent_picks	
+Murmurs from Beyond	ok	Murmurs_from_Beyond_lose_the_card_an_opponent_picks	
+Dovin's Dismissal	fixed	Dovins_Dismissal_sends_a_tapped_creature_back_and_finds_Dovin Dovins_Dismissal_needs_no_target	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+From Father to Son	fixed	From_Father_to_Son_finds_a_Vehicle	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Chandra's Flame Wave	fixed	Chandras_Flame_Wave_burns_a_player_with_all_creatures_and_finds_Chandra	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Analyze the Pollen	fixed	Analyze_the_Pollen_finds_more_with_evidence	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Sealed Fate	ok	A_fate_takes_one_of_the_top_cards_of_their_library	
+Zimone's Experiment	fixed	Zimones_Experiment_sorts_two_creatures_and_lands	engine: with nothing revealed a land of the five still came onto the battlefield
+Nurgle's Conscription	ok	Nurgles_Conscription_takes_a_dead_creature_and_exiles_the_rest	
+Blood for Bones	ok	Blood_for_Bones_trades_a_creature_for_two_from_the_graveyard	
+Zombie Apocalypse	ok	Zombie_Apocalypse_raises_all_Zombies_tapped_and_destroys_Humans	
+Cruel Ultimatum	ok	Cruel_Ultimatum_does_everything_in_order	
+Incarnation Technique	ok	Incarnation_Technique_is_copied_for_both_players	
+Charnel Serenade	ok	Charnel_Serenade_returns_a_creature_for_one_more_life_and_waits_in_exile Charnel_Serenade_can_be_suspended	
+Inspiration from Beyond	ok	Inspiration_from_Beyond_mills_three_and_returns_an_instant_or_sorcery	
+Amass the Components	ok	Amass_the_Components_draws_three_and_puts_one_card_under_the_library	
+Stomping Slabs	ok	Stomping_Slabs_burns_only_when_another_is_among_seven_cards	
+Life's Finale	fixed	Lifes_Finale_destroys_all_creatures_and_buries_three_more	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Quiet Speculation	fixed	Quiet_Speculation_buries_three_cards_with_flashback	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Spoils of Victory	fixed	A_spell_takes_what_it_names_from_your_library	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Displace	ok	An_instant_flickers_two_permanents_you_control Displace_loses_a_token_for_good	
+Skycoach Conductor // All Aboard	ok	Skycoach_Conductor_flickers_a_creature_that_is_no_Pilot	
+Daydream	ok	A_spell_flickers_one_permanent	
+Spaceshift	ok	A_spell_flickers_one_permanent	
+Ghostly Flicker	ok	An_instant_flickers_two_permanents_you_control Ghostly_Flicker_wants_two_targets	
+Acquire	fixed	Acquire_takes_an_artifact_from_an_opponents_library	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Bamboozle	ok	Bamboozle_buries_two_of_a_players_four_top_cards	
+Scouting Trek	fixed	Scouting_Trek_stacks_basic_lands_on_top	engine: the library was shuffled twice, by the search and by the "then shuffle" after it
+Lake-town Mariners // Gone Fishing	ok	Lake_town_Mariners_go_fishing_and_come_back Lake_town_Mariners_are_warded	
+Another Round	ok	Another_Round_flickers_your_creatures_X_times_more	
+Scrollshift	ok	A_spell_flickers_one_permanent Scrollshift_draws_without_a_target_but_not_for_one_that_left	
+Flicker of Fate	ok	A_spell_flickers_one_permanent	
+Hallowed Respite	ok	A_spell_flickers_one_permanent Hallowed_Respite_cannot_aim_at_a_legendary_creature	
+Planar Incision	ok	A_spell_flickers_one_permanent	
+Slip On the Ring	ok	Slip_On_the_Ring_returns_a_creature_you_own_to_you	
+Hanabi Blast	ok	Hanabi_Blast_burns_and_returns_for_a_card_at_random	
+Shreds of Sanity	ok	Shreds_of_Sanity_returns_an_instant_and_a_sorcery	
+Painful Memories	ok	You_choose_cards_of_an_opponents_hand	
+Agonizing Memories	ok	You_choose_cards_of_an_opponents_hand	
+Extortion	ok	You_choose_cards_of_an_opponents_hand Extortion_may_take_fewer_cards	
+Appetite for Brains	ok	Appetite_for_Brains_exiles_a_dear_card Appetite_for_Brains_takes_nothing_cheap	
+Mind Warp	ok	You_choose_cards_of_an_opponents_hand	
