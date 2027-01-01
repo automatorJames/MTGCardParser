@@ -1,0 +1,3 @@
+Arena	ok	The_two_creatures_of_an_Arena_fight_each_other The_creatures_of_an_Arena_do_not_fight_when_one_is_gone	played in Parcel143Tests beside Magus of the Arena
+Victory Chimes	fixed	Victory_Chimes_adds_its_mana_for_a_player_of_your_choice Victory_Chimes_pays_for_its_controllers_spell	lowering: its controller chooses the player, where it had always been one of them (LooseEndsTests)
+Obosh, the Preypiercer	fixed	Each_companion_is_fetched_with_lands A_companion_is_offered_only_to_a_starting_deck_that_is_as_it_asks	lowering: the companion line was not read; it is revealed before the game and put into the hand for {3} (CompanionTests). Its doubling: DamageWordingTests
