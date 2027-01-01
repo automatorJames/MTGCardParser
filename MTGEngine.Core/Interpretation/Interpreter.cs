@@ -4008,8 +4008,10 @@ public static class Interpreter
             case LookAt look:
             {
                 var seen = Resolver.Objects(look.What, ctx).Select(TargetRef.Of).ToImmutableList();
+                // ("That player looks at the top three cards of your library": they see them, and you don't.)
                 if (seen.Count > 0)
-                    game.Emit(new Revealed(seen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), ctx.Controller));
+                    foreach (var viewer in look.Player is null ? [ctx.Controller] : Resolver.Players(look.Player, ctx))
+                        game.Emit(new Revealed(seen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), viewer));
                 // "Look at the top five cards of your library. You may reveal any number of creature cards from among them …. Put
                 // the rest on the bottom" (Lead the Stampede): when no step says what's left, the cards looked at still there (Resolver.Leftovers).
                 if (seen.Count > 0)
