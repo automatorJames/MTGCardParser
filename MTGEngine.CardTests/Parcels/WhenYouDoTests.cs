@@ -159,6 +159,19 @@ public sealed class WhenYouDoTests : CardPlay
     }
 
     [Fact]
+    public void Hypothesizzle_copied_has_a_trigger_of_the_copy_too()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        Put(game, Creature("Ox"), P0, Zone.Hand);
+        Put(game, Creature("Cow"), P0, Zone.Hand);
+        Cast(game, "Hypothesizzle", settle: false);
+        Cast(game, "Twincast");
+        // (The copy has ceased to be by the time its trigger deals the damage.)
+        Assert.Equal(8, game.State.Object(foe).Damage);
+    }
+
+    [Fact]
     public void Ill_Timed_Explosion_counts_the_cards_that_were_discarded()
     {
         var game = Start(new Do("Ox|Dear"));
@@ -438,13 +451,19 @@ public sealed class WhenYouDoTests : CardPlay
     [Fact]
     public void Gimli_fights_by_a_trigger_the_third_time()
     {
-        var game = Start(new Do("Foe"));
-        var gimli = Put(game, "Gimli, Mournful Avenger");
-        var foe = Put(game, Creature("Foe", 1, 9), P1);
-        for (var i = 1; i <= 3; i++)
+        foreach (var doubled in new[] { false, true })
         {
-            Dies(game, Put(game, Bear, P0));
-            Assert.Equal((i, i == 3 ? 6 : 0), (Counters(game, gimli), game.State.Object(foe).Damage));
+            var game = Start(new Do("Foe"));
+            var gimli = Put(game, "Gimli, Mournful Avenger");
+            if (doubled)
+                Put(game, "Doubling Season");
+            var foe = Put(game, Creature("Foe", 1, 20), P1);
+            for (var i = 1; i <= 3; i++)
+            {
+                Dies(game, Put(game, Bear, P0));
+                // One fight, however many counters it was given.
+                Assert.Equal((doubled ? 2 * i : i, i < 3 ? 0 : doubled ? 9 : 6), (Counters(game, gimli), game.State.Object(foe).Damage));
+            }
         }
     }
 
