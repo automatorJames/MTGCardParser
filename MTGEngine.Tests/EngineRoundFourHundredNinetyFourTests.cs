@@ -106,12 +106,8 @@ public sealed class EngineRoundFourHundredNinetyFourTests
         var (game, conduit, bear, elk) = Setup();
         Assert.True(Castable(game, elk));
 
+        // (Cast as the ability resolves, its ruling says, not later in the turn.)
         Activate(game, conduit);
-        // (The cast it allows is held as a permission for the turn, as the engine reads "you may cast that card".)
-        Assert.True(Castable(game, bear));
-        Assert.False(Castable(game, elk));
-
-        Cast(game, bear);
 
         Assert.Equal(Zone.Battlefield, game.State.Object(bear).Zone);
         Assert.False(Castable(game, elk));
