@@ -1730,7 +1730,12 @@ public sealed partial class Game
             // ("Target spell with mana value x": with any it could be cast for.)
             if (!TargetsAvailable(spellSlots, player, id, largestX) && !Enumerable.Range(0, largestX).Any(x => TargetsAvailable(spellSlots, player, id, x)) && !TargetsWithOption(obj, player)
                 || !ModesAvailable(card, player, id))
+            {
+                // Cast face down it has no targets (708.4): Gift of Doom, an aura with morph, where there's nothing to enchant.
+                if (!onlyFree && sorcerySpeed && FaceDownPayable(obj, player))
+                    actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
                 continue;
+            }
             if (onlyFree)
             {
                 if (CanAffordFreeCast(obj, player))
