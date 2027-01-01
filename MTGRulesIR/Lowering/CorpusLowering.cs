@@ -653,7 +653,7 @@ public sealed class CorpusLowering
             }
             if ((Quoted.Read(plain, InWords)
                 ?? OneAtATime.In(plain).Select(part => InWords(part) ?? Quoted.Read(part, InWords)).FirstOrDefault(x => x is not null)) is { } together)
-                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(together, line.SourceText.FormattedText), [], []), origins);
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(ReadApart.GainedAtOnce(together), line.SourceText.FormattedText), [], []), origins);
             var unread = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList();
             // And then once for each of the things it is said of (Coordinated).
             if (Coordinated.Read(plain, unread, part => InWords(part) ?? Quoted.Read(part, InWords)) is { } eachOf)
@@ -673,7 +673,7 @@ public sealed class CorpusLowering
                 ? [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)] : null;
             foreach (var said in new[] { asThis, line.SourceText.FormattedText }.Where(x => x is not null).Distinct())
                 if ((Halves.Read(said, unread, document.Name, Whole) ?? ConditionApart.Read(said, part => Whole(part) ?? Halves.Read(part, [part], document.Name, Whole))) is { } halves)
-                    return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, halves, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
+                    return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, ReadApart.AttachedToTheOthers(halves), [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
             if (WithoutReminder() is { } withoutReminder)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(withoutReminder, line.SourceText.FormattedText), [], []), origins);
 
