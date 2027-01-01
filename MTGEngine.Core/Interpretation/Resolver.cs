@@ -853,7 +853,8 @@ public static partial class Resolver
         {
             // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them"
             // (Expressive Iteration): after the first, "them" is what's left of them, not the one just taken.
-            if (among.To is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left)
+            // (With two cards in the library there's none for the third: Moment of Truth.)
+            if (among.To is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { } left)
                 return left.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             var named = Objects(among.To, ctx);
             // "Whenever Six attacks, mill three cards. You may put a land card from among them into your hand": what the step before acted on,
