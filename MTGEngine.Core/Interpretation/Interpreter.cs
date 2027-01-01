@@ -3007,6 +3007,10 @@ public static class Interpreter
             {
                 if (!Enum.TryParse<Zone>(change.To?.Zone, out var zone))
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
+                // "If you sacrificed a permanent this way, you may return another permanent card from your graveyard" (Deadly Brew): none of those sacrificed.
+                if (change.Objects is ObjectSelector { Other: true, Quantifier: not Quantifier.Target, Filter: { Zone.Zone: nameof(Zone.Graveyard) } cards } another && ctx.Source is { } spell && state.Object(spell) is { Zone: Zone.Stack }
+                    && ctx.Binds.TryGetValue(ThisWayKey("SacrificedThisWay"), out var sacrificed))
+                    change = change with { Objects = another with { Other = false, Filter = cards with { With = [.. cards.With ?? [], new Related(Relation.OtherThan, new PinnedTargets(sacrificed))] } } };
                 var described = DescribedIn(change.Objects);
                 var objects = Resolver.ForEffect(change.Objects, ctx).Where(id => described || state.Object(id) is not { } obj || !SourceHidden(game, state, obj)).ToImmutableList();
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
