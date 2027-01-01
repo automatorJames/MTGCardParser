@@ -1267,6 +1267,9 @@ public static partial class Resolver
         // "At the beginning of your end step, remove a time counter from it": with nothing acted on, the permanent whose ability this is.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && reference.Antecedent is null && ctx.Source is { } holder && ctx.State.Object(holder) is { Zone: Zone.Battlefield })
             return [TargetRef.Of(holder)];
+        // "Whenever you tap this creature for mana, it deals 1 damage to each opponent" (Zhur-Taa Druid): this creature, whatever has become of it, not the player.
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference is { Binding: null, Text: "it" or "its" or "it's", Antecedent: "this creature" or "this land" or "this artifact" or "this permanent" } && ctx.Source is { } saidOf && ctx.State.Object(saidOf) is not null)
+            return [TargetRef.Of(saidOf)];
         // "At the beginning of combat on your turn, choose up to one target mount or vehicle you control. Until end of
         // turn, that permanent becomes …": an object phrase in a trigger about a player is the objects just acted on.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } thing && thing.StartsWith("that ", StringComparison.Ordinal)
