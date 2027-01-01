@@ -420,6 +420,8 @@ public static class Reducer
                     state = state with { Players = state.Players.Select(x => x with { KeptMana = x.KeptMana?.RemoveAll(y => y.Combat) }).ToImmutableArray() };
                 if (step.Step == Step.End)
                     state = Ends(state, Interpreter.UntilNextEndStepOf(step.Player));
+                if (step.Step == Step.Upkeep)
+                    state = Ends(state, Interpreter.UntilNextUpkeepOf(step.Player));
                 return state with
                 {
                     Step = step.Step,

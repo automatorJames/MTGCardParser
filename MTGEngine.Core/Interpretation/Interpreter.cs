@@ -6657,11 +6657,13 @@ public static class Interpreter
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
             UntilPhase { Phase.Phase: "EndOfCombatStep" or "EndOfNextCombat" } => state.Turn,
-            // "Until your next turn", "until your next upkeep": until that player's next turn begins, whenever that is (an
-            // opponent's turn or two between, or an extra turn of theirs first), which ends it (Game.PlayTurn).
+            // "Until your next turn": until that player's next turn begins, whenever that is (an opponent's turn or two between, or an
+            // extra turn of theirs first), which ends it (Game.PlayTurn). "Until your next upkeep" holds through the untap step before it, where
+            // Ertai's Familiar would phase out.
             UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "YourNextTurn" } } => UntilNextTurnOf(you ?? state.ActivePlayer),
-            UntilPhase { Phase: { Phase: "Untap" or "UntapStep" or "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextUpkeepOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true } } => state.Turn + 1,
             UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => state.Turn + 1,
             // "Until that player's next turn" (Teferi's Reproach), the player settled (OfThatPlayer): as "until your next turn", for them.
@@ -6694,6 +6696,11 @@ public static class Interpreter
     public static int UntilNextEndStepOf(PlayerId player) => UntilNextEndStepBase - player.Value;
 
     const int UntilNextEndStepBase = int.MaxValue - 256;
+
+    /// <summary>The end of "until your next upkeep" for <paramref name="player"/>, kept apart in the same way.</summary>
+    public static int UntilNextUpkeepOf(PlayerId player) => UntilNextUpkeepBase - player.Value;
+
+    const int UntilNextUpkeepBase = int.MaxValue - 320;
 
     /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
     static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
