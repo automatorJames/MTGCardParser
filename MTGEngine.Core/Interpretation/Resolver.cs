@@ -1293,7 +1293,8 @@ public static partial class Resolver
             return that.Select(TargetRef.Of).ToImmutableList();
         }
         // "Exile that creature instead if its controller has three or more poison counters": an object word nothing bound, in a spell with one object targeted, is that target.
-        if (ctx.Last is null or { Count: 0 } && reference.Text is not ("they" or "their" or "them" or "that player")
+        // (Nor is a player "that spell": "that spell's controller may draw a card" (Vex), with that player in hand who took it up.)
+        if ((ctx.Last is null or { Count: 0 } || reference.Text is "ThatSpell" && !ctx.Last.Any(x => x.IsObject)) && reference.Text is not ("they" or "their" or "them" or "that player")
             && ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList() is { Count: 1 } onlyTarget)
             return onlyTarget.ToImmutableList();
         // "Enchanted creature doesn't untap …" / "{u}: enchanted creature's owner shuffles it into their library": an
