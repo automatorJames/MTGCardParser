@@ -284,7 +284,8 @@ public static partial class Resolver
             // "Exile two cards from your graveyard and this creature" (Zombie Assassin): the two chosen, and itself.
             // "Choose a land of each basic land type, then destroy those lands" (Sundering Titan, which destroyed every land
             // of each type): one of each.
-            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any } or Self) && each.Members.Any(x => x is ObjectSelector)))
+            // "Exiles a creature they control and their graveyard" (Strategic Betrayal): the one chosen, and all of the other.
+            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any or Quantifier.All } or Self) && each.Members.Any(x => x is ObjectSelector { Quantifier: not Quantifier.All })))
         {
             var taken = each.Members.SelectMany(x => ForEffect(x, ctx)).Distinct().ToImmutableList();
             // "The rest" is what none of the parts took, where each part left it as what it alone didn't take.
