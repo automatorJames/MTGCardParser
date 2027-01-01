@@ -109,11 +109,14 @@ public sealed partial class Game
         var given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && ReferenceEquals(made, grant));
         if (given < 0)
             given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && made == grant);
+        // One cast before that and still on the stack isn't the next one.
+        if (events.FindLastIndex(x => x is SpellCast { Item.Spell: { } id } && id == spell.Id) is >= 0 and var cast && cast < given && !events.Skip(cast + 1).Any(x => x is ZoneMoved moved && moved.Object == spell.Id))
+            return false;
         var casts = events.Skip(given + 1).OfType<SpellCast>().Where(x => x.Item.Controller == grant.Player).Select(x => x.Item.Spell).ToList();
         // One already cast is judged by the spells before it, one about to be by all of them.
         var before = casts.LastIndexOf(spell.Id) is var own and >= 0 ? casts.Take(own) : casts;
         // (As it was on the stack, with where it was cast from: one countered is in the graveyard by now.)
-        return !before.Any(id => id is { } earlier && (state.Object(earlier) is { Zone: Zone.Stack } there ? there : state.LastOnStackOf(earlier) ?? state.Object(earlier) ?? state.LastKnownOf(earlier)) is { } cast && Fits(AsCast(cast, grant.Player)));
+        return !before.Any(id => id is { } earlier && (state.Object(earlier) is { Zone: Zone.Stack } there ? there : state.LastOnStackOf(earlier) ?? state.Object(earlier) ?? state.LastKnownOf(earlier)) is { } other && Fits(AsCast(other, grant.Player)));
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costed = new();
