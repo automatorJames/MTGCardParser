@@ -1801,6 +1801,9 @@ public static partial class Triggers
                 // (Moved to another permanent too: Captain's Hook re-equipped left its Saproling alive.)
                 "BecomesUnattached" when evt is Attached detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn && detached.To != wasOn =>
                     Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn, Subject = trigger.Subject is Self ? TargetRef.Of(wasOn) : m7.Subject } : null,
+                // (And as it leaves the battlefield itself: Stitcher's Graft destroyed costs the creature that wore it.)
+                "BecomesUnattached" when evt is ZoneMoved { From: Zone.Battlefield } taken && before.Object(taken.Object)?.AttachedTo is { } woreIt =>
+                    Subject(trigger, taken.Object, source, after, before) is { Fires: true } m8 ? m8 with { Bound = woreIt, Subject = trigger.Subject is Self ? TargetRef.Of(woreIt) : m8.Subject } : null,
                 // A permanent transforms; a card turned over as it's put onto the battlefield transformed enters transformed instead.
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed && before.Object(transformed.Object)?.Zone is Zone.Battlefield or Zone.Stack =>
                     // "Whenever a permanent you control transforms into a non-human creature": what it has become, not what it was.
