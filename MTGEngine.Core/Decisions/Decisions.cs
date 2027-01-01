@@ -72,6 +72,9 @@ public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Pr
 
     /// <summary>The life a yes costs ("pay 4 life to keep …", "have it deal 5 damage to you"), when it costs life.</summary>
     public int LifeCost { get; init; }
+
+    /// <summary>Whether a yes only keeps the player's own effect from doing what it does ("this creature gets +1/+1 unless any player pays {2}", asked of its controller): allowed, and seldom wise.</summary>
+    public bool Spoils { get; init; }
 }
 
 /// <summary>A choice among named options: modes, "choose a color".</summary>

@@ -5331,7 +5331,7 @@ public static class Interpreter
                             var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : bends ? new ManaPayment.Purpose { Bends = cost.Generic } : null;
                             asked = cost.ToString();
                             game.ManaAbilitiesToPay(who, cost, purpose);
-                            if (ManaPayment.CanPay(game.State, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
+                            if (ManaPayment.CanPay(game.State, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null, Spoils = SpoilsOwn(unless, who, ctx) }).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             if (paid && bends)
                                 game.Emit(new KeywordActionTaken("Waterbend", who, ctx.Source));
@@ -5340,7 +5340,7 @@ public static class Interpreter
                         case PayLife life:
                         {
                             var amount = (Quantities.Evaluate(life.Amount, ctx) ?? 0) * times;
-                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx)) { LifeCost = amount }).Yes)
+                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx)) { LifeCost = amount, Spoils = SpoilsOwn(unless, who, ctx) }).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
                                 paid = true;
@@ -5364,10 +5364,10 @@ public static class Interpreter
                         case ActionCost { Action: DealDamage { Portions: [{ To: null or Reference } portion] } }:
                         {
                             var damage = Quantities.Evaluate(portion.Amount, ctx) ?? 0;
-                            // "A player": each in turn may; the one whose effect it is has no reason to.
-                            var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList() : [who];
+                            // "A player": each in turn may, the one whose effect it is too.
+                            var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => !state.Player(x).Lost).ToList() : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, Unless($"Have it deal {damage} damage to you", unless, ctx)) { LifeCost = damage }).Yes)
+                                if (game.Decide(new YesNo(taker, Unless($"Have it deal {damage} damage to you", unless, ctx)) { LifeCost = damage, Spoils = SpoilsOwn(unless, taker, ctx) }).Yes)
                                 {
                                     game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
                                     paid = true;
@@ -6558,16 +6558,19 @@ public static class Interpreter
         };
 
     /// <summary>
-    /// The players an "unless … pays" asks, one after another: the one it names, or with "any player" everyone in turn order. The
-    /// one whose effect it is isn't asked to stop what only does them good ("search your library …"), only what costs someone something.
+    /// The players an "unless … pays" asks, one after another: the one it names, or with "any player" everyone in turn order, the one
+    /// whose effect it is too ("each player gets the option to pay when the ability resolves", Nakaya Shade).
     /// </summary>
     static ImmutableList<PlayerId> Payers(UnlessPaid unless, PlayerId? payer, EffectContext ctx)
     {
         if (unless.Payment is not { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer }, Cost: not ActionCost { Action: DealDamage } })
             return payer is { } one && !ctx.State.Player(one).Lost ? [one] : [];
-        var asksOwn = unless.Effect is Destroy or Sacrifice or Exile or DealDamage or LoseLife or MTGRulesIR.Model.Discard;
-        return ctx.State.TurnOrderFrom(ctx.State.ActivePlayer).Where(x => !ctx.State.Player(x).Lost && (asksOwn || x != ctx.Controller)).ToImmutableList();
+        return ctx.State.TurnOrderFrom(ctx.State.ActivePlayer).Where(x => !ctx.State.Player(x).Lost).ToImmutableList();
     }
+
+    /// <summary>Whether <paramref name="who"/> would only pay to stop what does them good: "search your library … unless any player pays {2}", and not what costs someone something.</summary>
+    static bool SpoilsOwn(UnlessPaid unless, PlayerId who, EffectContext ctx) =>
+        who == ctx.Controller && unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } && unless.Effect is not (Destroy or Sacrifice or Exile or DealDamage or LoseLife or MTGRulesIR.Model.Discard);
 
     /// <summary>Who an "unless … pays" asks: the named player, else the controller of what the effect targets, else that player, else an opponent.</summary>
     static PlayerId? Payer(UnlessPaid unless, EffectContext ctx)

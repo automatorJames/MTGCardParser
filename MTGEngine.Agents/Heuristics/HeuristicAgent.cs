@@ -58,6 +58,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAttackers attackers => kills && CombatPlans.WinningAttack(state, attackers.Player, attackers.Candidates) is { } winning ? DecisionResponse.Of(winning) : AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
+            YesNo { Spoils: true } => new DecisionResponse(Yes: false),
             YesNo powder when powder.Prompt.StartsWith("Exile your hand with Serum Powder", StringComparison.Ordinal)
                 && Mulligans.KeepBazaarHand(state, powder.Player) => new DecisionResponse(Yes: false),
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),

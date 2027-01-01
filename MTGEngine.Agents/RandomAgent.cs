@@ -93,7 +93,7 @@ public sealed class RandomAgent(int seed, double aggression = 0.7) : IDecisionMa
 
             case YesNo yesNo:
                 // An opening hand is always kept: mulligans at random would only be noise in the baseline.
-                return new DecisionResponse(Yes: yesNo.Prompt.StartsWith(Game.KeepPrompt) || _rng.NextDouble() < 0.8);
+                return new DecisionResponse(Yes: yesNo.Prompt.StartsWith(Game.KeepPrompt) || !yesNo.Spoils && _rng.NextDouble() < 0.8);
 
             case ChooseOne one:
                 return DecisionResponse.Choose(_rng.Next(one.Options.Count));
@@ -154,7 +154,7 @@ public sealed class ScriptedAgent : IDecisionMaker
         return decision switch
         {
             ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Max)),
-            YesNo => new DecisionResponse(Yes: true),
+            YesNo asked => new DecisionResponse(Yes: !asked.Spoils),
             _ => new DecisionResponse(),
         };
     }
