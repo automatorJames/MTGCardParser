@@ -55,8 +55,8 @@ Quagnoth	ok	Quagnoth_comes_back_when_an_opponent_makes_me_discard_it Quagnoth_is
 Changing Loyalty	ok	Changing_Loyalty_is_replicated_and_takes_each_creature_that_dies	
 Skin Invasion // Skin Shedder	fixed	Skin_Invasion_bursts_from_the_last_creature_there_is Skin_Invasion_drives_a_creature_on_and_bursts_from_it	engine: with no creature left it stayed in the graveyard, as an aura without a host
 Harvest Hand // Scrounged Scythe	ok	Harvest_Hand_leaves_a_scythe_behind Harvest_Hand_that_was_borrowed_comes_back_to_whom_it_died_under	
-Radiant Grace // Radiant Restraints	ok	Radiant_Grace_becomes_a_curse_on_the_opponent	
-Accursed Witch // Infectious Curse	fixed	Accursed_Witch_is_cheaper_to_kill_and_curses_whoever_did Accursed_Witch_lowers_no_spell_aimed_elsewhere	engine: dead she stayed in the graveyard, since only her back is an aura; their spell was offered for {1} less only if she was the first creature it could be aimed at
+Radiant Grace // Radiant Restraints	ok	Radiant_Grace_becomes_a_curse_on_the_opponent	"enchant player" on the back can't be seen to be missing: the card only ever arrives attached to the player its ability targets
+Accursed Witch // Infectious Curse	fixed	Accursed_Witch_is_cheaper_to_kill_and_curses_whoever_did Accursed_Witch_lowers_no_spell_aimed_elsewhere	engine: dead she stayed in the graveyard, since only her back is an aura; their spell was offered for {1} less only if she was the first creature it could be aimed at; "enchant player" on the back can't be seen to be missing: the card only ever arrives attached to the player its ability targets
 The Balrog, Flame of Udûn	ok	The_Balrog_leaves_when_their_legend_falls	
 Jackalope Herd	ok	Jackalope_Herd_runs_home_from_my_spells	
 Mirozel	ok	Mirozel_flees_from_being_a_target	

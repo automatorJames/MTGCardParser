@@ -2504,9 +2504,12 @@ public sealed class Parcel013Tests : CardPlay
     public void Gingerbrute_and_Tin_Street_Dodger_are_hasty_and_one_is_food()
     {
         var game = Open();
-        var (brute, dodger) = (Cast(game, "Gingerbrute"), Cast(game, "Tin Street Dodger"));
-        Fight(game, [brute, dodger]);
-        Assert.Equal(18, Life(game, P1));
+        Fight(game, [Cast(game, "Tin Street Dodger")]);
+        Assert.Equal(19, Life(game, P1));
+        game = Open();
+        var brute = Cast(game, "Gingerbrute");
+        Fight(game, [brute]);
+        Assert.Equal(19, Life(game, P1));
         Untap(game, brute);
         Pay(game, brute, "{2}{T}", "3 life");
         Assert.Equal((23, Zone.Graveyard), (Life(game), In(game, brute)));

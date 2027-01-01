@@ -1,4 +1,4 @@
-Reaper King	ok	Reaper_King_costs_two_or_a_color_five_times Reaper_King_destroys_a_permanent_for_each_other_scarecrow_of_yours	
+Reaper King	ok	Reaper_King_costs_two_or_a_color_five_times Reaper_King_destroys_a_permanent_for_each_other_scarecrow_of_yours	its line in brackets is a reminder: the costs and the mana value come from the mana cost
 Graf Reaver	ok	Graf_Reaver_destroys_a_planeswalker_when_it_exploits Graf_Reaver_bites_you_in_your_upkeep	
 Daru Sanctifier	ok	Daru_Sanctifier_destroys_an_enchantment_when_turned_up	
 Dead-Iron Sledge	fixed	Dead_Iron_Sledge_destroys_its_bearer_and_each_blocker Dead_Iron_Sledge_moved_in_response_destroys_the_two_that_met_all_the_same	lowering: "destroy both creatures" was only the one it met (BothOfThem)

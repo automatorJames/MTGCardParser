@@ -1698,6 +1698,15 @@ public sealed class Parcel047Tests : CardPlay
     }
 
     [Fact]
+    public void Haunting_Figment_attacks_without_tapping()
+    {
+        var game = Start();
+        var figment = Enter(game, "Haunting Figment");
+        Fight(game, [figment]);
+        Assert.Equal((18, false), (Life(game, P1), Tapped(game, figment)));
+    }
+
+    [Fact]
     public void An_adventure_was_an_instant_spell_though_its_creature_was_cast_since()
     {
         var game = Start(new Do("Ogre"));

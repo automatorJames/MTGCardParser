@@ -67,7 +67,7 @@ Repercussion	ok	Repercussion_passes_on_damage_to_each_creatures_controller
 Binding Agony	ok	Auras_pass_on_damage_to_the_controller	
 Ingenious Artillerist	ok	Ingenious_Artillerist_counts_the_artifacts_that_enter_together	
 Coalhauler Swine	ok	Coalhauler_Swine_passes_on_damage_to_everybody	
-Super State	ok	Super_State_makes_a_creature_of_yours_nine_strong	
+Super State	ok	Super_State_makes_a_creature_of_yours_nine_strong	"each other opponent" needs a third player: played only that the one opponent is hurt once
 Casey Jones, Back Alley Brute	ok	Casey_Jones_strengthens_an_attacker_and_hits_for_the_counters_you_put	
 Shalai and Hallar	ok	Shalai_and_Hallar_hit_for_counters_whoever_puts_them	
 Brash Taunter	ok	Brash_Taunter_passes_on_damage_and_picks_fights	
@@ -122,7 +122,7 @@ Arbor Colossus	ok	Becoming_monstrous_it_destroys
 Red Guardian, Super-Soldier	ok	Red_Guardian_destroys_a_creature_that_dealt_damage_this_turn	
 Tetzimoc, Primal Death	ok	Tetzimoc_marks_prey_from_the_hand_and_devours_theirs	
 Deus of Calamity	ok	Deus_of_Calamity_destroys_a_land_for_six_damage	
-Scion of Calamity	ok	Hurting_a_player_it_destroys_a_thing_of_theirs	
+Scion of Calamity	ok	Hurting_a_player_it_destroys_a_thing_of_theirs	myriad makes nothing with one opponent, so its line is not noticed when muted
 Soltari Visionary	ok	Hurting_a_player_it_destroys_a_thing_of_theirs Soltari_Visionary_is_blocked_by_shadow_alone	
 Feline Sovereign	ok	Feline_Sovereign_leads_Cats_to_destroy_one_thing	
 Scalelord Reckoner	ok	Scalelord_Reckoner_destroys_a_thing_of_who_targets_your_Dragon	

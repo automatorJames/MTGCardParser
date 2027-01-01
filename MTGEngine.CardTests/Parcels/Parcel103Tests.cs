@@ -1189,6 +1189,7 @@ public sealed class Parcel103Tests : CardPlay
     {
         var game = Start(new Do("Foe"));
         var it = Play(game, "Olivia Voldaren", "{2}{B}{R}");
+        Assert.True(Has(game, it, "Flying"));
         var (foe, other) = (Foe(game, 2, 3), Foe(game, 2, 1, "Other"));
         Wants(game, "Other");
         Pay(game, it, "{1}{R}", "damage");
@@ -2708,12 +2709,21 @@ public sealed class Parcel103Tests : CardPlay
         Assert.False(Has(game, it, "Menace"));
     }
 
+    [Theory]
+    [InlineData("Lavaclaw Reaches")]
+    [InlineData("Restless Spire")]
+    [InlineData("Raging Ravine")]
+    public void This_land_enters_tapped(string name)
+    {
+        var game = Start();
+        Assert.True(Tapped(game, PlayLand(game, name)));
+    }
+
     [Fact]
     public void Lavaclaw_Reaches_breathes_fire_when_awake()
     {
         var game = Start(new Do(number: 3));
         var it = Waken(game, "Lavaclaw Reaches", "{1}{B}{R}", "2/2 Black Red Creature Land Elemental");
-        Assert.True(Tapped(game, it));
         Assert.Equal("BR", TapsFor(game, it));
         Pay(game, it, "{3}", "{x}", x: true);
         Assert.Equal("5/2", PT(game, it));
@@ -2728,7 +2738,6 @@ public sealed class Parcel103Tests : CardPlay
     {
         var game = Start();
         var it = Waken(game, "Restless Spire", "{U}{R}", "2/1 Blue Red Creature Land Elemental");
-        Assert.True(Tapped(game, it));
         Assert.Equal("RU", TapsFor(game, it));
         Assert.True(Has(game, it, "FirstStrike"));
         game.Emit(new Untapped(it));
@@ -2764,7 +2773,6 @@ public sealed class Parcel103Tests : CardPlay
     {
         var game = Start();
         var it = Waken(game, "Raging Ravine", "{2}{R}{G}", "3/3 Red Green Creature Land Elemental", times: times);
-        Assert.True(Tapped(game, it));
         Assert.Equal("GR", TapsFor(game, it));
         game.Emit(new Untapped(it));
         Declare(game, it);
