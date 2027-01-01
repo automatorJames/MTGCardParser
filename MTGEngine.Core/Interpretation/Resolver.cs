@@ -795,6 +795,8 @@ public static partial class Resolver
             // "The creatures in their chosen pile", an empty one: none, not everything that was separated.
             if (among.To is ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] })
                 return named;
+            if (LookedAtBefore(among.To, named, ctx) is { } looked)
+                return looked.Select(x => x.Object.Value).ToImmutableList();
             // "Each of those cards that are still exiled": among them, only those still where the filter says.
             if (named.Count > 0 && filter.Zone is { Zone: { } where } && Enum.TryParse<Zone>(where, out var zone))
                 return named.Where(id => ctx.State.Object(id)?.Zone == zone).ToImmutableList();
@@ -812,6 +814,15 @@ public static partial class Resolver
         }
         return null;
     }
+
+    /// <summary>
+    /// "Look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card … from among
+    /// those cards onto the battlefield" (Birthing Ritual): those looked at, not the creature that has gone since; null where it is no such case.
+    /// </summary>
+    internal static ImmutableList<TargetRef> LookedAtBefore(Selector amongWhat, ImmutableList<ObjectId> named, EffectContext ctx) =>
+        amongWhat is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null, Qualifiers: null, With: null } } && ctx.Bindings?.GetValueOrDefault("#looked") is { Count: > 0 } looked
+            && named.Count > 0 && named.All(id => !looked.Contains(TargetRef.Of(id)) && ctx.State.LastKnownOf(id) is not null && ctx.Game?.MovedWhileResolving(id) == true)
+            ? looked.Where(x => x.IsObject).ToImmutableList() : null;
 
     /// <summary>Whether a pooled object fits the rest of its selector's filter, wherever it is (a card looked at in the library is still "a creature card").</summary>
     public static bool PoolMatches(ObjectFilter filter, GameObject obj, EffectContext ctx)

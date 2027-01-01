@@ -385,7 +385,7 @@ public static class Interpreter
             && with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
             // (Cards, that is: inside "if you would draw a card, instead look at the top three", "them" isn't the player who would have drawn.)
-            var pool = Resolver.Targets(among.To, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } named ? named : ctx.Affected ?? ctx.Last ?? [];
+            var pool = Resolver.Targets(among.To, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } named ? Resolver.LookedAtBefore(among.To, [.. named.Select(x => x.Object.Value)], ctx) ?? named : ctx.Affected ?? ctx.Last ?? [];
             var taken = (result.Affected ?? result.Last ?? []).ToHashSet();
             if (pool.Count > 0 && !ReferenceEquals(result.Affected ?? result.Last, ctx.Affected ?? ctx.Last))
                 result = result with { Rest = (earlierRest ?? []).Concat(pool).Where(x => !taken.Contains(x)).Distinct().ToImmutableList() };
