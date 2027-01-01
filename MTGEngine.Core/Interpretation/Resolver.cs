@@ -1457,7 +1457,7 @@ public static class TargetSlots
                                     yield return new TargetSlot(counted, counted.Binding, counted.UpTo == true, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
-                            objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
+                            objects.Count switch { Special { Kind: "AnyNumber" or "OneOrMore" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
                             objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable
                             // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast. "Up to twice x target cards" too.
                             : objects.Count is Arithmetic or CountOf or Special { Kind: "TimesKicked" or "TwiceX" } ? objects.Count

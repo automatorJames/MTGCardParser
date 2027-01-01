@@ -21,11 +21,12 @@ public sealed partial class Lowerer
                 UpTo: g.Prefix is G.TargetPrefix.UpToOne or G.TargetPrefix.UpToOneOther,
                 Other: g.Prefix is G.TargetPrefix.Another or G.TargetPrefix.UpToOneOther or G.TargetPrefix.ASecond or G.TargetPrefix.AThird));
 
+        // ("One or more target creatures become red", Dwarven Song: a count of its own, not one with a word about the creature.)
         Rule<G.CountedTargets>((g, ctx) =>
             new ObjectSelector(
                 Quantifier.Target,
-                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.Sharing, g.Suffix, g.Happened]),
-                Count: LowerAs<Quantity>(g.Count, ctx),
+                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.Sharing, g.Suffix == G.CountSuffix.OrMore ? null : g.Suffix, g.Happened]),
+                Count: LowerAs<Quantity>(g.Count, ctx) is var count && g.Suffix == G.CountSuffix.OrMore && count is Fixed { Value: 1 } ? new Special("OneOrMore") : count,
                 UpTo: g.UpTo));
 
         Rule<G.AnyTarget>((g, ctx) =>
