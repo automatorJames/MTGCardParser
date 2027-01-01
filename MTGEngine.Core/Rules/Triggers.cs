@@ -49,7 +49,11 @@ public static partial class Triggers
     static bool AlsoOnBattlefield(TriggeredAbility ability) =>
         ability.If is Or { Conditions: var either } && either.Any(c => c is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) });
 
-    static bool OwnEvent(Event trigger) => trigger is ObjectEvent { Subject: Self } || trigger is EitherEvent either && either.Events.Any(OwnEvent);
+    /// <summary>
+    /// What happens to the card itself on the battlefield, or to what it's attached to ("when enchanted creature dies, you may return this
+    /// card from your graveyard", Reins of the Vinesteed): it triggers from there, wherever the card is by the time it resolves.
+    /// </summary>
+    static bool OwnEvent(Event trigger) => trigger is ObjectEvent { Subject: Self or ObjectSelector { Quantifier: Quantifier.Attached } } || trigger is EitherEvent either && either.Events.Any(OwnEvent);
 
     static bool HasGraveyardTriggers(CardDefinition card) =>
         (bool)_graveyardCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksFromGraveyard));
