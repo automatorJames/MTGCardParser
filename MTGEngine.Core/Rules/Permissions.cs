@@ -239,6 +239,10 @@ public sealed partial class Game
         if (rider.Entering is { } entering)
         {
             Emit(new EntryRiderAdded(new EntryRider(cast.Id, cast.ZoneChangeCount, [.. entering], rider.Tapped)));
+            // "… and is a vampire in addition to its other types" (The Tomb of Aclazotz): the spell already is.
+            foreach (var aspect in entering.OfType<BecomesAspect>())
+                if (TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, cast) is { } change)
+                    Emit(new TemporaryEffectAdded(new TemporaryEffect(cast.Id, 0, 0, [], null, TypeChange: change)));
             return;
         }
         Emit(new ZoneReplacementCreated(new ZoneReplacement("IsPutIntoAGraveyard", [(cast.Id, cast.ZoneChangeCount)], rider.To, null, Position: rider.Position)));
