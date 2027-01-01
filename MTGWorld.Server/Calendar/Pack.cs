@@ -35,7 +35,30 @@ public static class Pack
     public static bool IsSmall(CardSet set) => IsSmall(set.Code);
 
     /// <summary>A pack of a set, the commons first and no card twice but basic lands.</summary>
-    public static IReadOnlyList<PackCard> Open(CardSet set, Random chance) => Open(set, set.Booster, chance);
+    public static IReadOnlyList<PackCard> Open(CardSet set, Random chance)
+    {
+        if (set.Layouts is null)
+            return Open(set, set.Booster, chance);
+        var at = chance.Next(set.Layouts.Sum(x => x.Weight));
+        var cards = new List<SheetCard>();
+        foreach (var (sheet, count) in set.Layouts.First(x => (at -= x.Weight) < 0).Slots)
+            for (var n = 0; n < count; n++)
+                cards.Add(Draw(sheet, chance, x => Starters.IsFree(x.Name) || !cards.Exists(c => c.Name == x.Name)));
+        return [.. cards.OrderBy(x => x.Rarity).Select(x => new PackCard(x.Name, set.Code, x.Rarity))];
+    }
+
+    /// <summary>A card of a sheet, each as likely as it often stands there, and again until it is one that will do; any, if none of them will.</summary>
+    static SheetCard Draw(IReadOnlyList<SheetCard> sheet, Random chance, Func<SheetCard, bool> will)
+    {
+        var all = sheet.Sum(x => x.Copies);
+        var any = !sheet.Any(will);
+        while (true)
+        {
+            var at = chance.NextInt64(all);
+            if (sheet.First(x => (at -= x.Copies) < 0) is var card && (any || will(card)))
+                return card;
+        }
+    }
 
     /// <summary>So many cards from the sheets of a set.</summary>
     public static IReadOnlyList<PackCard> Open(CardSet set, Recipe recipe, Random chance)
@@ -44,10 +67,10 @@ public static class Pack
         void Add(int from)
         {
             var sheet = set.Sheets[from];
-            var all = sheet.Sum(x => x.Copies);
+            var all = (int)sheet.Sum(x => x.Copies);
             while (true)
             {
-                var at = chance.Next(all);
+                long at = chance.Next(all);
                 var card = sheet.First(x => (at -= x.Copies) < 0);
                 if (Starters.IsFree(card.Name) ? !recipe.Lands : cards.Exists(x => x.Name == card.Name))
                     continue;
@@ -71,7 +94,8 @@ public static class Pack
     }
 
     /// <summary>What the cards of a pack come to on the average, at the shops' prices; a foil is taken for a plain card.</summary>
-    public static double Worth(CardSet set, Market market) => Worth([(set, set.Booster)], market);
+    public static double Worth(CardSet set, Market market) => set.Layouts is not { } layouts ? Worth([(set, set.Booster)], market)
+        : layouts.Sum(x => x.Weight * x.Slots.Sum(s => s.Count * s.Sheet.Sum(c => (double)c.Copies * (market.Of(c.Name)?.Price ?? 0)) / s.Sheet.Sum(c => (double)c.Copies))) / layouts.Sum(x => x.Weight);
 
     public static double Worth(IEnumerable<(CardSet Set, Recipe Recipe)> parts, Market market) => parts.Sum(x => Enumerable.Range(0, 3).Sum(from =>
     {

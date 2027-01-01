@@ -4,19 +4,26 @@ using MTGDuel.Server.Cards;
 namespace MTGWorld.Server;
 
 /// <summary>A card on a print sheet: how often it stood there, how rare we call it, and its colors.</summary>
-public sealed record SheetCard(string Name, int Copies, int Rarity, IReadOnlyList<string> Colors);
+public sealed record SheetCard(string Name, long Copies, int Rarity, IReadOnlyList<string> Colors);
+
+/// <summary>One way a set's packs were put together: how likely it is beside the others, and how many cards come from which sheet.</summary>
+public sealed record Layout(int Weight, IReadOnlyList<(IReadOnlyList<SheetCard> Sheet, int Count)> Slots);
 
 /// <summary>
 /// A set as it came out: <see cref="Cards"/> are its cards by the rarity they had in it, common, uncommon,
 /// rare, each once and basic lands not at all. <see cref="Sheets"/> are what its packs were cut from, the sheet of commons, that of uncommons
 /// and that of rares, with every card as often as it stood there, basic lands too; <see cref="Booster"/> is how many cards of a pack came from
-/// each, and <see cref="Balanced"/> whether there was a common of every color in it.
+/// each, and <see cref="Balanced"/> whether there was a common of every color in it. The sets after Scourge have <see cref="Layouts"/> (tools/world/later.py), and their
+/// sheets are only for cards taken singly, a mythic rare once to a rare's twice.
 /// </summary>
 public sealed record CardSet(int Index, string Key, string Name, string Code, IReadOnlyList<string> Also, DateOnly Released, IReadOnlyList<IReadOnlyList<string>> Cards) : WorldSet(Index, Key, Name, Code)
 {
     public IReadOnlyList<IReadOnlyList<SheetCard>> Sheets { get; init; }
     public Recipe Booster { get; init; }
     public bool Balanced { get; init; }
+    public IReadOnlyList<Layout> Layouts { get; init; }
+    /// <summary>How many cards a pack has.</summary>
+    public int Size => Layouts is null ? Booster.Count : Layouts[0].Slots.Sum(x => x.Count);
     public int Count => Cards.Sum(x => x.Count);
 }
 
@@ -29,7 +36,8 @@ public sealed class Calendar : ICalendar
 {
     sealed record Row(string Key, string Name, string Code, string[] Also, DateOnly Released, string[] Common, string[] Uncommon, string[] Rare);
     /// <summary>A set's packs (tools/world/sheets.py): for each sheet its cards by how often they stand on it. Without sheets every card stands once on that of its rarity.</summary>
-    sealed record Made(string Code, int[] Pack, bool Balanced, Dictionary<string, Dictionary<int, string[]>> Sheets);
+    sealed record Made(string Code, int[] Pack, bool Balanced, Dictionary<string, Dictionary<long, string[]>> Sheets, Way[] Layouts = null);
+    sealed record Way(int Weight, Dictionary<string, int> Slots);
 
     /// <summary>The sets, the place of each by its codes, and for each card its sets and how rare it was in them. Read when first asked for.</summary>
     sealed record Pages(IReadOnlyList<CardSet> Sets, Dictionary<string, int> Codes, Dictionary<string, List<(int Set, int Rarity)>> Cards);
@@ -39,13 +47,21 @@ public sealed class Calendar : ICalendar
     Dictionary<string, List<(int Set, int Rarity)>> Cards => _pages.Value.Cards;
     public IReadOnlyList<CardSet> Sets => _pages.Value.Sets;
 
-    public Calendar(CardPool pool) => _pages = new(() => Read(pool.Card));
+    /// <summary>The last set that is ready to come out: those after it have their cards and packs, but not yet all of their creatures, tournament rules, decks and news.</summary>
+    public const string Last = "scg";
+
+    public Calendar(CardPool pool) : this(pool, false) { }
+
+    /// <summary>With <paramref name="whole"/> the sets that aren't ready are in it too, for the tests of their packs and drafts.</summary>
+    public Calendar(CardPool pool, bool whole) => _pages = new(() => Read(pool.Card, whole));
 
     static T[] File<T>(string name) => JsonSerializer.Deserialize<T[]>(System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Calendar", name)), JsonSerializerOptions.Web);
 
-    static Pages Read(Func<string, PoolCard> card)
+    static Pages Read(Func<string, PoolCard> card, bool whole)
     {
         var rows = File<Row>("sets.json");
+        if (!whole)
+            rows = rows[..(Array.FindIndex(rows, x => x.Code == Last) + 1)];
         var made = File<Made>("sheets.json").ToDictionary(x => x.Code);
         var all = new Pages([.. rows.Select((x, i) => new CardSet(i, x.Key, x.Name, x.Code, x.Also, x.Released, [.. new[] { x.Common, x.Uncommon, x.Rare }.Select(c => c.Where(n => card(n) is not null).ToList())])).Select(x => Boosters(x, made[x.Code], card))], new(StringComparer.OrdinalIgnoreCase), []);
         foreach (var set in all.Sets)
@@ -72,6 +88,16 @@ public sealed class Calendar : ICalendar
         IReadOnlyList<SheetCard> Sheet(string name, int r) => made.Sheets?.GetValueOrDefault(name) is { } sheet
             ? [.. sheet.SelectMany(x => x.Value.Where(n => rarity.ContainsKey(n) || Starters.IsFree(n)).Select(n => new SheetCard(n, x.Key, rarity.GetValueOrDefault(n), card(n)?.Colors ?? [])))]
             : [.. set.Cards[r].Select(n => new SheetCard(n, 1, r, card(n).Colors))];
+        if (made.Layouts is not null)
+        {
+            var sheets = made.Sheets.Keys.ToDictionary(x => x, x => Sheet(x, 0));
+            return set with
+            {
+                Sheets = [.. Enumerable.Range(0, 3).Select(r => (IReadOnlyList<SheetCard>)[.. set.Cards[r].Select(n => new SheetCard(n, 1, r, card(n).Colors))])],
+                // The smallest sheets first: a pair that always comes together has to be drawn before anything else can take one of the two.
+                Layouts = [.. made.Layouts.Select(x => new Layout(x.Weight, [.. x.Slots.Where(s => sheets[s.Key].Count > 0).OrderBy(s => sheets[s.Key].Count).Select(s => (sheets[s.Key], s.Value))]))],
+            };
+        }
         return set with { Sheets = [.. SheetNames.Select(Sheet)], Booster = new Recipe(made.Pack[0], made.Pack[1], made.Pack[2], Lands: true), Balanced = made.Balanced };
     }
 

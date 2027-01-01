@@ -55,7 +55,7 @@ public sealed class Draft : Bracket
     public static Draft Begin(Mix mix, string town, int games, int seed)
     {
         var chance = new Random(seed);
-        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed, Given = false, First = mix.Packs[0].Sum(x => x.Booster.Count) };
+        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed, Given = false, First = mix.Packs[0].Sum(x => x.Size) };
         draft.Table = [new(), .. Drafters.Company(chance).Select(x => new DraftSeat { Name = x.Name })];
         draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => (IReadOnlyList<PackCard>)[.. x.SelectMany(p => Pack.Open(p, chance))]).ToList())];
         draft.Deal();

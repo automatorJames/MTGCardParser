@@ -51,7 +51,8 @@ public sealed partial class Ratings(CardPool pool, CardCatalog catalog, DeckCata
         var score = land ? Land(text) : rules.IsCreature ? Creature(rules, text, cost, card.ManaCost.Contains("{X}")) : Spell(card.Types.ToHashSet(), card.TypeLine, text, cost);
         if (!land)
             score += 0.15 * (value?.Rarity ?? 0) + Math.Clamp(((double)(value?.Strength ?? 0) - 45) / 60, -0.5, 0.6);
-        return new DraftCard(name, Math.Clamp(score, 0, 10), string.Concat(card.Colors.Order()), pips, cost, rules.IsCreature, land, value?.Price ?? 0);
+        // The colors it has and those it costs: one that is devoid has none, and is no easier to cast for that.
+        return new DraftCard(name, Math.Clamp(score, 0, 10), string.Concat(card.Colors.Select(x => x[0]).Union(pips.Keys).Order()), pips, cost, rules.IsCreature, land, value?.Price ?? 0);
     }
 
     static bool Has(string text, string pattern) => Regex.IsMatch(text, pattern);

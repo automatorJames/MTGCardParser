@@ -48,7 +48,7 @@ public sealed class Drafts
         _calendar.Set(code) is { } set && set.Index <= _world.Released(player) ? set : throw new RefusedException("Nobody here has heard of that set. Not yet, anyway.");
 
     public PacksView Packs(int player) => new(Coins(player),
-        [.. _calendar.Out(_world.Released(player)).Reverse().Select(x => new PackOffer(x.Code, x.Name, x.Released.ToString("yyyy-MM-dd"), Pack.Price(x, _market), x.Booster.Count, Pack.LoosePrice(x, _market), Pack.Loose.Count))],
+        [.. _calendar.Out(_world.Released(player)).Reverse().Select(x => new PackOffer(x.Code, x.Name, x.Released.ToString("yyyy-MM-dd"), Pack.Price(x, _market), x.Size, Pack.LoosePrice(x, _market), Pack.Loose.Count))],
         [.. _store.Packs(player).GroupBy(x => x.SetCode).Select(x => (Set: _calendar.Set(x.Key), Rows: x)).Where(x => x.Set is not null).OrderByDescending(x => x.Set.Index)
             .Select(x => new SealedView(x.Rows.First().PackId, x.Set.Code, x.Set.Name, x.Rows.Count()))]);
 

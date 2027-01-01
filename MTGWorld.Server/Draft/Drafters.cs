@@ -121,8 +121,8 @@ public static class Drafters
         var chosen = best.Cards;
         if (chosen.Count < Spells - 1)
         {
-            // Not enough: the best of one more color, that one's cards with a single symbol of it.
-            var third = "WUBRG".Except(best.Colors).Select(c => cards.Where(x => x.Colors.All(k => k == c || best.Colors.Contains(k)) && x.Colors.Contains(c) && x.Pips.GetValueOrDefault(c) == 1).OrderByDescending(x => x.Score).Take(Spells - 1 - chosen.Count).ToList()).MaxBy(x => x.Sum(c => c.Score));
+            // Not enough: the best of one more color, that one's cards with a single symbol of it first, and the others only if there are still too few.
+            var third = "WUBRG".Except(best.Colors).Select(c => cards.Where(x => x.Colors.All(k => k == c || best.Colors.Contains(k)) && x.Colors.Contains(c)).OrderBy(x => x.Pips.GetValueOrDefault(c) > 1).ThenByDescending(x => x.Score).Take(Spells - 1 - chosen.Count).ToList()).MaxBy(x => x.Sum(c => c.Score));
             chosen = [.. chosen, .. third];
         }
         var lands = DeckSize - chosen.Count;
