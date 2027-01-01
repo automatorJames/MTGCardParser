@@ -5518,8 +5518,8 @@ public sealed partial class Game
         var once = new Dictionary<(ObjectId, TriggeredAbility), int>();
         for (var i = 0; i < triggered.Count; i++)
         {
-            if (triggered[i].Ability.Trigger is not (ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }
-                or ObjectEvent { Events: ["DealsDamageToOneOrMoreCreatures" or "DealsCombatDamageToOneOrMoreBlockingCreatures"] }))
+            if (!Triggers.OfOneOrMore(triggered[i].Ability.Trigger, triggered[i].Source.Id, triggered[i].Subject)
+                && triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsDamageToOneOrMoreCreatures" or "DealsCombatDamageToOneOrMoreBlockingCreatures"] })
                 continue;
             var key = (triggered[i].Source.Id, triggered[i].Ability);
             if (once.TryGetValue(key, out var first))
@@ -5680,6 +5680,10 @@ public sealed partial class Game
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
+                // "… creatures you control and/or creature cards in your graveyard are put into exile, you may choose a creature card from among them" (Kaya, Spirits' Justice): of both halves.
+                else if (trigger.Group is { Count: > 0 } ofEither && trigger.Ability.Trigger is EitherEvent { Events: var halves })
+                    foreach (var half in halves.OfType<ObjectEvent>().Select(x => x.Subject).OfType<ObjectSelector>().Where(x => x is { Binding: not null, Count: Special { Kind: "OneOrMore" } }))
+                        bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(half.Binding, ofEither);
                 // "Whenever one or more land cards are put into your graveyard from your library, put them onto the battlefield" (Hedge
                 // Shredder), where nothing names them: all that were, not only the last.
                 else if (trigger.Group is { Count: > 1 } together && together.All(x => x.IsObject) && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: null, Count: Special { Kind: "OneOrMore" } } })

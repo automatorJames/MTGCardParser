@@ -288,7 +288,7 @@ public static partial class Triggers
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires && !(ability.Trigger is ObjectEvent { Only: ItsFirstTimeEachTurn } && HappenedToIt(ability.Trigger, matched, source, after, before)))
                 {
-                    var together = ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
+                    var together = OfOneOrMore(ability.Trigger, source.Id, matched.Subject);
                     yield return new PendingTrigger(source, OfThatKind(ability, evt), matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
                     {
                         // (Of "whenever one or more creatures you control deal combat damage to a player", the creatures - the
