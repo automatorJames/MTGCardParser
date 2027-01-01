@@ -67,7 +67,11 @@ public sealed partial class Game
     /// <summary>Counters an ability on the stack: it leaves without resolving.</summary>
     public void CounterAbility(int stackId)
     {
-        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is { } item)
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { } item)
+            return;
+        if (CantBeCountered(item))
+            Emit(new Note("That ability can't be countered"));
+        else
             Emit(new Countered(stackId, Item: item));
     }
 

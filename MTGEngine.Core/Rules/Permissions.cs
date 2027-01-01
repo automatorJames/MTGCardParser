@@ -1018,17 +1018,24 @@ public sealed partial class Game
             var abilities = Characteristics.AbilitiesOf(State, source);
             for (var i = 0; i < abilities.Count; i++)
                 // ("Spells you cast with mana value 5 or greater cost {1} less to cast and can't be countered", Thryx: one thing of two.)
-                if (abilities[i] is StaticAbility { Effect: var said } && (said is Sequence { Steps: var both } ? both.OfType<CantBeTargeted>().FirstOrDefault() : said) is CantBeTargeted { Objects: ObjectSelector selector, By: var by }
+                if (abilities[i] is StaticAbility { Effect: var said } && (said is Sequence { Steps: var both } ? both.OfType<CantBeTargeted>().FirstOrDefault() : said) is CantBeTargeted { Objects: { } named, By: var by }
                     && by?.Contains("Countered") == true
                     // Not a mana ability's rider (Cavern of Souls' "spend this mana only to cast a creature spell of the chosen type,
                     // and that spell can't be countered"): that's for the spell its mana paid for (SpentFrom), not every such
                     // spell (an Oblivion Sower cast with Eldrazi Temples was uncounterable).
                     && !RidesManaAbility(abilities, i)
-                    && Filters.Matches(State, selector.Filter, spell, source.Controller, source.Id))
+                    // ("Spells and abilities can't be countered", Spider-Punk: either of them.)
+                    && (named is Union { Members: var members } ? members : [named]).OfType<ObjectSelector>().Any(x => Filters.Matches(State, x.Filter, spell, source.Controller, source.Id)))
                     return true;
         }
         return false;
     }
+
+    /// <summary>Whether a standing rule keeps an activated or triggered ability on the stack from being countered: "spells and abilities can't be countered" (Spider-Punk).</summary>
+    bool CantBeCountered(StackItem ability) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is CantBeTargeted { Objects: { } named, By: { } by } && by.Contains("Countered")
+            && (named is Union { Members: var members } ? members : [named]).OfType<ObjectSelector>()
+                .Any(said => StackAbilities(said.Filter, EffectContext.Snapshot(State, x.Source.Controller, x.Source.Id)).Contains(ability)));
 
     /// <summary>
     /// A rule a spell's own text gives it under a condition ("if X is 5 or more, this spell can't be countered and the
