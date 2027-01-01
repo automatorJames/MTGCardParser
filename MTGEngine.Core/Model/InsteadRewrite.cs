@@ -131,6 +131,8 @@ public static class InsteadRewrite
             Lasting lasting => lasting with { Effect = Still(lasting.Effect, kind) },
             Optional optional => optional with { Effect = Still(optional.Effect, kind) },
             Conditional conditional => conditional with { Then = Still(conditional.Then, kind) },
+            // "Becomes an x/x elemental creature …, where x is Obuun's power. It's still a land."
+            LetVariable let => let with { Effect = Still(let.Effect, kind) },
             // ("He becomes a human soldier creature … and gains indestructible. He's still a planeswalker.": the step that changes its types.)
             Sequence { Steps: { Count: > 0 } steps } => new Sequence(steps.Select((step, i) => i == Math.Max(Changing(steps), 0) ? Still(step, kind) : step).ToList()),
             _ => effect,
@@ -166,7 +168,9 @@ public static class InsteadRewrite
         for (var i = 1; i < steps.Count; i++)
             if (steps[i] is StillOfKind { Kinds: [var kind, ..] })
             {
-                steps[i - 1] = Still(steps[i - 1], kind);
+                // (Not always the step before: "becomes a creature with haste and "this creature's power and toughness are …."" (Druid Class) grants that between.)
+                var animated = Math.Max(Changing(steps.Take(i).ToList()), 0);
+                steps[animated] = Still(steps[animated], kind);
                 steps.RemoveAt(i);
                 i--;
             }
