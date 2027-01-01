@@ -74,9 +74,12 @@ public class DampingEngineLine : Glyph, ICardSpecific
                     new("AnyPlayer"),
                     new(
                         "If",
-                        If: new Ir.CompareControl(
-                            You,
-                            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Permanent])),
-                            "More",
-                            Player(Ir.PlayerKind.EachOpponent)))])]);
+                        If: new Ir.And(
+                            [
+                                new Ir.CompareControl(
+                                    You,
+                                    new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Permanent])),
+                                    "More",
+                                    Player(Ir.PlayerKind.EachOpponent)),
+                                new Ir.Not(new Ir.IgnoresThis(You))]))])]);
 }
