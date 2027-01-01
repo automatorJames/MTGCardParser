@@ -63,6 +63,8 @@ public static class Choices
             "PermanentType" or SharedByCrafted => "CardType",
             // "Choose a color word": a color, recorded as the chosen "Color".
             "ColorWord" => "Color",
+            // "Choose black or red" (Mangara's Equity): a color of those named.
+            "ManaColor" => "Color",
             "BasicLandType" or "LandType" or "NonbasicLandType" => "LandType",
             _ => kind,
         };
