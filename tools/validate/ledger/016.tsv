@@ -46,7 +46,7 @@ Ixidor, Reality Sculptor	ok	Ixidor_strengthens_face_down_creatures_and_turns_the
 Thrull Wizard	ok	Thrull_Wizard_counters_a_black_spell_unless_B_or_3_is_paid	
 Carrionette	ok	Carrionette_drags_a_creature_along_from_the_graveyard_unless_2_is_paid	
 War Cadence	ok	War_Cadence_makes_each_blocker_cost_x	
-Nakaya Shade	ok	Nakaya_Shade_grows_unless_the_other_player_pays	
+Nakaya Shade	ok	Nakaya_Shade_grows_unless_the_other_player_pays	its own controller is not asked to pay (Interpreter.Payers leaves them out on purpose)
 Rhystic Deluge	ok	Rhystic_Deluge_taps_a_creature_unless_its_controller_pays	
 Voltaic Construct	ok	Voltaic_Construct_untaps_an_artifact_creature	
 Vigean Graftmage	ok	Vigean_Graftmage_gives_its_counters_away_and_untaps_who_has_one	
