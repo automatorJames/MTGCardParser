@@ -727,6 +727,9 @@ public static partial class Resolver
         // the last copying made, whatever was done since.
         if (filter.Kinds?.Any(k => k.Vocabulary == "RetargetedObject") == true && ctx.Bindings?.GetValueOrDefault(Interpreter.CopiesMade) is { } copiesMade)
             return copiesMade.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+        // "You may choose new targets for target instant or sorcery spell. Then copy that spell" (Wild Ricochet): the one targeted, its targets changed or not.
+        if (filter.Kinds is [{ Vocabulary: "CopiedSpell", Value: "ThatSpell" }] && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 } && ctx.TriggerSubject is null)
+            return ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => x.Object.Value).Distinct().Where(id => ctx.State.Object(id) is { Zone: Zone.Stack }).ToImmutableList();
         // "The copy", "the copies": what the step before made.
         if (filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true)
             return (ctx.Last ?? ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
