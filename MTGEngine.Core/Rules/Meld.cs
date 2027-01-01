@@ -3,8 +3,8 @@ namespace MTGEngine.Core;
 /// <summary>
 /// Meld (rules 701.42 and 712): the two cards of a meld pair, both exiled, are put onto the battlefield as one permanent
 /// showing their shared back face, the melded face (Brisela, Voice of Nightmares, the back of both Gisela and Bruna). Its
-/// mana value is the total of its halves'. Its colors are the melded face's color indicator, which the card database
-/// doesn't keep; for every meld pair they're the colors of its two halves together, so they're taken from those. The
+/// mana value is the total of its halves'. Its colors are the melded face's color indicator's, and without one (Brisela,
+/// Chittering Host and Hanweir, the Writhing Township, all Eldrazi) it's colorless, whatever its halves are. The
 /// permanent is one object: it never transforms (<see cref="Transform"/>), and as it leaves the battlefield both cards go
 /// to the new zone (the <see cref="ZoneMoved"/> event's application).
 /// </summary>
@@ -23,7 +23,7 @@ public sealed partial class Game
         if (State.Object(half) is not { Zone: Zone.Exile } first || State.Object(partner) is not { Zone: Zone.Exile } second
             || !MeldsInto(first.Card, into) || !MeldsInto(second.Card, into) || first.Owner != second.Owner)
             return false;
-        var face = first.Card.Back with { ManaCost = first.Card.ManaCost.Plus(second.Card.ManaCost), Colors = first.Card.Colors.Union(second.Card.Colors) };
+        var face = first.Card.Back with { ManaCost = first.Card.ManaCost.Plus(second.Card.ManaCost) };
         Emit(new Melded(half, partner, face));
         MoveToZone(half, Zone.Battlefield, first.Owner);
         return true;

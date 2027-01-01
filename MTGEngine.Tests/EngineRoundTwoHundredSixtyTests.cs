@@ -117,7 +117,7 @@ public sealed class EngineRoundTwoHundredSixtyTests
         foreach (var keyword in new[] { "Flying", "FirstStrike", "Vigilance", "Lifelink" })
             Assert.True(traits.HasKeyword(keyword), keyword);
         Assert.Contains("Legendary", traits.Supertypes);
-        Assert.Equal([Color.White], traits.Colors);
+        Assert.Empty(traits.Colors);
         // Its mana value is its halves' together: {2}{W}{W} and {5}{W}{W}.
         Assert.Equal(11, brisela.Card.ManaCost.ManaValue);
         // A melded permanent doesn't transform.
@@ -211,7 +211,7 @@ public sealed class EngineRoundTwoHundredSixtyTests
         Assert.Equal(6, traits.Toughness);
         Assert.True(traits.HasKeyword("Haste"));
         Assert.True(traits.HasKeyword("Menace"));
-        Assert.Equal([Color.Black], traits.Colors);
+        Assert.Empty(traits.Colors);
         // {1}{B} and {4}{B}.
         Assert.Equal(7, host.Card.ManaCost.ManaValue);
         // "When this creature enters, other creatures you control get +1/+0 and gain menace until end of turn."
@@ -238,7 +238,7 @@ public sealed class EngineRoundTwoHundredSixtyTests
         Assert.Equal(4, traits.Toughness);
         Assert.True(traits.IsCreature);
         Assert.DoesNotContain("Land", traits.Types);
-        Assert.Equal([Color.Red], traits.Colors);
+        Assert.Empty(traits.Colors);
         // A land's {0} and {2}{R}.
         Assert.Equal(3, township.Card.ManaCost.ManaValue);
         Assert.True(traits.HasKeyword("Haste"));
