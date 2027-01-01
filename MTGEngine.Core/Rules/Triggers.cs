@@ -123,6 +123,14 @@ public static partial class Triggers
                     lookedBack[earlier] = then;
                 }
         }
+        // "Whenever a player sacrifices another permanent" of one sacrificed with it, and gone first (Mazirek's ruling, 603.10a).
+        if (evt is Sacrificed)
+            foreach (var (earlier, then) in lookBack ?? [])
+                if (!sources.Any(x => x.Id == earlier.Id))
+                {
+                    sources.Add(earlier);
+                    lookedBack[earlier] = then;
+                }
         // "When this creature exploits a creature", of one that exploited itself: it has left by now, and is looked at as it last was.
         if (evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploited, Other: { } itself } && exploited == itself && after.LastKnownOf(exploited) is { } hadBeen && !sources.Any(x => x.Id == exploited))
             sources.Add(hadBeen);
