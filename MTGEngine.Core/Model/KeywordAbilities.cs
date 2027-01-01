@@ -177,7 +177,9 @@ public static class KeywordAbilities
         if (CardDefinition.Normalize(keyword.Keyword) == "Typecycling" && keyword.Parameter is { Length: > 0 } type)
             return char.ToUpperInvariant(type[0]) + type[1..].ToLowerInvariant().Replace(" ", "") + "cycling";
         var spaced = System.Text.RegularExpressions.Regex.Replace(keyword.Keyword, "(?<=[a-z])(?=[A-Z])", " ");
-        return char.ToUpperInvariant(spaced[0]) + spaced[1..].ToLowerInvariant();
+        // "Equip planeswalker {1}" (Luxior, Giada's Gift), beside its "Equip {3}".
+        var whom = CardDefinition.Normalize(keyword.Keyword) == "Equip" && keyword.Parameter is { Length: > 0 } only ? " " + only.ToLowerInvariant() : "";
+        return char.ToUpperInvariant(spaced[0]) + spaced[1..].ToLowerInvariant() + whom;
     }
 
     /// <summary>
