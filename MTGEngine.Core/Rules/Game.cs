@@ -2930,7 +2930,9 @@ public sealed partial class Game
                         belongs &= with switch
                         {
                             // "Activated abilities of creatures you control".
-                            Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id),
+                            // (Of "sources with the chosen name": those of a card in a hand or graveyard too.)
+                            Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id)
+                                || of.To is ObjectSelector { Filter: { Zone: null, Kinds: [{ Value: nameof(ObjectKind.Source) }] } sources } && Filters.Matches(State, sources, source, holder.Controller, holder.Id, ctx: ctx),
                             // "That target this creature": known once targets are chosen, when the cost is judged again. Before that a reduction
                             // counts where some target there is would earn it, and an increase where every one would (Kopala: "{r}: this
                             // creature gets +1/+0" targets nothing, and was held back for want of {2} more).
