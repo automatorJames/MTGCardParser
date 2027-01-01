@@ -648,7 +648,8 @@ public static partial class Resolver
                 // among the permanents it names, so the others are other than what it targeted or last acted on.
                 if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && ctx.Source is { } speaking && state.Object(speaking) is { Zone: Zone.Stack } && matches.Count > 0)
                 {
-                    var spoken = (ctx.Bindings?.Values.SelectMany(x => x) ?? []).Concat(ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
+                    // (Not than themselves, where they have been asked for before: "other creatures they control can't block this turn", Eunuchs' Intrigues.)
+                    var spoken = (ctx.Bindings?.Where(x => x.Key != selector2.Binding).SelectMany(x => x.Value) ?? []).Concat(ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
                     if (spoken.Count > 0)
                         matches = matches.Where(x => !spoken.Contains(x)).ToImmutableList();
                 }
