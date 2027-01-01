@@ -582,7 +582,9 @@ public static class Filters
                 (traits?.Abilities ?? obj.Card.Abilities).Count(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility) >= 2,
             "AbilityPresence" when qualifier.Quality == ManaAbility =>
                 traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
-                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)),
+                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)
+                    // A triggered mana ability is one too (605.1b: Gauntlet of Power).
+                    || x is TriggeredAbility triggered && ManaPayment.IsManaTrigger(triggered)),
             "AbilityPresence" when qualifier.Quality == TapActivatedAbility =>
                 (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && activated.Costs.Any(c => c is TapSelf)),
             // Where in its zone a card is, Resolver picks (negated, "all but the bottom card": everything else); every card passes here.
